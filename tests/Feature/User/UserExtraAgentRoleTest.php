@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Agent\ListBranchAgentsAction;
 use App\Enums\Roles;
 use App\Models\Agent;
 use App\Models\Branch;
@@ -63,6 +64,22 @@ it('adds and removes the agent role on update; the status toggle keeps it', func
     $this->put(route('users.update', $user), staffPayload($user, ['is_agent' => false]))->assertSessionHasNoErrors();
     expect($user->fresh()->isAgent())->toBeFalse()
         ->and($user->fresh()->roleName)->toBe(Roles::EMPLOYEE);
+});
+
+it('links a user made agent from the user form to their branch, so invoices list them', function () {
+    $user = User::factory()->create(['branch_id' => $this->branch->id]);
+    $user->addRole(Roles::EMPLOYEE->value);
+
+    $this->put(route('users.update', $user), staffPayload($user, ['is_agent' => true]))->assertSessionHasNoErrors();
+
+    expect((new ListBranchAgentsAction)->handle($this->branch->id, $this->superAdmin->id)->pluck('id'))->toContain($user->id);
+
+    // Terms already negotiated on the agents page survive a later save.
+    $user->agentBranches()->updateExistingPivot($this->branch->id, ['rate' => 7]);
+    $this->put(route('users.update', $user), staffPayload($user, ['is_agent' => true]))->assertSessionHasNoErrors();
+
+    expect($user->agentBranches()->count())->toBe(1)
+        ->and((float) $user->agentBranches()->first()->pivot->rate)->toBe(7.0);
 });
 
 it('deleting the agent keeps the employee account and drops only the agent role', function () {

@@ -42,6 +42,10 @@ class UpdateUserAction
                 $user->syncRoles(array_unique([$role, ...($isAgent ? [Roles::AGENT->value] : [])]));
             }
 
+            if ($isAgent) {
+                $user->ensureAgentBranch();
+            }
+
             if ($role === Roles::BRANCH_ADMIN->value && ! empty($data['branch_id'])) {
                 // Release any other branch this user currently manages so a
                 // manager only ever owns a single branch.
