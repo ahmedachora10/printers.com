@@ -10,6 +10,7 @@ use App\Enums\InvoiceTypeEnum;
 use App\Enums\ReturnRequestStatusEnum;
 use App\Http\Resources\Invoice\InvoiceListResource;
 use App\Http\Resources\Invoice\InvoiceResource;
+use App\Models\Agent;
 use App\Models\BankAccount;
 use App\Models\Branch;
 use App\Models\Customer;
@@ -308,11 +309,16 @@ class InvoiceController extends Controller
         // Product invoices carry a single agent on the row; service invoices list
         // several via the pivot, plus the per-line commission owners.
         if ($invoice instanceof ServiceInvoice) {
-            $invoice->load('invoiceAgents.agent:id,name', 'cancelledBy:id,name', 'deliveredBy:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name', 'pendingShipments.provider:id,name', 'pendingShipments.zone:id,name', 'pendingShipments.requestedBy:id,name');
+            $invoice->load('invoiceAgents', 'cancelledBy:id,name', 'deliveredBy:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name', 'pendingShipments.provider:id,name', 'pendingShipments.zone:id,name', 'pendingShipments.requestedBy:id,name');
 
-            // صاحب عمولة السطر يُحمَّل على البنود المحمَّلة أصلاً: `load` لمسارٍ
-            // متداخل (`lines.lineAgent`) يُعيد استعلام `lines` من أوّله.
-            $invoice->lines->loadMissing('lineAgent:id,name');
+            // مناديب الفاتورة وأصحاب عمولة البنود غالباً الأشخاص أنفسهم — استعلامٌ
+            // واحد لهم جميعاً بدل اثنين يجلبان الصفّ نفسه.
+            $agents = Agent::query()
+                ->whereIn('id', $invoice->invoiceAgents->pluck('agent_id')->merge($invoice->lines->pluck('agent_id'))->filter()->unique())
+                ->get(['id', 'name'])
+                ->keyBy('id');
+            $invoice->invoiceAgents->each(fn ($a) => $a->setRelation('agent', $agents->get($a->agent_id)));
+            $invoice->lines->each(fn ($l) => $l->setRelation('lineAgent', $agents->get($l->agent_id)));
             $invoice->load('helpers.user:id,name');
 
             if ($canSettleDeliveries) {
