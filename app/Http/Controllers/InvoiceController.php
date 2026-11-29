@@ -123,33 +123,36 @@ class InvoiceController extends Controller
             'filterOptions' => fn () => $this->filterOptions($isSuperAdmin, $branchId),
             'filters' => $filters,
             // تاسك 173: totals.materials للمراجعين وحدهم، ووجوده يُظهر عمود «تكلفة الخامات».
-            'totals' => $this->listTotals($filtered, $request->input('status'), $user->roleName->seesInternalCosts()),
+            'totals' => $this->listTotals($filtered, $this->listParam($request, 'status'), $user->roleName->seesInternalCosts()),
         ]);
     }
 
     /**
      * تاسك 169 — صفّ الإجمالي تحت القائمة: على كل ما طابق التصفية لا على الصفحة
      * الظاهرة. «المتبقي» بقاعدة InvoiceListResource::remainingAmount() نفسها.
-     * الملغاة والمرتجعة لا تُجمع في «الإجمالي» إلا حين تكون هي الحالة المختارة،
+     * الملغاة والمرتجعة لا تُجمع في «الإجمالي» إلا حين تكون من الحالات المختارة،
      * و«تكلفة الخامات» (تاسك 173) بالقاعدة نفسها.
      *
+     * @param  list<string>  $statuses
      * @return array{total: float, remaining: float, materials?: float}
      */
-    private function listTotals(Builder $filtered, ?string $status, bool $withMaterials): array
+    private function listTotals(Builder $filtered, array $statuses, bool $withMaterials): array
     {
         $cancelled = InvoiceStatusEnum::CANCELLED->value;
         $returned = InvoiceStatusEnum::RETURNED->value;
         $paid = InvoiceStatusEnum::PAID->value;
+        // ما لا يُجمع: الملغاة والمرتجعة ما لم تُختارا — ومحشوّةٌ بـ'' لعدد المواضع الثابت.
+        $skipped = array_pad(array_values(array_diff([$cancelled, $returned], $statuses)), 2, '');
 
         $row = (clone $filtered)->selectRaw(
-            'COALESCE(SUM(CASE WHEN status IN (?, ?) AND status <> ? THEN 0 ELSE total_amount END), 0) as total,
+            'COALESCE(SUM(CASE WHEN status IN (?, ?) THEN 0 ELSE total_amount END), 0) as total,
              COALESCE(SUM(CASE
                 WHEN status IN (?, ?) THEN 0
                 WHEN paid_amount > 0 THEN CASE WHEN total_amount > paid_amount THEN total_amount - paid_amount ELSE 0 END
                 WHEN status = ? THEN 0
                 ELSE total_amount END), 0) as remaining,
-             COALESCE(SUM(CASE WHEN status IN (?, ?) AND status <> ? THEN 0 ELSE materials_total END), 0) as materials',
-            [$cancelled, $returned, $status ?? '', $cancelled, $returned, $paid, $cancelled, $returned, $status ?? ''],
+             COALESCE(SUM(CASE WHEN status IN (?, ?) THEN 0 ELSE materials_total END), 0) as materials',
+            [...$skipped, $cancelled, $returned, $paid, ...$skipped],
         )->first();
 
         return [
@@ -157,6 +160,24 @@ class InvoiceController extends Controller
             'remaining' => round((float) $row->remaining, 2),
             ...($withMaterials ? ['materials' => round((float) $row->materials, 2)] : []),
         ];
+    }
+
+    /**
+     * فلترٌ متعدد الاختيار من نافذة التصفية: «3,7» ← ['3', '7']، وغيابه ← [].
+     *
+     * @return list<string>
+     */
+    private function listParam(Request $request, string $key): array
+    {
+        $value = $request->input($key);
+
+        return array_values(array_filter(is_array($value) ? $value : explode(',', (string) $value), fn ($v) => $v !== '' && is_string($v)));
+    }
+
+    /** @return list<int> */
+    private function listIds(Request $request, string $key): array
+    {
+        return array_map('intval', $this->listParam($request, $key));
     }
 
     /**
@@ -653,7 +674,18 @@ class InvoiceController extends Controller
             ? DB::raw("(select coalesce(sum(materials_total), 0) from service_invoice_lines where service_invoice_lines.invoice_id = {$table}.id) as materials_total")
             : DB::raw('0 as materials_total');
 
-        $delivery = $request->input('delivery');
+        // الحقول المتعددة الاختيار تتحد داخل الحقل الواحد («أو») وتتراكب بين الحقول («و»).
+        $deliveries = array_intersect($this->listParam($request, 'delivery'), ['today', 'overdue', 'delivered']);
+        $statuses = $this->listParam($request, 'status');
+        if (in_array(self::STATUS_UNSETTLED, $statuses, true)) {
+            // «غير مسددة (عليها متبقٍ)»: خيارٌ جامع لا حالةٌ في الـenum.
+            array_push($statuses, InvoiceStatusEnum::DUE->value, InvoiceStatusEnum::PARTIALLY_PAID->value);
+        }
+        $statuses = array_values(array_intersect(array_unique($statuses), InvoiceStatusEnum::all()));
+        $branchIds = $this->listIds($request, 'branch_id');
+        $userIds = $this->listIds($request, 'user_id');
+        $methodIds = $this->listIds($request, 'payment_method_id');
+        $serviceIds = $this->listIds($request, 'branch_service_id');
 
         return DB::table($table)
             ->leftJoin('customers', 'customers.id', '=', "{$table}.customer_id")
@@ -664,42 +696,35 @@ class InvoiceController extends Controller
             ->leftJoin('payment_methods', 'payment_methods.id', '=', "{$table}.payment_method_id")
             ->whereNull("{$table}.deleted_at")
             ->when(! $isSuperAdmin, fn ($q) => $q->where("{$table}.branch_id", $branchId))
-            // Super-admins see every branch by default, and may narrow to one.
-            ->when($isSuperAdmin && $request->filled('branch_id'),
-                fn ($q) => $q->where("{$table}.branch_id", (int) $request->input('branch_id')))
-            ->when($request->filled('status') && in_array($request->input('status'), InvoiceStatusEnum::all(), true),
-                fn ($q) => $q->where("{$table}.status", $request->input('status')))
-            // «غير مسددة (عليها متبقٍ)»: خيارٌ جامع لا حالةٌ في الـenum.
-            ->when($request->input('status') === self::STATUS_UNSETTLED, fn ($q) => $q->whereIn("{$table}.status", [
-                InvoiceStatusEnum::DUE->value,
-                InvoiceStatusEnum::PARTIALLY_PAID->value,
-            ]))
+            // Super-admins see every branch by default, and may narrow to some.
+            ->when($isSuperAdmin && $branchIds, fn ($q) => $q->whereIn("{$table}.branch_id", $branchIds))
+            ->when($statuses, fn ($q) => $q->whereIn("{$table}.status", $statuses))
             // منشئ الفاتورة — فلترٌ صريح بدل البحث النصّي في اسم الموظف.
-            ->when($request->filled('user_id'), fn ($q) => $q->where("{$table}.user_id", (int) $request->input('user_id')))
+            ->when($userIds, fn ($q) => $q->whereIn("{$table}.user_id", $userIds))
             // تاسك 99: بقاعدة تقرير المبيعات — فاتورةٌ سُدّدت بدفعات تُطابَق بطريقة
             // دفعاتها (وبطريقتها هي لدفعةٍ قديمة بلا طريقة)، وإلا بطريقتها. كانت
             // تُطابَق بعمود الفاتورة وحده، ففاتورة العربون بلا طريقةٍ عليه تهرب.
-            ->when($request->filled('payment_method_id'), function ($q) use ($table, $type, $request) {
-                $methodId = (int) $request->input('payment_method_id');
+            ->when($methodIds, function ($q) use ($table, $type, $methodIds) {
                 $payments = fn ($sub) => $sub->from('invoice_payments')
                     ->where('invoice_payments.invoice_type', $type->modelClass())
                     ->whereColumn('invoice_payments.invoice_id', "{$table}.id");
 
                 return $q->where(fn ($w) => $w
-                    ->where(fn ($own) => $own->where("{$table}.payment_method_id", $methodId)->whereNotExists($payments))
+                    ->where(fn ($own) => $own->whereIn("{$table}.payment_method_id", $methodIds)->whereNotExists($payments))
                     ->orWhereExists(fn ($sub) => $payments($sub)
-                        ->whereRaw("COALESCE(invoice_payments.payment_method_id, {$table}.payment_method_id) = ?", [$methodId])));
+                        ->whereIn(DB::raw("COALESCE(invoice_payments.payment_method_id, {$table}.payment_method_id)"), $methodIds)));
             })
             // نوع الخدمة يخصّ فواتير الخدمات وحدها، فاختياره يُقصي فرع المنتجات
             // من الاتحاد كاملاً — تماماً كما يفعل فلتر موعد التسليم أدناه.
-            ->when($request->filled('branch_service_id'), function ($q) use ($table, $type, $request) {
+            // أكثر من خدمة: الفاتورة التي فيها أيٌّ منها.
+            ->when($serviceIds, function ($q) use ($table, $type, $serviceIds) {
                 if ($type !== InvoiceTypeEnum::SERVICE) {
                     return $q->whereRaw('1 = 0');
                 }
 
                 return $q->whereExists(fn ($sub) => $sub->from('service_invoice_lines')
                     ->whereColumn('service_invoice_lines.invoice_id', "{$table}.id")
-                    ->where('service_invoice_lines.branch_service_id', (int) $request->input('branch_service_id')));
+                    ->whereIn('service_invoice_lines.branch_service_id', $serviceIds));
             })
             // تاسك 196: وجهة عدّاد «طلبات التوصيل» في القائمة الجانبية.
             ->when($request->boolean('pending_shipments'), fn ($q) => $type === InvoiceTypeEnum::SERVICE
@@ -732,24 +757,21 @@ class InvoiceController extends Controller
             // فرع المنتجات من الاتحاد كاملاً بدل أن يُرجع صفوفاً بلا موعد. الملغاة
             // والمرتجعة لا ينتظر أحد تسليمها، والمُسلَّمة تغادر «اليوم» و«المتأخر»
             // إلى خانتها — تماماً كما تقرّر DeliveryStatusEnum::forInvoice.
-            ->when(in_array($delivery, ['today', 'overdue', 'delivered'], true), function ($q) use ($table, $type, $delivery) {
+            ->when($deliveries, function ($q) use ($table, $type, $deliveries) {
                 if ($type !== InvoiceTypeEnum::SERVICE) {
                     return $q->whereRaw('1 = 0');
                 }
 
-                $q->whereNotIn("{$table}.status", [InvoiceStatusEnum::CANCELLED->value, InvoiceStatusEnum::RETURNED->value]);
-
-                if ($delivery === 'delivered') {
-                    return $q->whereNotNull("{$table}.delivered_at");
-                }
-
-                return $q->whereNotNull("{$table}.delivery_at")
-                    ->whereNull("{$table}.delivered_at")
-                    ->when(
-                        $delivery === 'today',
-                        fn ($q) => $q->whereDate("{$table}.delivery_at", today()),
-                        fn ($q) => $q->whereDate("{$table}.delivery_at", '<', today()),
-                    );
+                return $q->whereNotIn("{$table}.status", [InvoiceStatusEnum::CANCELLED->value, InvoiceStatusEnum::RETURNED->value])
+                    ->where(function ($any) use ($table, $deliveries) {
+                        foreach ($deliveries as $delivery) {
+                            $any->orWhere(fn ($one) => $delivery === 'delivered'
+                                ? $one->whereNotNull("{$table}.delivered_at")
+                                : $one->whereNotNull("{$table}.delivery_at")
+                                    ->whereNull("{$table}.delivered_at")
+                                    ->whereDate("{$table}.delivery_at", $delivery === 'today' ? '=' : '<', today()));
+                        }
+                    });
             })
             // البحث موجَّهٌ بشكل النصّ بدل «أو» على كل الأعمدة: رقم فاتورة بصيغته
             // (INV-/SINV-) ← بادئته وحدها فيعمل الفهرس الفريد؛ أرقام ← رقم الفاتورة

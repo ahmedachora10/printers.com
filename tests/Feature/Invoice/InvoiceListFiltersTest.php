@@ -214,6 +214,45 @@ describe('Invoice list filters', function () {
                 ->where('items.data.0.invoiceNumber', $match->invoice_number));
     });
 
+    // ── الاختيار المتعدد: «أو» داخل الحقل، «و» بين الحقول ─────────
+
+    it('takes several values per field and matches any of them', function () {
+        $printedByAlice = filterInvoice($this->branch->id, $this->alice->id, ['payment_method_id' => $this->cash->id], $this->printing->id);
+        $designedByBob = filterInvoice($this->branch->id, $this->bob->id, ['payment_method_id' => $this->card->id], $this->design->id);
+        $cancelled = filterInvoice($this->branch->id, $this->bob->id, ['status' => InvoiceStatusEnum::CANCELLED, 'total_amount' => 999], $this->design->id);
+        // يخالف حقل الحالة وحده.
+        filterInvoice($this->branch->id, $this->alice->id, ['status' => InvoiceStatusEnum::PAID], $this->printing->id);
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('invoices.index', [
+                'user_id' => "{$this->alice->id},{$this->bob->id}",
+                'branch_service_id' => "{$this->printing->id},{$this->design->id}",
+                'status' => 'unsettled,cancelled',
+            ]))
+            ->assertInertia(fn ($page) => $page->has('items.data', 3)
+                ->where('items.data', fn ($rows) => listedNumbers($rows->toArray())
+                    === collect([$printedByAlice, $designedByBob, $cancelled])->pluck('invoice_number')->sort()->values()->all())
+                // الملغاة مختارةٌ ضمن الحالات، فتُجمع.
+                ->where('totals.total', 1199));
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('invoices.index', ['payment_method_id' => "{$this->cash->id},{$this->card->id}", 'status' => 'due']))
+            ->assertInertia(fn ($page) => $page->has('items.data', 2));
+    });
+
+    it('matches any of several delivery buckets', function () {
+        $today = filterInvoice($this->branch->id, $this->alice->id, ['delivery_at' => now()]);
+        $late = filterInvoice($this->branch->id, $this->alice->id, ['delivery_at' => now()->subDays(2)]);
+        filterInvoice($this->branch->id, $this->alice->id, ['delivery_at' => now()->subDay(), 'delivered_at' => now()]);
+        filterInvoice($this->branch->id, $this->alice->id, ['delivery_at' => now()->addDays(3)]);
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('invoices.index', ['delivery' => 'today,overdue']))
+            ->assertInertia(fn ($page) => $page->has('items.data', 2)
+                ->where('items.data', fn ($rows) => listedNumbers($rows->toArray())
+                    === collect([$today, $late])->pluck('invoice_number')->sort()->values()->all()));
+    });
+
     // ── نطاق القوائم ─────────────────────────────────────────────
 
     it('never offers a branch admin the employees of another branch', function () {

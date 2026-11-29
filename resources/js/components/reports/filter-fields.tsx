@@ -166,6 +166,9 @@ export function FilterSelect({
  * live inside the filter Dialog, and a portalled popover sits outside the
  * dialog's interaction layer — its items become unclickable and the click is
  * read as an outside-press that closes the dialog.
+ *
+ * `collapsible` hides the list behind a select-like button (like the searchable
+ * FilterSelect), for modals holding several of these at once.
  */
 export function FilterMultiSelect({
     label,
@@ -176,6 +179,7 @@ export function FilterMultiSelect({
     searchPlaceholder = 'بحث...',
     emptyText = 'لا توجد نتائج',
     className,
+    collapsible = false,
 }: {
     label: string;
     value: string;
@@ -185,69 +189,85 @@ export function FilterMultiSelect({
     searchPlaceholder?: string;
     emptyText?: string;
     className?: string;
+    collapsible?: boolean;
 }) {
+    const [open, setOpen] = React.useState(!collapsible);
     const values = value ? value.split(',') : [];
     const selected = options.filter((option) => values.includes(option.value));
 
-    const toggle = (target: string) =>
-        onChange((values.includes(target) ? values.filter((v) => v !== target) : [...values, target]).join(','));
+    const toggle = (target: string) => onChange((values.includes(target) ? values.filter((v) => v !== target) : [...values, target]).join(','));
 
     return (
         <FilterField label={label} className={className}>
-            <div className="rounded-md border">
-                <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
-                    <span className="text-muted-foreground text-xs">{selected.length > 0 ? `${selected.length} محدد` : allLabel}</span>
-                    {selected.length > 0 && (
-                        <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onChange('')}>
-                            مسح
-                        </Button>
-                    )}
-                </div>
+            {collapsible && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-between font-normal"
+                    aria-expanded={open}
+                    onClick={() => setOpen((o) => !o)}
+                >
+                    <span className="truncate">{selected.length > 0 ? selected.map((option) => option.label).join('، ') : allLabel}</span>
+                    <ChevronDown className="size-4 shrink-0 opacity-50" />
+                </Button>
+            )}
 
-                {selected.length > 0 && (
-                    <div className="flex flex-wrap gap-1 border-b p-2">
-                        {selected.map((option) => (
-                            <Badge key={option.value} variant="secondary" className="gap-1 ps-1 font-normal">
-                                <button type="button" onClick={() => toggle(option.value)} aria-label={`إزالة ${option.label}`}>
-                                    <X className="size-3" />
-                                </button>
-                                {option.label}
-                            </Badge>
-                        ))}
+            {open && (
+                <div className="rounded-md border">
+                    <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
+                        <span className="text-muted-foreground text-xs">{selected.length > 0 ? `${selected.length} محدد` : allLabel}</span>
+                        {selected.length > 0 && (
+                            <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onChange('')}>
+                                مسح
+                            </Button>
+                        )}
                     </div>
-                )}
 
-                <Command>
-                    <CommandInput placeholder={searchPlaceholder} />
-                    <CommandList className="max-h-40">
-                        <CommandEmpty>{emptyText}</CommandEmpty>
-                        <CommandGroup>
-                            {options.map((option) => {
-                                const checked = values.includes(option.value);
-                                return (
-                                    <CommandItem
-                                        key={option.value}
-                                        /* Value carries the id too so duplicate names stay distinct to cmdk. */
-                                        value={`${option.label} ${option.value}`}
-                                        onSelect={() => toggle(option.value)}
-                                        className="cursor-pointer"
-                                    >
-                                        <div
-                                            className={cn(
-                                                'flex size-4 items-center justify-center rounded-sm border',
-                                                checked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
-                                            )}
+                    {selected.length > 0 && (
+                        <div className="flex flex-wrap gap-1 border-b p-2">
+                            {selected.map((option) => (
+                                <Badge key={option.value} variant="secondary" className="gap-1 ps-1 font-normal">
+                                    <button type="button" onClick={() => toggle(option.value)} aria-label={`إزالة ${option.label}`}>
+                                        <X className="size-3" />
+                                    </button>
+                                    {option.label}
+                                </Badge>
+                            ))}
+                        </div>
+                    )}
+
+                    <Command>
+                        <CommandInput placeholder={searchPlaceholder} />
+                        <CommandList className="max-h-40">
+                            <CommandEmpty>{emptyText}</CommandEmpty>
+                            <CommandGroup>
+                                {options.map((option) => {
+                                    const checked = values.includes(option.value);
+                                    return (
+                                        <CommandItem
+                                            key={option.value}
+                                            /* Value carries the id too so duplicate names stay distinct to cmdk. */
+                                            value={`${option.label} ${option.value}`}
+                                            onSelect={() => toggle(option.value)}
+                                            className="cursor-pointer"
                                         >
-                                            {checked && <Check className="size-3" />}
-                                        </div>
-                                        {option.label}
-                                    </CommandItem>
-                                );
-                            })}
-                        </CommandGroup>
-                    </CommandList>
-                </Command>
-            </div>
+                                            <div
+                                                className={cn(
+                                                    'flex size-4 items-center justify-center rounded-sm border',
+                                                    checked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
+                                                )}
+                                            >
+                                                {checked && <Check className="size-3" />}
+                                            </div>
+                                            {option.label}
+                                        </CommandItem>
+                                    );
+                                })}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                </div>
+            )}
         </FilterField>
     );
 }
