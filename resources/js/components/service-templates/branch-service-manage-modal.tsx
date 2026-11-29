@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { type PriceTier } from '@/lib/invoice';
-import { isMeasured, meterLabel } from '@/lib/service-pricing';
+import { isMeasured, meterLabel, unitSuffix } from '@/lib/service-pricing';
 import { type BranchService, type BranchServiceFormData, type BranchServiceUpdateData, type ServicePricingType } from '@/types/branch-service';
 import { type ServiceTemplate } from '@/types/service-template';
 import { router, useForm } from '@inertiajs/react';
@@ -795,7 +795,7 @@ function BranchServiceFields({ data, errors, setData, show = () => true }: Field
                 <PriceTiersField
                     value={data.price_tiers ?? []}
                     onChange={(next) => setData('price_tiers', next)}
-                    unit={data.pricing_type === 'sqm' ? 'م²' : data.pricing_type === 'linear' ? 'م' : 'قطعة'}
+                    unit={unitSuffix(data.pricing_type) || 'قطعة'}
                     errors={errors}
                     showBounds
                 />

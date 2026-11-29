@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { meterLabel } from '@/lib/service-pricing';
+import { meterLabel, unitSuffix } from '@/lib/service-pricing';
 import { type BranchService, type BranchServiceFormData, type ServicePricingType } from '@/types/branch-service';
 import { router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
@@ -389,7 +389,7 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
                     <PriceTiersField
                         value={data.price_tiers ?? []}
                         onChange={(next) => setData('price_tiers', next)}
-                        unit={data.pricing_type === 'sqm' ? 'م²' : data.pricing_type === 'linear' ? 'م' : 'قطعة'}
+                        unit={unitSuffix(data.pricing_type) || 'قطعة'}
                         errors={errors}
                         showBounds
                     />
