@@ -37,9 +37,7 @@ class CreateUserAction
                 $user->addRoles(array_unique([$role, ...($isAgent ? [Roles::AGENT->value] : [])]));
             }
 
-            if ($isAgent) {
-                $user->ensureAgentBranch();
-            }
+            $isAgent && $user->ensureAgentBranch();
 
             if ($role === Roles::BRANCH_ADMIN->value && ! empty($data['branch_id'])) {
                 $this->updateBranchAction->handle(Branch::find($data['branch_id']), ['owner_id' => $user->id]);
