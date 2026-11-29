@@ -292,13 +292,20 @@ class InvoiceController extends Controller
             'lines',
             'customer:id,full_name,phone,tax_number',
             'user:id,name',
-            'paymentMethod:id,name',
             'branch',
-            'refunds' => fn ($q) => $q->with(['user:id,name', 'paymentMethod:id,name'])->latest(),
+            'refunds' => fn ($q) => $q->with('user:id,name')->latest(),
             // بطاقة «الدفعات»: العربون وما تلاه، مع من سجّلها وبأي طريقة.
             // media يُحمَّل مسبقاً لأن receiptUrl() يقرأه لكل دفعة على حدة.
-            'payments' => fn ($q) => $q->with(['paymentMethod:id,name', 'recordedBy:id,name', 'media'])->oldest('paid_at'),
+            'payments' => fn ($q) => $q->with(['recordedBy:id,name', 'media'])->oldest('paid_at'),
         ]);
+
+        // طريقة الفاتورة ودفعاتها ومرتجعاتها غالباً واحدة — استعلامٌ واحد لها جميعاً.
+        $owners = collect([$invoice])->concat($invoice->refunds)->concat($invoice->payments);
+        $methods = PaymentMethod::query()
+            ->whereIn('id', $owners->pluck('payment_method_id')->filter()->unique())
+            ->get(['id', 'name'])
+            ->keyBy('id');
+        $owners->each(fn ($m) => $m->setRelation('paymentMethod', $methods->get($m->payment_method_id)));
 
         // تاسك 190: «تسليم مبلغ التوصيل» من الفاتورة — كما في كشف التوصيل، الذي
         // لا يعرض الملغاة والمرتجعة.
