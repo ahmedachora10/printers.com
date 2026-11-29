@@ -3,16 +3,16 @@ import DeliveryBadge from '@/components/invoices/delivery-badge';
 import InvoiceCustomerFields, { type InvoiceCustomerErrors, type InvoiceCustomerFormData } from '@/components/invoices/invoice-customer-fields';
 import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import FilterSearch from '@/components/reports/filter-search';
-import { FilterField, FilterSelect } from '@/components/reports/filter-fields';
+import { FilterField, FilterMultiSelect, FilterSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
-import { Input } from '@/components/ui/input';
+import FilterSearch from '@/components/reports/filter-search';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { TableCell, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { TableCell, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
@@ -51,7 +51,18 @@ const DELIVERY_OPTIONS = [
 ];
 
 /** Modal-only filters — the search box and the date range apply on their own. */
-const MODAL_KEYS = ['type', 'branch_id', 'status', 'delivery', 'user_id', 'payment_method_id', 'branch_service_id', 'messages', 'time_from', 'time_to'];
+const MODAL_KEYS = [
+    'type',
+    'branch_id',
+    'status',
+    'delivery',
+    'user_id',
+    'payment_method_id',
+    'branch_service_id',
+    'messages',
+    'time_from',
+    'time_to',
+];
 
 /** تاسك 207 — فرز الفواتير التي عليها ملاحظات داخلية. */
 const MESSAGES_OPTIONS = [{ value: 'any', label: 'عليها ملاحظات' }];
@@ -85,18 +96,19 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
     const showsMaterials = totals.materials !== undefined;
     // Filtering follows the report pages: the selects live in a modal, the date
     // range stays visible above the table, and applied values show as removable
-    // chips. 'all' is the cleared value for the selects — useReportFilters drops
-    // it from the query, so the controller keeps seeing an absent parameter.
+    // chips. 'all' is the cleared value for the single selects and '' for the
+    // multi-selects (a comma-separated id list) — useReportFilters drops both
+    // from the query, so the controller keeps seeing an absent parameter.
     const defaults = useMemo<FilterValues>(
         () => ({
             search: '',
             type: 'all',
-            status: 'all',
-            branch_id: 'all',
-            delivery: 'all',
-            user_id: 'all',
-            payment_method_id: 'all',
-            branch_service_id: 'all',
+            status: '',
+            branch_id: '',
+            delivery: '',
+            user_id: '',
+            payment_method_id: '',
+            branch_service_id: '',
             date_from: '',
             date_to: '',
             time_from: '',
@@ -110,12 +122,12 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
     const applied: FilterValues = {
         search: filters.search ?? '',
         type: filters.type ?? 'all',
-        status: filters.status ?? 'all',
-        branch_id: filters.branch_id ?? 'all',
-        delivery: filters.delivery ?? 'all',
-        user_id: filters.user_id ?? 'all',
-        payment_method_id: filters.payment_method_id ?? 'all',
-        branch_service_id: filters.branch_service_id ?? 'all',
+        status: filters.status ?? '',
+        branch_id: filters.branch_id ?? '',
+        delivery: filters.delivery ?? '',
+        user_id: filters.user_id ?? '',
+        payment_method_id: filters.payment_method_id ?? '',
+        branch_service_id: filters.branch_service_id ?? '',
         date_from: filters.date_from ?? '',
         date_to: filters.date_to ?? '',
         time_from: filters.time_from ?? '',
@@ -125,11 +137,17 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
     };
     const f = useReportFilters(INVOICES_URL, applied, defaults, FILTERED_PROPS);
 
-    // اختيار السوبر أدمن فرعاً يُضيّق الموظفين والخدمات وطرق الدفع على ذلك الفرع —
+    // اختيار السوبر أدمن فروعاً يُضيّق الموظفين والخدمات وطرق الدفع على تلك الفروع —
     // كما يراها مدير الفرع. طرق الدفع العامة (بلا فرع) تبقى لكل فرع.
-    const belongsTo = (branch: string, o: NamedOption, globalOk = false) =>
-        branch === 'all' ||
-        (o.branchIds ? o.branchIds.length === 0 || o.branchIds.includes(Number(branch)) : o.branchId?.toString() === branch || (globalOk && o.branchId === null));
+    const belongsTo = (branches: string, o: NamedOption, globalOk = false) => {
+        const ids = branches ? branches.split(',').map(Number) : [];
+        return (
+            ids.length === 0 ||
+            (o.branchIds
+                ? o.branchIds.length === 0 || o.branchIds.some((id) => ids.includes(id))
+                : (o.branchId != null && ids.includes(o.branchId)) || (globalOk && o.branchId === null))
+        );
+    };
     const branchEmployees = filterOptions.employees.filter((e) => belongsTo(f.draft.branch_id, e));
     const branchPaymentMethods = filterOptions.paymentMethods.filter((m) => belongsTo(f.draft.branch_id, m, true));
     const branchServices = filterOptions.services.filter((s) => belongsTo(f.draft.branch_id, s));
@@ -143,10 +161,23 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 ['branch_service_id', filterOptions.services, false],
             ] as const
         ).forEach(([key, rows, globalOk]) => {
-            const row = rows.find((r) => r.id.toString() === f.draft[key]);
-            if (row && !belongsTo(branch, row, globalOk)) f.setField(key, 'all');
+            const kept = f.draft[key]
+                .split(',')
+                .filter((id) => {
+                    const row = rows.find((r) => r.id.toString() === id);
+                    return !row || belongsTo(branch, row, globalOk);
+                })
+                .join(',');
+            if (kept !== f.draft[key]) f.setField(key, kept);
         });
     };
+    const toOptions = (rows: NamedOption[]) => rows.map((r) => ({ value: r.id.toString(), label: r.name }));
+    /** «3,7» ← «أحمد، سالم» للشرائح. */
+    const labelsOf = (value: string, options: { value: string; label: string }[]) =>
+        value
+            .split(',')
+            .map((v) => options.find((o) => o.value === v)?.label ?? v)
+            .join('، ');
 
     const [returnItem, setReturnItem] = useState<InvoiceListItem | null>(null);
     const [returnReason, setReturnReason] = useState('');
@@ -281,7 +312,6 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
         );
     }
 
-
     const modalActiveCount = MODAL_KEYS.filter((key) => f.isActive(key)).length;
 
     const chips: FilterChip[] = [];
@@ -291,24 +321,31 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
         chips.push({ key: 'type', label: `النوع: ${label}`, onRemove: () => f.remove('type') });
     }
     if (f.isActive('branch_id')) {
-        const name = branches?.find((b) => b.id.toString() === applied.branch_id)?.name ?? applied.branch_id;
-        chips.push({ key: 'branch_id', label: `الفرع: ${name}`, onRemove: () => f.remove('branch_id') });
+        chips.push({
+            key: 'branch_id',
+            label: `الفرع: ${labelsOf(applied.branch_id, toOptions(branches ?? []))}`,
+            onRemove: () => f.remove('branch_id'),
+        });
     }
     if (f.isActive('status')) {
-        const label = statusOptions.find((o) => o.value === applied.status)?.label ?? applied.status;
-        chips.push({ key: 'status', label: `الحالة: ${label}`, onRemove: () => f.remove('status') });
+        chips.push({ key: 'status', label: `الحالة: ${labelsOf(applied.status, statusOptions)}`, onRemove: () => f.remove('status') });
     }
     if (f.isActive('delivery')) {
-        const label = DELIVERY_OPTIONS.find((o) => o.value === applied.delivery)?.label ?? applied.delivery;
-        chips.push({ key: 'delivery', label: `التسليم: ${label}`, onRemove: () => f.remove('delivery') });
+        chips.push({ key: 'delivery', label: `التسليم: ${labelsOf(applied.delivery, DELIVERY_OPTIONS)}`, onRemove: () => f.remove('delivery') });
     }
     if (f.isActive('user_id')) {
-        const name = filterOptions.employees.find((e) => e.id.toString() === applied.user_id)?.name ?? applied.user_id;
-        chips.push({ key: 'user_id', label: `الموظف: ${name}`, onRemove: () => f.remove('user_id') });
+        chips.push({
+            key: 'user_id',
+            label: `الموظف: ${labelsOf(applied.user_id, toOptions(filterOptions.employees))}`,
+            onRemove: () => f.remove('user_id'),
+        });
     }
     if (f.isActive('branch_service_id')) {
-        const name = filterOptions.services.find((s) => s.id.toString() === applied.branch_service_id)?.name ?? applied.branch_service_id;
-        chips.push({ key: 'branch_service_id', label: `الخدمة: ${name}`, onRemove: () => f.remove('branch_service_id') });
+        chips.push({
+            key: 'branch_service_id',
+            label: `الخدمة: ${labelsOf(applied.branch_service_id, toOptions(filterOptions.services))}`,
+            onRemove: () => f.remove('branch_service_id'),
+        });
     }
     // تاسك 114: شريحةٌ واحدة للساعات، تُزيل الطرفين معاً.
     if (f.isActive('time_from') || f.isActive('time_to')) {
@@ -316,8 +353,11 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
         chips.push({ key: 'time', label, onRemove: () => f.replaceMany({ time_from: '', time_to: '' }) });
     }
     if (f.isActive('payment_method_id')) {
-        const name = filterOptions.paymentMethods.find((m) => m.id.toString() === applied.payment_method_id)?.name ?? applied.payment_method_id;
-        chips.push({ key: 'payment_method_id', label: `طريقة الدفع: ${name}`, onRemove: () => f.remove('payment_method_id') });
+        chips.push({
+            key: 'payment_method_id',
+            label: `طريقة الدفع: ${labelsOf(applied.payment_method_id, toOptions(filterOptions.paymentMethods))}`,
+            onRemove: () => f.remove('payment_method_id'),
+        });
     }
     if (f.isActive('messages')) {
         chips.push({ key: 'messages', label: 'عليها ملاحظات', onRemove: () => f.remove('messages') });
@@ -388,12 +428,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 header: 'موعد التسليم',
                 cell: (item) =>
                     item.deliveryAt || item.deliveredAt ? (
-                        <DeliveryBadge
-                            deliveryAt={item.deliveryAt}
-                            deliveryStatus={item.deliveryStatus}
-                            deliveredAt={item.deliveredAt}
-                            showLabel
-                        />
+                        <DeliveryBadge deliveryAt={item.deliveryAt} deliveryStatus={item.deliveryStatus} deliveredAt={item.deliveredAt} showLabel />
                     ) : (
                         <span className="text-muted-foreground">—</span>
                     ),
@@ -407,11 +442,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                             الجدولُ العمود حتى «عم/يل». العرض الأدنى يحفظ الاسم، والطويل بلا مسافات يلتفّ. */}
                         <div className="min-w-36 break-words md:max-w-56">
                             {item.customerName ? <span>{item.customerName}</span> : <span className="text-muted-foreground">عميل نقدي</span>}
-                            {item.customerPhone && (
-                                <div className="text-muted-foreground text-xs">
-                                    {item.customerPhone}
-                                </div>
-                            )}
+                            {item.customerPhone && <div className="text-muted-foreground text-xs">{item.customerPhone}</div>}
                         </div>
                         {/* Hover reveals nothing on a touch screen, so the pencil stays
                             visible until md, where a pointer is likely. */}
@@ -486,7 +517,10 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 // تاسك 136: الدفعات المتعددة تضمّ طرقها بـ«+»، فيلتفّ النص على سطرين بدل أن يمدّ الجدول.
                 className: 'min-w-40 max-w-56 whitespace-normal',
                 cell: (item) => (
-                    <span className={cn('line-clamp-2 leading-snug', !item.paymentMethodName && 'text-muted-foreground')} title={item.paymentMethodName ?? undefined}>
+                    <span
+                        className={cn('line-clamp-2 leading-snug', !item.paymentMethodName && 'text-muted-foreground')}
+                        title={item.paymentMethodName ?? undefined}
+                    >
                         {item.paymentMethodName ?? '—'}
                     </span>
                 ),
@@ -549,13 +583,19 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                         <div className="flex flex-col items-start gap-1">
                             {primary}
                             {partialRefund && (
-                                <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300">
+                                <Badge
+                                    variant="outline"
+                                    className="border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300"
+                                >
                                     مرتجع جزئي · {formatCurrency(item.refundedAmount)}
                                 </Badge>
                             )}
                             {/* تاسك 148 */}
                             {item.hasPendingReturnRequest && (
-                                <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                                <Badge
+                                    variant="outline"
+                                    className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
+                                >
                                     طلب استرجاع — تحت المراجعة
                                 </Badge>
                             )}
@@ -641,7 +681,10 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                                         )}
                                         {(item.canReturn || item.returnLocked) && <DropdownMenuSeparator />}
                                         {item.canReturn && (
-                                            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setReturnItem(item)}>
+                                            <DropdownMenuItem
+                                                className="text-destructive focus:text-destructive"
+                                                onSelect={() => setReturnItem(item)}
+                                            >
                                                 <Undo2 /> استرجاع الفاتورة
                                             </DropdownMenuItem>
                                         )}
@@ -684,49 +727,54 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                             />
                         )}
                         {branches && (
-                            <FilterSelect
+                            <FilterMultiSelect
+                                collapsible
                                 label="الفرع"
                                 value={f.draft.branch_id}
                                 onChange={changeBranch}
                                 allLabel="كل الفروع"
-                                options={branches.map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                options={toOptions(branches)}
                             />
                         )}
-                        <FilterSelect
+                        <FilterMultiSelect
+                            collapsible
                             label="الحالة"
                             value={f.draft.status}
                             onChange={(v) => f.setField('status', v)}
                             allLabel="كل الحالات"
                             options={statusOptions}
                         />
-                        <FilterSelect
+                        <FilterMultiSelect
+                            collapsible
                             label="الموظف"
                             value={f.draft.user_id}
                             onChange={(v) => f.setField('user_id', v)}
                             allLabel="كل الموظفين"
-                            searchable
-                            options={branchEmployees.map((e) => ({ value: e.id.toString(), label: e.name }))}
+                            options={toOptions(branchEmployees)}
                         />
-                        {/* الخدمة تخصّ فواتير الخدمات، فاختيارها يُقصي فواتير المنتجات. */}
-                        <FilterSelect
+                        {/* الخدمة تخصّ فواتير الخدمات، فاختيارها يُقصي فواتير المنتجات. أكثر من خدمة = أيٌّ منها. */}
+                        <FilterMultiSelect
+                            collapsible
                             label="نوع الخدمة"
                             value={f.draft.branch_service_id}
                             onChange={(v) => f.setField('branch_service_id', v)}
                             allLabel="كل الخدمات"
-                            searchable
                             options={branchServices.map((s) => ({
                                 value: s.id.toString(),
-                                label: f.draft.branch_id === 'all' ? s.name : s.serviceName,
+                                // اسم الفرع مع الخدمة إلا حين يُختار فرعٌ واحد.
+                                label: f.draft.branch_id && !f.draft.branch_id.includes(',') ? s.serviceName : s.name,
                             }))}
                         />
-                        <FilterSelect
+                        <FilterMultiSelect
+                            collapsible
                             label="طريقة الدفع"
                             value={f.draft.payment_method_id}
                             onChange={(v) => f.setField('payment_method_id', v)}
                             allLabel="كل الطرق"
-                            options={branchPaymentMethods.map((m) => ({ value: m.id.toString(), label: m.name }))}
+                            options={toOptions(branchPaymentMethods)}
                         />
-                        <FilterSelect
+                        <FilterMultiSelect
+                            collapsible
                             label="موعد التسليم"
                             value={f.draft.delivery}
                             onChange={(v) => f.setField('delivery', v)}
@@ -742,7 +790,12 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                         />
                         {/* تاسك 114: الساعات نفسها من كل يوم في المدى، بوقت إنشاء الفاتورة. */}
                         <FilterField label="من الساعة" htmlFor="filter-time-from">
-                            <Input id="filter-time-from" type="time" value={f.draft.time_from} onChange={(e) => f.setField('time_from', e.target.value)} />
+                            <Input
+                                id="filter-time-from"
+                                type="time"
+                                value={f.draft.time_from}
+                                onChange={(e) => f.setField('time_from', e.target.value)}
+                            />
                         </FilterField>
                         <FilterField label="إلى الساعة" htmlFor="filter-time-to">
                             <Input id="filter-time-to" type="time" value={f.draft.time_to} onChange={(e) => f.setField('time_to', e.target.value)} />
@@ -852,8 +905,8 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                         <DialogTitle>اعتماد الفاتورة</DialogTitle>
                         <DialogDescription>
                             تُعتمد الفاتورة {approveItem?.invoiceNumber} بكامل قيمتها {approveItem ? formatCurrency(approveItem.totalAmount) : ''}
-                            {approveItem?.customerName ? ` للعميل ${approveItem.customerName}` : ''} بطريقة الدفع «{approveItem?.paymentMethodName}»، فتصير
-                            حالتها «مدفوعة» وتُقيَّد عمولاتها ونقاط ولائها وتُخصم خاماتها من المخزون.
+                            {approveItem?.customerName ? ` للعميل ${approveItem.customerName}` : ''} بطريقة الدفع «{approveItem?.paymentMethodName}»،
+                            فتصير حالتها «مدفوعة» وتُقيَّد عمولاتها ونقاط ولائها وتُخصم خاماتها من المخزون.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
