@@ -10,6 +10,7 @@ use App\Enums\InvoiceTypeEnum;
 use App\Enums\ReturnRequestStatusEnum;
 use App\Http\Resources\Invoice\InvoiceListResource;
 use App\Http\Resources\Invoice\InvoiceResource;
+use App\Models\Agent;
 use App\Models\BankAccount;
 use App\Models\Branch;
 use App\Models\Customer;
@@ -291,13 +292,20 @@ class InvoiceController extends Controller
             'lines',
             'customer:id,full_name,phone,tax_number',
             'user:id,name',
-            'paymentMethod:id,name',
             'branch',
-            'refunds' => fn ($q) => $q->with(['user:id,name', 'paymentMethod:id,name'])->latest(),
+            'refunds' => fn ($q) => $q->with('user:id,name')->latest(),
             // بطاقة «الدفعات»: العربون وما تلاه، مع من سجّلها وبأي طريقة.
             // media يُحمَّل مسبقاً لأن receiptUrl() يقرأه لكل دفعة على حدة.
-            'payments' => fn ($q) => $q->with(['paymentMethod:id,name', 'recordedBy:id,name', 'media'])->oldest('paid_at'),
+            'payments' => fn ($q) => $q->with(['recordedBy:id,name', 'media'])->oldest('paid_at'),
         ]);
+
+        // طريقة الفاتورة ودفعاتها ومرتجعاتها غالباً واحدة — استعلامٌ واحد لها جميعاً.
+        $owners = collect([$invoice])->concat($invoice->refunds)->concat($invoice->payments);
+        $methods = PaymentMethod::query()
+            ->whereIn('id', $owners->pluck('payment_method_id')->filter()->unique())
+            ->get(['id', 'name'])
+            ->keyBy('id');
+        $owners->each(fn ($m) => $m->setRelation('paymentMethod', $methods->get($m->payment_method_id)));
 
         // تاسك 190: «تسليم مبلغ التوصيل» من الفاتورة — كما في كشف التوصيل، الذي
         // لا يعرض الملغاة والمرتجعة.
@@ -308,11 +316,16 @@ class InvoiceController extends Controller
         // Product invoices carry a single agent on the row; service invoices list
         // several via the pivot, plus the per-line commission owners.
         if ($invoice instanceof ServiceInvoice) {
-            $invoice->load('invoiceAgents.agent:id,name', 'cancelledBy:id,name', 'deliveredBy:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name', 'pendingShipments.provider:id,name', 'pendingShipments.zone:id,name', 'pendingShipments.requestedBy:id,name');
+            $invoice->load('invoiceAgents', 'cancelledBy:id,name', 'deliveredBy:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name', 'pendingShipments.provider:id,name', 'pendingShipments.zone:id,name', 'pendingShipments.requestedBy:id,name');
 
-            // صاحب عمولة السطر يُحمَّل على البنود المحمَّلة أصلاً: `load` لمسارٍ
-            // متداخل (`lines.lineAgent`) يُعيد استعلام `lines` من أوّله.
-            $invoice->lines->loadMissing('lineAgent:id,name');
+            // مناديب الفاتورة وأصحاب عمولة البنود غالباً الأشخاص أنفسهم — استعلامٌ
+            // واحد لهم جميعاً بدل اثنين يجلبان الصفّ نفسه.
+            $agents = Agent::query()
+                ->whereIn('id', $invoice->invoiceAgents->pluck('agent_id')->merge($invoice->lines->pluck('agent_id'))->filter()->unique())
+                ->get(['id', 'name'])
+                ->keyBy('id');
+            $invoice->invoiceAgents->each(fn ($a) => $a->setRelation('agent', $agents->get($a->agent_id)));
+            $invoice->lines->each(fn ($l) => $l->setRelation('lineAgent', $agents->get($l->agent_id)));
             $invoice->load('helpers.user:id,name');
 
             if ($canSettleDeliveries) {
