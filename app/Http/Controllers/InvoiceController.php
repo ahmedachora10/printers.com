@@ -681,7 +681,7 @@ class InvoiceController extends Controller
             // «غير مسددة (عليها متبقٍ)»: خيارٌ جامع لا حالةٌ في الـenum.
             array_push($statuses, InvoiceStatusEnum::DUE->value, InvoiceStatusEnum::PARTIALLY_PAID->value);
         }
-        $statuses = array_values(array_intersect(array_unique($statuses), InvoiceStatusEnum::all()));
+        $statuses = array_intersect($statuses, InvoiceStatusEnum::all());
         $branchIds = $this->listIds($request, 'branch_id');
         $userIds = $this->listIds($request, 'user_id');
         $methodIds = $this->listIds($request, 'payment_method_id');

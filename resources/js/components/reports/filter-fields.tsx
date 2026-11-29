@@ -195,7 +195,8 @@ export function FilterMultiSelect({
     const values = value ? value.split(',') : [];
     const selected = options.filter((option) => values.includes(option.value));
 
-    const toggle = (target: string) => onChange((values.includes(target) ? values.filter((v) => v !== target) : [...values, target]).join(','));
+    const toggle = (target: string) =>
+        onChange((values.includes(target) ? values.filter((v) => v !== target) : [...values, target]).join(','));
 
     return (
         <FilterField label={label} className={className}>
@@ -211,63 +212,60 @@ export function FilterMultiSelect({
                     <ChevronDown className="size-4 shrink-0 opacity-50" />
                 </Button>
             )}
-
-            {open && (
-                <div className="rounded-md border">
-                    <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
-                        <span className="text-muted-foreground text-xs">{selected.length > 0 ? `${selected.length} محدد` : allLabel}</span>
-                        {selected.length > 0 && (
-                            <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onChange('')}>
-                                مسح
-                            </Button>
-                        )}
-                    </div>
-
+            <div className={cn('rounded-md border', !open && 'hidden')}>
+                <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
+                    <span className="text-muted-foreground text-xs">{selected.length > 0 ? `${selected.length} محدد` : allLabel}</span>
                     {selected.length > 0 && (
-                        <div className="flex flex-wrap gap-1 border-b p-2">
-                            {selected.map((option) => (
-                                <Badge key={option.value} variant="secondary" className="gap-1 ps-1 font-normal">
-                                    <button type="button" onClick={() => toggle(option.value)} aria-label={`إزالة ${option.label}`}>
-                                        <X className="size-3" />
-                                    </button>
-                                    {option.label}
-                                </Badge>
-                            ))}
-                        </div>
+                        <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onChange('')}>
+                            مسح
+                        </Button>
                     )}
-
-                    <Command>
-                        <CommandInput placeholder={searchPlaceholder} />
-                        <CommandList className="max-h-40">
-                            <CommandEmpty>{emptyText}</CommandEmpty>
-                            <CommandGroup>
-                                {options.map((option) => {
-                                    const checked = values.includes(option.value);
-                                    return (
-                                        <CommandItem
-                                            key={option.value}
-                                            /* Value carries the id too so duplicate names stay distinct to cmdk. */
-                                            value={`${option.label} ${option.value}`}
-                                            onSelect={() => toggle(option.value)}
-                                            className="cursor-pointer"
-                                        >
-                                            <div
-                                                className={cn(
-                                                    'flex size-4 items-center justify-center rounded-sm border',
-                                                    checked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
-                                                )}
-                                            >
-                                                {checked && <Check className="size-3" />}
-                                            </div>
-                                            {option.label}
-                                        </CommandItem>
-                                    );
-                                })}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
                 </div>
-            )}
+
+                {selected.length > 0 && (
+                    <div className="flex flex-wrap gap-1 border-b p-2">
+                        {selected.map((option) => (
+                            <Badge key={option.value} variant="secondary" className="gap-1 ps-1 font-normal">
+                                <button type="button" onClick={() => toggle(option.value)} aria-label={`إزالة ${option.label}`}>
+                                    <X className="size-3" />
+                                </button>
+                                {option.label}
+                            </Badge>
+                        ))}
+                    </div>
+                )}
+
+                <Command>
+                    <CommandInput placeholder={searchPlaceholder} />
+                    <CommandList className="max-h-40">
+                        <CommandEmpty>{emptyText}</CommandEmpty>
+                        <CommandGroup>
+                            {options.map((option) => {
+                                const checked = values.includes(option.value);
+                                return (
+                                    <CommandItem
+                                        key={option.value}
+                                        /* Value carries the id too so duplicate names stay distinct to cmdk. */
+                                        value={`${option.label} ${option.value}`}
+                                        onSelect={() => toggle(option.value)}
+                                        className="cursor-pointer"
+                                    >
+                                        <div
+                                            className={cn(
+                                                'flex size-4 items-center justify-center rounded-sm border',
+                                                checked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
+                                            )}
+                                        >
+                                            {checked && <Check className="size-3" />}
+                                        </div>
+                                        {option.label}
+                                    </CommandItem>
+                                );
+                            })}
+                        </CommandGroup>
+                    </CommandList>
+                </Command>
+            </div>
         </FilterField>
     );
 }
