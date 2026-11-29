@@ -165,32 +165,30 @@ export function FilterSelect({
                 </Button>
 
                 {open && (
-                    <div ref={panelRef} className={panelClass}>
-                        <Command className="rounded-md border">
-                            <CommandInput placeholder="اكتب للبحث..." autoFocus />
-                            <CommandList className="max-h-48">
-                                <CommandEmpty>لا توجد نتائج</CommandEmpty>
-                                <CommandGroup>
-                                    <CommandItem value={`${allLabel} all`} onSelect={() => choose('all')} className="cursor-pointer">
-                                        <Check className={cn('size-4', value === 'all' ? 'opacity-100' : 'opacity-0')} />
-                                        {allLabel}
+                    <Command ref={panelRef} className={cn('rounded-md border', panelClass)}>
+                        <CommandInput placeholder="اكتب للبحث..." autoFocus />
+                        <CommandList className="max-h-48">
+                            <CommandEmpty>لا توجد نتائج</CommandEmpty>
+                            <CommandGroup>
+                                <CommandItem value={`${allLabel} all`} onSelect={() => choose('all')} className="cursor-pointer">
+                                    <Check className={cn('size-4', value === 'all' ? 'opacity-100' : 'opacity-0')} />
+                                    {allLabel}
+                                </CommandItem>
+                                {options.map((option) => (
+                                    <CommandItem
+                                        key={option.value}
+                                        /* Value carries the id too so duplicate names stay distinct to cmdk. */
+                                        value={`${option.label} ${option.value}`}
+                                        onSelect={() => choose(option.value)}
+                                        className="cursor-pointer"
+                                    >
+                                        <Check className={cn('size-4', value === option.value ? 'opacity-100' : 'opacity-0')} />
+                                        {option.label}
                                     </CommandItem>
-                                    {options.map((option) => (
-                                        <CommandItem
-                                            key={option.value}
-                                            /* Value carries the id too so duplicate names stay distinct to cmdk. */
-                                            value={`${option.label} ${option.value}`}
-                                            onSelect={() => choose(option.value)}
-                                            className="cursor-pointer"
-                                        >
-                                            <Check className={cn('size-4', value === option.value ? 'opacity-100' : 'opacity-0')} />
-                                            {option.label}
-                                        </CommandItem>
-                                    ))}
-                                </CommandGroup>
-                            </CommandList>
-                        </Command>
-                    </div>
+                                ))}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
                 )}
             </div>
         </FilterField>
