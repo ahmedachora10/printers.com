@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Casts\SanitizedHtml;
+use App\Enums\AgentDiscountModeEnum;
 use App\Enums\Roles;
 use App\Http\Requests\User\StoreUserAttachmentRequest;
 use Carbon\CarbonImmutable;
@@ -199,6 +200,18 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     public function isAgent(): bool
     {
         return $this->hasRole(Roles::AGENT->value);
+    }
+
+    /**
+     * «مندوب أيضاً» من صفحة المستخدم يعطي الدور فقط، وقائمة مناديب الفاتورة تشترط
+     * ربطاً في agent_branch — فنربطه بفرعه بشروطٍ صفرية إن لم يكن مربوطاً بأي فرع،
+     * وتُضبط الشروط لاحقاً من صفحة المناديب. ربطٌ قائم لا يُمسّ.
+     */
+    public function ensureAgentBranch(): void
+    {
+        if ($this->branch_id && ! $this->agentBranches()->exists()) {
+            $this->agentBranches()->attach($this->branch_id, ['discount_mode' => AgentDiscountModeEnum::Discount->value]);
+        }
     }
 
     /**
