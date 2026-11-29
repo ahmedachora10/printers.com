@@ -20,6 +20,7 @@ class BulkUpsertBranchServicesAction
         'max_discount_pct' => ['max_discount_pct'],
         'pricing' => ['pricing_type', 'price_per_sqm', 'agent_commission_per_sqm'],
         'price_bounds' => ['max_selling_price', 'min_selling_price'],
+        'price_tiers' => ['price_tiers'],
         'note_examples' => ['note_examples'],
         'materials' => ['has_materials', 'materials_cost'],
         'is_active' => ['is_active'],

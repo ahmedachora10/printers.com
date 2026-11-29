@@ -63,7 +63,7 @@ export interface BranchServiceFormData {
     min_selling_price: number | null;
     pricing_type: ServicePricingType;
     price_per_sqm: number;
-    /** تاسك 241 — غائبة في نافذة السوبر أدمن: الخادم لا يمسّ الشرائح بلا الحقل. */
+    /** تاسك 241 — الخادم لا يمسّ الشرائح بلا الحقل. */
     price_tiers?: PriceTier[];
     agent_commission_per_sqm: number;
     note_examples: string[];
@@ -80,10 +80,11 @@ export interface BranchServiceUpdateData {
     min_selling_price: number | null;
     pricing_type: ServicePricingType;
     price_per_sqm: number;
+    price_tiers: PriceTier[];
     agent_commission_per_sqm: number;
     note_examples: string[];
     has_materials: boolean;
     materials_cost: number;
     is_active: boolean;
-    [key: string]: number | boolean | ServicePricingType | string[] | null;
+    [key: string]: number | boolean | ServicePricingType | string[] | PriceTier[] | null;
 }

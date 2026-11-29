@@ -61,6 +61,18 @@ it('updates only the chosen fields on linked branches and links new ones with ev
         ->and((float) $fresh->max_discount_pct)->toBe(9.0);
 });
 
+it('writes price tiers only when their group is chosen', function () {
+    $tiers = [['to' => 10, 'price' => 10], ['to' => 20, 'price' => 8], ['to' => null, 'price' => 6]];
+    $url = route('service-templates.branches.bulk-upsert', $this->template);
+
+    $this->post($url, bulkPayload(['price_tiers' => $tiers]))->assertSessionHasNoErrors();
+    expect(BranchService::where('branch_id', $this->linked->id)->sole()->price_tiers)->toBeNull()
+        ->and(BranchService::where('branch_id', $this->fresh->id)->sole()->price_tiers)->toHaveCount(3);
+
+    $this->post($url, bulkPayload(['fields' => ['price_tiers'], 'price_tiers' => $tiers]))->assertSessionHasNoErrors();
+    expect(BranchService::where('branch_id', $this->linked->id)->sole()->price_tiers[1]['price'])->toEqual(8);
+});
+
 it('rejects a floor above the cap and writes nothing', function () {
     $this->post(route('service-templates.branches.bulk-upsert', $this->template), bulkPayload([
         'fields' => ['price_bounds'], 'max_selling_price' => 10, 'min_selling_price' => 50,

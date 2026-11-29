@@ -11,11 +11,13 @@ import BranchServiceEmployeesModal, {
     type EmployeeCommission,
 } from '@/components/branch-services/branch-service-employees-modal';
 import NoteExamplesField from '@/components/branch-services/note-examples-field';
+import PriceTiersField from '@/components/price-tiers-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { type PriceTier } from '@/lib/invoice';
 import { isMeasured, meterLabel } from '@/lib/service-pricing';
 import { type BranchService, type BranchServiceFormData, type BranchServiceUpdateData, type ServicePricingType } from '@/types/branch-service';
 import { type ServiceTemplate } from '@/types/service-template';
@@ -48,6 +50,7 @@ const FIELD_GROUPS = {
     max_discount_pct: { label: 'الخصم الأقصى', columns: ['max_discount_pct'] },
     pricing: { label: 'التسعير', columns: ['pricing_type', 'price_per_sqm', 'agent_commission_per_sqm'] },
     price_bounds: { label: 'حدود سعر البيع', columns: ['max_selling_price', 'min_selling_price'] },
+    price_tiers: { label: 'شرائح التسعير', columns: ['price_tiers'] },
     note_examples: { label: 'أمثلة التفاصيل', columns: ['note_examples'] },
     materials: { label: 'الخامات', columns: ['has_materials', 'materials_cost'] },
     is_active: { label: 'الحالة', columns: ['is_active'] },
@@ -92,6 +95,7 @@ export default function BranchServiceManageModal({
         min_selling_price: null,
         pricing_type: 'unit',
         price_per_sqm: 0,
+        price_tiers: [],
         agent_commission_per_sqm: 0,
         note_examples: [],
         has_materials: false,
@@ -106,6 +110,7 @@ export default function BranchServiceManageModal({
         min_selling_price: null,
         pricing_type: 'unit',
         price_per_sqm: 0,
+        price_tiers: [],
         agent_commission_per_sqm: 0,
         note_examples: [],
         has_materials: false,
@@ -207,6 +212,7 @@ export default function BranchServiceManageModal({
             min_selling_price: source?.minSellingPrice ?? null,
             pricing_type: source?.pricingType ?? 'unit',
             price_per_sqm: source?.pricePerSqm ?? 0,
+            price_tiers: source?.priceTiers ?? [],
             agent_commission_per_sqm: source?.agentCommissionPerSqm ?? 0,
             note_examples: source?.noteExamples ?? [],
             has_materials: source?.hasMaterials ?? false,
@@ -248,6 +254,7 @@ export default function BranchServiceManageModal({
             min_selling_price: service.minSellingPrice ?? null,
             pricing_type: service.pricingType ?? 'unit',
             price_per_sqm: service.pricePerSqm ?? 0,
+            price_tiers: service.priceTiers ?? [],
             agent_commission_per_sqm: service.agentCommissionPerSqm ?? 0,
             note_examples: service.noteExamples ?? [],
             has_materials: service.hasMaterials ?? false,
@@ -410,7 +417,7 @@ export default function BranchServiceManageModal({
                                     <BranchServiceFields
                                         data={bulkForm.data}
                                         errors={bulkForm.errors}
-                                        setData={bulkForm.setData as (key: string, value: number | boolean | string | string[] | null) => void}
+                                        setData={bulkForm.setData as FieldsProps['setData']}
                                         show={(group) => groups.includes(group)}
                                     />
                                 </div>
@@ -523,7 +530,7 @@ export default function BranchServiceManageModal({
                                         <BranchServiceFields
                                             data={editForm.data}
                                             errors={editForm.errors}
-                                            setData={editForm.setData as (key: string, value: number | boolean | string | string[] | null) => void}
+                                            setData={editForm.setData as FieldsProps['setData']}
                                         />
                                         <div className="flex justify-end gap-2">
                                             <Button type="button" size="sm" variant="outline" onClick={cancelAction} disabled={editForm.processing}>
@@ -574,7 +581,7 @@ export default function BranchServiceManageModal({
                                         <BranchServiceFields
                                             data={attachForm.data}
                                             errors={attachForm.errors}
-                                            setData={attachForm.setData as (key: string, value: number | boolean | string | string[] | null) => void}
+                                            setData={attachForm.setData as FieldsProps['setData']}
                                         />
                                         <div className="flex justify-end gap-2">
                                             <Button type="button" size="sm" variant="outline" onClick={cancelAction} disabled={attachForm.processing}>
@@ -625,6 +632,7 @@ interface FieldsProps {
         min_selling_price: number | null;
         pricing_type: ServicePricingType;
         price_per_sqm: number;
+        price_tiers?: PriceTier[];
         agent_commission_per_sqm: number;
         note_examples: string[];
         has_materials: boolean;
@@ -632,7 +640,7 @@ interface FieldsProps {
         is_active: boolean;
     };
     errors: Partial<Record<string, string>>;
-    setData: (key: string, value: number | boolean | string | string[] | null) => void;
+    setData: (key: string, value: number | boolean | string | string[] | PriceTier[] | null) => void;
     /** التطبيق الجماعي يعرض المجموعات المختارة وحدها؛ بدونه تظهر كلها. */
     show?: (group: FieldGroup) => boolean;
 }
@@ -780,6 +788,17 @@ function BranchServiceFields({ data, errors, setData, show = () => true }: Field
                         <InputError message={errors.min_selling_price} />
                     </div>
                 </>
+            )}
+
+            {/* تاسك 241: شرائح السعر حسب الكمية — بوحدة تسعير الخدمة. */}
+            {show('price_tiers') && (
+                <PriceTiersField
+                    value={data.price_tiers ?? []}
+                    onChange={(next) => setData('price_tiers', next)}
+                    unit={data.pricing_type === 'sqm' ? 'م²' : data.pricing_type === 'linear' ? 'م' : 'قطعة'}
+                    errors={errors}
+                    showBounds
+                />
             )}
 
             {show('note_examples') && (
