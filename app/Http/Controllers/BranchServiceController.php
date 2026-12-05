@@ -4,13 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Actions\AgentService\SyncAgentServiceCommissionsAction;
 use App\Actions\BranchService\AttachBranchServiceAction;
+use App\Actions\BranchService\BuildServiceCommissionEditorsAction;
 use App\Actions\BranchService\BulkUpsertBranchServicesAction;
 use App\Actions\BranchService\DetachBranchServiceAction;
 use App\Actions\BranchService\SyncBranchServiceMaterialsAction;
 use App\Actions\BranchService\UpdateBranchServiceAction;
 use App\Actions\Product\ConvertServicesToProductsAction;
 use App\Actions\UserService\SyncUserServiceCommissionsAction;
-use App\Enums\Roles;
 use App\Exports\BranchServicesExport;
 use App\Exports\BranchServicesTemplateExport;
 use App\Http\Controllers\Concerns\RunsExcelImports;
@@ -24,14 +24,12 @@ use App\Http\Requests\BranchService\UpdateEmployeeCommissionsRequest;
 use App\Http\Requests\BranchService\UpdateSaleSettingsRequest;
 use App\Http\Resources\BranchService\BranchServiceResource;
 use App\Imports\BranchServicesImport;
-use App\Models\Agent;
-use App\Models\AgentService;
 use App\Models\Branch;
 use App\Models\BranchService;
 use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\ProductUnit;
 use App\Models\ServiceTemplate;
-use App\Models\User;
-use App\Models\UserService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +46,7 @@ class BranchServiceController extends Controller
 {
     use RunsExcelImports;
 
-    public function index(Request $request): Response
+    public function index(Request $request, BuildServiceCommissionEditorsAction $buildEditors): Response
     {
         Gate::authorize('viewAny', BranchService::class);
 
@@ -57,6 +55,7 @@ class BranchServiceController extends Controller
         $branchId = $userBranch->id;
 
         $query = BranchService::with(['serviceTemplate', 'branch', 'materials.product.unit'])
+            ->servicesOnly()
             ->where('branch_services.branch_id', $branchId);
 
         $query->filteredBy($request->only(['search', 'status']));
@@ -78,39 +77,8 @@ class BranchServiceController extends Controller
             ->ordered()
             ->get(['id', 'name']);
 
-        // Branch employees who can earn service commission, plus the per-employee
-        // rates already set for the services on this page — so the service-side
-        // editor can list every employee with their current rate.
-        $employees = User::query()
-            ->where('branch_id', $branchId)
-            ->where('is_active', true)
-            ->whereHas('roles', fn ($q) => $q->where('name', Roles::EMPLOYEE->value))
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])
-            ->values();
-
         $serviceIds = collect($branchServices->items())->pluck('id');
-
-        $employeeCommissions = UserService::query()
-            ->whereIn('branch_service_id', $serviceIds)
-            ->get(['branch_service_id', 'user_id', 'commission_override_pct'])
-            ->groupBy('branch_service_id')
-            ->map(fn ($rows) => $rows->map(fn (UserService $r) => [
-                'userId' => $r->user_id,
-                'commissionPct' => (float) $r->commission_override_pct,
-            ])->values());
-
-        // تاسك 153: مناديب الفرع وعمولاتهم المحدَّدة لكل خدمة في هذه الصفحة.
-        $agents = Agent::query()
-            ->forBranch($branchId)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (Agent $a) => ['id' => $a->id, 'name' => $a->name])
-            ->values();
-
-        $agentCommissions = AgentService::groupedByService($serviceIds);
+        $editors = $buildEditors->handle([$branchId], $serviceIds);
 
         // منتجات الفرع التي يجوز تعريفها خامةً لخدمة (تاسك 50). المنتج المسعّر
         // بالمتر المربع يُستهلك بالمتر، وغيره بوحدته — والتسمية تقول ذلك للمستخدم.
@@ -118,14 +86,21 @@ class BranchServiceController extends Controller
             ->where('branch_id', $branchId)
             ->where('is_active', true)
             ->with('unit:id,name')
+            ->withExists('branchService as linked')
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'unit_id', 'pricing_type'])
+            ->get(['id', 'name', 'sku', 'unit_id', 'pricing_type', 'selling_price', 'cost_price'])
             ->map(fn (Product $p) => [
                 'id' => $p->id,
                 'name' => $p->name,
                 'sku' => $p->sku,
                 'unitName' => $p->is_sqm ? 'متر مربع' : $p->unit?->name,
                 'isSqm' => (bool) $p->is_sqm,
+                // نافذة «تحويل إلى منتجات»: سعر المنتج بجانب سعر الخدمة، ومنتجٌ
+                // مربوطٌ من قبل لا يُعرض للربط.
+                'pricingType' => $p->pricing_type->value,
+                'sellingPrice' => (float) $p->selling_price,
+                'costPrice' => (float) $p->cost_price,
+                'linked' => (bool) $p->linked,
             ])
             ->values();
 
@@ -133,11 +108,14 @@ class BranchServiceController extends Controller
             'branchServices' => BranchServiceResource::collection($branchServices),
             'serviceTemplates' => $serviceTemplates,
             'products' => $products,
+            // المنتج الجديد من نافذة التحويل: فئةٌ يراها الفرع ووحدة.
+            'productCategories' => ProductCategory::query()->visibleToBranch($branchId)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'productUnits' => ProductUnit::query()->orderBy('name')->get(['id', 'name']),
             'userBranch' => ['id' => $userBranch->id, 'name' => $userBranch->name],
-            'employees' => $employees,
-            'employeeCommissions' => $employeeCommissions,
-            'agents' => $agents,
-            'agentCommissions' => $agentCommissions,
+            'employees' => $editors['branchEmployees']->get($branchId, collect()),
+            'employeeCommissions' => $editors['employeeCommissions'],
+            'agents' => $editors['branchAgents']->get($branchId, collect()),
+            'agentCommissions' => $editors['agentCommissions'],
             'filters' => $request->only(['search', 'status']),
         ]);
     }

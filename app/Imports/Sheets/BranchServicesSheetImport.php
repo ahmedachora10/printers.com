@@ -150,6 +150,13 @@ class BranchServicesSheetImport implements ToCollection, WithHeadingRow
             ->where('service_template_id', $template->id)
             ->first();
 
+        // خدمةٌ صارت منتج مخزون: سعرها وتكلفتها من المنتج، وإعداداتها من شاشة المنتجات.
+        if ($service?->product_id !== null) {
+            $this->report->skip($number, $name, 'منتج — يُعدَّل من المخزون');
+
+            return;
+        }
+
         // الأسعار الحدّية وحدها تحتاج التفريق بين «عمودٍ غائب» و«خليّةٍ أُفرغت
         // عمداً»: الأولى تُبقي الحدّ، والثانية تفتحه. وبقية الأعمدة يكفيها أن
         // تسقط على القيمة القائمة.

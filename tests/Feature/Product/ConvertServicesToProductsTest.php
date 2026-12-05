@@ -224,3 +224,14 @@ it('lets the products screen edit the sale settings of a converted product', fun
         // ما يعكسه المنتج لا يمسّه هذا الحفظ.
         ->and($this->service->price_per_sqm)->toEqual(150);
 });
+
+it('takes the converted service off the services screen and marks its product linked', function () {
+    $kept = makeBranchService(['branch_id' => $this->branch->id]);
+    convertRows([newProductRow($this->service)]);
+
+    $this->get(route('branch-services.index'))
+        ->assertInertia(fn ($page) => $page
+            ->has('branchServices.data', 1)
+            ->where('branchServices.data.0.id', $kept->id)
+            ->where('products', fn ($products) => collect($products)->firstWhere('name', 'رول أب')['linked'] === true));
+});

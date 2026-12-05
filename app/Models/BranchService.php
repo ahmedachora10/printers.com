@@ -131,4 +131,15 @@ class BranchService extends Pivot
     {
         return $this->hasMany(BranchServiceMaterial::class, 'branch_service_id');
     }
+
+    /**
+     * خدماتٌ حقيقية فقط — بلا المنتجات المربوطة («بيع كخدمة» والمحوَّلة)، فتلك
+     * تُدار من شاشة المنتجات (أجوبة العميل، 5 ديسمبر 2026).
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeServicesOnly(Builder $query): void
+    {
+        $query->whereNull('branch_services.product_id');
+    }
 }
