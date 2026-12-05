@@ -13,9 +13,9 @@ import {
     type PosPriceError,
 } from '@/components/pos/cart-table';
 import {
+    ShipmentFields,
     newShipment,
     savedShipment,
-    ShipmentFields,
     shipmentFee,
     shipmentPayload,
     withCustomerAddress,
@@ -23,16 +23,16 @@ import {
 } from '@/components/pos/shipment-fields';
 import { PosStickyTotalBar } from '@/components/pos/sticky-total-bar';
 import { AsyncCombobox, type AsyncOption } from '@/components/ui/async-combobox';
-import { Combobox } from '@/components/ui/combobox';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Toaster } from '@/components/ui/sonner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { invoiceTotals, tierFor, tierRangeLabel } from '@/lib/invoice';
 import { isMeasured, meterLabel, pricingTypeLabel, unitSuffix } from '@/lib/service-pricing';
@@ -44,19 +44,38 @@ import { type BreadcrumbItem, type SharedData } from '@/types';
 import {
     type EditServiceInvoice,
     type InvoiceHelper,
-    type PosQuotation,
     type LineAgentCommissionType,
     type PosAgent,
     type PosCustomer,
     type PosLoyalty,
     type PosPaymentMethod,
+    type PosQuotation,
     type PosService,
     type PosShippingProvider,
     type PosShippingZone,
     type ServiceCartLine,
 } from '@/types/pos';
 import { Head, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowRight, Award, BadgePercent, CalendarClock, Folder, Info, Lock, Package, Plus, Printer, Ruler, Save, Search, Star, StickyNote, Tag, X } from 'lucide-react';
+import {
+    AlertTriangle,
+    ArrowRight,
+    Award,
+    BadgePercent,
+    CalendarClock,
+    Folder,
+    Info,
+    Lock,
+    Package,
+    Plus,
+    Printer,
+    Ruler,
+    Save,
+    Search,
+    Star,
+    StickyNote,
+    Tag,
+    X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -149,8 +168,7 @@ const isLineOverPriceCap = (line: ServiceCartLine): boolean =>
  * يفعل الخادم (تاسك 63): عدد القطع لخدمة بالوحدة، والأمتار المربعة لخدمة بالمتر.
  * صفر حين يكون المفتاح مُطفأً حتى لو حملت الخدمة قيمة افتراضية.
  */
-const lineMaterialsTotal = (line: ServiceCartLine) =>
-    line.hasMaterials ? round2(round2(Math.max(0, line.materialsCost)) * lineUnits(line)) : 0;
+const lineMaterialsTotal = (line: ServiceCartLine) => (line.hasMaterials ? round2(round2(Math.max(0, line.materialsCost)) * lineUnits(line)) : 0);
 
 /**
  * تكلفة خامات **الوحدة الواحدة** في السطر، صافيةً كما عُرّفت. صفر حين لا خامات
@@ -170,16 +188,14 @@ const lineMaterialsCostMissing = (line: ServiceCartLine) => line.materialsCostIs
  * تكلفة الخامة **شاملةً الضريبة** — الطرف الذي يُقارَن به السعر في أرضية التاسك
  * 65، لأن السعر المكتوب شاملٌ لها منذ التاسك 37. خامةٌ بـ20 = «اكتب 23.00 فأكثر».
  */
-const lineMaterialsUnitCostGross = (line: ServiceCartLine, vatPct: number) =>
-    round2(lineMaterialsUnitCost(line) * (1 + vatPct / 100));
+const lineMaterialsUnitCostGross = (line: ServiceCartLine, vatPct: number) => round2(lineMaterialsUnitCost(line) * (1 + vatPct / 100));
 
 /**
  * أرضية سعر السطر (تاسك 65) — أعلى الحدَّين، وكلاهما **شامل الضريبة**: أقل سعر
  * معرَّف على الخدمة (تاسك 64، وهو سعرٌ فيُقرأ شاملاً كما كُتب) وتكلفة خامات
  * الوحدة مرفوعةً بالضريبة. صفر يعني بلا أرضية.
  */
-const linePriceFloor = (line: ServiceCartLine, vatPct: number) =>
-    Math.max(line.minSellingPrice ?? 0, lineMaterialsUnitCostGross(line, vatPct));
+const linePriceFloor = (line: ServiceCartLine, vatPct: number) => Math.max(line.minSellingPrice ?? 0, lineMaterialsUnitCostGross(line, vatPct));
 
 /**
  * السعر المقبوض فعلاً على الوحدة: بعد خصم السطر وشاملاً الضريبة — نفس ما يقيسه
@@ -206,6 +222,22 @@ const isLineUnderPriceFloor = (line: ServiceCartLine, vatPct: number): boolean =
  * because that flag lives on the agent, not on the cart line — and the preview
  * must land on the server's figure or the cashier reads 8.70 while 7.70 saves.
  */
+/**
+ * رصيد المنتج المبيع كخدمة (أجوبة العميل — ملاحظة 4): المنتج خامةُ خدمته نفسها،
+ * فرصيده لقطةُ فتح الشاشة من خاماتها. إرشاديٌّ — الخصم عند أول دفعة.
+ */
+function ProductStock({ service }: { service: PosService }) {
+    const stock = service.productId ? service.materials?.find((m) => m.productId === service.productId)?.availableStock : undefined;
+    if (stock === undefined) return null;
+
+    return <span className={cn('text-xs', stock > 0 ? 'text-emerald-600' : 'text-destructive')}>متوفر: {formatQty(stock)}</span>;
+}
+
+/** عمولة الموظف كما تُعرض على البطاقة: نسبةٌ أو مبلغٌ ثابت للوحدة. */
+function commissionLabel(s: PosService): string {
+    return s.commissionFixed != null ? `${formatCurrency(s.commissionFixed)} للوحدة` : `${s.baseCommissionPct}%`;
+}
+
 function lineAgentCommission(line: ServiceCartLine, vatPct: number, agents: PosAgent[]): number {
     if (!line.agentId || !line.agentCommissionType) return 0;
     switch (line.agentCommissionType) {
@@ -272,10 +304,11 @@ function ServiceTile({
             >
                 <span className="line-clamp-2 font-medium">{s.name}</span>
                 <span className="flex w-full items-center justify-between gap-1">
-                    <span className="text-muted-foreground text-xs">عمولة {s.baseCommissionPct}%</span>
+                    <span className="text-muted-foreground text-xs">عمولة {commissionLabel(s)}</span>
+                    <ProductStock service={s} />
                 </span>
             </button>
-            <FavoriteStar isFavorite={isFavorite} onToggle={onToggleFavorite} className="top-1.5 end-1.5" />
+            <FavoriteStar isFavorite={isFavorite} onToggle={onToggleFavorite} className="end-1.5 top-1.5" />
         </div>
     );
 }
@@ -374,6 +407,7 @@ export default function ServicePos({
                 maxSellingPrice: l.maxSellingPrice ?? null,
                 minSellingPrice: l.minSellingPrice ?? null,
                 baseCommissionPct: l.baseCommissionPct,
+                commissionFixed: l.commissionFixed ?? null,
                 hasMaterials: l.hasMaterials ?? false,
                 materialsCost: l.materialsCost ?? 0,
                 materialsCostIsOpen: l.materialsCostIsOpen ?? false,
@@ -504,11 +538,13 @@ export default function ServicePos({
     const filteredServices = useMemo(() => {
         const term = search.trim().toLowerCase();
         if (!term) return [];
-        return services
-            .filter((s) => s.name.toLowerCase().includes(term))
-            // والمفضّل يتقدّم داخل نتائج البحث كذلك، لا في الشبكة وحدها.
-            .sort((a, b) => Number(favoriteIds.includes(b.id)) - Number(favoriteIds.includes(a.id)))
-            .slice(0, 8);
+        return (
+            services
+                .filter((s) => s.name.toLowerCase().includes(term))
+                // والمفضّل يتقدّم داخل نتائج البحث كذلك، لا في الشبكة وحدها.
+                .sort((a, b) => Number(favoriteIds.includes(b.id)) - Number(favoriteIds.includes(a.id)))
+                .slice(0, 8)
+        );
     }, [services, search, favoriteIds]);
 
     const subtotal = useMemo(() => round2(cart.reduce((sum, l) => sum + lineTotal(l), 0)), [cart]);
@@ -640,9 +676,19 @@ export default function ServicePos({
         });
         const pool = round2(bases.reduce((sum, b) => sum + b, 0));
         // ما تأخذه حصص المساعدين يخرج من أساس صاحب الفاتورة.
-        const kept = pool > 0 ? Math.max(0, pool - helpersShare) / pool : 0;
+        const kept = pool > 0 ? Math.max(0, pool - helpersShare) / pool : 1;
 
-        return round2(cart.reduce((sum, l, i) => sum + round2((round2(bases[i] * kept) * l.baseCommissionPct) / 100), 0));
+        // العمولة الثابتة: المبلغ × الكمية بلا خامات — كما في CalculateServiceInvoiceAction::commissions().
+        return round2(
+            cart.reduce(
+                (sum, l, i) =>
+                    sum +
+                    (l.commissionFixed != null
+                        ? round2(l.commissionFixed * l.qty * kept)
+                        : round2((round2(bases[i] * kept) * l.baseCommissionPct) / 100)),
+                0,
+            ),
+        );
     }, [cart, servicesNet, subtotal, helpersShare]);
     // تفكيك ما يُعرض للكاشير: مجموع فرعي وخصومات صافية من الضريبة يجمعها العمود
     // مع الضريبة فيساوي الإجمالي بالقرش — نفس اشتقاق شاشة الفاتورة والطباعة.
@@ -698,6 +744,7 @@ export default function ServicePos({
                     maxSellingPrice: s.maxSellingPrice ?? null,
                     minSellingPrice: s.minSellingPrice ?? null,
                     baseCommissionPct: s.baseCommissionPct,
+                    commissionFixed: s.commissionFixed ?? null,
                     hasMaterials: s.hasMaterials,
                     materialsCost: s.materialsCost,
                     materialsCostIsOpen: s.materialsCostIsOpen,
@@ -845,6 +892,7 @@ export default function ServicePos({
             maxSellingPrice: s.maxSellingPrice ?? null,
             minSellingPrice: s.minSellingPrice ?? null,
             baseCommissionPct: s.baseCommissionPct,
+            commissionFixed: s.commissionFixed ?? null,
             // الخامات تُعاد تعبئتها من الخدمة الجديدة — الخدمة تغيّرت فتغيّرت موادها.
             hasMaterials: s.hasMaterials,
             materialsCost: s.materialsCost,
@@ -857,7 +905,9 @@ export default function ServicePos({
             tierPriced: true,
             agentCommissionPerSqm: s.agentCommissionPerSqm,
             // سعر سطر المتر هو سعر متر الخدمة؛ والمقاس يُفرَّغ ليُدخَل من جديد.
-            ...(isMeasured(s.pricingType) || s.productId ? { unitPrice: s.pricePerSqm, widthCm: null, heightCm: null } : { widthCm: null, heightCm: null }),
+            ...(isMeasured(s.pricingType) || s.productId
+                ? { unitPrice: s.pricePerSqm, widthCm: null, heightCm: null }
+                : { widthCm: null, heightCm: null }),
             // A per_sqm commission type no longer applies on a unit service.
             ...(!isMeasured(s.pricingType) && line.agentCommissionType === 'per_sqm'
                 ? { agentCommissionType: 'percentage' as LineAgentCommissionType, agentCommissionValue: 0 }
@@ -1007,8 +1057,7 @@ export default function ServicePos({
         // الأرضية (تاسك 65) — أعلى الحدَّين: تكلفة الخامات وأقل سعر معرَّف.
         const underFloor = isEmployee ? cart.find((l) => isLineUnderPriceFloor(l, vatPct)) : undefined;
         if (underFloor) {
-            const reason =
-                lineMaterialsUnitCostGross(underFloor, vatPct) > (underFloor.minSellingPrice ?? 0) ? 'تكلفة الخامات' : 'أقل سعر للبيع';
+            const reason = lineMaterialsUnitCostGross(underFloor, vatPct) > (underFloor.minSellingPrice ?? 0) ? 'تكلفة الخامات' : 'أقل سعر للبيع';
             toast.error(
                 `سعر "${underFloor.name}" بعد الخصم يقلّ عن ${reason} (${formatCurrency(linePriceFloor(underFloor, vatPct))}${
                     isMeasured(underFloor.pricingType) ? ' للمتر' : ''
@@ -1023,7 +1072,12 @@ export default function ServicePos({
         }
         // A bank-transfer method needs a receipt — unless editing an invoice that
         // already carries one and keeps the same method.
-        if (!quoting && requiresReceipt && receipts.length === 0 && !(isEditing && invoice?.hasReceipt && paymentMethodId === invoice.paymentMethodId)) {
+        if (
+            !quoting &&
+            requiresReceipt &&
+            receipts.length === 0 &&
+            !(isEditing && invoice?.hasReceipt && paymentMethodId === invoice.paymentMethodId)
+        ) {
             toast.error('يجب إرفاق إيصال التحويل لطريقة الدفع المحددة');
             return;
         }
@@ -1031,9 +1085,7 @@ export default function ServicePos({
         // تُحفظ كما هي — القرار للموظف — لكنه يُقال له أثرها قبل أن تمضي.
         const missingMaterials = cart.filter(lineMaterialsCostMissing);
         if (missingMaterials.length > 0) {
-            toast.warning(
-                `بلا تكلفة خامات: ${missingMaterials.map((l) => l.name).join('، ')} — تُحفظ الفاتورة وتُحتسب العمولة على كامل الصافي.`,
-            );
+            toast.warning(`بلا تكلفة خامات: ${missingMaterials.map((l) => l.name).join('، ')} — تُحفظ الفاتورة وتُحتسب العمولة على كامل الصافي.`);
         }
 
         setSubmitting(true);
@@ -1117,39 +1169,66 @@ export default function ServicePos({
               { title: quotation.number ?? 'عرض سعر خدمات جديد', href: service.quotation(quotation.id ?? undefined).url },
           ]
         : isEditing
-        ? [
-              { title: 'الفواتير', href: '/invoices' },
-              { title: `تعديل ${invoice!.invoiceNumber}`, href: service.edit(invoice!.id!).url },
-          ]
-        : [
-              { title: 'نقطة البيع', href: service.create().url },
-              { title: 'فاتورة خدمة', href: service.create().url },
-          ];
+          ? [
+                { title: 'الفواتير', href: '/invoices' },
+                { title: `تعديل ${invoice!.invoiceNumber}`, href: service.edit(invoice!.id!).url },
+            ]
+          : [
+                { title: 'نقطة البيع', href: service.create().url },
+                { title: 'فاتورة خدمة', href: service.create().url },
+            ];
 
     // أزرار الحفظ مرّتين: أسفل العمود الجانبي وفوق البحث عن الخدمات (تاسك 142) —
     // مع سلة طويلة لا يمرّر الموظف للأسفل في كل فاتورة.
     const saveActions = (full: string) =>
         quoting ? (
             <>
-                <Button type="button" className={full} disabled={submitting || cart.length === 0 || hasPriceCapViolation} onClick={() => submit(false)}>
+                <Button
+                    type="button"
+                    className={full}
+                    disabled={submitting || cart.length === 0 || hasPriceCapViolation}
+                    onClick={() => submit(false)}
+                >
                     <Save className="size-4" /> حفظ عرض السعر
                 </Button>
-                <Button type="button" variant="outline" className={full} disabled={submitting || cart.length === 0 || hasPriceCapViolation} onClick={() => submit(true)}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className={full}
+                    disabled={submitting || cart.length === 0 || hasPriceCapViolation}
+                    onClick={() => submit(true)}
+                >
                     <Printer className="size-4" /> طباعة وحفظ
                 </Button>
             </>
         ) : isEditing ? (
             <>
-                <Button type="button" className={full} disabled={submitting || cart.length === 0 || hasPriceCapViolation} onClick={() => submit(false)}>
+                <Button
+                    type="button"
+                    className={full}
+                    disabled={submitting || cart.length === 0 || hasPriceCapViolation}
+                    onClick={() => submit(false)}
+                >
                     <Save className="size-4" /> تحديث الفاتورة
                 </Button>
-                <Button type="button" variant="outline" className={full} disabled={submitting} onClick={() => router.get(`/invoices/service/${invoice!.id}`)}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className={full}
+                    disabled={submitting}
+                    onClick={() => router.get(`/invoices/service/${invoice!.id}`)}
+                >
                     <X className="size-4" /> إلغاء
                 </Button>
             </>
         ) : (
             <>
-                <Button type="button" className={full} disabled={submitting || cart.length === 0 || hasPriceCapViolation} onClick={() => submit(false)}>
+                <Button
+                    type="button"
+                    className={full}
+                    disabled={submitting || cart.length === 0 || hasPriceCapViolation}
+                    onClick={() => submit(false)}
+                >
                     <Save className="size-4" /> حفظ الفاتورة
                 </Button>
                 <Button
@@ -1300,37 +1379,37 @@ export default function ServicePos({
 
                     {/* Status */}
                     {!quoting && (
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base">حالة الفاتورة</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            {/* التعديل لا يعتمد: الفاتورة تبقى معلّقة حتّى تُعتمد من طابور
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base">حالة الفاتورة</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                {/* التعديل لا يعتمد: الفاتورة تبقى معلّقة حتّى تُعتمد من طابور
                                 المراجعة — فلا يُعرض مفتاحٌ لا يُرسَل أصلاً. */}
-                            {isEmployee || isEditing ? (
-                                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
-                                    {isEditing ? (
-                                        <>
-                                            تبقى الفاتورة <span className="font-semibold">{invoice!.statusLabel}</span> بعد التعديل.
-                                        </>
-                                    ) : (
-                                        <>
-                                            تُحفظ الفاتورة كـ <span className="font-semibold">معلقة</span> ليراجعها المحاسب ويعتمد الدفع.
-                                        </>
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="grid grid-cols-2 gap-2">
-                                    <Button type="button" variant={status === 'paid' ? 'default' : 'outline'} onClick={() => setStatus('paid')}>
-                                        مدفوع
-                                    </Button>
-                                    <Button type="button" variant={status === 'due' ? 'default' : 'outline'} onClick={() => setStatus('due')}>
-                                        معلق
-                                    </Button>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
+                                {isEmployee || isEditing ? (
+                                    <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
+                                        {isEditing ? (
+                                            <>
+                                                تبقى الفاتورة <span className="font-semibold">{invoice!.statusLabel}</span> بعد التعديل.
+                                            </>
+                                        ) : (
+                                            <>
+                                                تُحفظ الفاتورة كـ <span className="font-semibold">معلقة</span> ليراجعها المحاسب ويعتمد الدفع.
+                                            </>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Button type="button" variant={status === 'paid' ? 'default' : 'outline'} onClick={() => setStatus('paid')}>
+                                            مدفوع
+                                        </Button>
+                                        <Button type="button" variant={status === 'due' ? 'default' : 'outline'} onClick={() => setStatus('due')}>
+                                            معلق
+                                        </Button>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
                     )}
 
                     {/* Coupon */}
@@ -1531,71 +1610,71 @@ export default function ServicePos({
                                 للمحاسب. الخادم يحذفها من حمولة الطباعة، فلا تصل
                                 العميل بفتح مصدر الصفحة. */}
                             {!quoting && (
-                            <div className="mt-4 space-y-1.5 border-t pt-4">
-                                <Label htmlFor="invoice-internal-notes" className="flex items-center gap-1.5 text-sm">
-                                    <Lock className="size-3.5" aria-hidden />
-                                    ملاحظات داخلية (لا تظهر للعميل)
-                                </Label>
-                                <textarea
-                                    id="invoice-internal-notes"
-                                    rows={2}
-                                    maxLength={1000}
-                                    value={internalNotes}
-                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInternalNotes(e.target.value)}
-                                    placeholder="تعليمات التنفيذ أو تنبيه للمحاسب — لا تُطبع في الفاتورة"
-                                    className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[56px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                                />
-                                <p className="text-muted-foreground text-xs">يراها الموظفون والإدارة فقط، ولا تظهر في أي ورقة طباعة.</p>
-                                {errors.internal_notes && <p className="text-destructive text-xs">{errors.internal_notes}</p>}
-                            </div>
+                                <div className="mt-4 space-y-1.5 border-t pt-4">
+                                    <Label htmlFor="invoice-internal-notes" className="flex items-center gap-1.5 text-sm">
+                                        <Lock className="size-3.5" aria-hidden />
+                                        ملاحظات داخلية (لا تظهر للعميل)
+                                    </Label>
+                                    <textarea
+                                        id="invoice-internal-notes"
+                                        rows={2}
+                                        maxLength={1000}
+                                        value={internalNotes}
+                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInternalNotes(e.target.value)}
+                                        placeholder="تعليمات التنفيذ أو تنبيه للمحاسب — لا تُطبع في الفاتورة"
+                                        className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[56px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                    />
+                                    <p className="text-muted-foreground text-xs">يراها الموظفون والإدارة فقط، ولا تظهر في أي ورقة طباعة.</p>
+                                    {errors.internal_notes && <p className="text-destructive text-xs">{errors.internal_notes}</p>}
+                                </div>
                             )}
                         </CardContent>
                     </Card>
 
                     {/* Payment method */}
                     {!quoting && (
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base">
-                                طريقة الدفع{' '}
-                                {isEmployee ? (
-                                    <span className="text-muted-foreground text-sm font-normal">(اختياري)</span>
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base">
+                                    طريقة الدفع{' '}
+                                    {isEmployee ? (
+                                        <span className="text-muted-foreground text-sm font-normal">(اختياري)</span>
+                                    ) : (
+                                        <span className="text-destructive">*</span>
+                                    )}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                {paymentMethods.length === 0 ? (
+                                    <p className={isEmployee ? 'text-muted-foreground text-sm' : 'text-destructive text-sm'}>
+                                        {isEmployee
+                                            ? 'لا توجد طرق دفع مفعّلة لهذا الفرع — تُحفظ الفاتورة معلّقة ويحدّدها المحاسب عند الاعتماد.'
+                                            : 'لا توجد طرق دفع مفعّلة لهذا الفرع — أضف طريقة دفع من الإعدادات قبل إصدار الفواتير.'}
+                                    </p>
                                 ) : (
-                                    <span className="text-destructive">*</span>
-                                )}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            {paymentMethods.length === 0 ? (
-                                <p className={isEmployee ? 'text-muted-foreground text-sm' : 'text-destructive text-sm'}>
-                                    {isEmployee
-                                        ? 'لا توجد طرق دفع مفعّلة لهذا الفرع — تُحفظ الفاتورة معلّقة ويحدّدها المحاسب عند الاعتماد.'
-                                        : 'لا توجد طرق دفع مفعّلة لهذا الفرع — أضف طريقة دفع من الإعدادات قبل إصدار الفواتير.'}
-                                </p>
-                            ) : (
-                                <div className="space-y-3">
-                                    <div className="grid grid-cols-2 gap-2">
-                                        {paymentMethods.map((m) => (
-                                            <Button
-                                                key={m.id}
-                                                type="button"
-                                                variant={paymentMethodId === m.id ? 'default' : 'outline'}
-                                                onClick={() => {
-                                                    setReceipts([]);
-                                                    setPaymentMethodId((prev) => (prev === m.id ? null : m.id));
-                                                }}
-                                            >
-                                                {m.name}
-                                            </Button>
-                                        ))}
-                                    </div>
+                                    <div className="space-y-3">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {paymentMethods.map((m) => (
+                                                <Button
+                                                    key={m.id}
+                                                    type="button"
+                                                    variant={paymentMethodId === m.id ? 'default' : 'outline'}
+                                                    onClick={() => {
+                                                        setReceipts([]);
+                                                        setPaymentMethodId((prev) => (prev === m.id ? null : m.id));
+                                                    }}
+                                                >
+                                                    {m.name}
+                                                </Button>
+                                            ))}
+                                        </div>
 
-                                    {requiresReceipt && <ReceiptField id="receipt" onChange={setReceipts} error={receiptError(errors)} />}
-                                </div>
-                            )}
-                            {errors.payment_method_id && <p className="text-destructive mt-2 text-xs">{errors.payment_method_id}</p>}
-                        </CardContent>
-                    </Card>
+                                        {requiresReceipt && <ReceiptField id="receipt" onChange={setReceipts} error={receiptError(errors)} />}
+                                    </div>
+                                )}
+                                {errors.payment_method_id && <p className="text-destructive mt-2 text-xs">{errors.payment_method_id}</p>}
+                            </CardContent>
+                        </Card>
                     )}
 
                     {/* موعد تسليم العمل — بجوار طريقة الدفع، يُعرض DD/MM/YYYY
@@ -1777,7 +1856,9 @@ export default function ServicePos({
                                     type="button"
                                     variant="outline"
                                     className="h-11 w-full md:h-9"
-                                    onClick={() => setHelpers((list) => [...list, { userId: 0, branchServiceId: 0, shareType: 'amount', shareValue: 0 }])}
+                                    onClick={() =>
+                                        setHelpers((list) => [...list, { userId: 0, branchServiceId: 0, shareType: 'amount', shareValue: 0 }])
+                                    }
                                 >
                                     <Plus className="size-4" /> إضافة مساعد
                                 </Button>
@@ -1822,7 +1903,7 @@ export default function ServicePos({
                                             >
                                                 <div className="min-w-0">
                                                     <p className="truncate font-medium">{s.name}</p>
-                                                    <p className="text-muted-foreground text-xs">عمولة {s.baseCommissionPct}%</p>
+                                                    <p className="text-muted-foreground text-xs">عمولة {commissionLabel(s)}</p>
                                                 </div>
                                             </button>
                                             <FavoriteStar
@@ -1949,7 +2030,9 @@ export default function ServicePos({
                                     // تاسك 241: الشريحة التي بلغتها الكمية وسعرها.
                                     const tier = tierFor(line.priceTiers, lineUnits(line));
                                     if (tier) {
-                                        parts.push(`شريحة ${tierRangeLabel(line.priceTiers, line.priceTiers.indexOf(tier))}: ${formatCurrency(tier.price)}`);
+                                        parts.push(
+                                            `شريحة ${tierRangeLabel(line.priceTiers, line.priceTiers.indexOf(tier))}: ${formatCurrency(tier.price)}`,
+                                        );
                                     }
 
                                     // الموظف وحده مقيَّد بالحدَّين، فلا يُعرضان على غيره.
@@ -2021,7 +2104,8 @@ export default function ServicePos({
 
                                             {!!line.agentId && (
                                                 <LineChip tone="info">
-                                                    <BadgePercent className="size-3" /> عمولة {formatCurrency(lineAgentCommission(line, vatPct, agents))}
+                                                    <BadgePercent className="size-3" /> عمولة{' '}
+                                                    {formatCurrency(lineAgentCommission(line, vatPct, agents))}
                                                 </LineChip>
                                             )}
 
@@ -2066,10 +2150,7 @@ export default function ServicePos({
                                                     aside={`سعر متر الخدمة: ${formatCurrency(line.pricePerSqm)}`}
                                                 >
                                                     <div className="grid gap-3 sm:grid-cols-3">
-                                                        <LineField
-                                                            label={isLinear ? 'الطول (سم)' : 'العرض (سم)'}
-                                                            htmlFor={`width-${line.key}`}
-                                                        >
+                                                        <LineField label={isLinear ? 'الطول (سم)' : 'العرض (سم)'} htmlFor={`width-${line.key}`}>
                                                             <Input
                                                                 id={`width-${line.key}`}
                                                                 type="number"
@@ -2147,13 +2228,20 @@ export default function ServicePos({
                                                                 </>
                                                             )}
                                                             .
-                                                            {(line.priceTiers.length > 0 ? !line.tierPriced : line.pricePerSqm > 0 && round2(line.unitPrice) !== round2(line.pricePerSqm)) && (
+                                                            {(line.priceTiers.length > 0
+                                                                ? !line.tierPriced
+                                                                : line.pricePerSqm > 0 && round2(line.unitPrice) !== round2(line.pricePerSqm)) && (
                                                                 <>
                                                                     {' '}
                                                                     <button
                                                                         type="button"
                                                                         onClick={() =>
-                                                                            updateLine(line.key, line.priceTiers.length > 0 ? { tierPriced: true } : { unitPrice: line.pricePerSqm })
+                                                                            updateLine(
+                                                                                line.key,
+                                                                                line.priceTiers.length > 0
+                                                                                    ? { tierPriced: true }
+                                                                                    : { unitPrice: line.pricePerSqm },
+                                                                            )
                                                                         }
                                                                         className="text-primary underline underline-offset-2"
                                                                     >
@@ -2240,12 +2328,16 @@ export default function ServicePos({
                                                                     disabled={agentLocked}
                                                                     title={agentLocked ? 'محدَّدة من الإدارة' : undefined}
                                                                     value={line.agentCommissionValue}
-                                                                    onValueChange={(value) => updateLine(line.key, { agentCommissionValue: Math.max(0, value) })}
+                                                                    onValueChange={(value) =>
+                                                                        updateLine(line.key, { agentCommissionValue: Math.max(0, value) })
+                                                                    }
                                                                     className="h-9 text-center"
                                                                 />
                                                             </LineField>
                                                             <LineField label="العمولة المحتسبة">
-                                                                <LineReadout tone="info">{formatCurrency(lineAgentCommission(line, vatPct, agents))}</LineReadout>
+                                                                <LineReadout tone="info">
+                                                                    {formatCurrency(lineAgentCommission(line, vatPct, agents))}
+                                                                </LineReadout>
                                                             </LineField>
                                                         </div>
                                                     )}
@@ -2263,7 +2355,9 @@ export default function ServicePos({
                                                             <Checkbox
                                                                 id={`materials-${line.key}`}
                                                                 checked={line.hasMaterials}
-                                                                onCheckedChange={(checked) => updateLine(line.key, { hasMaterials: checked === true })}
+                                                                onCheckedChange={(checked) =>
+                                                                    updateLine(line.key, { hasMaterials: checked === true })
+                                                                }
                                                             />
                                                             <span>تكلفة الخامات</span>
                                                         </label>
@@ -2283,9 +2377,7 @@ export default function ServicePos({
                                                     <div className="grid gap-3 sm:grid-cols-3">
                                                         <LineField
                                                             label={
-                                                                measured
-                                                                    ? `التكلفة ${meterLabel(line.pricingType)} (ر.س)`
-                                                                    : 'التكلفة للوحدة (ر.س)'
+                                                                measured ? `التكلفة ${meterLabel(line.pricingType)} (ر.س)` : 'التكلفة للوحدة (ر.س)'
                                                             }
                                                             htmlFor={`materials-cost-${line.key}`}
                                                         >
@@ -2295,7 +2387,9 @@ export default function ServicePos({
                                                                     min={0}
                                                                     step="0.01"
                                                                     value={line.materialsCost}
-                                                                    onValueChange={(value) => updateLine(line.key, { materialsCost: Math.max(0, value) })}
+                                                                    onValueChange={(value) =>
+                                                                        updateLine(line.key, { materialsCost: Math.max(0, value) })
+                                                                    }
                                                                     className="h-9 text-center"
                                                                 />
                                                             ) : (
