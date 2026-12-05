@@ -14,6 +14,7 @@ use App\Models\Branch;
 use App\Models\Expense;
 use App\Models\InvoicePayment;
 use App\Models\PaymentMethod;
+use App\Models\ServiceInvoiceLine;
 use App\Support\MediaZip;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -276,7 +277,8 @@ class SalesReportController extends Controller
         $transferExpenses = round($expenses - $cashExpenses, 2);
 
         return [
-            'invoiceCount' => (int) $sum($byType, 'count'),
+            // الفاتورة المختلطة تُعدّ في صفّي النوع؛ الإجمالي يعدّها مرة.
+            'invoiceCount' => (int) $sum($byType, 'invoices'),
             'subtotal' => (float) $sum($byType, 'subtotal'),
             'discounts' => (float) $sum($byType, 'discounts'),
             'vat' => (float) $sum($byType, 'vat'),
@@ -301,31 +303,56 @@ class SalesReportController extends Controller
     /**
      * One row per invoice type (product / service).
      *
+     * أجوبة العميل (السؤال 7): حصة المنتجات من فواتير الخدمات
+     * ({@see ServiceInvoiceLine::productShares()}) تنتقل إلى صفّ المنتجات، والشحن
+     * يبقى في الخدمات. صفّ الخدمات هو الباقي بالطرح فلا يتغيّر إجماليٌّ بقرش.
+     * الفاتورة المختلطة تُعدّ في الصفّين، و`invoices` هو ما يدخل عددَ الإجمالي.
+     *
      * @param  array<string, mixed>  $scope
      * @return array<int, array<string, mixed>>
      */
     private function byType(array $scope, string $type): array
     {
-        $labels = ['product_invoices' => 'منتجات', 'service_invoices' => 'خدمات'];
-        $rows = [];
+        $fields = ['subtotal', 'discounts', 'vat', 'shipping', 'refunds', 'total'];
+        $empty = fn (string $key, string $label) => ['type' => $key, 'label' => $label, 'count' => 0, 'invoices' => 0, ...array_fill_keys($fields, 0.0)];
+        $rows = ['product' => $empty('product', 'منتجات'), 'service' => $empty('service', 'خدمات')];
 
         foreach ($this->tablesForType($type) as $table) {
+            $key = $table === 'product_invoices' ? 'product' : 'service';
             $row = $this->events->handle($table, $scope)->first($this->sumColumns());
 
-            $rows[] = [
-                'type' => $table === 'product_invoices' ? 'product' : 'service',
-                'label' => $labels[$table],
-                'count' => (int) $row->c,
-                'subtotal' => (float) $row->subtotal,
-                'discounts' => (float) $row->discounts,
-                'vat' => (float) $row->vat,
-                'shipping' => round((float) $row->shipping, 2),
-                'refunds' => (float) $row->refunds,
-                'total' => (float) $row->total,
-            ];
+            $rows[$key]['count'] += (int) $row->c;
+            $rows[$key]['invoices'] += (int) $row->c;
+            foreach ($fields as $field) {
+                $rows[$key][$field] = round($rows[$key][$field] + (float) $row->{$field}, 2);
+            }
         }
 
-        return $rows;
+        if (in_array('service_invoices', $this->tablesForType($type), true)) {
+            $part = $this->events->handle('service_invoices', $scope)
+                ->leftJoinSub(ServiceInvoiceLine::productShares(), 'pf', 'pf.invoice_id', '=', 'events.invoice_id')
+                ->first([
+                    DB::raw('COUNT(DISTINCT CASE WHEN events.realized > 0 AND COALESCE(pf.product_factor, 0) > 0 THEN events.invoice_id END) as with_products'),
+                    DB::raw('COUNT(DISTINCT CASE WHEN events.realized > 0 AND COALESCE(pf.product_factor, 0) < 1 THEN events.invoice_id END) as with_services'),
+                    DB::raw('COALESCE(SUM(events.subtotal_share * COALESCE(pf.product_factor, 0)), 0) as subtotal'),
+                    DB::raw('COALESCE(SUM(events.discounts_share * COALESCE(pf.product_factor, 0)), 0) as discounts'),
+                    DB::raw('COALESCE(SUM(events.vat_share * COALESCE(pf.product_factor, 0)), 0) as vat'),
+                    DB::raw('COALESCE(SUM(events.refunded * COALESCE(pf.product_factor, 0)), 0) as refunds'),
+                    DB::raw('COALESCE(SUM((events.realized - events.shipping_share) * COALESCE(pf.product_factor, 0)), 0) as total'),
+                ]);
+
+            $rows['product']['count'] += (int) $part->with_products;
+            $rows['service']['count'] = (int) $part->with_services;
+            foreach (['subtotal', 'discounts', 'vat', 'refunds', 'total'] as $field) {
+                $moved = round((float) $part->{$field}, 2);
+                $rows['product'][$field] = round($rows['product'][$field] + $moved, 2);
+                $rows['service'][$field] = round($rows['service'][$field] - $moved, 2);
+            }
+        }
+
+        // صفٌّ لم يدخله شيء ولم يُطلب جدوله لا يُعرض (فلتر «منتجات» لا يُظهر الخدمات).
+        return array_values(array_filter($rows, fn (array $row) => $row['count'] > 0
+            || in_array($row['type'] === 'product' ? 'product_invoices' : 'service_invoices', $this->tablesForType($type), true)));
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Models\IncentivePlan;
 use App\Models\Product;
 use App\Models\ProductInvoice;
 use App\Models\ServiceInvoice;
+use App\Models\ServiceInvoiceLine;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -165,6 +166,24 @@ class DashboardController extends Controller
                 if (isset($days[$key])) {
                     $days[$key][$series] = round((float) $row->total, 2);
                 }
+            }
+        }
+
+        // أجوبة العميل (السؤال 7): حصة المنتجات من فواتير الخدمات — بلا الشحن —
+        // تنتقل إلى خط المنتجات؛ مجموع الخطّين لا يتغيّر.
+        $moved = $this->salesEvents('service_invoices', $branchIds, $userId, $windowStart)
+            ->joinSub(ServiceInvoiceLine::productShares(), 'pf', 'pf.invoice_id', '=', 'events.invoice_id')
+            ->groupBy(DB::raw('DATE(events.realized_at)'))
+            ->get([
+                DB::raw('DATE(events.realized_at) as day'),
+                DB::raw('COALESCE(SUM((events.realized - events.shipping_share) * pf.product_factor), 0) as total'),
+            ]);
+
+        foreach ($moved as $row) {
+            $key = (string) $row->day;
+            if (isset($days[$key])) {
+                $days[$key]['product'] = round($days[$key]['product'] + (float) $row->total, 2);
+                $days[$key]['service'] = round($days[$key]['service'] - (float) $row->total, 2);
             }
         }
 

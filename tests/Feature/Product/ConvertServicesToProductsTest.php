@@ -285,3 +285,38 @@ it('logs who changed the product price and the sale settings, with old and new v
         ->and($productLog->properties['attributes'])->not->toHaveKey('current_stock')
         ->and((float) $serviceLog->properties['attributes']['max_discount_pct'])->toBe(7.0);
 });
+
+it('moves the product share of a mixed service invoice to the product row without changing any total', function () {
+    convertRows([newProductRow($this->service)]);
+    $plain = convertibleService(['branch_id' => $this->branch->id, 'price_per_sqm' => 450]);
+    UserService::create(['user_id' => $this->employee->id, 'branch_service_id' => $plain->id, 'commission_override_pct' => 10]);
+
+    $cash = PaymentMethod::factory()->create(['is_active' => true, 'requires_attachment' => false]);
+    $this->actingAs($this->employee)->post(route('pos.service.store'), [
+        'payment_method_id' => $cash->id,
+        'status' => 'due',
+        'lines' => [
+            ['branch_service_id' => $this->service->id, 'qty' => 1, 'unit_price' => 150, 'discount_pct' => 0],
+            ['branch_service_id' => $plain->id, 'qty' => 1, 'unit_price' => 450, 'discount_pct' => 0],
+        ],
+    ])->assertSessionHasNoErrors();
+
+    $invoice = ServiceInvoice::firstOrFail();
+    $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
+    $accountant->addRole(Roles::ACCOUNTANT->value);
+    $this->actingAs($accountant)->post(route('invoices.payments.store', ['type' => 'service', 'id' => $invoice->id]), [
+        'amount' => 300, 'payment_method_id' => $cash->id,
+    ])->assertSessionHasNoErrors();
+
+    // منتج 150 من 600 = ربع الفاتورة: ربع المحصَّل للمنتجات، والباقي للخدمات.
+    $this->actingAs($this->admin)->get(route('reports.sales'))
+        ->assertInertia(fn ($page) => $page
+            ->where('byType.0.type', 'product')
+            ->where('byType.0.total', 75)
+            ->where('byType.0.count', 1)
+            ->where('byType.1.type', 'service')
+            ->where('byType.1.total', 225)
+            ->where('byType.1.count', 1)
+            ->where('totals.total', 300)
+            ->where('totals.invoiceCount', 1));
+});

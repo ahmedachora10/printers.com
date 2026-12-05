@@ -6,6 +6,8 @@ use App\Enums\LineAgentCommissionTypeEnum;
 use App\Enums\ServicePricingTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 class ServiceInvoiceLine extends Model
 {
@@ -134,5 +136,23 @@ class ServiceInvoiceLine extends Model
     public function lineAgent(): BelongsTo
     {
         return $this->belongsTo(Agent::class, 'agent_id');
+    }
+
+    /**
+     * أجوبة العميل (السؤال 7): حصة المنتجات من كل فاتورة خدمة — مجموع أسطر
+     * الخدمات المربوطة بمنتج على مجموع أسطرها. التقارير تضرب بها مال الفاتورة
+     * (بلا الشحن) فتنقل حصة المنتجات إلى صفّ المنتجات، وما بقي للخدمات —
+     * تصنيفٌ لا يغيّر إجمالياً، وبأثرٍ رجعي على كل الفواتير.
+     *
+     * @return Builder صفوف (invoice_id, product_factor) — فاتورةٌ بلا منتج تقرأ 0
+     */
+    public static function productShares(): Builder
+    {
+        return DB::table('service_invoice_lines as psl')
+            ->join('branch_services as psb', 'psb.id', '=', 'psl.branch_service_id')
+            ->groupBy('psl.invoice_id')
+            ->havingRaw('SUM(psl.subtotal) > 0')
+            ->select('psl.invoice_id')
+            ->selectRaw('SUM(CASE WHEN psb.product_id IS NULL THEN 0 ELSE psl.subtotal END) * 1.0 / SUM(psl.subtotal) as product_factor');
     }
 }
