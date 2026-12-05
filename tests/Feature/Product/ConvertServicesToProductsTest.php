@@ -267,3 +267,21 @@ it('hands the products screen the commission editors and sale settings of a conv
     $this->actingAs($accountant)->get(route('inventory.products.index'))
         ->assertInertia(fn ($page) => $page->missing('commissionEditors.branchEmployees'));
 });
+
+it('logs who changed the product price and the sale settings, with old and new values', function () {
+    convertRows([newProductRow($this->service)]);
+    $product = $this->service->refresh()->product;
+
+    $this->actingAs($this->admin);
+    $product->update(['selling_price' => 160]);
+    $this->patch(route('branch-services.sale-settings.update', $this->service), ['max_discount_pct' => 7])->assertSessionHasNoErrors();
+
+    $productLog = Activity::where('log_name', 'inventory')->where('subject_type', Product::class)->latest('id')->firstOrFail();
+    $serviceLog = Activity::where('log_name', 'services')->where('description', 'updated')->latest('id')->firstOrFail();
+
+    expect($productLog->causer_id)->toBe($this->admin->id)
+        ->and((float) $productLog->properties['old']['selling_price'])->toBe(150.0)
+        ->and((float) $productLog->properties['attributes']['selling_price'])->toBe(160.0)
+        ->and($productLog->properties['attributes'])->not->toHaveKey('current_stock')
+        ->and((float) $serviceLog->properties['attributes']['max_discount_pct'])->toBe(7.0);
+});

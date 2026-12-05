@@ -5,6 +5,7 @@ namespace App\Http\Resources\Activity;
 use App\Enums\InvoiceStatusEnum;
 use App\Models\BankAccount;
 use App\Models\Branch;
+use App\Models\BranchService;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\DeliveryProvider;
@@ -12,6 +13,7 @@ use App\Models\DeliveryZone;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\PaymentMethod;
+use App\Models\Product;
 use App\Models\ProductInvoice;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
@@ -48,6 +50,7 @@ class ActivityResource extends JsonResource
         'customers' => 'العملاء',
         'customer' => 'العملاء',
         'inventory' => 'المخزون',
+        'services' => 'الخدمات',
         'refunds' => 'المرتجعات',
         'shipping' => 'التوصيل',
         'incentives' => 'الحوافز والحسومات',
@@ -88,6 +91,8 @@ class ActivityResource extends JsonResource
         StockReconciliation::class => 'جرد مخزون',
         DeliveryProvider::class => 'مزوّد توصيل',
         DeliveryZone::class => 'نطاق توصيل',
+        Product::class => 'منتج',
+        BranchService::class => 'خدمة فرع',
     ];
 
     /**
@@ -153,6 +158,11 @@ class ActivityResource extends JsonResource
         'sku' => 'الرمز',
         'selling_price' => 'سعر البيع',
         'cost_price' => 'سعر التكلفة',
+        'max_selling_price' => 'أعلى سعر بيع',
+        'min_selling_price' => 'أقل سعر بيع',
+        'max_discount_pct' => 'أقصى خصم',
+        'price_per_sqm' => 'سعر الخدمة',
+        'base_commission_pct' => 'نسبة العمولة الأساسية',
         'credit_limit' => 'الحد الائتماني',
         'salary' => 'الراتب',
         'base_commission_pct' => 'نسبة العمولة',

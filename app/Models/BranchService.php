@@ -7,9 +7,23 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class BranchService extends Pivot
 {
+    use LogsActivity;
+
+    /** سجل إعدادات البيع والعمولة الأساسية والسعر — كالمنتج (أجوبة العميل، ملاحظة 5). */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logFillable()
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('services');
+    }
+
     protected $table = 'branch_services';
 
     protected $fillable = [
