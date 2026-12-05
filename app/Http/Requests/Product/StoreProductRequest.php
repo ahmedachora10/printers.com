@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Product;
 
+use App\Enums\ServicePricingTypeEnum;
 use App\Http\Requests\Concerns\ValidatesPriceTiers;
 use App\Models\ProductCategory;
 use App\Rules\VisibleToBranch;
@@ -55,9 +56,12 @@ class StoreProductRequest extends FormRequest
                 $branchIds ?: [null],
             )],
             'unit_id' => ['required', 'integer', 'exists:product_units,id'],
-            // تاسك 51: منتج يُباع بالمتر المربع — سعره سعرُ المتر، ونقطة البيع
+            // تاسك 51: منتج بالمتر المربع أو الطولي — سعره سعرُ المتر، ونقطة البيع
             // تطلب مقاسه لتشتقّ الكمية التي تُخصم من المخزون.
-            'is_sqm' => ['boolean'],
+            'pricing_type' => ['sometimes', Rule::enum(ServicePricingTypeEnum::class)],
+            // وحدة شراء واحدة بمعامل: كم وحدةَ مخزون فيها (كرتون = 12 قطعة).
+            'purchase_unit_id' => ['nullable', 'integer', 'exists:product_units,id'],
+            'purchase_unit_factor' => ['nullable', 'required_with:purchase_unit_id', 'numeric', 'gt:0', 'max:99999'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             // تاسك 241: شرائح السعر حسب الكمية.

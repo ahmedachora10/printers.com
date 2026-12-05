@@ -8,14 +8,14 @@ export interface PosProduct {
     priceTiers: PriceTier[];
     currentStock: number;
     unitName: string | null;
-    /** منتج يُباع ويُخصم من المخزون بالمتر المربع (تاسك 51) */
-    isSqm: boolean;
+    /** منتج يُباع ويُخصم من المخزون بالقطعة أو بالمتر المربع (تاسك 51) أو بالمتر الطولي */
+    pricingType: ServicePricingType;
 }
 
 // نوع التسعير مصدره ملفّ خدمات الفرع — تعريفٌ واحد لا نسختان تفترقان (تاسك 80).
 export type { ServicePricingType } from './branch-service';
-import { type ServicePricingType } from './branch-service';
 import { type LineUnitPriceBasis, type PriceTier } from '@/lib/invoice';
+import { type ServicePricingType } from './branch-service';
 
 /** How a line's commission-owner (agent) share is computed. */
 export type LineAgentCommissionType = 'percentage' | 'fixed' | 'per_sqm';
@@ -306,8 +306,8 @@ export interface CartLine {
     maxStock: number | null;
     unitName: string | null;
     isManual: boolean;
-    /** سطر منتج مسعّر بالمتر المربع — كميته مشتقّة من المقاس × عدد القطع */
-    isSqm: boolean;
+    /** سطر منتج مسعّر بالمتر — كميته مشتقّة من المقاس (المربع مقاسان، والطولي طولٌ في widthCm) × عدد القطع */
+    pricingType: ServicePricingType;
     widthCm: number | null;
     heightCm: number | null;
     /** عدد القطع بهذا المقاس — لسطر المتر المربع وحده */

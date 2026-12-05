@@ -67,15 +67,23 @@ const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 const lineTotal = (line: CartLine) => round2(line.qty * line.unitPrice * (1 - line.discountPct / 100));
 
-/** مساحة القطعة الواحدة بالمتر المربع من مقاسها بالسنتيمتر. */
-const pieceAreaSqm = (line: CartLine) => ((line.widthCm ?? 0) / 100) * ((line.heightCm ?? 0) / 100);
+/** سطرٌ بالمتر (مربع أو طولي) — كميته مشتقّة من المقاس لا مِعداد لها. */
+const isMeasured = (line: { pricingType: CartLine['pricingType'] }) => line.pricingType !== 'unit';
+const isLinear = (line: { pricingType: CartLine['pricingType'] }) => line.pricingType === 'linear';
+/** «م²» أو «م» بجانب الرقم. */
+const meterSuffix = (line: { pricingType: CartLine['pricingType'] }) => (isLinear(line) ? 'م' : 'م²');
+
+/** مقاس القطعة الواحدة بالمتر: المساحة للمربع، والطول (widthCm) للطولي. */
+const pieceMeasure = (line: CartLine) => (isLinear(line) ? (line.widthCm ?? 0) / 100 : ((line.widthCm ?? 0) / 100) * ((line.heightCm ?? 0) / 100));
+
+/** السطر المقاس اكتمل مقاسه: الطول للطولي، والعرض والطول للمربع. */
+const hasMeasure = (line: CartLine) => !!line.widthCm && (isLinear(line) || !!line.heightCm);
 
 /**
  * الكمية المحاسَب عليها لسطرٍ ما — مطابقة لاشتقاق الخادم حرفياً: سطر المتر
- * المربع كميته المساحة × عدد القطع (مدوّرة قبل الضرب في السعر)، وسواه عدد قطعه.
+ * كميته المقاس × عدد القطع (مدوّرة قبل الضرب في السعر)، وسواه عدد قطعه.
  */
-const derivedQty = (line: CartLine) => (line.isSqm ? round2(pieceAreaSqm(line) * line.pieces) : line.qty);
-
+const derivedQty = (line: CartLine) => (isMeasured(line) ? round2(pieceMeasure(line) * line.pieces) : line.qty);
 
 export default function ProductPos({ products, agents, paymentMethods, vatPct, loyalty, invoice, quotation }: Props) {
     const isEditing = !!invoice?.id;
@@ -173,7 +181,9 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
     const agentDiscount = useMemo(
         () =>
             selectedAgent?.discountMode === 'discount'
-                ? round2(Math.min(selectedAgent.discountType === 'fixed' ? selectedAgent.rate : (afterCoupon * selectedAgent.rate) / 100, afterCoupon))
+                ? round2(
+                      Math.min(selectedAgent.discountType === 'fixed' ? selectedAgent.rate : (afterCoupon * selectedAgent.rate) / 100, afterCoupon),
+                  )
                 : 0,
         [selectedAgent, afterCoupon],
     );
@@ -224,11 +234,11 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
         setCart((prev) => {
             const existing = prev.find((l) => l.productId === p.id);
             if (existing) {
-                // سطر المتر المربع تُزاد قطعُه لا كميتُه — المساحة تُشتقّ منها.
-                if (existing.isSqm) {
+                // سطر المتر تُزاد قطعُه لا كميتُه — المقاس يُشتقّ منها.
+                if (isMeasured(existing)) {
                     const next = { ...existing, pieces: existing.pieces + 1 };
                     if (derivedQty(next) > p.currentStock) {
-                        toast.error(`الكمية القصوى المتاحة من "${p.name}" هي ${formatQty(p.currentStock)} م²`);
+                        toast.error(`الكمية القصوى المتاحة من "${p.name}" هي ${formatQty(p.currentStock)} ${meterSuffix(existing)}`);
                         return prev;
                     }
                     return prev.map((l) => (l.productId === p.id ? applyTier({ ...next, qty: derivedQty(next) }) : l));
@@ -247,13 +257,13 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                     name: p.name,
                     sku: p.sku,
                     unitPrice: p.sellingPrice,
-                    // سطر المتر المربع يبدأ بكمية صفر: لا مساحة قبل إدخال المقاس.
-                    qty: p.isSqm ? 0 : 1,
+                    // سطر المتر يبدأ بكمية صفر: لا مقاس قبل إدخاله.
+                    qty: isMeasured(p) ? 0 : 1,
                     discountPct: 0,
                     maxStock: stockCap(p),
                     unitName: p.unitName,
                     isManual: false,
-                    isSqm: p.isSqm,
+                    pricingType: p.pricingType,
                     widthCm: null,
                     heightCm: null,
                     pieces: 1,
@@ -279,7 +289,7 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                 maxStock: null,
                 unitName: null,
                 isManual: true,
-                isSqm: false,
+                pricingType: 'unit',
                 widthCm: null,
                 heightCm: null,
                 pieces: 1,
@@ -317,9 +327,9 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
             tierPriced: true,
             maxStock: stockCap(p),
             unitName: p.unitName,
-            isSqm: p.isSqm,
-            // منتج بالمتر المربع: الكمية تنتظر المقاس؛ ومنتج بالقطعة يعود لكميته.
-            ...(p.isSqm
+            pricingType: p.pricingType,
+            // منتج بالمتر: الكمية تنتظر المقاس؛ ومنتج بالقطعة يعود لكميته.
+            ...(isMeasured(p)
                 ? { qty: 0, widthCm: null, heightCm: null, pieces: 1 }
                 : {
                       widthCm: null,
@@ -340,7 +350,7 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
     }
 
     /**
-     * تحديث مقاس سطر المتر المربع أو عدد قطعه، وإعادة اشتقاق كميته معه — فالكمية
+     * تحديث مقاس سطر المتر أو عدد قطعه، وإعادة اشتقاق كميته معه — فالكمية
      * هي ما يُحاسَب عليه وما يُخصم من المخزون، ولا تُكتب يدوياً على هذا السطر.
      */
     function setSqmLine(line: CartLine, patch: Partial<Pick<CartLine, 'widthCm' | 'heightCm' | 'pieces'>>) {
@@ -348,7 +358,7 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
         const qty = derivedQty(next);
 
         if (line.maxStock !== null && qty > line.maxStock) {
-            toast.error(`الكمية القصوى المتاحة هي ${formatQty(line.maxStock)} م²`);
+            toast.error(`الكمية القصوى المتاحة هي ${formatQty(line.maxStock)} ${meterSuffix(line)}`);
             return;
         }
 
@@ -422,8 +432,8 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
             toast.error('اختر منتجاً لكل سطر يدوي');
             return;
         }
-        if (cart.some((l) => l.isSqm && (!l.widthCm || !l.heightCm))) {
-            toast.error('أدخل العرض والطول لكل منتج مسعّر بالمتر المربع');
+        if (cart.some((l) => isMeasured(l) && !hasMeasure(l))) {
+            toast.error('أدخل مقاس كل منتج مسعّر بالمتر');
             return;
         }
         if (!quoting && !paymentMethodId) {
@@ -467,9 +477,9 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                     // كمية سطر المتر المربع يعيد الخادم اشتقاقها من المقاس؛ تُرسل
                     // هنا لأن التحقق يطلبها، والمعتمَد ما يحسبه الخادم.
                     qty: l.qty,
-                    width_cm: l.isSqm ? l.widthCm : null,
-                    height_cm: l.isSqm ? l.heightCm : null,
-                    pieces: l.isSqm ? l.pieces : null,
+                    width_cm: isMeasured(l) ? l.widthCm : null,
+                    height_cm: isMeasured(l) && !isLinear(l) ? l.heightCm : null,
+                    pieces: isMeasured(l) ? l.pieces : null,
                     unit_price: l.unitPrice,
                     discount_pct: l.discountPct,
                 })),
@@ -575,21 +585,21 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
 
                     {/* Status — fixed while editing an existing invoice. */}
                     {!isEditing && !quoting && (
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base">حالة الفاتورة</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="grid grid-cols-2 gap-2">
-                                <Button type="button" variant={status === 'paid' ? 'default' : 'outline'} onClick={() => setStatus('paid')}>
-                                    مدفوع
-                                </Button>
-                                <Button type="button" variant={status === 'due' ? 'default' : 'outline'} onClick={() => setStatus('due')}>
-                                    معلق
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base">حالة الفاتورة</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <Button type="button" variant={status === 'paid' ? 'default' : 'outline'} onClick={() => setStatus('paid')}>
+                                        مدفوع
+                                    </Button>
+                                    <Button type="button" variant={status === 'due' ? 'default' : 'outline'} onClick={() => setStatus('due')}>
+                                        معلق
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
                     )}
 
                     {/* Coupon */}
@@ -749,64 +759,64 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
 
                             {/* تاسك 95: ملاحظة داخلية — يحذفها الخادم من حمولة الطباعة. */}
                             {!quoting && (
-                            <div className="mt-4 space-y-1.5 border-t pt-4">
-                                <Label htmlFor="invoice-internal-notes" className="flex items-center gap-1.5 text-sm">
-                                    <Lock className="size-3.5" aria-hidden />
-                                    ملاحظات داخلية (لا تظهر للعميل)
-                                </Label>
-                                <textarea
-                                    id="invoice-internal-notes"
-                                    rows={2}
-                                    maxLength={1000}
-                                    value={internalNotes}
-                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInternalNotes(e.target.value)}
-                                    placeholder="تعليمات التنفيذ أو تنبيه للمحاسب — لا تُطبع في الفاتورة"
-                                    className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[56px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                                />
-                                <p className="text-muted-foreground text-xs">يراها الموظفون والإدارة فقط، ولا تظهر في أي ورقة طباعة.</p>
-                                {errors.internal_notes && <p className="text-destructive text-xs">{errors.internal_notes}</p>}
-                            </div>
+                                <div className="mt-4 space-y-1.5 border-t pt-4">
+                                    <Label htmlFor="invoice-internal-notes" className="flex items-center gap-1.5 text-sm">
+                                        <Lock className="size-3.5" aria-hidden />
+                                        ملاحظات داخلية (لا تظهر للعميل)
+                                    </Label>
+                                    <textarea
+                                        id="invoice-internal-notes"
+                                        rows={2}
+                                        maxLength={1000}
+                                        value={internalNotes}
+                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInternalNotes(e.target.value)}
+                                        placeholder="تعليمات التنفيذ أو تنبيه للمحاسب — لا تُطبع في الفاتورة"
+                                        className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[56px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                    />
+                                    <p className="text-muted-foreground text-xs">يراها الموظفون والإدارة فقط، ولا تظهر في أي ورقة طباعة.</p>
+                                    {errors.internal_notes && <p className="text-destructive text-xs">{errors.internal_notes}</p>}
+                                </div>
                             )}
                         </CardContent>
                     </Card>
 
                     {/* Payment method */}
                     {!quoting && (
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base">
-                                طريقة الدفع <span className="text-destructive">*</span>
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            {paymentMethods.length === 0 ? (
-                                <p className="text-destructive text-sm">
-                                    لا توجد طرق دفع مفعّلة لهذا الفرع — أضف طريقة دفع من الإعدادات قبل إصدار الفواتير.
-                                </p>
-                            ) : (
-                                <div className="space-y-3">
-                                    <div className="grid grid-cols-2 gap-2">
-                                        {paymentMethods.map((m) => (
-                                            <Button
-                                                key={m.id}
-                                                type="button"
-                                                variant={paymentMethodId === m.id ? 'default' : 'outline'}
-                                                onClick={() => {
-                                                    setReceipts([]);
-                                                    setPaymentMethodId((prev) => (prev === m.id ? null : m.id));
-                                                }}
-                                            >
-                                                {m.name}
-                                            </Button>
-                                        ))}
-                                    </div>
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base">
+                                    طريقة الدفع <span className="text-destructive">*</span>
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                {paymentMethods.length === 0 ? (
+                                    <p className="text-destructive text-sm">
+                                        لا توجد طرق دفع مفعّلة لهذا الفرع — أضف طريقة دفع من الإعدادات قبل إصدار الفواتير.
+                                    </p>
+                                ) : (
+                                    <div className="space-y-3">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {paymentMethods.map((m) => (
+                                                <Button
+                                                    key={m.id}
+                                                    type="button"
+                                                    variant={paymentMethodId === m.id ? 'default' : 'outline'}
+                                                    onClick={() => {
+                                                        setReceipts([]);
+                                                        setPaymentMethodId((prev) => (prev === m.id ? null : m.id));
+                                                    }}
+                                                >
+                                                    {m.name}
+                                                </Button>
+                                            ))}
+                                        </div>
 
-                                    {requiresReceipt && <ReceiptField id="receipt" onChange={setReceipts} error={receiptError(errors)} />}
-                                </div>
-                            )}
-                            {errors.payment_method_id && <p className="text-destructive mt-2 text-xs">{errors.payment_method_id}</p>}
-                        </CardContent>
-                    </Card>
+                                        {requiresReceipt && <ReceiptField id="receipt" onChange={setReceipts} error={receiptError(errors)} />}
+                                    </div>
+                                )}
+                                {errors.payment_method_id && <p className="text-destructive mt-2 text-xs">{errors.payment_method_id}</p>}
+                            </CardContent>
+                        </Card>
                     )}
 
                     {/* Actions */}
@@ -862,11 +872,11 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                             <div className="flex items-center gap-2">
                                                 <span className="text-primary font-semibold">
                                                     {formatCurrency(p.sellingPrice)}
-                                                    {p.isSqm && <span className="text-muted-foreground text-[11px]"> / م²</span>}
+                                                    {isMeasured(p) && <span className="text-muted-foreground text-[11px]"> / {meterSuffix(p)}</span>}
                                                 </span>
                                                 <Badge variant={p.currentStock <= 0 ? 'destructive' : 'secondary'}>
                                                     {formatQty(p.currentStock)}
-                                                    {p.isSqm && ' م²'}
+                                                    {isMeasured(p) && ` ${meterSuffix(p)}`}
                                                 </Badge>
                                             </div>
                                         </button>
@@ -896,13 +906,17 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                             {products.map((p) => (
                                                 <SelectItem key={p.id} value={String(p.id)} disabled={!quoting && p.currentStock <= 0}>
                                                     {p.name} — {formatCurrency(p.sellingPrice)}
-                                                    {p.isSqm && ' / م²'} (متوفر: {formatQty(p.currentStock)})
+                                                    {isMeasured(p) && ` / ${meterSuffix(p)}`} (متوفر: {formatQty(p.currentStock)})
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
                                 )}
-                                renderLineMeta={(line) => [line.sku, line.isSqm && 'بالمتر المربع', tierMeta(line)].filter(Boolean).join(' • ')}
+                                renderLineMeta={(line) =>
+                                    [line.sku, isMeasured(line) && (isLinear(line) ? 'بالمتر الطولي' : 'بالمتر المربع'), tierMeta(line)]
+                                        .filter(Boolean)
+                                        .join(' • ')
+                                }
                                 isPriceEditable={(line) => isEditing || line.isManual}
                                 getMaxDiscount={() => 100}
                                 getLineTotal={lineTotal}
@@ -911,10 +925,12 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                 // إجماليه أيضاً — تحريره تحريرٌ للسعر بطريقٍ آخر. ويبقى
                                 // السطر اليدوي، وله كميةٌ يُقسم عليها.
                                 isTotalEditable={(line) => (isEditing || line.isManual) && line.qty > 0}
-                                // كمية سطر المتر المربع مشتقّة من المقاس، فلا مِعداد لها.
+                                // كمية سطر المتر مشتقّة من المقاس، فلا مِعداد لها.
                                 renderQtyControl={(line) =>
-                                    line.isSqm ? (
-                                        <LineReadout tone={line.qty > 0 ? 'info' : 'neutral'}>{formatQty(line.qty)} م²</LineReadout>
+                                    isMeasured(line) ? (
+                                        <LineReadout tone={line.qty > 0 ? 'info' : 'neutral'}>
+                                            {formatQty(line.qty)} {meterSuffix(line)}
+                                        </LineReadout>
                                     ) : undefined
                                 }
                                 onQtyChange={changeQty}
@@ -924,15 +940,15 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                 onAddManual={addManualLine}
                                 // سطر المتر المربع بلا كمية حتى يُدخَل مقاسه — يُفتح فوراً
                                 // كي لا يبحث الكاشير عن الحقول.
-                                isLineDetailsInitiallyOpen={(line) => line.isSqm && (!line.widthCm || !line.heightCm)}
+                                isLineDetailsInitiallyOpen={(line) => isMeasured(line) && !hasMeasure(line)}
                                 renderLineSummary={(line) => {
-                                    if (!line.isSqm) return null;
-                                    const hasDimensions = !!line.widthCm && !!line.heightCm;
+                                    if (!isMeasured(line)) return null;
 
-                                    return hasDimensions ? (
+                                    return hasMeasure(line) ? (
                                         <LineChip>
                                             <Ruler className="size-3" />
-                                            {line.widthCm}×{line.heightCm} سم × {line.pieces} = {formatQty(line.qty)} م²
+                                            {isLinear(line) ? line.widthCm : `${line.widthCm}×${line.heightCm}`} سم × {line.pieces} ={' '}
+                                            {formatQty(line.qty)} {meterSuffix(line)}
                                         </LineChip>
                                     ) : (
                                         <LineChip tone="warning">
@@ -941,12 +957,12 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                     );
                                 }}
                                 renderLineDetails={(line) => {
-                                    if (!line.isSqm) return null;
+                                    if (!isMeasured(line)) return null;
 
                                     return (
                                         <LineSection title="المقاس" aside={`سعر المتر ${formatCurrency(line.unitPrice)}`}>
                                             <div className="grid gap-3 sm:grid-cols-4">
-                                                <LineField label="العرض (سم)" htmlFor={`p-width-${line.key}`}>
+                                                <LineField label={isLinear(line) ? 'الطول (سم)' : 'العرض (سم)'} htmlFor={`p-width-${line.key}`}>
                                                     <Input
                                                         id={`p-width-${line.key}`}
                                                         type="number"
@@ -962,22 +978,24 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                                         placeholder="0"
                                                     />
                                                 </LineField>
-                                                <LineField label="الطول (سم)" htmlFor={`p-height-${line.key}`}>
-                                                    <Input
-                                                        id={`p-height-${line.key}`}
-                                                        type="number"
-                                                        min={0}
-                                                        step="0.1"
-                                                        value={line.heightCm ?? ''}
-                                                        onChange={(e) =>
-                                                            setSqmLine(line, {
-                                                                heightCm: e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
-                                                            })
-                                                        }
-                                                        className="h-9 text-center"
-                                                        placeholder="0"
-                                                    />
-                                                </LineField>
+                                                {!isLinear(line) && (
+                                                    <LineField label="الطول (سم)" htmlFor={`p-height-${line.key}`}>
+                                                        <Input
+                                                            id={`p-height-${line.key}`}
+                                                            type="number"
+                                                            min={0}
+                                                            step="0.1"
+                                                            value={line.heightCm ?? ''}
+                                                            onChange={(e) =>
+                                                                setSqmLine(line, {
+                                                                    heightCm: e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
+                                                                })
+                                                            }
+                                                            className="h-9 text-center"
+                                                            placeholder="0"
+                                                        />
+                                                    </LineField>
+                                                )}
                                                 <LineField label="عدد القطع" htmlFor={`p-pieces-${line.key}`}>
                                                     <Input
                                                         id={`p-pieces-${line.key}`}
@@ -989,11 +1007,17 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                                         className="h-9 text-center"
                                                     />
                                                 </LineField>
-                                                <LineField label="المساحة المخصومة">
-                                                    <LineReadout tone="info">{formatQty(line.qty)} م²</LineReadout>
+                                                <LineField label={isLinear(line) ? 'الطول المخصوم' : 'المساحة المخصومة'}>
+                                                    <LineReadout tone="info">
+                                                        {formatQty(line.qty)} {meterSuffix(line)}
+                                                    </LineReadout>
                                                 </LineField>
                                             </div>
-                                            {line.maxStock !== null && <LineHint>المتاح في المخزون: {formatQty(line.maxStock)} م²</LineHint>}
+                                            {line.maxStock !== null && (
+                                                <LineHint>
+                                                    المتاح في المخزون: {formatQty(line.maxStock)} {meterSuffix(line)}
+                                                </LineHint>
+                                            )}
                                         </LineSection>
                                     );
                                 }}

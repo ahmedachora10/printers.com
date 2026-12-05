@@ -1,4 +1,5 @@
 import { type PriceTier } from '@/lib/invoice';
+import { type ServicePricingType } from '@/types/branch-service';
 
 export interface Product {
     id: number;
@@ -8,8 +9,12 @@ export interface Product {
     categoryName: string;
     unitId: number;
     unitName: string;
-    /** منتج يُباع ويُخصم من المخزون بالمتر المربع — سعره سعرُ المتر (تاسك 51) */
-    isSqm: boolean;
+    /** بالقطعة، أو بالمتر المربع/الطولي — سعره حينها سعرُ المتر (تاسك 51) */
+    pricingType: ServicePricingType;
+    /** وحدة الشراء الاختيارية ومعاملها: كم وحدةَ مخزون فيها (كرتون = 12 قطعة) */
+    purchaseUnitId: number | null;
+    purchaseUnitName: string | null;
+    purchaseUnitFactor: number | null;
     costPrice: number;
     sellingPrice: number;
     /** تاسك 241: شرائح السعر حسب الكمية */

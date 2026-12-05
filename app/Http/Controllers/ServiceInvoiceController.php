@@ -782,7 +782,7 @@ class ServiceInvoiceController extends Controller
             ->with([
                 'serviceTemplate:id,name,sort_order',
                 // خامات المخزون ومتاحُها — استعلامان ثابتان لا واحدٌ لكل خدمة.
-                'materials.product:id,name,unit_id,is_sqm,current_stock',
+                'materials.product:id,name,unit_id,pricing_type,current_stock',
                 'materials.product.unit:id,name',
                 'agentCommissions',
                 // تصنيف المنتج المبيع كخدمة — يجمع بطاقاته في تبويب «المنتجات كخدمة».

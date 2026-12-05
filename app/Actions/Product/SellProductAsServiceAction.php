@@ -5,7 +5,6 @@ namespace App\Actions\Product;
 use App\Actions\BranchService\AttachBranchServiceAction;
 use App\Actions\BranchService\SyncBranchServiceMaterialsAction;
 use App\Actions\UserService\SeedUserServiceCommissionsAction;
-use App\Enums\ServicePricingTypeEnum;
 use App\Models\BranchService;
 use App\Models\Product;
 use App\Models\ServiceTemplate;
@@ -108,7 +107,7 @@ class SellProductAsServiceAction
     private function mirrored(Product $product): array
     {
         return [
-            'pricing_type' => $product->is_sqm ? ServicePricingTypeEnum::Sqm->value : ServicePricingTypeEnum::Unit->value,
+            'pricing_type' => $product->pricing_type->value,
             // «سعر وحدة القياس»: سعر القطعة أو سعر المتر، يملأ السطر في نقطة البيع.
             'price_per_sqm' => $product->selling_price,
             // تاسك 241: شرائح الكمية بالشكل نفسه — يبيع الموظف بشرائح المنتج وحدودها.

@@ -44,7 +44,7 @@ class ProductController extends Controller
 
         $items = Product::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            ->with(['category', 'unit', 'branchService'])
+            ->with(['category', 'unit', 'purchaseUnit', 'branchService'])
             ->filteredBy($request->only(self::LIST_FILTERS))
             ->orderBy('name')
             ->paginate(12);
@@ -187,7 +187,7 @@ class ProductController extends Controller
 
         return Excel::download(
             new ImportTemplateExport((new ProductsExport)->headings(), [
-                ['SKU-1-00000001', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '18.00', '10', '', 'لا', 1, '', ''],
+                ['SKU-1-00000001', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '18.00', '10', '', 'بالقطعة', 'كرتون', '12', 1, '', ''],
             ]),
             'products-template.xlsx',
         );

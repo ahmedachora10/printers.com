@@ -52,12 +52,16 @@ class ReceivePurchaseOrderAction
                     ]);
                 }
 
+                // الكمية بوحدة الشراء (كرتون)، والمخزون بوحدة المنتج (قطعة):
+                // تُضرب في معامل السطر وتُقسم التكلفة عليه.
+                $factor = $line->unit_factor > 0 ? $line->unit_factor : 1.0;
+
                 $this->recordStockMovement->handle(
                     $line->product,
                     StockMovementTypeEnum::PURCHASE_IN,
-                    $qty,
+                    round($qty * $factor, 2),
                     [
-                        'unit_cost' => $line->unit_cost,
+                        'unit_cost' => round((float) $line->unit_cost / $factor, 2),
                         'reference_id' => $po->id,
                         'reference_type' => PurchaseOrder::class,
                     ],

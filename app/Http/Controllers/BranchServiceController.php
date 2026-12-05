@@ -116,7 +116,7 @@ class BranchServiceController extends Controller
             ->where('is_active', true)
             ->with('unit:id,name')
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'unit_id', 'is_sqm'])
+            ->get(['id', 'name', 'sku', 'unit_id', 'pricing_type'])
             ->map(fn (Product $p) => [
                 'id' => $p->id,
                 'name' => $p->name,

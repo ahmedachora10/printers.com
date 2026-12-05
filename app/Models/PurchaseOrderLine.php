@@ -15,6 +15,8 @@ class PurchaseOrderLine extends Model
     protected $fillable = [
         'po_id',
         'product_id',
+        'unit_id',
+        'unit_factor',
         'ordered_qty',
         'received_qty',
         'unit_cost',
@@ -22,6 +24,7 @@ class PurchaseOrderLine extends Model
     ];
 
     protected $casts = [
+        'unit_factor' => 'float',
         'ordered_qty' => 'float',
         'received_qty' => 'float',
         'unit_cost' => 'decimal:2',
@@ -38,6 +41,16 @@ class PurchaseOrderLine extends Model
     public function purchaseOrder(): BelongsTo
     {
         return $this->belongsTo(PurchaseOrder::class, 'po_id');
+    }
+
+    /**
+     * وحدة الشراء التي كُتب بها السطر — null حين يُشترى بوحدة المنتج.
+     *
+     * @return BelongsTo<ProductUnit, $this>
+     */
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(ProductUnit::class, 'unit_id');
     }
 
     /** @return BelongsTo<Product, $this> */

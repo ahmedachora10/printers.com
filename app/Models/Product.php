@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Actions\Product\SellProductAsServiceAction;
+use App\Enums\ServicePricingTypeEnum;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -25,7 +26,7 @@ class Product extends Model
     {
         // لا عند كل حركة مخزون: recalculateStock() يحفظ المنتج أيضاً.
         static::saved(function (Product $product): void {
-            if ($product->wasChanged(['name', 'is_sqm', 'selling_price', 'price_tiers', 'cost_price', 'is_active', 'deleted_at'])) {
+            if ($product->wasChanged(['name', 'pricing_type', 'selling_price', 'price_tiers', 'cost_price', 'is_active', 'deleted_at'])) {
                 app(SellProductAsServiceAction::class)->sync($product);
             }
         });
@@ -36,7 +37,9 @@ class Product extends Model
         'branch_id',
         'category_id',
         'unit_id',
-        'is_sqm',
+        'pricing_type',
+        'purchase_unit_id',
+        'purchase_unit_factor',
         'sku',
         'name',
         'cost_price',
@@ -47,8 +50,12 @@ class Product extends Model
         'is_active',
     ];
 
+    /** @var array<string, mixed> */
+    protected $attributes = ['pricing_type' => 'unit'];
+
     protected $casts = [
-        'is_sqm' => 'boolean',
+        'pricing_type' => ServicePricingTypeEnum::class,
+        'purchase_unit_factor' => 'float',
         'cost_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
         // تاسك 241: شرائح السعر حسب الكمية — App\Support\PriceTiers.
@@ -76,6 +83,32 @@ class Product extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(ProductUnit::class, 'unit_id');
+    }
+
+    /**
+     * وحدة الشراء — اختيارية، ومعاملها كم وحدةَ مخزونٍ فيها (كرتون = 12 قطعة).
+     *
+     * @return BelongsTo<ProductUnit, $this>
+     */
+    public function purchaseUnit(): BelongsTo
+    {
+        return $this->belongsTo(ProductUnit::class, 'purchase_unit_id');
+    }
+
+    /** معامل تحويل وحدة الشراء إلى وحدة المخزون — 1 حين لا وحدة شراء. */
+    public function purchaseFactor(): float
+    {
+        return $this->purchase_unit_id !== null && $this->purchase_unit_factor > 0 ? $this->purchase_unit_factor : 1.0;
+    }
+
+    /**
+     * «بالمتر المربع» — مشتقٌّ من `pricing_type` منذ أن صار للمنتج تسعيرٌ طولي
+     * أيضاً. يبقى للقراءة فقط كي لا يتغيّر من يسأل عن المربع وحده (المقاسان،
+     * وحدة «م²» في التقارير وطلبات الشراء).
+     */
+    public function getIsSqmAttribute(): bool
+    {
+        return $this->pricing_type === ServicePricingTypeEnum::Sqm;
     }
 
     /**

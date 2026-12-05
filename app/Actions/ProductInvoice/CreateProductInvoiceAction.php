@@ -14,6 +14,7 @@ use App\Enums\AgentDiscountTypeEnum;
 use App\Enums\CouponDiscountTypeEnum;
 use App\Enums\CustomerTypeEnum;
 use App\Enums\InvoiceStatusEnum;
+use App\Enums\ServicePricingTypeEnum;
 use App\Enums\StockMovementTypeEnum;
 use App\Models\Branch;
 use App\Models\Coupon;
@@ -319,31 +320,40 @@ class CreateProductInvoiceAction
     }
 
     /**
-     * A product line's billable quantity, plus the sqm snapshot that explains it.
+     * A product line's billable quantity, plus the measurement snapshot that explains it.
      *
      * منتج بالمتر المربع: المقاس وعدد القطع مطلوبان، والكمية = (العرض/100) ×
-     * (الطول/100) × عدد القطع بالمتر المربع، و`selling_price` سعرُ المتر لا
-     * سعرُ القطعة. ومنتج القطعة يبقى كما كان: الكمية هي المُرسَلة، ولا مقاس له.
+     * (الطول/100) × عدد القطع بالمتر المربع. ومنتج بالمتر الطولي: الطول وحده
+     * (في `width_cm` كما في سطر الخدمة الطولي) والكمية = (الطول/100) × عدد القطع.
+     * وفي الحالتين `selling_price` سعرُ المتر لا سعرُ القطعة. ومنتج القطعة يبقى
+     * كما كان: الكمية هي المُرسَلة، ولا مقاس له.
      *
      * @param  array<string, mixed>  $line
      * @return array{0: float, 1: ?float, 2: ?float, 3: ?int}
      */
     private function resolveLineQuantity(array $line, Product $product): array
     {
-        if (! $product->is_sqm) {
+        if (! $product->pricing_type->isMeasured()) {
             return [round((float) $line['qty'], 2), null, null, null];
         }
 
+        $linear = $product->pricing_type === ServicePricingTypeEnum::Linear;
         $widthCm = isset($line['width_cm']) && $line['width_cm'] !== '' ? (float) $line['width_cm'] : null;
         $heightCm = isset($line['height_cm']) && $line['height_cm'] !== '' ? (float) $line['height_cm'] : null;
 
-        if ($widthCm === null || $widthCm <= 0 || $heightCm === null || $heightCm <= 0) {
+        if ($widthCm === null || $widthCm <= 0 || (! $linear && ($heightCm === null || $heightCm <= 0))) {
             throw ValidationException::withMessages([
-                'lines' => "أدخل العرض والطول للمنتج \"{$product->name}\" المسعّر بالمتر المربع.",
+                'lines' => $linear
+                    ? "أدخل الطول للمنتج \"{$product->name}\" المسعّر بالمتر الطولي."
+                    : "أدخل العرض والطول للمنتج \"{$product->name}\" المسعّر بالمتر المربع.",
             ]);
         }
 
         $pieces = max(1, (int) ($line['pieces'] ?? 1));
+
+        if ($linear) {
+            return [round(($widthCm / 100) * $pieces, 2), $widthCm, null, $pieces];
+        }
 
         return [
             round(($widthCm / 100) * ($heightCm / 100) * $pieces, 2),

@@ -56,6 +56,7 @@ use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ProductCategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductInvoiceController;
+use App\Http\Controllers\ProductUnitController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\PurchaseRequestController;
 use App\Http\Controllers\QuotationController;
@@ -123,6 +124,11 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('role:super-admin')->group(function () {
+        // وحدات القياس عامة لكل الفروع — يديرها السوبر أدمن من نافذة في شاشة المنتجات.
+        Route::resource('product-units', ProductUnitController::class)
+            ->only(['store', 'update', 'destroy'])
+            ->parameters(['product-units' => 'productUnit']);
+
         // تاسك 244: الإضافة لمدير الفرع أيضاً — في مجموعة branch-admin|super-admin أدناه.
         Route::resource('cities', CityController::class)->except('store');
         Route::patch('cities/{city}/toggle-status', [CityController::class, 'toggleStatus'])

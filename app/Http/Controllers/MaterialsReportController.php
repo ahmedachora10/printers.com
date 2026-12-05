@@ -213,12 +213,12 @@ class MaterialsReportController extends Controller
         return $this->baseQuery($scope)
             ->leftJoin('products', 'products.id', '=', 'stock_movements.product_id')
             ->leftJoin('product_units', 'product_units.id', '=', 'products.unit_id')
-            ->groupBy('stock_movements.product_id', 'products.name', 'products.is_sqm', 'product_units.name')
+            ->groupBy('stock_movements.product_id', 'products.name', 'products.pricing_type', 'product_units.name')
             ->orderByDesc(DB::raw('SUM(-stock_movements.qty * COALESCE(stock_movements.unit_cost, 0))'))
             ->get([
                 'stock_movements.product_id as product_id',
                 'products.name as product_name',
-                'products.is_sqm as is_sqm',
+                'products.pricing_type as pricing_type',
                 'product_units.name as unit_name',
                 DB::raw('COALESCE(SUM(-stock_movements.qty), 0) as net_qty'),
                 DB::raw('COALESCE(SUM(-stock_movements.qty * COALESCE(stock_movements.unit_cost, 0)), 0) as net_cost'),
@@ -226,7 +226,7 @@ class MaterialsReportController extends Controller
             ->map(fn ($row) => [
                 'productId' => (int) $row->product_id,
                 'name' => $row->product_name ?? 'خامة محذوفة',
-                'unitName' => $row->is_sqm ? 'متر مربع' : $row->unit_name,
+                'unitName' => $row->pricing_type === 'sqm' ? 'متر مربع' : $row->unit_name,
                 'netQty' => round((float) $row->net_qty, 2),
                 'netCost' => round((float) $row->net_cost, 2),
             ])
@@ -382,7 +382,7 @@ class MaterialsReportController extends Controller
                 'stock_movements.unit_cost as unit_cost',
                 'stock_movements.reference_type as reference_type',
                 'products.name as product_name',
-                'products.is_sqm as is_sqm',
+                'products.pricing_type as pricing_type',
                 'product_units.name as unit_name',
                 'service_invoice_lines.service_name as service_name',
                 DB::raw('COALESCE(service_invoices.invoice_number, product_invoices.invoice_number, refunded_invoices.invoice_number) as invoice_number'),
@@ -401,7 +401,7 @@ class MaterialsReportController extends Controller
                     'direction' => $type->value,
                     'directionLabel' => $type === StockMovementTypeEnum::RETURN_IN ? 'إرجاع' : 'صرف',
                     'productName' => $row->product_name ?? 'خامة محذوفة',
-                    'unitName' => $row->is_sqm ? 'متر مربع' : $row->unit_name,
+                    'unitName' => $row->pricing_type === 'sqm' ? 'متر مربع' : $row->unit_name,
                     // الكمية تُعرض موجبةً واتجاهُها في العمود المجاور — أما التكلفة
                     // فموقَّعة، فيقرأ مجموعُ العمود الصافيَ مباشرةً.
                     'qty' => round(abs($qty), 2),

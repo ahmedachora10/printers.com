@@ -19,6 +19,9 @@ class PurchaseOrderLineResource extends JsonResource
             'productId' => $this->product_id,
             'productName' => $this->product?->name,
             'sku' => $this->product?->sku,
+            // وحدة الشراء ومعاملها: «3 كرتون (× 12 قطعة)».
+            'unitName' => $this->unit?->name ?? $this->product?->unit?->name,
+            'unitFactor' => $this->unit_factor,
             'orderedQty' => $this->ordered_qty,
             'receivedQty' => $this->received_qty,
             'remainingQty' => $this->remainingQty(),

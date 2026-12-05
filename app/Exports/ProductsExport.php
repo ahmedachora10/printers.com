@@ -39,7 +39,9 @@ class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
             'سعر البيع',
             'الحد الأدنى',
             'الباركود',
-            'بالمتر المربع',
+            'طريقة البيع',
+            'وحدة الشراء',
+            'معامل التحويل',
             'نشط',
             'الفرع',
             'المخزون الحالي',
@@ -50,7 +52,7 @@ class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
     public function collection(): Collection
     {
         return Product::query()
-            ->with(['category:id,name', 'unit:id,name', 'branch:id,name'])
+            ->with(['category:id,name', 'unit:id,name', 'purchaseUnit:id,name', 'branch:id,name'])
             ->when($this->branchId, fn ($q) => $q->where('branch_id', $this->branchId))
             ->filteredBy($this->filters)
             ->orderBy('name')
@@ -64,7 +66,9 @@ class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
                 number_format((float) $product->selling_price, 2, '.', ''),
                 number_format((float) $product->min_stock_level, 2, '.', ''),
                 $product->barcode,
-                $product->is_sqm ? 'نعم' : 'لا',
+                $product->pricing_type->label(),
+                $product->purchaseUnit?->name,
+                $product->purchase_unit_id !== null ? $product->purchase_unit_factor : null,
                 $product->is_active ? 1 : 0,
                 $product->branch?->name,
                 number_format((float) $product->current_stock, 2, '.', ''),
