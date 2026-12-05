@@ -1,9 +1,17 @@
 import { type PriceTier } from '@/lib/invoice';
 import { type ServicePricingType } from '@/types/branch-service';
 
+export interface ProductSaleSettings {
+    maxDiscountPct: number;
+    maxSellingPrice: number | null;
+    minSellingPrice: number | null;
+    noteExamples: string[];
+}
+
 export interface Product {
     id: number;
     sku: string;
+    branchId: number;
     name: string;
     categoryId: number;
     categoryName: string;
@@ -26,6 +34,9 @@ export interface Product {
     /** يُباع أيضاً من شاشة الموظف كخدمة */
     soldAsService: boolean;
     serviceCommissionPct?: number | null;
+    /** المنتج المربوط بخدمة — تُدار عمولاته وإعدادات بيعه من شاشة المنتجات */
+    branchServiceId?: number | null;
+    saleSettings?: ProductSaleSettings | null;
     valuation: number;
 }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BranchService\BuildServiceCommissionEditorsAction;
 use App\Actions\Product\CreateProductAction;
 use App\Actions\Product\DeleteProductAction;
 use App\Actions\Product\SellProductAsServiceAction;
@@ -36,7 +37,7 @@ class ProductController extends Controller
     /** فلاتر الشاشة التي يتبعها التصدير أيضاً — انظر Product::scopeFilteredBy(). */
     private const LIST_FILTERS = ['search', 'category_id', 'status'];
 
-    public function index(Request $request): Response
+    public function index(Request $request, BuildServiceCommissionEditorsAction $editors): Response
     {
         Gate::authorize('viewAny', Product::class);
 
@@ -66,8 +67,16 @@ class ProductController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        // المنتج المربوط بخدمة: نافذتا العمولات كما في شاشة الخدمات — لمن يدير الخدمات وحده.
+        $role = $request->user()->roleName;
+        $linked = $items->getCollection()->pluck('branchService')->filter();
+        $commissionEditors = $role?->isSuperAdmin() || $role?->isBranchAdmin()
+            ? $editors->handle($linked->pluck('branch_id'), $linked->pluck('id'))
+            : null;
+
         return Inertia::render('inventory/products/index', [
             'items' => ProductResource::collection($items),
+            'commissionEditors' => $commissionEditors,
             'lowStockCount' => $lowStockCount,
             'categories' => $categories,
             'units' => $units,

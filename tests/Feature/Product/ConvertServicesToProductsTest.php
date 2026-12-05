@@ -249,3 +249,21 @@ it('gives the super admin the conversion options of one branch on demand', funct
             ->where('convertOptions.products.0.id', $product->id)
             ->where('convertOptions.products.0.linked', false)));
 });
+
+it('hands the products screen the commission editors and sale settings of a converted product', function () {
+    convertRows([newProductRow($this->service)]);
+    $serviceId = $this->service->id;
+
+    $this->actingAs($this->admin)->get(route('inventory.products.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('items.data.0.branchServiceId', $serviceId)
+            ->where('items.data.0.saleSettings.maxSellingPrice', 200)
+            ->where("commissionEditors.employeeCommissions.{$serviceId}.0.userId", $this->employee->id)
+            ->where("commissionEditors.branchEmployees.{$this->branch->id}.0.id", $this->employee->id));
+
+    $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
+    $accountant->addRole(Roles::ACCOUNTANT->value);
+
+    $this->actingAs($accountant)->get(route('inventory.products.index'))
+        ->assertInertia(fn ($page) => $page->missing('commissionEditors.branchEmployees'));
+});

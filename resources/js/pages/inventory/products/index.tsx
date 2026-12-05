@@ -1,9 +1,15 @@
 import productRoutes from '@/actions/App/Http/Controllers/ProductController';
+import BranchServiceAgentsModal, { type AgentCommission, type BranchAgent } from '@/components/branch-services/branch-service-agents-modal';
+import BranchServiceEmployeesModal, {
+    type BranchEmployee,
+    type EmployeeCommission,
+} from '@/components/branch-services/branch-service-employees-modal';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
 import ImportDialog from '@/components/import/import-dialog';
 import ProductFormModal from '@/components/products/product-form-modal';
 import ProductUnitsModal from '@/components/products/product-units-modal';
+import SaleSettingsModal from '@/components/products/sale-settings-modal';
 import StockAdjustmentModal from '@/components/products/stock-adjustment-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,13 +17,29 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
+import { isMeasured } from '@/lib/service-pricing';
 import { formatCurrency, formatQty } from '@/lib/utils';
 import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
 import { type PaginatedProduct, type Product } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
 import { Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeftRight, Download, History, Pencil, Plus, Ruler, Store, Trash2, Undo2, Upload } from 'lucide-react';
+import {
+    AlertTriangle,
+    ArrowLeftRight,
+    Download,
+    History,
+    Pencil,
+    Plus,
+    Ruler,
+    SlidersHorizontal,
+    Store,
+    Trash2,
+    Undo2,
+    Upload,
+    UserRoundCheck,
+    Users,
+} from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -43,6 +65,13 @@ interface Props {
     /** تاسك 72: فروع السوبر أدمن ليختار نطاق التصدير/الاستيراد — null لمن ثُبِّت فرعه. */
     branches: Branch[] | null;
     ownBranchName?: string | null;
+    /** عمولات المنتج المربوط بخدمة — null لمن لا يدير الخدمات */
+    commissionEditors: {
+        branchEmployees: Record<number, BranchEmployee[]>;
+        employeeCommissions: Record<number, EmployeeCommission[]>;
+        branchAgents: Record<number, BranchAgent[]>;
+        agentCommissions: Record<number, AgentCommission[]>;
+    } | null;
     filters: {
         search?: string;
         category_id?: string;
@@ -51,7 +80,10 @@ interface Props {
     };
 }
 
-export default function ProductsIndex({ items, lowStockCount, categories, units, branches, ownBranchName, filters }: Props) {
+export default function ProductsIndex({ items, lowStockCount, categories, units, branches, ownBranchName, commissionEditors, filters }: Props) {
+    const [employeesOf, setEmployeesOf] = useState<Product | null>(null);
+    const [agentsOf, setAgentsOf] = useState<Product | null>(null);
+    const [settingsOf, setSettingsOf] = useState<Product | null>(null);
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Product | null>(null);
     const [deleting, setDeleting] = useState<Product | null>(null);
@@ -192,6 +224,19 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 headerClassName: 'w-24',
                 cell: (item) => (
                     <div className="flex items-center gap-2">
+                        {commissionEditors && item.soldAsService && item.branchServiceId && (
+                            <>
+                                <Button variant="outline" size="sm" title="عمولات الموظفين" onClick={() => setEmployeesOf(item)}>
+                                    <Users className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button variant="outline" size="sm" title="عمولات المندوبين" onClick={() => setAgentsOf(item)}>
+                                    <UserRoundCheck className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button variant="outline" size="sm" title="إعدادات البيع" onClick={() => setSettingsOf(item)}>
+                                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                                </Button>
+                            </>
+                        )}
                         {item.soldAsService ? (
                             <Button
                                 variant="outline"
@@ -219,7 +264,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 ),
             },
         ],
-        [],
+        [commissionEditors],
     );
 
     const [search, setSearch] = useState(filters.search ?? '');
@@ -440,6 +485,32 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
             />
 
             {branches && <ProductUnitsModal open={unitsOpen} onOpenChange={setUnitsOpen} units={units} />}
+
+            {commissionEditors && (
+                <>
+                    <BranchServiceEmployeesModal
+                        key={employeesOf?.id ?? 'employees'}
+                        open={!!employeesOf}
+                        onOpenChange={(open) => !open && setEmployeesOf(null)}
+                        branchServiceId={employeesOf?.branchServiceId ?? null}
+                        serviceName={employeesOf?.name ?? ''}
+                        employees={employeesOf ? (commissionEditors.branchEmployees[employeesOf.branchId] ?? []) : []}
+                        current={employeesOf?.branchServiceId ? (commissionEditors.employeeCommissions[employeesOf.branchServiceId] ?? []) : []}
+                    />
+                    <BranchServiceAgentsModal
+                        key={agentsOf?.id ?? 'agents'}
+                        open={!!agentsOf}
+                        onOpenChange={(open) => !open && setAgentsOf(null)}
+                        branchServiceId={agentsOf?.branchServiceId ?? null}
+                        serviceName={agentsOf?.name ?? ''}
+                        measured={isMeasured(agentsOf?.pricingType ?? 'unit')}
+                        agents={agentsOf ? (commissionEditors.branchAgents[agentsOf.branchId] ?? []) : []}
+                        current={agentsOf?.branchServiceId ? (commissionEditors.agentCommissions[agentsOf.branchServiceId] ?? []) : []}
+                    />
+                </>
+            )}
+
+            {settingsOf && <SaleSettingsModal key={settingsOf.id} product={settingsOf} onOpenChange={(open) => !open && setSettingsOf(null)} />}
 
             <StockAdjustmentModal
                 key={adjusting?.id ?? 'adjust'}
