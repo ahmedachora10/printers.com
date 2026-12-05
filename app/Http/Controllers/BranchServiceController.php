@@ -8,17 +8,20 @@ use App\Actions\BranchService\BulkUpsertBranchServicesAction;
 use App\Actions\BranchService\DetachBranchServiceAction;
 use App\Actions\BranchService\SyncBranchServiceMaterialsAction;
 use App\Actions\BranchService\UpdateBranchServiceAction;
+use App\Actions\Product\ConvertServicesToProductsAction;
 use App\Actions\UserService\SyncUserServiceCommissionsAction;
 use App\Enums\Roles;
 use App\Exports\BranchServicesExport;
 use App\Exports\BranchServicesTemplateExport;
 use App\Http\Controllers\Concerns\RunsExcelImports;
 use App\Http\Requests\BranchService\BulkUpsertBranchServicesRequest;
+use App\Http\Requests\BranchService\ConvertServicesToProductsRequest;
 use App\Http\Requests\BranchService\StoreBranchServiceRequest;
 use App\Http\Requests\BranchService\UpdateAgentCommissionsRequest;
 use App\Http\Requests\BranchService\UpdateBranchServiceMaterialsRequest;
 use App\Http\Requests\BranchService\UpdateBranchServiceRequest;
 use App\Http\Requests\BranchService\UpdateEmployeeCommissionsRequest;
+use App\Http\Requests\BranchService\UpdateSaleSettingsRequest;
 use App\Http\Resources\BranchService\BranchServiceResource;
 use App\Imports\BranchServicesImport;
 use App\Models\Agent;
@@ -164,6 +167,27 @@ class BranchServiceController extends Controller
         $action->handle($branchService);
 
         return back(fallback: route($this->redirectRoute()));
+    }
+
+    /**
+     * «تحويل إلى منتجات» (أجوبة العميل، 5 ديسمبر 2026): كل خدمة محدَّدة تصير
+     * منتج مخزون — الصف نفسه، فتبقى عمولاتها وفواتيرها. الصلاحية لكل صف في الطلب.
+     */
+    public function convertToProducts(ConvertServicesToProductsRequest $request, ConvertServicesToProductsAction $action): RedirectResponse
+    {
+        $products = $action->handle($request->validated('rows'));
+
+        return back()->with('success', 'تم تحويل '.count($products).' خدمة إلى منتجات — تُدار الآن من شاشة المنتجات');
+    }
+
+    /** إعدادات البيع للمنتج المربوط — من شاشة المنتجات (السؤال 4). */
+    public function updateSaleSettings(UpdateSaleSettingsRequest $request, BranchService $branchService): RedirectResponse
+    {
+        Gate::authorize('update', $branchService);
+
+        $branchService->update($request->validated());
+
+        return back()->with('success', 'تم حفظ إعدادات البيع');
     }
 
     /** ربط/تعديل القالب على عدّة فروع من نافذة «إدارة فروع القالب» (سوبر أدمن). */

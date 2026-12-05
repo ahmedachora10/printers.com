@@ -660,6 +660,10 @@ Route::middleware(['auth'])->group(function () {
             Route::get('branch-services/import/template', 'importTemplate')->name('branch-services.import.template');
             Route::post('branch-services/import/preview', 'importPreview')->name('branch-services.import.preview');
             Route::post('branch-services/import', 'import')->name('branch-services.import');
+            // «تحويل إلى منتجات» — صفٌّ لكل خدمة، الصف نفسه يصير المنتج المربوط.
+            Route::post('branch-services/convert-to-products', 'convertToProducts')->name('branch-services.convert-to-products');
+            // إعدادات البيع للمنتج المربوط من شاشة المنتجات (حدود السعر، أقصى خصم، أمثلة الملاحظات).
+            Route::patch('branch-services/{branchService}/sale-settings', 'updateSaleSettings')->name('branch-services.sale-settings.update');
         });
 
         Route::resource('branch-services', BranchServiceController::class)
