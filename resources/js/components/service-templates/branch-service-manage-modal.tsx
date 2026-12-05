@@ -10,6 +10,7 @@ import BranchServiceEmployeesModal, {
     type BranchEmployee,
     type EmployeeCommission,
 } from '@/components/branch-services/branch-service-employees-modal';
+import ConvertToProductsDialog from '@/components/branch-services/convert-to-products-dialog';
 import NoteExamplesField from '@/components/branch-services/note-examples-field';
 import PriceTiersField from '@/components/price-tiers-field';
 import { Button } from '@/components/ui/button';
@@ -19,10 +20,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { type PriceTier } from '@/lib/invoice';
 import { isMeasured, meterLabel, unitSuffix } from '@/lib/service-pricing';
-import { type BranchService, type BranchServiceFormData, type BranchServiceUpdateData, type ServicePricingType } from '@/types/branch-service';
+import {
+    type BranchProductOption,
+    type BranchService,
+    type BranchServiceFormData,
+    type BranchServiceUpdateData,
+    type ServicePricingType,
+} from '@/types/branch-service';
 import { type ServiceTemplate } from '@/types/service-template';
-import { router, useForm } from '@inertiajs/react';
-import { Copy, Layers, Pencil, Plus, Trash2, UserRoundCheck, Users, X } from 'lucide-react';
+import { router, useForm, usePage } from '@inertiajs/react';
+import { Boxes, Copy, Layers, Pencil, Plus, Trash2, UserRoundCheck, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '../input-error';
 
@@ -71,6 +78,18 @@ export default function BranchServiceManageModal({
     const [activeAction, setActiveAction] = useState<ActiveAction>(null);
     // The branch service whose per-employee rates are being edited.
     const [employeesService, setEmployeesService] = useState<BranchService | null>(null);
+
+    // «تحويل إلى منتج»: خيارات فرع الخدمة تُطلب عند الضغط (Inertia::optional).
+    const [convertService, setConvertService] = useState<BranchService | null>(null);
+    const { convertOptions } = usePage<{
+        convertOptions?: { products: BranchProductOption[]; productCategories: BranchOption[]; productUnits: BranchOption[] };
+    }>().props;
+    const openConvert = (service: BranchService) =>
+        router.reload({
+            only: ['convertOptions'],
+            data: { convert_branch: service.branchId },
+            onSuccess: () => setConvertService(service),
+        });
     // تاسك 153: والخدمة التي تُعدَّل عمولات مناديبها.
     const [agentsService, setAgentsService] = useState<BranchService | null>(null);
     // تاسك 79: الرابط الذي نُسخت منه شروط الربط الجاري — 0 يعني «بلا نسخ».
@@ -488,6 +507,15 @@ export default function BranchServiceManageModal({
                                                         size="sm"
                                                         variant="outline"
                                                         className="h-7 gap-1 px-2 text-xs"
+                                                        onClick={() => openConvert(service)}
+                                                    >
+                                                        <Boxes className="size-3" />
+                                                        تحويل إلى منتج
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="h-7 gap-1 px-2 text-xs"
                                                         onClick={() => startEdit(service)}
                                                     >
                                                         <Pencil className="size-3" />
@@ -620,6 +648,18 @@ export default function BranchServiceManageModal({
                 agents={agentsService ? (branchAgents[agentsService.branchId] ?? []) : []}
                 current={agentsService ? (agentCommissions[agentsService.id] ?? []) : []}
             />
+
+            {convertService && convertOptions && (
+                <ConvertToProductsDialog
+                    key={convertService.id}
+                    open
+                    onOpenChange={(nextOpen) => !nextOpen && setConvertService(null)}
+                    services={[{ ...convertService, serviceTemplateName: template?.name ?? null }]}
+                    products={convertOptions.products}
+                    categories={convertOptions.productCategories}
+                    units={convertOptions.productUnits}
+                />
+            )}
         </Dialog>
     );
 }

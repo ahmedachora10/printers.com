@@ -6,6 +6,7 @@ import BranchServiceEmployeesModal, {
 } from '@/components/branch-services/branch-service-employees-modal';
 import BranchServiceFormModal from '@/components/branch-services/branch-service-form-modal';
 import BranchServiceMaterialsModal from '@/components/branch-services/branch-service-materials-modal';
+import ConvertToProductsDialog from '@/components/branch-services/convert-to-products-dialog';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
 import ImportDialog from '@/components/import/import-dialog';
@@ -19,8 +20,8 @@ import branchServicesRoute from '@/routes/branch-services';
 import { type BreadcrumbItem } from '@/types';
 import { type BranchProductOption, type BranchService } from '@/types/branch-service';
 import { router } from '@inertiajs/react';
-import { Download, Package, Pencil, Plus, Trash2, Upload, UserRoundCheck, Users } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { Boxes, Download, Package, Pencil, Plus, Trash2, Upload, UserRoundCheck, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'خدمات الفرع', href: '/branch-services' }];
 
@@ -50,6 +51,9 @@ interface Props {
     employeeCommissions: Record<number, EmployeeCommission[]>;
     agents: BranchAgent[];
     agentCommissions: Record<number, AgentCommission[]>;
+    /** «تحويل إلى منتجات»: فئة ووحدة المنتج الجديد */
+    productCategories: { id: number; name: string }[];
+    productUnits: { id: number; name: string }[];
     filters: { search?: string; status?: string };
 }
 
@@ -62,8 +66,15 @@ export default function BranchServicesIndex({
     employeeCommissions,
     agents,
     agentCommissions,
+    productCategories,
+    productUnits,
     filters,
 }: Props) {
+    const [selected, setSelected] = useState<BranchService[]>([]);
+    const [convertOpen, setConvertOpen] = useState(false);
+    // صفحةٌ جديدة أو بحثٌ أو تحويلٌ تمّ: الجدول يُعاد بناؤه فيُفرَّغ التحديد.
+    useEffect(() => setSelected([]), [branchServices]);
+
     const [formOpen, setFormOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
     const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
@@ -128,9 +139,7 @@ export default function BranchServicesIndex({
                     s.maxSellingPrice !== null && s.maxSellingPrice > 0 ? (
                         <span className="tabular-nums">
                             {formatCurrency(s.maxSellingPrice)}
-                            {isMeasured(s.pricingType) && (
-                                <span className="text-muted-foreground text-xs"> /{unitSuffix(s.pricingType)}</span>
-                            )}
+                            {isMeasured(s.pricingType) && <span className="text-muted-foreground text-xs"> /{unitSuffix(s.pricingType)}</span>}
                         </span>
                     ) : (
                         <span className="text-muted-foreground text-sm">مفتوح</span>
@@ -143,9 +152,7 @@ export default function BranchServicesIndex({
                     s.minSellingPrice !== null && s.minSellingPrice > 0 ? (
                         <span className="tabular-nums">
                             {formatCurrency(s.minSellingPrice)}
-                            {isMeasured(s.pricingType) && (
-                                <span className="text-muted-foreground text-xs"> /{unitSuffix(s.pricingType)}</span>
-                            )}
+                            {isMeasured(s.pricingType) && <span className="text-muted-foreground text-xs"> /{unitSuffix(s.pricingType)}</span>}
                         </span>
                     ) : (
                         <span className="text-muted-foreground text-sm">مفتوح</span>
@@ -158,7 +165,10 @@ export default function BranchServicesIndex({
                 // في أي فرع مهما كانت حالة الصفّ، والشاشة تقول السبب.
                 cell: (s) =>
                     !s.templateIsActive ? (
-                        <Badge variant="outline" className="gap-1.5 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        <Badge
+                            variant="outline"
+                            className="gap-1.5 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                        >
                             <span className="inline-block size-1.5 rounded-full bg-amber-500" />
                             معطَّلة من الإدارة
                         </Badge>
@@ -258,8 +268,17 @@ export default function BranchServicesIndex({
                         {userBranch && <p className="text-muted-foreground mt-0.5 text-sm">{userBranch.name}</p>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                        {selected.length > 0 && (
+                            <Button size="sm" variant="secondary" onClick={() => setConvertOpen(true)}>
+                                <Boxes className="size-4" /> تحويل إلى منتجات ({selected.length})
+                            </Button>
+                        )}
                         <Button size="sm" variant="outline" asChild>
-                            <a href={branchServiceRoutes.export.url({ query: { ...(search && { search }), ...(filterValues.status && { status: filterValues.status }) } })}>
+                            <a
+                                href={branchServiceRoutes.export.url({
+                                    query: { ...(search && { search }), ...(filterValues.status && { status: filterValues.status }) },
+                                })}
+                            >
                                 <Download className="size-4" /> تصدير
                             </a>
                         </Button>
@@ -294,7 +313,15 @@ export default function BranchServicesIndex({
                     />
                 </div>
 
-                <DataTable rowOffset={Number(branchServices.meta.from ?? 1) - 1} columns={columns} data={branchServices.data} keyExtractor={(s) => s.id} />
+                <DataTable
+                    key={branchServices.data.map((s) => s.id).join()}
+                    rowOffset={Number(branchServices.meta.from ?? 1) - 1}
+                    columns={columns}
+                    data={branchServices.data}
+                    keyExtractor={(s) => s.id}
+                    selectable
+                    onSelectionChange={(_, rows) => setSelected(rows)}
+                />
 
                 <TablePagination
                     currentPage={branchServices.meta.current_page as number}
@@ -325,6 +352,17 @@ export default function BranchServicesIndex({
                 }}
                 onImported={() => router.reload()}
             />
+
+            {convertOpen && (
+                <ConvertToProductsDialog
+                    open
+                    onOpenChange={setConvertOpen}
+                    services={selected}
+                    products={products}
+                    categories={productCategories}
+                    units={productUnits}
+                />
+            )}
 
             {/* Delete confirmation */}
             <Dialog open={!!deletingServiceId} onOpenChange={(open) => !open && setDeletingServiceId(null)}>

@@ -235,3 +235,17 @@ it('takes the converted service off the services screen and marks its product li
             ->where('branchServices.data.0.id', $kept->id)
             ->where('products', fn ($products) => collect($products)->firstWhere('name', 'رول أب')['linked'] === true));
 });
+
+it('gives the super admin the conversion options of one branch on demand', function () {
+    $super = User::factory()->create();
+    $super->addRole(Roles::SUPER_ADMIN->value);
+    $product = Product::factory()->create(['branch_id' => $this->branch->id, 'category_id' => $this->category->id, 'unit_id' => $this->unit->id]);
+
+    $this->actingAs($super)->get(route('service-templates.index'))
+        ->assertInertia(fn ($page) => $page->missing('convertOptions'));
+
+    $this->actingAs($super)->get(route('service-templates.index', ['convert_branch' => $this->branch->id]))
+        ->assertInertia(fn ($page) => $page->reloadOnly('convertOptions', fn ($reload) => $reload
+            ->where('convertOptions.products.0.id', $product->id)
+            ->where('convertOptions.products.0.linked', false)));
+});

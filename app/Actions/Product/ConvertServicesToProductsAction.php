@@ -6,6 +6,9 @@ use App\Actions\StockMovement\RecordStockMovementAction;
 use App\Enums\StockMovementTypeEnum;
 use App\Models\BranchService;
 use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\ProductUnit;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,6 +33,43 @@ class ConvertServicesToProductsAction
     public function handle(array $rows): array
     {
         return DB::transaction(fn () => array_map(fn (array $row) => $this->convert($row), $rows));
+    }
+
+    /**
+     * ما تحتاجه النافذة لفرعٍ واحد — ويقرأ قائمةَ المنتجات أيضاً نافذةُ خامات
+     * الخدمة (تاسك 50): منتجات الفرع النشطة، والفئات التي يراها، والوحدات.
+     *
+     * @return array{products: Collection<int, array<string, mixed>>, productCategories: Collection<int, ProductCategory>, productUnits: Collection<int, ProductUnit>}
+     */
+    public static function options(int $branchId): array
+    {
+        $products = Product::query()
+            ->where('branch_id', $branchId)
+            ->where('is_active', true)
+            ->with('unit:id,name')
+            ->withExists('branchService as linked')
+            ->orderBy('name')
+            ->get(['id', 'name', 'sku', 'unit_id', 'pricing_type', 'selling_price', 'cost_price'])
+            ->map(fn (Product $p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'sku' => $p->sku,
+                // المنتج المسعّر بالمتر المربع يُستهلك بالمتر، وغيره بوحدته.
+                'unitName' => $p->is_sqm ? 'متر مربع' : $p->unit?->name,
+                'isSqm' => (bool) $p->is_sqm,
+                'pricingType' => $p->pricing_type->value,
+                'sellingPrice' => (float) $p->selling_price,
+                'costPrice' => (float) $p->cost_price,
+                // مربوطٌ بخدمة من قبل — لا يُعرض للربط.
+                'linked' => (bool) $p->linked,
+            ])
+            ->values();
+
+        return [
+            'products' => $products,
+            'productCategories' => ProductCategory::query()->visibleToBranch($branchId)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'productUnits' => ProductUnit::query()->orderBy('name')->get(['id', 'name']),
+        ];
     }
 
     /** @param  array<string, mixed>  $row */

@@ -26,9 +26,6 @@ use App\Http\Resources\BranchService\BranchServiceResource;
 use App\Imports\BranchServicesImport;
 use App\Models\Branch;
 use App\Models\BranchService;
-use App\Models\Product;
-use App\Models\ProductCategory;
-use App\Models\ProductUnit;
 use App\Models\ServiceTemplate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -80,37 +77,10 @@ class BranchServiceController extends Controller
         $serviceIds = collect($branchServices->items())->pluck('id');
         $editors = $buildEditors->handle([$branchId], $serviceIds);
 
-        // منتجات الفرع التي يجوز تعريفها خامةً لخدمة (تاسك 50). المنتج المسعّر
-        // بالمتر المربع يُستهلك بالمتر، وغيره بوحدته — والتسمية تقول ذلك للمستخدم.
-        $products = Product::query()
-            ->where('branch_id', $branchId)
-            ->where('is_active', true)
-            ->with('unit:id,name')
-            ->withExists('branchService as linked')
-            ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'unit_id', 'pricing_type', 'selling_price', 'cost_price'])
-            ->map(fn (Product $p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'sku' => $p->sku,
-                'unitName' => $p->is_sqm ? 'متر مربع' : $p->unit?->name,
-                'isSqm' => (bool) $p->is_sqm,
-                // نافذة «تحويل إلى منتجات»: سعر المنتج بجانب سعر الخدمة، ومنتجٌ
-                // مربوطٌ من قبل لا يُعرض للربط.
-                'pricingType' => $p->pricing_type->value,
-                'sellingPrice' => (float) $p->selling_price,
-                'costPrice' => (float) $p->cost_price,
-                'linked' => (bool) $p->linked,
-            ])
-            ->values();
-
         return Inertia::render('branch-services/index', [
             'branchServices' => BranchServiceResource::collection($branchServices),
             'serviceTemplates' => $serviceTemplates,
-            'products' => $products,
-            // المنتج الجديد من نافذة التحويل: فئةٌ يراها الفرع ووحدة.
-            'productCategories' => ProductCategory::query()->visibleToBranch($branchId)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'productUnits' => ProductUnit::query()->orderBy('name')->get(['id', 'name']),
+            ...ConvertServicesToProductsAction::options($branchId),
             'userBranch' => ['id' => $userBranch->id, 'name' => $userBranch->name],
             'employees' => $editors['branchEmployees']->get($branchId, collect()),
             'employeeCommissions' => $editors['employeeCommissions'],

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BranchService\BuildServiceCommissionEditorsAction;
+use App\Actions\Product\ConvertServicesToProductsAction;
 use App\Actions\ServiceTemplate\CreateServiceTemplateAction;
 use App\Actions\ServiceTemplate\DeleteServiceTemplateAction;
 use App\Actions\ServiceTemplate\DuplicateServiceTemplateAction;
@@ -55,6 +56,8 @@ class ServiceTemplateController extends Controller
             'templates' => ServiceTemplateResource::collection($templates),
             'branches' => $branches,
             ...$editors->handle($branches->pluck('id'), $serviceIds),
+            // «تحويل إلى منتج» لفرعٍ من فروع القالب — يُطلب عند فتح النافذة.
+            'convertOptions' => Inertia::optional(fn () => ConvertServicesToProductsAction::options($request->integer('convert_branch'))),
             'filters' => [
                 'search' => $request->input('search'),
                 'status' => $request->input('status'),
