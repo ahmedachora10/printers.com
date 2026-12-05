@@ -7,6 +7,9 @@ export interface CommissionReportSummaryRow {
     /** دفعات تلك الفواتير بيوم قبضها. */
     collected: number;
     earned: number;
+    /** أجوبة العميل (السؤال 5): earned مقسوماً — منتجات + خدمات = earned */
+    productEarned: number;
+    serviceEarned: number;
     paid: number;
     pending: number;
     /** Agent (مندوب) line-commissions on the approved invoices this employee raised. */
@@ -46,6 +49,7 @@ export interface CommissionReportLine {
     invoiceCollected: number;
     invoiceStatus: 'paid' | 'due' | 'cancelled' | 'returned';
     serviceName: string;
+    isProduct: boolean;
     amount: number;
     /** The مندوب's share of this same line — shown beside `amount`, never added to it. */
     lineCommission: number;
@@ -60,6 +64,8 @@ export interface CommissionReportLine {
 
 export interface CommissionReportTotals {
     earned: number;
+    productEarned: number;
+    serviceEarned: number;
     paid: number;
     pending: number;
     lineCommission: number;

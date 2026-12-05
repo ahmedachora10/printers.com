@@ -26,6 +26,8 @@ class UpdateEmployeeCommissionsRequest extends FormRequest
                     ->whereNull('deleted_at'),
             ],
             'commissions.*.commission_pct' => ['nullable', 'numeric', 'between:0,100'],
+            // مبلغٌ ثابت لكل وحدة يحلّ محلّ النسبة (أجوبة العميل — السؤال 5).
+            'commissions.*.commission_amount' => ['nullable', 'numeric', 'min:0', 'max:99999'],
         ];
     }
 }

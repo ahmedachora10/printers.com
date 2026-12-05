@@ -51,6 +51,8 @@ class CommissionReportController extends Controller
                 // تزيد على عمود afterMaterials بطرح عمولة الموظف أيضاً (1000 ⇒ 825).
                 'netRevenue' => round($byDay->sum('afterMaterials') - $byDay->sum('earned'), 2),
                 'earned' => (float) $summary->sum('earned'),
+                'productEarned' => round($summary->sum('productEarned'), 2),
+                'serviceEarned' => round($summary->sum('serviceEarned'), 2),
                 'paid' => (float) $summary->sum('paid'),
                 'pending' => (float) $summary->sum('pending'),
                 'lineCommission' => (float) $summary->sum('lineCommission'),
@@ -212,6 +214,8 @@ class CommissionReportController extends Controller
                 'userName' => $row['userName'],
                 'lineCount' => 0,
                 'earned' => 0.0,
+                'productEarned' => 0.0,
+                'serviceEarned' => 0.0,
                 'paid' => 0.0,
                 'pending' => 0.0,
                 ...$invoiceSide($row['userId']),
@@ -228,8 +232,17 @@ class CommissionReportController extends Controller
      */
     private function ledgerSummaryRows(array $scope): Collection
     {
+        // أجوبة العميل (السؤال 5): عمولة المنتجات وحدها — صفٌّ لسطرٍ أو مساعدٍ
+        // خدمتُه مربوطة بمنتج. والباقي (خدمات، إحالات) عمولة خدمات.
         return $this->moneyQuery($scope)
             ->join('users', 'users.id', '=', 'commission_ledger.user_id')
+            ->leftJoin('service_invoice_lines as pl', fn ($j) => $j
+                ->on('pl.id', '=', 'commission_ledger.invoice_line_id')
+                ->where('commission_ledger.invoice_line_type', ServiceInvoiceLine::class))
+            ->leftJoin('service_invoice_helpers as ph', fn ($j) => $j
+                ->on('ph.id', '=', 'commission_ledger.invoice_line_id')
+                ->where('commission_ledger.invoice_line_type', ServiceInvoiceHelper::class))
+            ->leftJoin('branch_services as pbs', 'pbs.id', '=', DB::raw('COALESCE(pl.branch_service_id, ph.branch_service_id)'))
             ->groupBy('commission_ledger.user_id', 'users.name')
             ->orderBy('users.name')
             ->get([
@@ -238,6 +251,7 @@ class CommissionReportController extends Controller
                 DB::raw('COUNT(*) as line_count'),
                 DB::raw('COALESCE(SUM(commission_ledger.amount), 0) as earned'),
                 DB::raw('COALESCE(SUM(CASE WHEN commission_ledger.paid_at IS NOT NULL THEN commission_ledger.amount ELSE 0 END), 0) as paid'),
+                DB::raw('COALESCE(SUM(CASE WHEN pbs.product_id IS NOT NULL THEN commission_ledger.amount ELSE 0 END), 0) as product_earned'),
             ])
             ->map(function ($row) {
                 $earned = (float) $row->earned;
@@ -248,6 +262,8 @@ class CommissionReportController extends Controller
                     'userName' => $row->user_name,
                     'lineCount' => (int) $row->line_count,
                     'earned' => $earned,
+                    'productEarned' => round((float) $row->product_earned, 2),
+                    'serviceEarned' => round($earned - (float) $row->product_earned, 2),
                     'paid' => $paid,
                     'pending' => max(0, $earned - $paid),
                 ];
@@ -354,6 +370,7 @@ class CommissionReportController extends Controller
                 ->on('service_invoice_helpers.id', '=', 'commission_ledger.invoice_line_id')
                 ->where('commission_ledger.invoice_line_type', ServiceInvoiceHelper::class))
             ->join('service_invoices', 'service_invoices.id', '=', DB::raw('COALESCE(service_invoice_lines.invoice_id, service_invoice_helpers.service_invoice_id)'))
+            ->leftJoin('branch_services as pbs', 'pbs.id', '=', DB::raw('COALESCE(service_invoice_lines.branch_service_id, service_invoice_helpers.branch_service_id)'))
             ->orderByDesc('commission_ledger.earned_at')
             ->orderByDesc('commission_ledger.id')
             ->select([
@@ -373,6 +390,7 @@ class CommissionReportController extends Controller
                 'commission_ledger.source_type as source_type',
                 'commission_ledger.earned_at as earned_at',
                 'commission_ledger.paid_at as paid_at',
+                DB::raw('CASE WHEN pbs.product_id IS NULL THEN 0 ELSE 1 END as is_product'),
             ])
             // ما حُصِّل على الفاتورة حتى الآن — منطق HasInvoicePayments::paidAmount():
             // دفعاتها، وإلا إجماليها إن سُدِّدت عند البيع بلا صفوف دفعات.
@@ -393,6 +411,7 @@ class CommissionReportController extends Controller
                 'invoiceCollected' => (float) $row->invoice_collected,
                 'invoiceStatus' => $row->invoice_status,
                 'serviceName' => $row->service_name,
+                'isProduct' => (bool) $row->is_product,
                 // The مندوب's share of this same line — shown beside the
                 // employee's commission, never added to it.
                 'lineCommission' => (float) $row->agent_commission_amount,

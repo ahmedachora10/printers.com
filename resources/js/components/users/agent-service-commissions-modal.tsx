@@ -17,6 +17,7 @@ interface AgentServiceCommission {
     serviceName: string;
     /** خدمة بالمتر المربع/الطولي — وحدها تقبل «لكل وحدة قياس» */
     measured: boolean;
+    isProduct: boolean;
     type: LineAgentCommissionType | null;
     value: number | null;
 }
@@ -56,7 +57,9 @@ export default function AgentServiceCommissionsModal({ user, open, onOpenChange 
                 if (cancelled) return;
                 const rows: AgentServiceCommission[] = data.agentCommissions ?? [];
                 setServices(rows);
-                setTerms(Object.fromEntries(rows.map((s) => [s.branchServiceId, { type: s.type ?? '', value: s.value === null ? '' : String(s.value) }])));
+                setTerms(
+                    Object.fromEntries(rows.map((s) => [s.branchServiceId, { type: s.type ?? '', value: s.value === null ? '' : String(s.value) }])),
+                );
             })
             .catch(() => {
                 if (!cancelled) setServices([]);
@@ -164,7 +167,13 @@ export default function AgentServiceCommissionsModal({ user, open, onOpenChange 
                             <Button type="button" size="sm" variant="secondary" onClick={() => apply(visible, bulk)}>
                                 طبّق على الكل
                             </Button>
-                            <Button type="button" size="sm" variant="secondary" disabled={selectedRows.length === 0} onClick={() => apply(selectedRows, bulk)}>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={selectedRows.length === 0}
+                                onClick={() => apply(selectedRows, bulk)}
+                            >
                                 طبّق على المحدَّد
                             </Button>
                             <Button
@@ -187,6 +196,9 @@ export default function AgentServiceCommissionsModal({ user, open, onOpenChange 
                                         {multiBranch && s.branchName !== visible[i - 1]?.branchName && (
                                             <p className="text-muted-foreground mt-3 mb-1 text-xs font-semibold">{s.branchName}</p>
                                         )}
+                                        {s.isProduct && !(visible[i - 1]?.isProduct && visible[i - 1]?.branchName === s.branchName) && (
+                                            <p className="text-muted-foreground mt-2 mb-1 text-xs">المنتجات</p>
+                                        )}
                                         <div className="bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2">
                                             <div className="flex min-w-0 items-center gap-2">
                                                 <Checkbox
@@ -199,7 +211,11 @@ export default function AgentServiceCommissionsModal({ user, open, onOpenChange 
                                                 </Label>
                                             </div>
                                             <div className="flex items-center gap-1.5">
-                                                <AgentCommissionTypeSelect value={t.type} measured={s.measured} onChange={(type) => setTerm(s.branchServiceId, { type })} />
+                                                <AgentCommissionTypeSelect
+                                                    value={t.type}
+                                                    measured={s.measured}
+                                                    onChange={(type) => setTerm(s.branchServiceId, { type })}
+                                                />
                                                 <Input
                                                     type="number"
                                                     min="0"

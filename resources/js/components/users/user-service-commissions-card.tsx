@@ -1,3 +1,4 @@
+import CommissionRateInput, { rateFrom, ratePayload, type RateValue } from '@/components/commission-rate-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -16,19 +17,21 @@ interface Props {
     onSaved?: () => void;
 }
 
-// Local rate input keyed by branch service. Empty string means "no rate" — the
+// Local rate input keyed by branch service. An empty value means "no rate" — the
 // employee earns 0% commission for that service until a rate is set.
-type RateMap = Record<number, string>;
+type RateMap = Record<number, RateValue>;
+
+const EMPTY: RateValue = { value: '', fixed: false };
 
 function initialRates(services: UserServiceCommission[]): RateMap {
-    return Object.fromEntries(services.map((s) => [s.branchServiceId, s.commissionPct === null ? '' : String(s.commissionPct)]));
+    return Object.fromEntries(services.map((s) => [s.branchServiceId, rateFrom(s.commissionPct, s.commissionAmount)]));
 }
 
 export default function UserServiceCommissionsCard({ userId, canEdit, services, onSaved }: Props) {
     const [rates, setRates] = useState<RateMap>(() => initialRates(services));
     // تاسك 84: التحديد الجماعي — حالةُ عرضٍ خالصة لا تُرسل إلى الخادم أصلاً.
     const [selected, setSelected] = useState<Set<number>>(() => new Set());
-    const [bulkRate, setBulkRate] = useState('');
+    const [bulkRate, setBulkRate] = useState<RateValue>(EMPTY);
     const [search, setSearch] = useState('');
     const { transform, put, processing } = useForm({});
 
@@ -58,24 +61,17 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
      * سيُحفظ ويستثني ما شاء قبل الإرسال — وتطبيقٌ يحفظ مباشرة يجعل خطأً واحداً
      * يمسّ ثلاث عشرة خدمة دفعةً واحدة.
      */
-    function applyRate(ids: number[], value: string) {
+    function applyRate(ids: number[], rate: RateValue) {
         if (ids.length === 0) return;
 
-        setRates((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, value])) }));
+        setRates((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, { ...rate, value: rate.value.trim() }])) }));
     }
 
     function handleSave() {
         transform(() => ({
-            commissions: services.map((s) => {
-                const raw = rates[s.branchServiceId]?.trim() ?? '';
-                return {
-                    branch_service_id: s.branchServiceId,
-                    // الفراغ يعني null أي «لا صفّ» أي 0% (قاعدة M15)، ولا يُحوَّل
-                    // إلى صفرٍ رقميّ: الفرق بينهما هو ما يميّز «لم يُحدَّد» عن
-                    // «حُدِّد صفراً».
-                    commission_pct: raw === '' ? null : Number(raw),
-                };
-            }),
+            // الفراغ يعني null أي «لا صفّ» أي 0% (قاعدة M15)، ولا يُحوَّل إلى صفرٍ
+            // رقميّ: الفرق بينهما هو ما يميّز «لم يُحدَّد» عن «حُدِّد صفراً».
+            commissions: services.map((s) => ({ branch_service_id: s.branchServiceId, ...ratePayload(rates[s.branchServiceId]) })),
         }));
 
         put(serviceCommissions.update(userId).url, {
@@ -97,7 +93,9 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
                     <p className="text-muted-foreground py-6 text-center text-sm">لا توجد خدمات نشطة في هذا الفرع</p>
                 ) : (
                     <>
-                        <p className="text-muted-foreground mb-3 text-xs">النسبة الخاصة بهذا الموظف لكل خدمة. الخدمة بدون نسبة تعني عمولة 0%.</p>
+                        <p className="text-muted-foreground mb-3 text-xs">
+                            نسبة هذا الموظف أو مبلغٌ ثابت لكل وحدة (اضغط % للتبديل). الخدمة بدون قيمة تعني عمولة 0%.
+                        </p>
 
                         <div className="relative mb-3">
                             <Search className="text-muted-foreground pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2" />
@@ -118,21 +116,7 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
                                     </Label>
                                 </div>
 
-                                <div className="flex items-center gap-1.5">
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        step="0.01"
-                                        className="h-8 w-24 text-sm"
-                                        value={bulkRate}
-                                        onChange={(e) => setBulkRate(e.target.value)}
-                                        placeholder="النسبة"
-                                        dir="ltr"
-                                        aria-label="نسبة العمولة للتطبيق الجماعي"
-                                    />
-                                    <span className="text-muted-foreground text-sm">%</span>
-                                </div>
+                                <CommissionRateInput rate={bulkRate} onChange={setBulkRate} label="العمولة للتطبيق الجماعي" />
 
                                 <div className="flex flex-wrap items-center gap-1.5">
                                     <Button
@@ -142,7 +126,7 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
                                         onClick={() =>
                                             applyRate(
                                                 visible.map((s) => s.branchServiceId),
-                                                bulkRate.trim(),
+                                                bulkRate,
                                             )
                                         }
                                     >
@@ -153,7 +137,7 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
                                         size="sm"
                                         variant="secondary"
                                         disabled={selectedIds.length === 0}
-                                        onClick={() => applyRate(selectedIds, bulkRate.trim())}
+                                        onClick={() => applyRate(selectedIds, bulkRate)}
                                     >
                                         طبّق على المحدَّد
                                     </Button>
@@ -162,7 +146,7 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
                                         size="sm"
                                         variant="ghost"
                                         disabled={selectedIds.length === 0}
-                                        onClick={() => applyRate(selectedIds, '')}
+                                        onClick={() => applyRate(selectedIds, EMPTY)}
                                     >
                                         تفريغ المحدَّد
                                     </Button>
@@ -172,42 +156,40 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
 
                         <div className="space-y-2">
                             {visible.length === 0 && <p className="text-muted-foreground py-6 text-center text-sm">لا خدمة مطابقة للبحث</p>}
-                            {visible.map((s) => (
-                                <div key={s.branchServiceId} className="bg-muted/40 flex items-center justify-between gap-3 rounded-lg px-3 py-2">
-                                    <div className="flex min-w-0 items-center gap-2">
-                                        {canEdit && (
-                                            <Checkbox
-                                                id={`svc-comm-${s.branchServiceId}`}
-                                                checked={selected.has(s.branchServiceId)}
-                                                onCheckedChange={(checked) => toggleRow(s.branchServiceId, checked === true)}
-                                                aria-label={`تحديد ${s.serviceName}`}
-                                            />
+                            {[...visible]
+                                .sort((a, b) => Number(a.isProduct) - Number(b.isProduct))
+                                .map((s, i, rows) => (
+                                    <div key={s.branchServiceId}>
+                                        {/* أجوبة العميل (السؤال 5): المنتجات في قسمٍ وحدها بعد الخدمات. */}
+                                        {s.isProduct && !rows[i - 1]?.isProduct && (
+                                            <p className="text-muted-foreground pt-2 pb-1 text-xs font-semibold">المنتجات</p>
                                         )}
-                                        <Label
-                                            htmlFor={canEdit ? `svc-comm-${s.branchServiceId}` : undefined}
-                                            className="truncate text-sm font-medium"
-                                        >
-                                            {s.serviceName}
-                                        </Label>
+                                        <div className="bg-muted/40 flex items-center justify-between gap-3 rounded-lg px-3 py-2">
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                {canEdit && (
+                                                    <Checkbox
+                                                        id={`svc-comm-${s.branchServiceId}`}
+                                                        checked={selected.has(s.branchServiceId)}
+                                                        onCheckedChange={(checked) => toggleRow(s.branchServiceId, checked === true)}
+                                                        aria-label={`تحديد ${s.serviceName}`}
+                                                    />
+                                                )}
+                                                <Label
+                                                    htmlFor={canEdit ? `svc-comm-${s.branchServiceId}` : undefined}
+                                                    className="truncate text-sm font-medium"
+                                                >
+                                                    {s.serviceName}
+                                                </Label>
+                                            </div>
+                                            <CommissionRateInput
+                                                rate={rates[s.branchServiceId] ?? EMPTY}
+                                                onChange={(next) => setRates((prev) => ({ ...prev, [s.branchServiceId]: next }))}
+                                                disabled={!canEdit}
+                                                label={`عمولة ${s.serviceName}`}
+                                            />
+                                        </div>
                                     </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <Input
-                                            type="number"
-                                            min="0"
-                                            max="100"
-                                            step="0.01"
-                                            className="h-8 w-24 text-sm"
-                                            value={rates[s.branchServiceId] ?? ''}
-                                            onChange={(e) => setRates((prev) => ({ ...prev, [s.branchServiceId]: e.target.value }))}
-                                            placeholder="0"
-                                            dir="ltr"
-                                            disabled={!canEdit}
-                                            aria-label={`نسبة عمولة ${s.serviceName}`}
-                                        />
-                                        <span className="text-muted-foreground text-sm">%</span>
-                                    </div>
-                                </div>
-                            ))}
+                                ))}
                         </div>
 
                         {canEdit && (

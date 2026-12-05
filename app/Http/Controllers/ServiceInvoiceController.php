@@ -267,6 +267,7 @@ class ServiceInvoiceController extends Controller
                     'maxSellingPrice' => $service['maxSellingPrice'] ?? null,
                     'minSellingPrice' => $service['minSellingPrice'] ?? null,
                     'baseCommissionPct' => (float) ($service['baseCommissionPct'] ?? $line->commission_pct),
+                    'commissionFixed' => $service !== null ? ($service['commissionFixed'] ?? null) : ($line->commission_fixed !== null ? (float) $line->commission_fixed : null),
                     'pricingType' => $service['pricingType'] ?? 'unit',
                     'pricePerSqm' => (float) ($service['pricePerSqm'] ?? 0),
                     'priceTiers' => $service['priceTiers'] ?? [],
@@ -765,7 +766,8 @@ class ServiceInvoiceController extends Controller
     {
         $commissionRates = UserService::query()
             ->where('user_id', $userId)
-            ->pluck('commission_override_pct', 'branch_service_id');
+            ->get(['branch_service_id', 'commission_override_pct', 'commission_amount'])
+            ->keyBy('branch_service_id');
 
         // تاسك 76: مفضّلات من يفتح الشاشة — استعلامٌ واحد لا واحدٌ لكل خدمة.
         $favorites = $favoriteUserId === null
@@ -799,7 +801,9 @@ class ServiceInvoiceController extends Controller
             ->map(fn (BranchService $service) => [
                 'id' => $service->id,
                 'name' => $service->serviceTemplate?->name,
-                'baseCommissionPct' => (float) ($commissionRates[$service->id] ?? 0),
+                'baseCommissionPct' => (float) ($commissionRates->get($service->id)?->commission_override_pct ?? 0),
+                // مبلغٌ ثابت للوحدة بدل النسبة (أجوبة العميل — السؤال 5).
+                'commissionFixed' => ($fixed = $commissionRates->get($service->id)?->commission_amount) !== null ? (float) $fixed : null,
                 'maxDiscountPct' => (float) $service->max_discount_pct,
                 // حدّا سعر البيع للموظف (null = مفتوح من تلك الجهة) — تُقيَّد بهما نقطة البيع.
                 'maxSellingPrice' => $service->max_selling_price !== null ? (float) $service->max_selling_price : null,

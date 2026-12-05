@@ -24,10 +24,13 @@ class UserService extends Pivot
         'user_id',
         'branch_service_id',
         'commission_override_pct',
+        // أجوبة العميل (السؤال 5): مبلغٌ ثابت للوحدة يحلّ محلّ النسبة.
+        'commission_amount',
     ];
 
     protected $casts = [
         'commission_override_pct' => 'decimal:2',
+        'commission_amount' => 'decimal:2',
     ];
 
     /** @return BelongsTo<User, $this> */

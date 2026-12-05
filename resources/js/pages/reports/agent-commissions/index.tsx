@@ -1,16 +1,15 @@
 import { DataTable, type ColumnDef } from '@/components/data-table';
+import { ReportExportButton } from '@/components/report-export-button';
 import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
 import { FilterMultiSelect, FilterSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ReportExportButton } from '@/components/report-export-button';
 import { type BreadcrumbItem } from '@/types';
 import {
     type AgentCommissionFilters,
@@ -35,6 +34,12 @@ const agentColumns: ColumnDef<AgentCommissionRow>[] = [
     { key: 'discount', header: 'الخصم', className: 'text-amber-600', cell: (row) => formatCurrency(row.discount) },
     { key: 'rebate', header: 'الريبيت', cell: (row) => formatCurrency(row.rebate) },
     { key: 'lineCommission', header: 'عمولات البنود', className: 'text-sky-600', cell: (row) => formatCurrency(row.lineCommission) },
+    {
+        key: 'productLineCommission',
+        header: 'منها للمنتجات',
+        className: 'text-muted-foreground',
+        cell: (row) => formatCurrency(row.productLineCommission),
+    },
     { key: 'due', header: 'الإجمالي المستحق', className: 'font-semibold', cell: (row) => formatCurrency(row.due) },
     { key: 'paid', header: 'المدفوع', className: 'text-green-600', cell: (row) => formatCurrency(row.paid) },
     {
@@ -101,10 +106,7 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
     const canPickAgent = agents.length > 0;
     const canPickEmployee = employees.length > 0;
 
-    const defaults = useMemo<FilterValues>(
-        () => ({ from: defaultDate, to: defaultDate, agent: 'all', user: 'all', branch: '' }),
-        [defaultDate],
-    );
+    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, agent: 'all', user: 'all', branch: '' }), [defaultDate]);
 
     const applied: FilterValues = {
         from: filters.from,
@@ -233,6 +235,7 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
                                     <TableCell className="font-bold text-amber-600">{formatCurrency(totals.discount)}</TableCell>
                                     <TableCell className="font-bold">{formatCurrency(totals.rebate)}</TableCell>
                                     <TableCell className="font-bold text-sky-600">{formatCurrency(totals.lineCommission)}</TableCell>
+                                    <TableCell className="text-muted-foreground font-bold">{formatCurrency(totals.productLineCommission)}</TableCell>
                                     <TableCell className="font-bold">{formatCurrency(totals.due)}</TableCell>
                                     <TableCell className="font-bold text-green-600">{formatCurrency(totals.paid)}</TableCell>
                                     <TableCell className="font-bold text-amber-600">{formatCurrency(totals.outstanding)}</TableCell>

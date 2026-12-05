@@ -41,7 +41,7 @@ beforeEach(function () {
     $this->unit = ProductUnit::factory()->create();
 
     $this->template = ServiceTemplate::factory()->create(['branch_id' => $this->branch->id, 'name' => 'رول أب']);
-    $this->service = makeBranchService([
+    $this->service = convertibleService([
         'branch_id' => $this->branch->id,
         'service_template_id' => $this->template->id,
         'pricing_type' => ServicePricingTypeEnum::Unit,
@@ -54,7 +54,7 @@ beforeEach(function () {
     UserService::create(['user_id' => $this->employee->id, 'branch_service_id' => $this->service->id, 'commission_override_pct' => 10]);
 });
 
-function makeBranchService(array $attrs): BranchService
+function convertibleService(array $attrs): BranchService
 {
     $attrs['service_template_id'] ??= ServiceTemplate::factory()->create(['branch_id' => $attrs['branch_id']])->id;
 
@@ -156,8 +156,8 @@ it('links to an existing product, applies the approved price to both and keeps o
 
 it('splits a general template off for the converted branch so other branches keep the service', function () {
     $general = ServiceTemplate::factory()->create(['branch_id' => null, 'name' => 'كوب مطبوع']);
-    $mine = makeBranchService(['branch_id' => $this->branch->id, 'service_template_id' => $general->id, 'price_per_sqm' => 25]);
-    $other = makeBranchService(['branch_id' => Branch::factory()->create()->id, 'service_template_id' => $general->id]);
+    $mine = convertibleService(['branch_id' => $this->branch->id, 'service_template_id' => $general->id, 'price_per_sqm' => 25]);
+    $other = convertibleService(['branch_id' => Branch::factory()->create()->id, 'service_template_id' => $general->id]);
 
     convertRows([newProductRow($mine, ['selling_price' => 25, 'cost_price' => 8])])->assertSessionHasNoErrors();
 
@@ -184,7 +184,7 @@ it('refuses a pricing-type mismatch and rolls the whole batch back', function ()
         'unit_id' => $this->unit->id,
         'pricing_type' => 'sqm',
     ]);
-    $second = makeBranchService(['branch_id' => $this->branch->id]);
+    $second = convertibleService(['branch_id' => $this->branch->id]);
 
     convertRows([
         newProductRow($second),
@@ -226,7 +226,7 @@ it('lets the products screen edit the sale settings of a converted product', fun
 });
 
 it('takes the converted service off the services screen and marks its product linked', function () {
-    $kept = makeBranchService(['branch_id' => $this->branch->id]);
+    $kept = convertibleService(['branch_id' => $this->branch->id]);
     convertRows([newProductRow($this->service)]);
 
     $this->get(route('branch-services.index'))

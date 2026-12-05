@@ -8,6 +8,8 @@ export interface AgentCommissionRow {
     discount: number;
     rebate: number;
     lineCommission: number;
+    /** أجوبة العميل (السؤال 5): ما يخصّ بنود المنتجات من lineCommission */
+    productLineCommission: number;
     /** rebate + lineCommission. */
     due: number;
     paid: number;
@@ -35,6 +37,7 @@ export interface AgentCommissionTotals {
     discount: number;
     rebate: number;
     lineCommission: number;
+    productLineCommission: number;
     due: number;
     paid: number;
     outstanding: number;

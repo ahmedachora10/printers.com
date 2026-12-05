@@ -36,7 +36,7 @@ use Illuminate\Validation\ValidationException;
  * attributes and line rows to persist. It performs no invoice/ledger writes; the
  * only side effect is finding-or-creating a walk-in customer from name/phone.
  *
- * @phpstan-type CalculatedLine array{branch_service_id:int, service_name:string, notes:?string, qty:int, unit_price:float, width_cm:?float, height_cm:?float, unit_price_basis:ServicePricingTypeEnum, discount_pct:float, subtotal:float, commission_pct:float, commission_amount:float, is_tahazir:bool, agent_id:?int, agent_commission_type:?LineAgentCommissionTypeEnum, agent_commission_value:?float, agent_commission_amount:float}
+ * @phpstan-type CalculatedLine array{branch_service_id:int, service_name:string, notes:?string, qty:int, unit_price:float, width_cm:?float, height_cm:?float, unit_price_basis:ServicePricingTypeEnum, discount_pct:float, subtotal:float, commission_pct:float, commission_fixed:?float, commission_amount:float, is_tahazir:bool, agent_id:?int, agent_commission_type:?LineAgentCommissionTypeEnum, agent_commission_value:?float, agent_commission_amount:float}
  */
 class CalculateServiceInvoiceAction
 {
@@ -75,7 +75,8 @@ class CalculateServiceInvoiceAction
         $commissionRates = UserService::query()
             ->where('user_id', $user->id)
             ->whereIn('branch_service_id', $branchServiceIds)
-            ->pluck('commission_override_pct', 'branch_service_id');
+            ->get(['branch_service_id', 'commission_override_pct', 'commission_amount'])
+            ->keyBy('branch_service_id');
 
         $lineAgents = $this->resolveLineAgents($data, $branchId);
 
@@ -175,8 +176,13 @@ class CalculateServiceInvoiceAction
             }
 
             $lineSubtotal = round($units * $unitPrice * (1 - $discountPct / 100), 2);
-            $commissionPct = (float) ($commissionRates[$branchService->id] ?? 0);
-            $commissionAmount = round($lineSubtotal * $commissionPct / 100, 2);
+            // أجوبة العميل (السؤال 5): مبلغٌ ثابت لكل وحدة يحلّ محلّ النسبة.
+            $rate = $commissionRates->get($branchService->id);
+            $commissionFixed = $rate?->commission_amount !== null ? (float) $rate->commission_amount : null;
+            $commissionPct = $commissionFixed === null ? (float) ($rate?->commission_override_pct ?? 0) : 0.0;
+            $commissionAmount = $commissionFixed === null
+                ? round($lineSubtotal * $commissionPct / 100, 2)
+                : round($commissionFixed * $qty, 2);
 
             // تكلفة الخامات: المواد التي استهلكها تنفيذ هذا السطر. القيمة تأتي من
             // تعريف الخدمة افتراضياً وتبقى قابلة للتعديل في نقطة البيع، وقد تُفعَّل
@@ -215,6 +221,7 @@ class CalculateServiceInvoiceAction
                 'discount_pct' => $discountPct,
                 'subtotal' => $lineSubtotal,
                 'commission_pct' => $commissionPct,
+                'commission_fixed' => $commissionFixed,
                 'commission_amount' => $commissionAmount,
                 'materials_cost' => $materialsCost,
                 'materials_total' => $materialsTotal,
@@ -452,6 +459,9 @@ class CalculateServiceInvoiceAction
      * وإن كانت نسبة المساعد صفراً (قرار العميل). ولا تتجاوز الحصص ذلك الأساس.
      * بلا مساعدين لا يتغيّر رقمٌ واحد.
      *
+     * العمولة الثابتة (commission_fixed للوحدة): المبلغ × الكمية بلا خصم خامات
+     * ولا أثر لصافي الفاتورة، وتنكمش بحصص المساعدين كغيرها.
+     *
      * @param  iterable<int, array{subtotal: float|string, materials_total: float|string, commission_pct: float|string}|\ArrayAccess<string, mixed>>  $lines
      * @param  iterable<int, array{share_type: string, share_value: float|string, commission_pct: float|string}|\ArrayAccess<string, mixed>>  $helpers
      * @return array{lines: array<int, float>, helpers: array<int, array{share_net: float, commission_amount: float}>} keyed as the inputs
@@ -461,12 +471,14 @@ class CalculateServiceInvoiceAction
         $ratio = $subtotal > 0 ? $servicesNet / $subtotal : 0.0;
         $bases = [];
         $rates = [];
+        $fixed = [];
 
         foreach ($lines as $i => $line) {
             $lineNet = round((float) $line['subtotal'] * $ratio, 2);
             $materials = min((float) $line['materials_total'], $lineNet);
             $bases[$i] = round($lineNet - $materials, 2);
             $rates[$i] = (float) $line['commission_pct'];
+            $fixed[$i] = ($line['commission_fixed'] ?? null) !== null ? (float) $line['commission_fixed'] * (float) $line['qty'] : null;
         }
 
         $pool = round(array_sum($bases), 2);
@@ -491,11 +503,14 @@ class CalculateServiceInvoiceAction
             ]);
         }
 
-        $kept = $pool > 0 ? ($pool - $shared) / $pool : 0.0;
+        // أساسٌ صفريّ لا حصص فيه (رُفض أعلاه)، فلا ينكمش الثابت.
+        $kept = $pool > 0 ? ($pool - $shared) / $pool : 1.0;
         $lineAmounts = [];
 
         foreach ($bases as $i => $base) {
-            $lineAmounts[$i] = round(round($base * $kept, 2) * $rates[$i] / 100, 2);
+            $lineAmounts[$i] = $fixed[$i] === null
+                ? round(round($base * $kept, 2) * $rates[$i] / 100, 2)
+                : round($fixed[$i] * $kept, 2);
         }
 
         return ['lines' => $lineAmounts, 'helpers' => $helperAmounts];

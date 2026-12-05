@@ -24,6 +24,8 @@ export interface PosService {
     id: number;
     name: string;
     baseCommissionPct: number;
+    /** عمولة الموظف مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    commissionFixed?: number | null;
     maxDiscountPct: number;
     /** سقف سعر البيع للموظف — null يعني السعر مفتوح. لخدمة م² هو سقف سعر المتر. */
     maxSellingPrice: number | null;
@@ -82,6 +84,8 @@ export interface ServiceCartLine {
     /** أرضية سعر البيع للموظف — null يعني بلا أرضية. لخدمة م² هي أرضية سعر المتر. */
     minSellingPrice: number | null;
     baseCommissionPct: number;
+    /** عمولة الموظف مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    commissionFixed?: number | null;
     /** تكلفة الخامات لهذا السطر — داخلية، تُخصم من أساس عمولة الموظف فقط */
     hasMaterials: boolean;
     /** المبلغ للوحدة الواحدة؛ يُضرب في الكمية */
@@ -202,6 +206,8 @@ export interface EditServiceInvoiceLine {
     /** أرضية سعر البيع للموظف — null يعني بلا أرضية. لخدمة م² هي أرضية سعر المتر. */
     minSellingPrice: number | null;
     baseCommissionPct: number;
+    /** عمولة الموظف مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    commissionFixed?: number | null;
     /** لقطة الخامات المحفوظة على السطر — لا القيمة الافتراضية للخدمة */
     hasMaterials: boolean;
     materialsCost: number;

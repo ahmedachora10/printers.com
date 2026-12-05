@@ -9,10 +9,11 @@ class SyncUserServiceCommissionsAction
 {
     /**
      * Upsert (or clear) per-employee commission rates for a set of
-     * (user, branch_service) pairs. A pair whose commission_pct is null is
-     * removed — the employee then earns 0% on that service (zero fallback).
+     * (user, branch_service) pairs. A pair with neither a rate nor a fixed
+     * amount is removed — the employee then earns 0% on that service (zero
+     * fallback). A fixed amount (per unit) replaces the rate.
      *
-     * @param  list<array{user_id: int, branch_service_id: int, commission_pct: float|null}>  $pairs
+     * @param  list<array{user_id: int, branch_service_id: int, commission_pct: float|null, commission_amount?: float|null}>  $pairs
      */
     public function handle(array $pairs): void
     {
@@ -23,14 +24,17 @@ class SyncUserServiceCommissionsAction
                     'branch_service_id' => $pair['branch_service_id'],
                 ];
 
-                if ($pair['commission_pct'] === null) {
+                $amount = $pair['commission_amount'] ?? null;
+
+                if ($pair['commission_pct'] === null && $amount === null) {
                     UserService::query()->where($key)->delete();
 
                     continue;
                 }
 
                 UserService::query()->updateOrCreate($key, [
-                    'commission_override_pct' => $pair['commission_pct'],
+                    'commission_override_pct' => $amount === null ? $pair['commission_pct'] : 0,
+                    'commission_amount' => $amount,
                 ]);
             }
         });

@@ -19,7 +19,7 @@ class AgentCommissionReportExport implements FromCollection, ShouldAutoSize, Wit
     /** @return array<int, string> */
     public function headings(): array
     {
-        return ['المندوب', 'عدد الفواتير', 'إجمالي المبيعات', 'الخصم', 'الريبيت', 'عمولات البنود', 'الإجمالي المستحق', 'المدفوع', 'المتبقي'];
+        return ['المندوب', 'عدد الفواتير', 'إجمالي المبيعات', 'الخصم', 'الريبيت', 'عمولات البنود', 'منها للمنتجات', 'الإجمالي المستحق', 'المدفوع', 'المتبقي'];
     }
 
     /** @return Collection<int, mixed> */
@@ -32,6 +32,7 @@ class AgentCommissionReportExport implements FromCollection, ShouldAutoSize, Wit
             number_format((float) $row['discount'], 2),
             number_format((float) $row['rebate'], 2),
             number_format((float) $row['lineCommission'], 2),
+            number_format((float) ($row['productLineCommission'] ?? 0), 2),
             number_format((float) $row['due'], 2),
             number_format((float) $row['paid'], 2),
             number_format((float) $row['outstanding'], 2),

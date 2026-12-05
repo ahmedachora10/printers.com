@@ -20,7 +20,7 @@ class BuildServiceCommissionEditorsAction
     /**
      * @param  iterable<int>  $branchIds
      * @param  iterable<int>  $serviceIds  branch_services.id في الصفحة
-     * @return array{branchEmployees: Collection<int, Collection<int, array{id: int, name: string}>>, employeeCommissions: Collection<int, Collection<int, array{userId: int, commissionPct: float}>>, branchAgents: Collection<int, Collection<int, array{id: int, name: string}>>, agentCommissions: mixed}
+     * @return array{branchEmployees: Collection<int, Collection<int, array{id: int, name: string}>>, employeeCommissions: Collection<int, Collection<int, array{userId: int, commissionPct: float, commissionAmount: float|null}>>, branchAgents: Collection<int, Collection<int, array{id: int, name: string}>>, agentCommissions: mixed}
      */
     public function handle(iterable $branchIds, iterable $serviceIds): array
     {
@@ -38,11 +38,12 @@ class BuildServiceCommissionEditorsAction
 
         $employeeCommissions = UserService::query()
             ->whereIn('branch_service_id', $serviceIds)
-            ->get(['branch_service_id', 'user_id', 'commission_override_pct'])
+            ->get(['branch_service_id', 'user_id', 'commission_override_pct', 'commission_amount'])
             ->groupBy('branch_service_id')
             ->map(fn ($rows) => $rows->map(fn (UserService $r) => [
                 'userId' => $r->user_id,
                 'commissionPct' => (float) $r->commission_override_pct,
+                'commissionAmount' => $r->commission_amount !== null ? (float) $r->commission_amount : null,
             ])->values());
 
         // تاسك 153: مناديب كل فرع (الربط في agent_branch).

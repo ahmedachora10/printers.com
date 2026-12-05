@@ -1,17 +1,16 @@
 import { AmountSortSelect, sortByAmount, type AmountSort } from '@/components/commissions/amount-sort-select';
 import { DataTable, type ColumnDef } from '@/components/data-table';
+import { ReportExportButton } from '@/components/report-export-button';
 import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
 import { FilterSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ReportExportButton } from '@/components/report-export-button';
 import { type BreadcrumbItem } from '@/types';
 import {
     type CommissionReportDayRow,
@@ -69,6 +68,8 @@ const summaryColumns: ColumnDef<CommissionReportSummaryRow>[] = [
     { key: 'lineCount', header: 'عدد البنود', cell: (row) => row.lineCount },
     { key: 'revenue', header: 'الإجمالي', className: 'font-semibold', cell: (row) => formatCurrency(row.revenue) },
     { key: 'collected', header: 'المحصّل', className: 'text-blue-600', cell: (row) => formatCurrency(row.collected) },
+    { key: 'serviceEarned', header: 'عمولات الخدمات', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.serviceEarned) },
+    { key: 'productEarned', header: 'عمولات المنتجات', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.productEarned) },
     { key: 'earned', header: 'عمولات الموظفين', cell: (row) => formatCurrency(row.earned) },
     { key: 'lineCommission', header: 'عمولات خارجية', className: 'text-sky-600', cell: (row) => formatCurrency(row.lineCommission) },
     { key: 'materials', header: 'تكلفة الخامات', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.materials) },
@@ -102,6 +103,11 @@ const detailColumns: ColumnDef<CommissionReportLine>[] = [
         cell: (line) => (
             <>
                 {line.serviceName}
+                {line.isProduct && (
+                    <Badge variant="outline" className="ms-1.5 text-[10px]">
+                        منتج
+                    </Badge>
+                )}
             </>
         ),
     },
@@ -130,7 +136,18 @@ const detailColumns: ColumnDef<CommissionReportLine>[] = [
     { key: 'earnedAt', header: 'تاريخ الاستحقاق', className: 'text-sm', cell: (line) => (line.earnedAt ? formatDate(line.earnedAt) : '—') },
 ];
 
-export default function CommissionReportIndex({ summary, byDay, lines, totals, filters, defaultDate, employees, branches, isSuperAdmin, isEmployee }: Props) {
+export default function CommissionReportIndex({
+    summary,
+    byDay,
+    lines,
+    totals,
+    filters,
+    defaultDate,
+    employees,
+    branches,
+    isSuperAdmin,
+    isEmployee,
+}: Props) {
     const canPickEmployee = employees.length > 0;
     const canPickBranch = isSuperAdmin && branches.length > 0;
 
@@ -335,6 +352,8 @@ export default function CommissionReportIndex({ summary, byDay, lines, totals, f
                                     <TableCell className="font-bold">{totals.lineCount}</TableCell>
                                     <TableCell className="font-bold">{formatCurrency(totals.revenue)}</TableCell>
                                     <TableCell className="font-bold text-blue-600">{formatCurrency(totals.collected)}</TableCell>
+                                    <TableCell className="text-muted-foreground font-bold">{formatCurrency(totals.serviceEarned)}</TableCell>
+                                    <TableCell className="text-muted-foreground font-bold">{formatCurrency(totals.productEarned)}</TableCell>
                                     <TableCell className="font-bold">{formatCurrency(totals.earned)}</TableCell>
                                     <TableCell className="font-bold text-sky-600">{formatCurrency(totals.lineCommission)}</TableCell>
                                     <TableCell className="text-muted-foreground font-bold">{formatCurrency(totals.materials)}</TableCell>

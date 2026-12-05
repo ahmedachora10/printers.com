@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
@@ -48,6 +49,7 @@ class AgentCommissionReportController extends Controller
                 'discount' => round((float) $rows->sum('discount'), 2),
                 'rebate' => round((float) $rows->sum('rebate'), 2),
                 'lineCommission' => round((float) $rows->sum('lineCommission'), 2),
+                'productLineCommission' => round((float) $rows->sum('productLineCommission'), 2),
                 'due' => round((float) $rows->sum('due'), 2),
                 'paid' => round((float) $rows->sum('paid'), 2),
                 'outstanding' => round((float) $rows->sum('outstanding'), 2),
@@ -110,9 +112,15 @@ class AgentCommissionReportController extends Controller
      */
     private function agentRows(Collection $perInvoice): Collection
     {
+        $productShares = $this->productLineShares($perInvoice);
+
         return $perInvoice->groupBy('agent_id')
-            ->map(function (Collection $rows) {
+            ->map(function (Collection $rows) use ($productShares) {
                 $sum = fn (string $column) => round((float) $rows->sum($column), 2);
+                // أجوبة العميل (السؤال 5): ما يخصّ بنود المنتجات من عمولات البنود.
+                $productLineCommission = round((float) $rows->sum(fn (AgentCommissionEntry $e) => $e->invoice_type === ProductInvoice::class
+                    ? (float) $e->line_commission
+                    : (float) $e->line_commission * ($productShares[$e->invoice_id.'-'.$e->agent_id] ?? 0.0)), 2);
                 $due = round($sum('rebate') + $sum('line_commission'), 2);
 
                 return [
@@ -123,6 +131,7 @@ class AgentCommissionReportController extends Controller
                     'discount' => $sum('discount'),
                     'rebate' => $sum('rebate'),
                     'lineCommission' => $sum('line_commission'),
+                    'productLineCommission' => $productLineCommission,
                     'due' => $due,
                     'paid' => $sum('paid'),
                     'outstanding' => round($due - $sum('paid'), 2),
@@ -175,5 +184,36 @@ class AgentCommissionReportController extends Controller
             ->get(['id', 'name'])
             ->map(fn (Agent $agent) => ['id' => $agent->id, 'name' => $agent->name])
             ->values();
+    }
+
+    /**
+     * حصة بنود المنتجات من عمولة بنود كل (فاتورة خدمة × مندوب): القيد يحفظ
+     * المجموع على الفاتورة، والبنود تقول كم منه لخدمةٍ مربوطة بمنتج.
+     *
+     * @param  Collection<int, AgentCommissionEntry>  $perInvoice
+     * @return array<string, float> مفتاحه "invoiceId-agentId"
+     */
+    private function productLineShares(Collection $perInvoice): array
+    {
+        $invoiceIds = $perInvoice->where('invoice_type', ServiceInvoice::class)->pluck('invoice_id')->unique();
+
+        if ($invoiceIds->isEmpty()) {
+            return [];
+        }
+
+        return DB::table('service_invoice_lines')
+            ->join('branch_services', 'branch_services.id', '=', 'service_invoice_lines.branch_service_id')
+            ->whereIn('service_invoice_lines.invoice_id', $invoiceIds)
+            ->whereNotNull('service_invoice_lines.agent_id')
+            ->groupBy('service_invoice_lines.invoice_id', 'service_invoice_lines.agent_id')
+            ->havingRaw('SUM(service_invoice_lines.agent_commission_amount) > 0')
+            ->get([
+                'service_invoice_lines.invoice_id',
+                'service_invoice_lines.agent_id',
+                DB::raw('SUM(service_invoice_lines.agent_commission_amount) as total_amount'),
+                DB::raw('SUM(CASE WHEN branch_services.product_id IS NULL THEN 0 ELSE service_invoice_lines.agent_commission_amount END) as product_amount'),
+            ])
+            ->mapWithKeys(fn ($r) => [$r->invoice_id.'-'.$r->agent_id => (float) $r->product_amount / (float) $r->total_amount])
+            ->all();
     }
 }

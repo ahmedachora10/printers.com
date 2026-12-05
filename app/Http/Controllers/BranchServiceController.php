@@ -203,6 +203,7 @@ class BranchServiceController extends Controller
             'user_id' => (int) $row['user_id'],
             'branch_service_id' => $branchService->id,
             'commission_pct' => isset($row['commission_pct']) ? (float) $row['commission_pct'] : null,
+            'commission_amount' => isset($row['commission_amount']) ? (float) $row['commission_amount'] : null,
         ], $request->validated('commissions'));
 
         $action->handle($pairs);
