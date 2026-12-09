@@ -1,6 +1,7 @@
 import PaymentFormModal from '@/components/agent-payments/payment-form-modal';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import DateRangeBar from '@/components/reports/date-range-bar';
+import { FilterMultiSelect, type FilterOption } from '@/components/reports/filter-fields';
 import SortHeader from '@/components/reports/sort-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,8 @@ function rangeLabel(from: string, to: string): string {
 
 interface Props {
     agents: AgentOutstanding[];
+    /** كل مناديب نطاق البطاقة قبل تصفية due_agents — لفلتر البطاقة وفلتر السجلّ. */
+    agentOptions: FilterOption[];
     payments: PaginatedAgentPayment;
     /** إجماليات **المدى المطبَّق** لا الصفحة المعروضة. */
     paymentTotals: { paymentsCount: number; paidTotal: number };
@@ -49,14 +52,16 @@ interface Props {
         /** تاسك 232: فلاتر بطاقة «العمولات المستحقة» وحدها. */
         due_from?: string | null;
         due_to?: string | null;
+        /** تاسك 245: قائمتان «3,7» (فارغ = الكل). */
         due_branch?: string | null;
+        due_agents?: string | null;
         due_sort?: string | null;
     };
     /** للسوبر أدمن وحده. */
     branches: { id: number; name: string }[] | null;
 }
 
-export default function AgentPaymentsIndex({ agents, payments, paymentTotals, filters, branches }: Props) {
+export default function AgentPaymentsIndex({ agents, agentOptions, payments, paymentTotals, filters, branches }: Props) {
     const [payingKey, setPayingKey] = useState<string | null>(null);
     // الصفّ يُقرأ من الخصائص الحيّة: تغيير الفترة داخل النافذة يعيد تحميل المستحق.
     const paying = agents.find((a) => `${a.id}-${a.branchId}` === payingKey) ?? null;
@@ -70,6 +75,7 @@ export default function AgentPaymentsIndex({ agents, payments, paymentTotals, fi
         due_from: filters.due_from ?? '',
         due_to: filters.due_to ?? '',
         due_branch: filters.due_branch ?? '',
+        due_agents: filters.due_agents ?? '',
         due_sort: filters.due_sort ?? 'name',
     };
 
@@ -85,6 +91,7 @@ export default function AgentPaymentsIndex({ agents, payments, paymentTotals, fi
         due_from: '',
         due_to: '',
         due_branch: '',
+        due_agents: '',
         due_sort: 'name',
     });
 
@@ -92,11 +99,7 @@ export default function AgentPaymentsIndex({ agents, payments, paymentTotals, fi
     const setDueRange = (from: string, to: string) => {
         if (!from || !to || from <= to) f.replaceMany({ due_from: from, due_to: to });
     };
-    const hasDueFilter = !!applied.due_from || !!applied.due_to || !!applied.due_branch || applied.due_sort !== 'name';
-
-    // تاسك 164: قائمة المناديب من صفوف «العمولات المستحقة» — المندوب متعدد الفروع
-    // يتكرر فيها بفرعين، فيُدمج بالـid.
-    const agentOptions = [...new Map(agents.map((a) => [a.id, a.name]))].map(([id, name]) => ({ value: String(id), label: name }));
+    const hasDueFilter = !!applied.due_from || !!applied.due_to || !!applied.due_branch || !!applied.due_agents || applied.due_sort !== 'name';
 
     // النقرة الأولى على عمودٍ تفرزه تنازلياً (الأحدث/الأكبر أولاً)، والثانية تقلبه.
     const handleSort = (key: string) =>
@@ -186,20 +189,25 @@ export default function AgentPaymentsIndex({ agents, payments, paymentTotals, fi
                                 onChange={(e) => setDueRange(applied.due_from, e.target.value)}
                             />
                             {branches && (
-                                <Select value={applied.due_branch || 'all'} onValueChange={(v) => f.replace('due_branch', v === 'all' ? '' : v)}>
-                                    <SelectTrigger className="h-9 w-auto min-w-36 sm:h-8">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">كل الفروع</SelectItem>
-                                        {branches.map((b) => (
-                                            <SelectItem key={b.id} value={b.id.toString()}>
-                                                {b.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <FilterMultiSelect
+                                    collapsible
+                                    className="w-full sm:w-56"
+                                    value={applied.due_branch}
+                                    onChange={(v) => f.replace('due_branch', v)}
+                                    options={branches.map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                    allLabel="كل الفروع"
+                                    searchPlaceholder="ابحث عن فرع..."
+                                />
                             )}
+                            <FilterMultiSelect
+                                collapsible
+                                className="w-full sm:w-56"
+                                value={applied.due_agents}
+                                onChange={(v) => f.replace('due_agents', v)}
+                                options={agentOptions}
+                                allLabel="كل المناديب"
+                                searchPlaceholder="ابحث باسم المندوب..."
+                            />
                             <Select value={applied.due_sort} onValueChange={(v) => f.replace('due_sort', v)}>
                                 <SelectTrigger className="h-9 w-auto min-w-36 sm:h-8">
                                     <SelectValue />
@@ -214,7 +222,7 @@ export default function AgentPaymentsIndex({ agents, payments, paymentTotals, fi
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() => f.replaceMany({ due_from: '', due_to: '', due_branch: '', due_sort: 'name' })}
+                                    onClick={() => f.replaceMany({ due_from: '', due_to: '', due_branch: '', due_agents: '', due_sort: 'name' })}
                                 >
                                     <X className="size-3" /> مسح
                                 </Button>

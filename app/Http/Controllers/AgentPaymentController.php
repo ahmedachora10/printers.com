@@ -29,19 +29,25 @@ class AgentPaymentController extends Controller
 
         // تاسك 232: للبطاقة فلاترها (due_*) المستقلّة عن فلاتر السجلّ. بلا مدى =
         // الرصيد القائم؛ بمدى = مستحق الفترة، وهو ما تصرفه نافذة الدفع للفترة نفسها.
-        $dueBranchId = $branchId ?? ($isSuper ? ($request->integer('due_branch') ?: null) : null);
-        $outstanding = $this->outstandingByAgentBranch($dueBranchId, $request->input('due_from'), $request->input('due_to'));
+        // تاسك 245: فروع البطاقة قائمة (فارغة = الكل) للسوبر أدمن؛ غيره مثبَّت على فرعه.
+        // والمناديب قائمة تقصر الصفوف دون أن تمسّ مدى البطاقة أو فروعها.
+        $dueBranchIds = $branchId ? [$branchId] : ($isSuper ? $request->idList('due_branch') : []);
+        $dueAgentIds = $request->idList('due_agents');
+        $outstanding = $this->outstandingByAgentBranch($dueBranchIds, $request->input('due_from'), $request->input('due_to'));
 
         // One settlement row per (agent × branch): an agent may work with several
         // branches and each is paid separately, so a single merged figure would
         // invite settling one branch against another's total.
         $agents = Agent::query()
-            ->when($dueBranchId, fn ($q) => $q->forBranch($dueBranchId))
+            ->when($dueBranchIds, fn ($q) => $q->forBranch($dueBranchIds))
             ->with('agentBranches:id,name')
             ->orderBy('name')
-            ->get()
+            ->get();
+
+        $rows = $agents
+            ->when($dueAgentIds, fn ($all) => $all->whereIn('id', $dueAgentIds))
             ->flatMap(fn (Agent $agent) => $agent->agentBranches
-                ->when($dueBranchId, fn ($branches) => $branches->where('id', $dueBranchId))
+                ->when($dueBranchIds, fn ($branches) => $branches->whereIn('id', $dueBranchIds))
                 ->map(fn (Branch $branch) => [
                     'id' => $agent->id,
                     'name' => $agent->name,
@@ -80,7 +86,9 @@ class AgentPaymentController extends Controller
             ->withQueryString();
 
         return Inertia::render('agent-payments/index', [
-            'agents' => $agents,
+            'agents' => $rows,
+            // خيارات فلتر المناديب (البطاقة وسجلّ الدفعات) قبل تصفية due_agents.
+            'agentOptions' => $agents->map(fn (Agent $agent) => ['value' => (string) $agent->id, 'label' => $agent->name])->values(),
             // Resource collection => { data, links, meta } shape the page expects.
             'payments' => AgentPaymentResource::collection($payments),
             'paymentTotals' => [
@@ -96,6 +104,7 @@ class AgentPaymentController extends Controller
                 'due_from' => $request->input('due_from'),
                 'due_to' => $request->input('due_to'),
                 'due_branch' => $isSuper ? $request->input('due_branch') : null,
+                'due_agents' => $request->input('due_agents'),
                 'due_sort' => $request->input('due_sort'),
             ],
             'branches' => $isSuper
@@ -129,14 +138,15 @@ class AgentPaymentController extends Controller
      * المدى (تاسك 232) على `earned_at` بحدود GenerateAgentPaymentAction نفسها،
      * فالمعروض للفترة هو ما يُصرف لها.
      *
+     * @param  list<int>  $branchIds  فارغة = كل الفروع (تاسك 245)
      * @return array<string, array{rebate: float, count: int}>
      */
-    private function outstandingByAgentBranch(?int $branchId, ?string $from, ?string $to): array
+    private function outstandingByAgentBranch(array $branchIds, ?string $from, ?string $to): array
     {
         // تاسك 217: غير المصروف من دفتر المندوب — ما حُصِّل من فواتيره، دفعةً دفعة.
         return AgentCommissionEntry::query()
             ->whereNull('agent_payment_id')
-            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($branchIds, fn ($q) => $q->whereIn('branch_id', $branchIds))
             ->when($from, fn ($q) => $q->where('earned_at', '>=', $from.' 00:00:00'))
             ->when($to, fn ($q) => $q->where('earned_at', '<=', $to.' 23:59:59'))
             ->groupBy('agent_id', 'branch_id', 'invoice_type', 'invoice_id')
