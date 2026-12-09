@@ -324,6 +324,9 @@ export default function ServicePos({
     // Employees may only raise DUE (معلق) invoices for an accountant to review;
     // the paid/due toggle is hidden for them and the status is locked to 'due'.
     const isEmployee = props.auth.role === 'employee';
+    // تاسك 248: المديران يبدّلان خدمة أي سطر؛ غيرهما يختارها للسطر اليدوي وحده.
+    const canChangeService = props.auth.role === 'super-admin' || props.auth.role === 'branch-admin';
+    const [changingServiceKey, setChangingServiceKey] = useState<string | null>(null);
     // تاسك 54: تكلفة الخامات تُخصم من عمولة الموظف، فيقرأها ولا يكتبها — وله
     // وحده يُخفى مفتاح «لها خامات»: إطفاؤه يرفع عمولته كما يرفعها تصفير المبلغ.
     const canToggleMaterials = !isEmployee;
@@ -2001,7 +2004,7 @@ export default function ServicePos({
                                 itemLabel="الخدمة"
                                 emptyHint="ابحث عن خدمة أو أضف سطر يدوي"
                                 error={cartError}
-                                isLineSelectable={(line) => line.isManual && !line.branchServiceId}
+                                isLineSelectable={(line) => (line.isManual && !line.branchServiceId) || changingServiceKey === line.key}
                                 renderLineSelect={(line) => (
                                     // تاسك 165: قائمة الخدمات طويلة — يُبحث فيها بكتابة الاسم.
                                     <Combobox
@@ -2009,7 +2012,12 @@ export default function ServicePos({
                                             value: String(s.id),
                                             label: `${s.name} — عمولة ${s.baseCommissionPct}%`,
                                         }))}
-                                        onChange={(v) => selectLineService(line, Number(v))}
+                                        value={line.branchServiceId ? String(line.branchServiceId) : ''}
+                                        onChange={(v) => {
+                                            setChangingServiceKey(null);
+                                            // إعادة اختيار الخدمة نفسها تُلغي التغيير ولا تمسّ السطر.
+                                            if (v && Number(v) !== line.branchServiceId) selectLineService(line, Number(v));
+                                        }}
                                         placeholder="اختر خدمة"
                                         searchPlaceholder="ابحث باسم الخدمة..."
                                         className="w-80"
@@ -2046,7 +2054,20 @@ export default function ServicePos({
                                         }
                                     }
 
-                                    return parts.join(' • ');
+                                    return (
+                                        <>
+                                            {parts.join(' • ')}
+                                            {canChangeService && line.branchServiceId && (
+                                                <button
+                                                    type="button"
+                                                    className="text-primary ms-2 underline-offset-2 hover:underline"
+                                                    onClick={() => setChangingServiceKey(line.key)}
+                                                >
+                                                    تغيير
+                                                </button>
+                                            )}
+                                        </>
+                                    );
                                 }}
                                 // حتى سطر المتر المربع قابل لتحرير سعره: المقاس يملأ
                                 // الحقل والكاشير يكتب فوقه عند الاتفاق على سعر آخر.
