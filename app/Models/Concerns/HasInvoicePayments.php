@@ -101,10 +101,6 @@ trait HasInvoicePayments
 
     private function lastMethodPayment(): ?InvoicePayment
     {
-        if (! $this->exists) {
-            return null;
-        }
-
         return $this->payments()->whereNotNull('payment_method_id')->latest('paid_at')->latest('id')->first();
     }
 

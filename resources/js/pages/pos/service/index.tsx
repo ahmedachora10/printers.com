@@ -2271,7 +2271,6 @@ export default function ServicePos({
                                                             ]}
                                                             value={line.agentId ? String(line.agentId) : ''}
                                                             onChange={(v) => setLineAgent(line, v ? Number(v) : null)}
-                                                            placeholder="— بدون —"
                                                             searchPlaceholder="ابحث باسم المندوب..."
                                                             className="w-64"
                                                             triggerClassName="w-full sm:w-64"
