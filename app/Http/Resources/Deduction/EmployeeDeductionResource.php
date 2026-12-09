@@ -2,7 +2,7 @@
 
 namespace App\Http\Resources\Deduction;
 
-use App\Enums\DeductionReasonEnum;
+use App\Models\DeductionReason;
 use App\Models\EmployeeDeduction;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -23,8 +23,8 @@ class EmployeeDeductionResource extends JsonResource
             'branchId' => $this->branch_id,
             'branchName' => $this->whenLoaded('branch', fn () => $this->branch?->name),
             'amount' => (float) $this->amount,
-            'reason' => $this->reason->value,
-            'reasonLabel' => $this->reason->label(),
+            'reason' => (string) $this->deduction_reason_id,
+            'reasonLabel' => $this->reason->name,
             'reasonNote' => $this->reason_note,
             'reasonText' => $this->reasonLabel(),
             'deductedBy' => $this->deductedBy?->name,
@@ -44,9 +44,18 @@ class EmployeeDeductionResource extends JsonResource
     private const FIELD_LABELS = [
         'amount' => 'القيمة',
         'reason' => 'السبب',
+        'deduction_reason_id' => 'السبب',
         'reason_note' => 'شرح السبب',
         'deducted_at' => 'التاريخ',
         'notes' => 'الملاحظات',
+    ];
+
+    /** قيم `reason` في سجلّ النشاط قبل تاسك 253. */
+    private const LEGACY_REASONS = [
+        'performance' => 'قصور في الأداء',
+        'execution_error' => 'أخطاء في تنفيذ العمل',
+        'non_compliance' => 'عدم الالتزام بالمهام والتعليمات',
+        'other' => 'حالات أخرى',
     ];
 
     /**
@@ -59,7 +68,10 @@ class EmployeeDeductionResource extends JsonResource
     {
         $readable = fn (?string $field, mixed $value) => match (true) {
             $value === null || $value === '' => '—',
-            $field === 'reason' => DeductionReasonEnum::tryFrom($value)?->label() ?? $value,
+            // ما قبل تاسك 253 سُجّل بقيمة الـenum القديمة.
+            $field === 'reason' => self::LEGACY_REASONS[$value] ?? $value,
+            // ponytail: استعلامٌ لكل تعديلِ سببٍ في السجلّ — نادر؛ يُجمَّع إن كثر.
+            $field === 'deduction_reason_id' => DeductionReason::find($value)?->name ?? (string) $value,
             $field === 'deducted_at' => Carbon::parse($value)->format('d/m/Y'),
             default => (string) $value,
         };

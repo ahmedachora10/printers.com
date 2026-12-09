@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\DeductionReasonEnum;
 use App\Enums\IncentiveBonusTypeEnum;
 use App\Enums\Roles;
 use App\Models\BonusPayment;
@@ -54,7 +53,7 @@ describe('My incentives & deductions', function () {
             'user_id' => $this->employee->id,
             'branch_id' => $this->branch->id,
             'amount' => 125,
-            'reason' => DeductionReasonEnum::NonCompliance,
+            'deduction_reason_id' => deductionReasonId('عدم الالتزام بالمهام والتعليمات'),
             'deducted_by' => $this->branchAdmin->id,
             'deducted_at' => now(),
         ]);
@@ -104,7 +103,7 @@ describe('My incentives & deductions', function () {
             'user_id' => $this->employee->id,
             'branch_id' => $this->branch->id,
             'amount' => 60,
-            'reason' => DeductionReasonEnum::ExecutionError,
+            'deduction_reason_id' => deductionReasonId('أخطاء في تنفيذ العمل'),
             'deducted_by' => $this->branchAdmin->id,
             'deducted_at' => now(),
         ]);
@@ -115,7 +114,7 @@ describe('My incentives & deductions', function () {
             ->assertInertia(fn ($page) => $page
                 ->where('deductions.monthTotal', 60)
                 ->where('deductions.monthCount', 1)
-                ->where('deductions.lastReason', DeductionReasonEnum::ExecutionError->label())
+                ->where('deductions.lastReason', 'أخطاء في تنفيذ العمل')
             );
     });
 

@@ -1,11 +1,14 @@
-import { store, update } from '@/actions/App/Http/Controllers/EmployeeDeductionController';
+import { store, storeReason, update } from '@/actions/App/Http/Controllers/EmployeeDeductionController';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type DeductionReasonOption, type EmployeeDeduction, type EmployeeOption } from '@/types/incentive';
 import { useForm } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import InputError from '../input-error';
 
 interface Props {
@@ -32,14 +35,32 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
     const { data, setData, post, patch, processing, errors } = useForm({
         user_id: editing ? editing.userId.toString() : '',
         amount: editing ? editing.amount.toString() : '',
-        reason: editing?.reason ?? '',
+        deduction_reason_id: editing?.reason ?? '',
         reason_note: editing?.reasonNote ?? '',
         deducted_at: editing?.deductedAtDate ?? today,
         notes: editing?.notes ?? '',
     });
 
     // «حالات أخرى» وحدها تطالب بشرح — والخادم يفرضه كذلك بـrequired_if.
-    const needsNote = reasons.find((r) => r.value === data.reason)?.requiresNote ?? false;
+    const needsNote = reasons.find((r) => r.value === data.deduction_reason_id)?.requiresNote ?? false;
+
+    // تاسك 253: سببٌ جديد يُحفظ في القائمة العامة ويُختار فوراً.
+    const [addingReason, setAddingReason] = useState(false);
+    const reasonForm = useForm({ name: '' });
+
+    function addReason() {
+        reasonForm.post(storeReason.url(), {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: (page) => {
+                const name = reasonForm.data.name.trim();
+                const added = (page.props.deductionReasons as DeductionReasonOption[] | undefined)?.find((r) => r.label === name);
+                if (added) setData('deduction_reason_id', added.value);
+                reasonForm.reset();
+                setAddingReason(false);
+            },
+        });
+    }
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -100,19 +121,51 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
 
                     <div className="space-y-1">
                         <Label htmlFor="deduction-reason">سبب الحسم</Label>
-                        <Select value={data.reason} onValueChange={(val) => setData('reason', val)}>
-                            <SelectTrigger id="deduction-reason">
-                                <SelectValue placeholder="اختر السبب" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {reasons.map((reason) => (
-                                    <SelectItem key={reason.value} value={reason.value}>
-                                        {reason.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <InputError message={errors.reason} />
+                        <div className="flex items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                                <Combobox
+                                    id="deduction-reason"
+                                    inline
+                                    options={reasons}
+                                    value={data.deduction_reason_id}
+                                    onChange={(val) => setData('deduction_reason_id', val)}
+                                    placeholder="اختر السبب"
+                                    searchPlaceholder="ابحث في الأسباب..."
+                                    triggerClassName="w-full"
+                                />
+                            </div>
+                            {!addingReason && (
+                                <Button type="button" variant="outline" onClick={() => setAddingReason(true)}>
+                                    <Plus className="size-4" /> سبب جديد
+                                </Button>
+                            )}
+                        </div>
+                        <InputError message={errors.deduction_reason_id} />
+                        {addingReason && (
+                            <div className="flex gap-2 pt-1">
+                                <Input
+                                    aria-label="السبب الجديد"
+                                    autoFocus
+                                    value={reasonForm.data.name}
+                                    onChange={(e) => reasonForm.setData('name', e.target.value)}
+                                    onKeyDown={(e) => {
+                                        // Enter هنا يحفظ السبب لا الحسم كله.
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            addReason();
+                                        }
+                                    }}
+                                    placeholder="اكتب السبب الجديد"
+                                />
+                                <Button type="button" onClick={addReason} disabled={reasonForm.processing || !reasonForm.data.name.trim()}>
+                                    حفظ
+                                </Button>
+                                <Button type="button" variant="ghost" onClick={() => setAddingReason(false)}>
+                                    إلغاء
+                                </Button>
+                            </div>
+                        )}
+                        <InputError message={reasonForm.errors.name} />
                     </div>
 
                     {needsNote && (

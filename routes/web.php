@@ -727,6 +727,9 @@ Route::middleware(['auth'])->group(function () {
         // «للإدارة صلاحية تطبيق الخصم» يحقّقها role:branch-admin|super-admin.
         Route::post('employee-deductions', [EmployeeDeductionController::class, 'store'])
             ->name('employee-deductions.store');
+        // تاسك 253: «+ سبب جديد» في نافذة الحسم.
+        Route::post('deduction-reasons', [EmployeeDeductionController::class, 'storeReason'])
+            ->name('deduction-reasons.store');
         // تاسك 126 — «إضافة زر التعديل عند تسجيل حسم».
         Route::patch('employee-deductions/{employee_deduction}', [EmployeeDeductionController::class, 'update'])
             ->name('employee-deductions.update');

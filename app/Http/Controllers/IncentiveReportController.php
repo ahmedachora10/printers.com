@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Incentive\ResolveIncentiveScope;
-use App\Enums\DeductionReasonEnum;
 use App\Enums\IncentivePlanStatusEnum;
 use App\Enums\Roles;
 use App\Exports\IncentiveReportExport;
@@ -227,25 +226,22 @@ class IncentiveReportController extends Controller
     }
 
     /**
-     * الخصومات حسب سببها — أسبابٌ مغلقة، فالتصنيف يقيس ما تتكرّر لأجله.
+     * الخصومات حسب سببها — التصنيف يقيس ما تتكرّر لأجله (تاسك 253: بأسماء الجدول، بترتيبه).
      *
      * @param  Collection<int, EmployeeDeduction>  $deductions
      * @return array<int, array<string, mixed>>
      */
     private function byReason(Collection $deductions): array
     {
-        return collect(DeductionReasonEnum::cases())
-            ->map(function (DeductionReasonEnum $reason) use ($deductions) {
-                $rows = $deductions->filter(fn(EmployeeDeduction $d) => $d->reason === $reason);
-
-                return [
-                    'reason' => $reason->value,
-                    'reasonLabel' => $reason->label(),
-                    'count' => $rows->count(),
-                    'amount' => round((float) $rows->sum(fn(EmployeeDeduction $d) => (float) $d->amount), 2),
-                ];
-            })
-            ->filter(fn(array $row) => $row['count'] > 0)
+        return $deductions
+            ->groupBy('deduction_reason_id')
+            ->sortKeys()
+            ->map(fn (Collection $rows) => [
+                'reason' => (string) $rows->first()->deduction_reason_id,
+                'reasonLabel' => $rows->first()->reason->name,
+                'count' => $rows->count(),
+                'amount' => round((float) $rows->sum(fn (EmployeeDeduction $d) => (float) $d->amount), 2),
+            ])
             ->values()
             ->all();
     }
@@ -283,7 +279,7 @@ class IncentiveReportController extends Controller
             'userName' => $deduction->user?->name,
             'branchName' => $deduction->branch?->name,
             'amount' => round((float) $deduction->amount, 2),
-            'reasonLabel' => $deduction->reason->label(),
+            'reasonLabel' => $deduction->reason->name,
             'reasonText' => $deduction->reasonLabel(),
             'deductedBy' => $deduction->deductedBy?->name,
             'deductedAt' => $deduction->deducted_at?->toDateString(),

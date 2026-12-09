@@ -2,10 +2,9 @@
 
 namespace App\Http\Requests\Deduction;
 
-use App\Enums\DeductionReasonEnum;
+use App\Models\DeductionReason;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Enum;
 
 class StoreEmployeeDeductionRequest extends FormRequest
 {
@@ -20,10 +19,10 @@ class StoreEmployeeDeductionRequest extends FormRequest
         return [
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'amount' => ['required', 'numeric', 'gt:0'],
-            'reason' => ['required', new Enum(DeductionReasonEnum::class)],
+            'deduction_reason_id' => ['required', 'integer', 'exists:deduction_reasons,id'],
             // «حالات أخرى» بلا شرح ليست سبباً — نصّ العميل يطلب السبب والقيمة معاً.
             'reason_note' => [
-                Rule::requiredIf(fn () => $this->input('reason') === DeductionReasonEnum::Other->value),
+                Rule::requiredIf(fn () => (bool) DeductionReason::whereKey($this->integer('deduction_reason_id'))->value('requires_note')),
                 'nullable',
                 'string',
                 'max:255',
@@ -38,7 +37,7 @@ class StoreEmployeeDeductionRequest extends FormRequest
         return [
             'user_id' => 'الموظف',
             'amount' => 'القيمة',
-            'reason' => 'السبب',
+            'deduction_reason_id' => 'السبب',
             'reason_note' => 'شرح السبب',
             'notes' => 'الملاحظات',
         ];

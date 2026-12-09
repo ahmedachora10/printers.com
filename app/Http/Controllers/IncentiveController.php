@@ -8,7 +8,6 @@ use App\Actions\Incentive\PayBonusAction;
 use App\Actions\Incentive\RecalculateIncentivePlanAction;
 use App\Actions\Incentive\ResolveIncentiveScope;
 use App\Actions\Incentive\UpdateIncentivePlanAction;
-use App\Enums\DeductionReasonEnum;
 use App\Enums\IncentiveBonusTypeEnum;
 use App\Enums\IncentivePlanStatusEnum;
 use App\Enums\Roles;
@@ -18,6 +17,7 @@ use App\Http\Requests\Incentive\UpdateIncentivePlanRequest;
 use App\Http\Resources\Deduction\EmployeeDeductionResource;
 use App\Http\Resources\Incentive\IncentivePlanResource;
 use App\Models\Branch;
+use App\Models\DeductionReason;
 use App\Models\EmployeeDeduction;
 use App\Models\IncentivePlan;
 use App\Models\User;
@@ -72,10 +72,9 @@ class IncentiveController extends Controller
             // الإجمالي يتبع التصفية لا كل التاريخ: رقمٌ أسفل جدولٍ مصفّى لا يقرؤه
             // أحدٌ إلا على أنه مجموع ما يراه.
             'deductionsTotal' => (float) $deductionQuery()->sum('amount'),
-            'deductionReasons' => array_map(
-                fn (DeductionReasonEnum $c) => ['value' => $c->value, 'label' => $c->label(), 'requiresNote' => $c->requiresNote()],
-                DeductionReasonEnum::cases(),
-            ),
+            // تاسك 253: قائمة تُضاف إليها — فتُقرأ من جدولها بترتيب الإضافة.
+            'deductionReasons' => DeductionReason::query()->orderBy('id')->get()
+                ->map(fn (DeductionReason $r) => ['value' => (string) $r->id, 'label' => $r->name, 'requiresNote' => $r->requires_note]),
             'employees' => $this->employees($branchId, $isSuper),
             'bonusTypes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], IncentiveBonusTypeEnum::cases()),
             'statuses' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], IncentivePlanStatusEnum::cases()),

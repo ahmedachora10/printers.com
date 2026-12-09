@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\DeductionReasonEnum;
 use Carbon\CarbonInterface;
 use Database\Factories\EmployeeDeductionFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,16 +35,18 @@ class EmployeeDeduction extends Model
         'user_id',
         'branch_id',
         'amount',
-        'reason',
+        'deduction_reason_id',
         'reason_note',
         'deducted_by',
         'deducted_at',
         'notes',
     ];
 
+    /** السبب يُقرأ مع كل حسم (التسمية والإشعار والتقرير). */
+    protected $with = ['reason'];
+
     protected $casts = [
         'amount' => 'decimal:2',
-        'reason' => DeductionReasonEnum::class,
         'deducted_at' => 'datetime',
     ];
 
@@ -80,17 +81,23 @@ class EmployeeDeduction extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    /** تاسك 253. @return BelongsTo<DeductionReason, $this> */
+    public function reason(): BelongsTo
+    {
+        return $this->belongsTo(DeductionReason::class, 'deduction_reason_id');
+    }
+
     /** @return BelongsTo<User, $this> */
     public function deductedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'deducted_by');
     }
 
-    /** السبب كما يُقرأ: التسمية المغلقة، ونصّ «أخرى» حين كُتب. */
+    /** السبب كما يُقرأ: اسمه، ونصّ «أخرى» حين كُتب. */
     public function reasonLabel(): string
     {
-        return $this->reason->requiresNote() && $this->reason_note
-            ? $this->reason->label() . ' — ' . $this->reason_note
-            : $this->reason->label();
+        return $this->reason->requires_note && $this->reason_note
+            ? $this->reason->name . ' — ' . $this->reason_note
+            : $this->reason->name;
     }
 }
