@@ -4,6 +4,7 @@ use App\Enums\InvoiceStatusEnum;
 use App\Enums\Roles;
 use App\Models\Branch;
 use App\Models\BranchService;
+use App\Models\InvoicePayment;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -14,6 +15,8 @@ use App\Models\User;
 use App\Models\UserService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -197,6 +200,50 @@ describe('Payment method: optional for the employee, required of whoever settles
 
         expect($invoice->refresh()->payment_method_id)->toBe($card->id)
             ->and($invoice->lines()->first()->qty)->toBe(2);
+    });
+
+    // ── تاسك 249: الطريقة محفوظة من العربون ───────────────────────
+
+    it('opens the edit screen on the deposit method when the invoice carries none', function () {
+        $card = PaymentMethod::factory()->create(['name' => 'بطاقة']);
+        $invoice = employeeDueInvoice();
+        $invoice->payments()->create(['branch_id' => $this->branch->id, 'payment_method_id' => $card->id, 'amount' => 5, 'paid_at' => now(), 'recorded_by' => $this->employee->id]);
+
+        // عُطّلت بعد العربون: تبقى زرّاً في الشاشة ومقبولةً عند الحفظ.
+        $card->update(['is_active' => false]);
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('pos.service.edit', $invoice))
+            ->assertInertia(fn ($page) => $page
+                ->where('invoice.paymentMethodId', $card->id)
+                ->where('paymentMethods', fn ($methods) => collect($methods)->contains('id', $card->id)));
+
+        $this->actingAs($this->branchAdmin)
+            ->put(route('pos.service.update', $invoice), [
+                'payment_method_id' => $card->id,
+                'lines' => $this->serviceLines,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+        expect($invoice->refresh()->payment_method_id)->toBe($card->id);
+    });
+
+    it('does not ask again for the transfer receipt already on the deposit', function () {
+        Storage::fake('local');
+        $transfer = PaymentMethod::factory()->create(['name' => 'تحويل', 'requires_attachment' => true]);
+        $invoice = employeeDueInvoice();
+        $invoice->payments()
+            ->create(['branch_id' => $this->branch->id, 'payment_method_id' => $transfer->id, 'amount' => 5, 'paid_at' => now(), 'recorded_by' => $this->employee->id])
+            ->addMedia(UploadedFile::fake()->image('receipt.jpg'))->toMediaCollection(InvoicePayment::RECEIPT_COLLECTION);
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('pos.service.edit', $invoice))
+            ->assertInertia(fn ($page) => $page->where('invoice.paymentMethodId', $transfer->id)->where('invoice.hasReceipt', true));
+
+        $this->actingAs($this->branchAdmin)
+            ->put(route('pos.service.update', $invoice), [
+                'payment_method_id' => $transfer->id,
+                'lines' => $this->serviceLines,
+            ])->assertRedirect()->assertSessionHasNoErrors();
     });
 
     // ── الشبكة الأمانية: الاعتماد ──────────────────────────────────

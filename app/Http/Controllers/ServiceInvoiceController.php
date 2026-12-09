@@ -32,6 +32,7 @@ use App\Models\Customer;
 use App\Models\DeliveryProvider;
 use App\Models\DeliveryZone;
 use App\Models\LoyaltyConfig;
+use App\Models\PaymentMethod;
 use App\Models\Quotation;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceLine;
@@ -223,8 +224,8 @@ class ServiceInvoiceController extends Controller
             ] : null,
             'pointsRedeemed' => (int) $invoice->points_redeemed,
             'manualDiscount' => (float) $invoice->manual_discount,
-            'paymentMethodId' => $invoice->payment_method_id,
-            'hasReceipt' => $invoice->hasReceipt(),
+            'paymentMethodId' => $invoice->savedPaymentMethodId(),
+            'hasReceipt' => $invoice->hasSavedReceipt(),
             'notes' => $invoice->notes,
             // تاسك 100: لا ملاحظة داخلية تُعاد — خانة التعديل تبدأ فارغة، وما
             // يُكتب فيها رسالةٌ جديدة في المحادثة لا استبدالٌ لما سبق.
@@ -718,13 +719,18 @@ class ServiceInvoiceController extends Controller
 
         $loyalty = $branchId ? LoyaltyConfig::forBranch($branchId) : null;
 
-        $paymentMethods = $branch
-            ? $branch->enabledPaymentMethods()->map(fn ($method) => [
-                'id' => $method->id,
-                'name' => $method->name,
-                'requiresAttachment' => (bool) $method->requires_attachment,
-            ])->values()
-            : collect();
+        $methods = $branch ? $branch->enabledPaymentMethods() : collect();
+        // تاسك 249: الطريقة المحفوظة تبقى زرّاً مختاراً وإن عُطّلت للفرع بعدها —
+        // الخادم يقبلها (UpdateServiceInvoiceRequest::allowedPaymentMethodIds).
+        $savedMethodId = $invoice?->savedPaymentMethodId();
+        if ($savedMethodId !== null && ! $methods->contains('id', $savedMethodId)) {
+            $methods = $methods->push(PaymentMethod::find($savedMethodId))->filter();
+        }
+        $paymentMethods = $methods->map(fn ($method) => [
+            'id' => $method->id,
+            'name' => $method->name,
+            'requiresAttachment' => (bool) $method->requires_attachment,
+        ])->values();
 
         return [
             // العمولات بموظف الفاتورة، والمفضّلة بمن يفتح الشاشة: تفضيلٌ شخصيّ
