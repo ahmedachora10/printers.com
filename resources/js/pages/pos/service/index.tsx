@@ -2268,22 +2268,20 @@ export default function ServicePos({
                                                     aside={hasAgent ? 'تُدفع للمندوب لاحقاً — لا تُخصم من العميل' : 'اختياري'}
                                                 >
                                                     <LineField label="المندوب" htmlFor={`line-agent-${line.key}`}>
-                                                        <Select
-                                                            value={line.agentId ? String(line.agentId) : 'none'}
-                                                            onValueChange={(v) => setLineAgent(line, v === 'none' ? null : Number(v))}
-                                                        >
-                                                            <SelectTrigger id={`line-agent-${line.key}`} className="h-9 w-full sm:w-64">
-                                                                <SelectValue placeholder="— بدون —" />
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                <SelectItem value="none">— بدون —</SelectItem>
-                                                                {agents.map((a) => (
-                                                                    <SelectItem key={a.id} value={String(a.id)}>
-                                                                        {a.name}
-                                                                    </SelectItem>
-                                                                ))}
-                                                            </SelectContent>
-                                                        </Select>
+                                                        {/* تاسك 247: يُبحث في المناديب بالكتابة؛ «بدون» قيمته فارغة. */}
+                                                        <Combobox
+                                                            id={`line-agent-${line.key}`}
+                                                            options={[
+                                                                { value: '', label: '— بدون —' },
+                                                                ...agents.map((a) => ({ value: String(a.id), label: a.name })),
+                                                            ]}
+                                                            value={line.agentId ? String(line.agentId) : ''}
+                                                            onChange={(v) => setLineAgent(line, v ? Number(v) : null)}
+                                                            placeholder="— بدون —"
+                                                            searchPlaceholder="ابحث باسم المندوب..."
+                                                            className="w-64"
+                                                            triggerClassName="w-full sm:w-64"
+                                                        />
                                                     </LineField>
 
                                                     {hasAgent && (

@@ -1,6 +1,7 @@
 import { request, store, update } from '@/actions/App/Http/Controllers/ExpenseController';
 import BankAccountField, { keepAccount } from '@/components/expenses/bank-account-field';
 import { AsyncCombobox, type AsyncOption } from '@/components/ui/async-combobox';
+import { Combobox } from '@/components/ui/combobox';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -232,21 +233,17 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <Label htmlFor="exp-category">الفئة</Label>
-                            <Select
+                            {/* تاسك 247: قائمة الفئات طويلة — يُبحث فيها بالكتابة. */}
+                            <Combobox
+                                id="exp-category"
+                                inline
+                                options={branchCategories.map((c) => ({ value: c.id.toString(), label: c.name }))}
                                 value={data.expense_category_id}
-                                onValueChange={(val) => setData('expense_category_id', val)}
-                            >
-                                <SelectTrigger id="exp-category">
-                                    <SelectValue placeholder="اختر الفئة" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {branchCategories.map((c) => (
-                                        <SelectItem key={c.id} value={c.id.toString()}>
-                                            {c.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                onChange={(val) => setData('expense_category_id', val)}
+                                placeholder="اختر الفئة"
+                                searchPlaceholder="ابحث باسم الفئة..."
+                                triggerClassName="w-full"
+                            />
                             <InputError message={errors.expense_category_id} />
                         </div>
 

@@ -21,6 +21,14 @@ export interface ComboboxProps {
     emptyText?: string;
     className?: string;
     triggerClassName?: string;
+    /** For a <Label htmlFor>. */
+    id?: string;
+    /**
+     * Set inside a Dialog: the list opens under the trigger instead of in a
+     * portalled popover, which would sit outside the dialog's interaction layer
+     * (unclickable items). Same fix as AsyncCombobox's `inline`.
+     */
+    inline?: boolean;
 }
 
 export function Combobox({
@@ -32,55 +40,69 @@ export function Combobox({
     emptyText = 'لا توجد نتائج',
     className,
     triggerClassName,
+    id,
+    inline = false,
 }: ComboboxProps) {
     const [open, setOpen] = React.useState(false);
     const selected = options.find((o) => o.value === value);
 
+    const trigger = (
+        <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            onClick={inline ? () => setOpen((o) => !o) : undefined}
+            className={cn(
+                'h-9 justify-between gap-2 text-sm font-normal',
+                value ? 'border-primary/40 bg-primary/5 text-primary' : 'text-muted-foreground',
+                triggerClassName,
+            )}
+        >
+            <span className="truncate">{selected?.label ?? placeholder}</span>
+            <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+        </Button>
+    );
+
+    const list = (
+        <Command className={cn(inline && 'rounded-md border')}>
+            <CommandInput placeholder={searchPlaceholder} autoFocus={inline} />
+            <CommandList>
+                <CommandEmpty>{emptyText}</CommandEmpty>
+                <CommandGroup>
+                    {options.map((opt) => (
+                        <CommandItem
+                            key={opt.value}
+                            value={opt.label}
+                            onSelect={() => {
+                                onChange?.(opt.value === value ? '' : opt.value);
+                                setOpen(false);
+                            }}
+                        >
+                            <Check className={cn('size-4', opt.value === value ? 'opacity-100' : 'opacity-0')} />
+                            {opt.label}
+                        </CommandItem>
+                    ))}
+                </CommandGroup>
+            </CommandList>
+        </Command>
+    );
+
+    if (inline) {
+        return (
+            <div className="space-y-1">
+                {trigger}
+                {open && list}
+            </div>
+        );
+    }
+
     return (
         <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-                <Button
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className={cn(
-                        'h-9 justify-between gap-2 text-sm font-normal',
-                        value ? 'border-primary/40 bg-primary/5 text-primary' : 'text-muted-foreground',
-                        triggerClassName,
-                    )}
-                >
-                    <span className="truncate">{selected?.label ?? placeholder}</span>
-                    <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-                </Button>
-            </PopoverTrigger>
+            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
             <PopoverContent className={cn('w-56 p-0', className)} align="start">
-                <Command>
-                    <CommandInput placeholder={searchPlaceholder} />
-                    <CommandList>
-                        <CommandEmpty>{emptyText}</CommandEmpty>
-                        <CommandGroup>
-                            {options.map((opt) => (
-                                <CommandItem
-                                    key={opt.value}
-                                    value={opt.label}
-                                    onSelect={() => {
-                                        onChange?.(opt.value === value ? '' : opt.value);
-                                        setOpen(false);
-                                    }}
-                                >
-                                    <Check
-                                        className={cn(
-                                            'size-4',
-                                            opt.value === value ? 'opacity-100' : 'opacity-0',
-                                        )}
-                                    />
-                                    {opt.label}
-                                </CommandItem>
-                            ))}
-                        </CommandGroup>
-                    </CommandList>
-                </Command>
+                {list}
             </PopoverContent>
         </Popover>
     );
