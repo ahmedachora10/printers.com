@@ -1,8 +1,9 @@
 import { pay } from '@/actions/App/Http/Controllers/IncentiveController';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, todayIso } from '@/lib/utils';
 import { type IncentivePlan } from '@/types/incentive';
 import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export default function PayBonusModal({ open, onOpenChange, plan }: Props) {
-    const { data, setData, post, processing, errors, reset } = useForm({ notes: '' });
+    const { data, setData, post, processing, errors, reset } = useForm({ paid_at: todayIso(), notes: '' });
     // تاسك 230: المصروفة دائماً أعلى شريحة مبلوغة.
     const tier = plan?.reachedTier ?? 1;
     const paidTier = plan?.tiers[tier - 1];
@@ -80,6 +81,21 @@ export default function PayBonusModal({ open, onOpenChange, plan }: Props) {
                             <span>قيمة المكافأة</span>
                             <span className="tabular-nums">{formatCurrency(plan?.payableNow ?? 0)}</span>
                         </div>
+                    </div>
+
+                    {/* تاسك 252: تاريخ الصرف — اليوم افتراضاً، ولا يسبق شهر الخطة. */}
+                    <div className="space-y-1">
+                        <Label htmlFor="bonus-paid-at">تاريخ الصرف</Label>
+                        <Input
+                            id="bonus-paid-at"
+                            type="date"
+                            value={data.paid_at}
+                            min={plan ? `${plan.periodYear}-${String(plan.periodMonth).padStart(2, '0')}-01` : undefined}
+                            max={todayIso()}
+                            onChange={(e) => setData('paid_at', e.target.value)}
+                            dir="ltr"
+                        />
+                        <InputError message={errors.paid_at} />
                     </div>
 
                     <div className="space-y-1">

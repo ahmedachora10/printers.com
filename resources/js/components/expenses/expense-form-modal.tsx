@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type BankAccountOption, type Expense, type ExpenseSource } from '@/types/expense';
+import { todayIso } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { useForm, usePage } from '@inertiajs/react';
 import { Paperclip, X } from 'lucide-react';
@@ -77,11 +78,6 @@ const FIELD_LABELS: Record<string, string> = {
 
 function money(value: number): string {
     return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function todayIso(): string {
-    // Local day, not UTC — after midnight in Riyadh UTC is still yesterday.
-    return new Date().toLocaleDateString('en-CA');
 }
 
 function linkedOf(expense: Expense): LinkedInvoice[] {

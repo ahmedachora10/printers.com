@@ -73,6 +73,9 @@ export const formatDateTime = (date: string | Date, locale: string = 'ar'): stri
     }).format(dateObj);
 };
 
+/** اليوم YYYY-MM-DD بتوقيت الجهاز لا UTC — بعد منتصف الليل في الرياض UTC ما زال أمس. */
+export const todayIso = (): string => new Date().toLocaleDateString('en-CA');
+
 /** YYYY-MM-DD ± أيام، بلا انزياح المنطقة الزمنية. */
 export const shiftDay = (date: string, days: number): string => {
     const d = new Date(`${date}T00:00:00Z`);

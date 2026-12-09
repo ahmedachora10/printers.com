@@ -36,7 +36,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { invoiceTotals, tierFor, tierRangeLabel } from '@/lib/invoice';
 import { isMeasured, meterLabel, pricingTypeLabel, unitSuffix } from '@/lib/service-pricing';
-import { cn, formatCurrency, formatDateTimeNumeric, formatQty } from '@/lib/utils';
+import { cn, formatCurrency, formatDateTimeNumeric, formatQty, todayIso } from '@/lib/utils';
 import serviceInvoice from '@/routes/invoices/service';
 import service from '@/routes/pos/service';
 import quotations from '@/routes/quotations';
@@ -119,12 +119,6 @@ interface AppliedCoupon {
 }
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-
-/** اليوم بصيغة YYYY-MM-DD محلياً — أدنى موعد تسليم يقبله الخادم. */
-function todayIso(): string {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /** يفكّ «YYYY-MM-DD HH:MM» المخزَّن إلى جزأي المنتقي. */
 function splitDeliveryAt(value: string | null | undefined): { date: string; time: string } {

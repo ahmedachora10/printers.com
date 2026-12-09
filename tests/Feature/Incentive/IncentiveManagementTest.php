@@ -310,6 +310,35 @@ describe('Incentives', function () {
         expect($plan->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid);
     });
 
+    /** تاسك 252: الصارف يحدّد تاريخ الصرف — لا في المستقبل ولا قبل شهر الخطة. */
+    it('records the payment date the payer picks, within the plan month and today', function () {
+        $this->travelTo(now()->startOfMonth()->addDays(14)->setTime(10, 0));
+        salesInvoice($this->branch->id, $this->employee->id, 1200, now()->year, now()->month);
+
+        $plan = IncentivePlan::factory()->create([
+            'user_id' => $this->employee->id,
+            'branch_id' => $this->branch->id,
+            'period_month' => now()->month,
+            'period_year' => now()->year,
+            'target_amount' => 1000,
+            'bonus_type' => 'fixed',
+            'bonus_value' => 300,
+            'achieved_amount' => 1200,
+            'status' => IncentivePlanStatusEnum::Achieved,
+        ]);
+
+        $this->post(route('incentives.pay', $plan), ['paid_at' => now()->addDay()->toDateString()])
+            ->assertSessionHasErrors('paid_at');
+        $this->post(route('incentives.pay', $plan), ['paid_at' => now()->startOfMonth()->subDay()->toDateString()])
+            ->assertSessionHasErrors('paid_at');
+        expect(BonusPayment::count())->toBe(0);
+
+        $this->post(route('incentives.pay', $plan), ['paid_at' => now()->subDays(3)->toDateString()])
+            ->assertSessionHasNoErrors();
+
+        expect(BonusPayment::firstOrFail()->paid_at->toDateString())->toBe(now()->subDays(3)->toDateString());
+    });
+
     /**
      * تاسك 73: النسبة تُقاس على **الهدف** لا على المبيعات المحقّقة. مثال العميل
      * حرفياً: هدف 20,000 بنسبة 10% يستحق 2,000 عند بلوغ الهدف — ويبقى 2,000

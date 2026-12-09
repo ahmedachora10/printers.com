@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, todayIso } from '@/lib/utils';
 import { type AgentOutstanding } from '@/types/agent-payment';
 import { useForm } from '@inertiajs/react';
 import InputError from '../input-error';
@@ -22,10 +22,6 @@ interface Props {
     dueFrom: string;
     dueTo: string;
     onPeriodChange: (from: string, to: string) => void;
-}
-
-function todayIso(): string {
-    return new Date().toISOString().slice(0, 10);
 }
 
 export default function PaymentFormModal({ open, onOpenChange, agent, dueFrom, dueTo, onPeriodChange }: Props) {
