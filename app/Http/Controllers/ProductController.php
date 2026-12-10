@@ -45,6 +45,8 @@ class ProductController extends Controller
 
         $items = Product::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->select('products.*')
+            ->withInTransit()
             ->with(['category', 'unit', 'purchaseUnit', 'branchService'])
             ->filteredBy($request->only(self::LIST_FILTERS))
             ->orderBy('name')
@@ -176,7 +178,7 @@ class ProductController extends Controller
 
         $branchId = $this->importBranchId($request);
 
-        return $this->previewImport($request, fn (bool $dryRun) => new ProductsImport($branchId, $dryRun));
+        return $this->previewImport($request, fn (bool $dryRun) => new ProductsImport($branchId, $dryRun, $this->isSuperAdmin($request)));
     }
 
     /** استيراد ورقة المنتجات إلى فرعٍ واحد: إضافة وتحديث بمفتاح (sku, branch_id). */
@@ -186,7 +188,7 @@ class ProductController extends Controller
 
         $branchId = $this->importBranchId($request);
 
-        return $this->commitImport($request, fn (bool $dryRun) => new ProductsImport($branchId, $dryRun));
+        return $this->commitImport($request, fn (bool $dryRun) => new ProductsImport($branchId, $dryRun, $this->isSuperAdmin($request)));
     }
 
     /** ورقة فارغة بعناوين هذا الاستيراد وصفٌّ مثال. */
@@ -196,7 +198,7 @@ class ProductController extends Controller
 
         return Excel::download(
             new ImportTemplateExport((new ProductsExport)->headings(), [
-                ['SKU-1-00000001', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '18.00', '10', '', 'بالقطعة', 'كرتون', '12', 1, '', ''],
+                ['P-000001', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '18.00', '10', '', 'بالقطعة', 'كرتون', '12', 1, '', ''],
             ]),
             'products-template.xlsx',
         );

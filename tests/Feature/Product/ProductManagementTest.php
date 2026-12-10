@@ -91,7 +91,8 @@ describe('Product Management', function () {
         ])->assertRedirect(route('inventory.products.index'));
 
         $product = Product::where('name', 'حبر طابعة')->first();
-        expect($product->sku)->toStartWith('SKU-');
+        // رمز البطاقة الرئيسية — واحدٌ في كل الفروع.
+        expect($product->sku)->toStartWith('P-');
     });
 
     it('lets super-admin create the product in several branches at once', function () {
@@ -157,9 +158,11 @@ describe('Product Management', function () {
             'is_active'     => true,
         ])->assertRedirect(route('inventory.products.index'));
 
+        // البيانات الأساسية مشتركة يعدّلها مدير النظام؛ مدير الفرع يعدّل سعر فرعه.
         $this->assertDatabaseHas('products', [
-            'id'   => $product->id,
-            'name' => 'ورق مقوّى',
+            'id'            => $product->id,
+            'name'          => $product->name,
+            'selling_price' => 20.00,
         ]);
     });
 

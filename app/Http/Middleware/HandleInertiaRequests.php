@@ -341,6 +341,21 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
             ],
             [
+                // أجوبة 10 ديسمبر: بطاقة المنتج المشتركة بين الفروع.
+                'title' => 'البطاقات الرئيسية',
+                'url' => route('inventory.product-masters.index'),
+                'icon' => 'Boxes',
+                'group' => 'inventory',
+                'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
+            ],
+            [
+                'title' => 'النقل بين الفروع',
+                'url' => route('inventory.stock-transfers.index'),
+                'icon' => 'Shuffle',
+                'group' => 'inventory',
+                'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT],
+            ],
+            [
                 'title' => 'فئات المنتجات',
                 'url' => route('product-categories.index'),
                 'icon' => 'FolderKanban',

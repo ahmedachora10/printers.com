@@ -1,0 +1,157 @@
+<?php
+
+use App\Actions\Product\SellProductAsServiceAction;
+use App\Enums\Roles;
+use App\Models\Branch;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\ProductMaster;
+use App\Models\ProductUnit;
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
+
+beforeEach(function () {
+    $this->withoutVite();
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $this->superAdmin = User::factory()->create();
+    $this->superAdmin->addRole(Roles::SUPER_ADMIN->value);
+
+    $this->admin = User::factory()->create();
+    $this->admin->addRole(Roles::BRANCH_ADMIN->value);
+    $this->branch = Branch::factory()->create(['owner_id' => $this->admin->id]);
+    $this->otherBranch = Branch::factory()->create();
+
+    $this->category = ProductCategory::factory()->create();
+    $this->unit = ProductUnit::factory()->create();
+});
+
+function productPayload(array $overrides = []): array
+{
+    return [
+        'name' => 'كوب مطبوع',
+        'category_id' => test()->category->id,
+        'unit_id' => test()->unit->id,
+        'cost_price' => 5,
+        'selling_price' => 15,
+        'is_active' => true,
+        ...$overrides,
+    ];
+}
+
+it('creates one master card with the same SKU in every chosen branch', function () {
+    $this->actingAs($this->superAdmin)
+        ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->branch->id, $this->otherBranch->id]]))
+        ->assertSessionHasNoErrors();
+
+    $master = ProductMaster::sole();
+    expect($master->products()->pluck('sku')->unique()->all())->toBe([$master->sku])
+        ->and($master->products()->count())->toBe(2);
+});
+
+it('links a card a branch admin creates to their own branch', function () {
+    $this->actingAs($this->admin)->post(route('inventory.products.store'), productPayload())->assertSessionHasNoErrors();
+
+    expect(ProductMaster::sole()->products()->pluck('branch_id')->all())->toBe([$this->branch->id]);
+});
+
+it('refuses a second card with the same name after normalisation', function () {
+    $this->actingAs($this->admin)->post(route('inventory.products.store'), productPayload(['name' => 'كوب  مطبوعة']))->assertSessionHasNoErrors();
+
+    $this->actingAs($this->superAdmin)
+        ->post(route('inventory.products.store'), productPayload(['name' => 'كوب مطبوعه', 'branch_ids' => [$this->otherBranch->id]]))
+        ->assertSessionHasErrors('name');
+
+    expect(ProductMaster::count())->toBe(1);
+});
+
+it('pushes a super admin edit of the card to every branch row', function () {
+    $this->actingAs($this->superAdmin)
+        ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->branch->id, $this->otherBranch->id]]));
+    $master = ProductMaster::sole();
+
+    $this->put(route('inventory.product-masters.update', $master), [
+        'name' => 'كوب حراري',
+        'sku' => 'CUP-1',
+        'category_id' => $this->category->id,
+        'unit_id' => $this->unit->id,
+        'pricing_type' => 'unit',
+        'description' => 'سعة 330 مل',
+    ])->assertSessionHasNoErrors();
+
+    expect(Product::pluck('name')->unique()->all())->toBe(['كوب حراري'])
+        ->and(Product::pluck('sku')->unique()->all())->toBe(['CUP-1']);
+});
+
+it('lets a branch admin change only the branch price, not the shared data', function () {
+    $this->actingAs($this->superAdmin)
+        ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->branch->id, $this->otherBranch->id]]));
+    $mine = Product::where('branch_id', $this->branch->id)->sole();
+
+    $this->actingAs($this->admin)
+        ->put(route('inventory.products.update', $mine), productPayload(['name' => 'اسم آخر', 'selling_price' => 22]))
+        ->assertSessionHasNoErrors();
+
+    expect($mine->fresh()->name)->toBe('كوب مطبوع')
+        ->and((float) $mine->fresh()->selling_price)->toBe(22.0)
+        ->and((float) Product::where('branch_id', $this->otherBranch->id)->sole()->selling_price)->toBe(15.0);
+
+    $this->put(route('inventory.product-masters.update', $mine->master), [
+        'name' => 'x', 'sku' => 'X', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'pricing_type' => 'unit',
+    ])->assertForbidden();
+});
+
+it('lets a branch admin link an existing card to their branch only', function () {
+    $this->actingAs($this->superAdmin)
+        ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->otherBranch->id]]));
+    $master = ProductMaster::sole();
+
+    $this->actingAs($this->admin)
+        ->post(route('inventory.product-masters.link', $master), ['branch_ids' => [$this->otherBranch->id], 'cost_price' => 6, 'selling_price' => 18])
+        ->assertSessionHasNoErrors();
+
+    $row = Product::where('branch_id', $this->branch->id)->sole();
+    expect($row->product_master_id)->toBe($master->id)
+        ->and($row->sku)->toBe($master->sku)
+        ->and((float) $row->selling_price)->toBe(18.0);
+
+    // ربطٌ ثانٍ لنفس الفرع مرفوض.
+    $this->post(route('inventory.product-masters.link', $master), ['cost_price' => 6, 'selling_price' => 18])
+        ->assertSessionHasErrors('name');
+});
+
+it('creates variants with their own SKU, linked where the parent is sold', function () {
+    $this->actingAs($this->superAdmin)
+        ->post(route('inventory.products.store'), productPayload(['name' => 'تيشيرت', 'sku' => 'TS', 'branch_ids' => [$this->branch->id]]));
+    $parent = ProductMaster::sole();
+
+    $this->post(route('inventory.product-masters.variants.store', $parent), ['variants' => [
+        ['color' => 'أحمر', 'size' => 'L'],
+        ['color' => 'أزرق', 'size' => 'M', 'sku' => 'TS-BLUE-M'],
+    ]])->assertSessionHasNoErrors();
+
+    $variants = $parent->variants()->orderBy('id')->get();
+    expect($variants->pluck('name')->all())->toBe(['تيشيرت — أحمر — L', 'تيشيرت — أزرق — M'])
+        ->and($variants[0]->sku)->toBe('TS-'.$variants[0]->id)
+        ->and($variants[1]->sku)->toBe('TS-BLUE-M')
+        ->and(Product::where('branch_id', $this->branch->id)->count())->toBe(3);
+
+    // تكرار متغيّر مرفوض.
+    $this->post(route('inventory.product-masters.variants.store', $parent), ['variants' => [['color' => 'أحمر', 'size' => 'l']]])
+        ->assertSessionHasErrors('variants.0.color');
+
+    // إعادة تسمية الأب تسري على أسماء المتغيّرات وصفوف فروعها.
+    $parent->update(['name' => 'قميص']);
+    expect(Product::where('product_master_id', $variants[0]->id)->value('name'))->toBe('قميص — أحمر — L');
+});
+
+it('keeps the product-sold-as-service name in step with the card', function () {
+    $this->actingAs($this->superAdmin)
+        ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->branch->id]]));
+    $product = Product::sole();
+    app(SellProductAsServiceAction::class)->handle($product, 5);
+
+    $product->master->update(['name' => 'كوب سيراميك']);
+
+    expect($product->fresh()->branchService->serviceTemplate->name)->toBe('كوب سيراميك');
+});

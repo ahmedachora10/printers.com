@@ -29,6 +29,10 @@ export interface Product {
     priceTiers: PriceTier[];
     minStockLevel: number;
     currentStock: number;
+    /** النقل بين الفروع: ما سُلِّم إلى هذا الفرع ولم يُستلم — خارج الرصيد */
+    inTransit: number;
+    /** البطاقة الرئيسية المشتركة بين الفروع */
+    productMasterId: number | null;
     barcode: string | null;
     isActive: boolean;
     /** يُباع أيضاً من شاشة الموظف كخدمة */
@@ -44,4 +48,42 @@ export interface PaginatedProduct {
     data: Product[];
     links: Record<string, string | null>;
     meta: Record<string, unknown>;
+}
+
+export interface ProductMasterBranchRow {
+    productId: number;
+    branchId: number;
+    branchName: string | null;
+    sellingPrice: number;
+    costPrice: number;
+    minStockLevel: number;
+    currentStock: number;
+    isActive: boolean;
+}
+
+export interface Option {
+    id: number;
+    name: string;
+}
+
+/** البطاقة الرئيسية — مشتركة بين الفروع، ولكل فرعٍ مربوط صفُّه. */
+export interface ProductMaster {
+    id: number;
+    variantOfId: number | null;
+    name: string;
+    sku: string;
+    barcode: string | null;
+    categoryId: number;
+    categoryName: string | null;
+    unitId: number;
+    unitName: string | null;
+    pricingType: ServicePricingType;
+    purchaseUnitId: number | null;
+    purchaseUnitFactor: number | null;
+    description: string | null;
+    color: string | null;
+    size: string | null;
+    images?: { id: number; url: string }[];
+    branches: ProductMasterBranchRow[];
+    variants?: ProductMaster[];
 }
