@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Actions\Deduction\CreateDeductionAction;
 use App\Actions\Deduction\DeleteDeductionAction;
+use App\Http\Requests\Deduction\StoreDeductionReasonRequest;
 use App\Http\Requests\Deduction\StoreEmployeeDeductionRequest;
 use App\Http\Requests\Deduction\UpdateEmployeeDeductionRequest;
+use App\Models\DeductionReason;
 use App\Models\EmployeeDeduction;
 use App\Models\User;
 use App\Notifications\DeductionRecordedNotification;
@@ -39,6 +41,19 @@ class EmployeeDeductionController extends Controller
         $employee->notify(new DeductionRecordedNotification($deduction));
 
         return back(fallback: route('incentives.index'))->with('success', 'تم تسجيل الحسم بنجاح');
+    }
+
+    /**
+     * تاسك 253: سبب حسم جديد من نافذة الحسم نفسها — المجموعة role:branch-admin|super-admin
+     * تحصره في الإدارة، والنافذة تختاره بعد العودة.
+     */
+    public function storeReason(StoreDeductionReasonRequest $request): RedirectResponse
+    {
+        Gate::authorize('create', EmployeeDeduction::class);
+
+        DeductionReason::create($request->validated());
+
+        return back(fallback: route('incentives.index'));
     }
 
     /**

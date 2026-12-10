@@ -1,17 +1,16 @@
 import { DataTable, type ColumnDef } from '@/components/data-table';
-import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
+import { ReportExportButton } from '@/components/report-export-button';
+import { ActiveFilterChips, namesOf, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import { FilterSelect } from '@/components/reports/filter-fields';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
 import { SummaryCard } from '@/components/reports/summary-card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ReportExportButton } from '@/components/report-export-button';
 import { type BreadcrumbItem } from '@/types';
 import { type EnumOption } from '@/types/incentive';
 import {
@@ -70,16 +69,16 @@ export default function IncentiveReportIndex({
     const canPickEmployee = employees.length > 0;
 
     const defaults = useMemo<FilterValues>(
-        () => ({ from: defaultFrom, to: defaultTo, employee: 'all', branch: 'all', status: 'all' }),
+        () => ({ from: defaultFrom, to: defaultTo, employee: '', branch: '', status: '' }),
         [defaultFrom, defaultTo],
     );
 
     const applied: FilterValues = {
         from: filters.from ?? defaultFrom,
         to: filters.to ?? defaultTo,
-        employee: filters.employee ?? 'all',
-        branch: filters.branch ?? 'all',
-        status: filters.status ?? 'all',
+        employee: filters.employee ?? '',
+        branch: filters.branch ?? '',
+        status: filters.status ?? '',
     };
     const f = useReportFilters(REPORT_URL, applied, defaults);
 
@@ -89,15 +88,18 @@ export default function IncentiveReportIndex({
     // لا شرائح للتاريخ — المدى ظاهرٌ دائماً في الشريط أعلاه.
     const chips: FilterChip[] = [];
     if (f.isActive('branch')) {
-        const name = branches.find((b) => b.id.toString() === applied.branch)?.name ?? applied.branch;
+        const name = namesOf(branches, applied.branch);
         chips.push({ key: 'branch', label: `الفرع: ${name}`, onRemove: () => f.remove('branch') });
     }
     if (f.isActive('employee')) {
-        const name = employees.find((e) => e.id.toString() === applied.employee)?.name ?? applied.employee;
+        const name = namesOf(employees, applied.employee);
         chips.push({ key: 'employee', label: `الموظف: ${name}`, onRemove: () => f.remove('employee') });
     }
     if (f.isActive('status')) {
-        const label = statuses.find((s) => s.value === applied.status)?.label ?? applied.status;
+        const label = namesOf(
+            statuses.map((s) => ({ id: s.value, name: s.label })),
+            applied.status,
+        );
         chips.push({ key: 'status', label: `حالة الخطة: ${label}`, onRemove: () => f.remove('status') });
     }
 
@@ -138,7 +140,9 @@ export default function IncentiveReportIndex({
             {
                 key: 'net',
                 header: 'الصافي',
-                cell: (row) => <span className={`font-semibold tabular-nums ${row.net < 0 ? 'text-destructive' : ''}`}>{formatCurrency(row.net)}</span>,
+                cell: (row) => (
+                    <span className={`font-semibold tabular-nums ${row.net < 0 ? 'text-destructive' : ''}`}>{formatCurrency(row.net)}</span>
+                ),
             },
         ],
         [isSuperAdmin],
@@ -155,29 +159,35 @@ export default function IncentiveReportIndex({
                     <div className="flex items-center gap-2">
                         <FilterModal open={f.open} onOpenChange={f.onOpenChange} onApply={f.apply} onReset={f.reset} activeCount={f.activeCount}>
                             {canPickBranch && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الفرع"
                                     value={f.draft.branch}
                                     onChange={(v) => f.setField('branch', v)}
                                     allLabel="كل الفروع"
                                     options={branches.map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                    searchPlaceholder="ابحث عن فرع..."
+                                    collapsible
                                 />
                             )}
                             {canPickEmployee && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الموظف"
                                     value={f.draft.employee}
                                     onChange={(v) => f.setField('employee', v)}
                                     allLabel="كل الموظفين"
                                     options={employees.map((e) => ({ value: e.id.toString(), label: e.name }))}
+                                    searchPlaceholder="ابحث عن موظف..."
+                                    collapsible
                                 />
                             )}
-                            <FilterSelect
+                            <FilterMultiSelect
                                 label="حالة الخطة"
                                 value={f.draft.status}
                                 onChange={(v) => f.setField('status', v)}
                                 allLabel="كل الحالات"
                                 options={statuses}
+                                searchPlaceholder="ابحث عن حالة..."
+                                collapsible
                             />
                         </FilterModal>
                         <ReportExportButton href={exportUrl} disabled={summary.length === 0} />
@@ -191,10 +201,25 @@ export default function IncentiveReportIndex({
                 <ActiveFilterChips chips={chips} />
 
                 <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                    <SummaryCard icon={<Users className="size-4" />} label="الموظفون" value={totals.employeeCount.toLocaleString('ar')} hint={`${totals.planCount} خطة`} />
-                    <SummaryCard icon={<Target className="size-4" />} label="المستهدف" value={formatCurrency(totals.target)} hint={`الإنجاز ${totals.progressPct}%`} />
+                    <SummaryCard
+                        icon={<Users className="size-4" />}
+                        label="الموظفون"
+                        value={totals.employeeCount.toLocaleString('ar')}
+                        hint={`${totals.planCount} خطة`}
+                    />
+                    <SummaryCard
+                        icon={<Target className="size-4" />}
+                        label="المستهدف"
+                        value={formatCurrency(totals.target)}
+                        hint={`الإنجاز ${totals.progressPct}%`}
+                    />
                     <SummaryCard icon={<Trophy className="size-4" />} label="المكافآت المستحقة" value={formatCurrency(totals.bonusEarned)} />
-                    <SummaryCard icon={<Banknote className="size-4" />} label="المكافآت المصروفة" value={formatCurrency(totals.bonusPaid)} valueClass="text-green-600" />
+                    <SummaryCard
+                        icon={<Banknote className="size-4" />}
+                        label="المكافآت المصروفة"
+                        value={formatCurrency(totals.bonusPaid)}
+                        valueClass="text-green-600"
+                    />
                     <SummaryCard
                         icon={<Minus className="size-4" />}
                         label="الخصومات"

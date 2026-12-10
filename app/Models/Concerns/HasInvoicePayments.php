@@ -83,6 +83,28 @@ trait HasInvoicePayments
     }
 
     /**
+     * تاسك 249 — طريقة الدفع المحفوظة للفاتورة: طريقتها، وإلا طريقة آخر دفعة.
+     * الموظف يحفظ فاتورته بلا طريقة ويسجّل العربون بطريقته على الدفعة، فلولا
+     * هذا لفتحها المدير فارغةً وطُلب منه اختيارها من جديد.
+     */
+    public function savedPaymentMethodId(): ?int
+    {
+        return $this->payment_method_id ?? $this->lastMethodPayment()?->payment_method_id;
+    }
+
+    /** إيصال الطريقة المحفوظة: على الفاتورة، أو على الدفعة التي جاءت منها الطريقة. */
+    public function hasSavedReceipt(): bool
+    {
+        return $this->hasReceipt()
+            || ($this->payment_method_id === null && (bool) $this->lastMethodPayment()?->hasReceipt());
+    }
+
+    private function lastMethodPayment(): ?InvoicePayment
+    {
+        return $this->payments()->whereNotNull('payment_method_id')->latest('paid_at')->latest('id')->first();
+    }
+
+    /**
      * ما يقع عليه الخصم الإضافي: الإجمالي قبله، بلا التوصيل — الشحن خارج كل
      * خصم (تاسك 93). فاتورة المنتجات بلا عمود شحن، فيُقرأ صفراً.
      */

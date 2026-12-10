@@ -17,12 +17,16 @@ class ProductResource extends JsonResource
         return [
             'id' => $this->id,
             'sku' => $this->sku,
+            'branchId' => $this->branch_id,
             'name' => $this->name,
             'categoryId' => $this->category_id,
             'categoryName' => $this->category?->name,
             'unitId' => $this->unit_id,
             'unitName' => $this->unit?->name,
-            'isSqm' => (bool) $this->is_sqm,
+            'pricingType' => $this->pricing_type->value,
+            'purchaseUnitId' => $this->purchase_unit_id,
+            'purchaseUnitName' => $this->purchaseUnit?->name,
+            'purchaseUnitFactor' => $this->purchase_unit_factor,
             'costPrice' => (float) $this->cost_price,
             'sellingPrice' => (float) $this->selling_price,
             'priceTiers' => $this->price_tiers ?? [],
@@ -34,6 +38,14 @@ class ProductResource extends JsonResource
             'soldAsService' => $this->whenLoaded('branchService', fn () => $this->branchService !== null && $this->branchService->product_sale_stopped_at === null, false),
             // نسبة العمولة السابقة تملأ نافذة إعادة التحويل بعد إيقافه.
             'serviceCommissionPct' => $this->whenLoaded('branchService', fn () => $this->branchService ? (float) $this->branchService->base_commission_pct : null),
+            // شاشة المنتجات تدير عمولات المنتج المربوط وإعدادات بيعه (أجوبة العميل — السؤال 4).
+            'branchServiceId' => $this->whenLoaded('branchService', fn () => $this->branchService?->id),
+            'saleSettings' => $this->whenLoaded('branchService', fn () => $this->branchService ? [
+                'maxDiscountPct' => (float) $this->branchService->max_discount_pct,
+                'maxSellingPrice' => $this->branchService->max_selling_price !== null ? (float) $this->branchService->max_selling_price : null,
+                'minSellingPrice' => $this->branchService->min_selling_price !== null ? (float) $this->branchService->min_selling_price : null,
+                'noteExamples' => $this->branchService->note_examples ?? [],
+            ] : null),
             'valuation' => round((float) $this->current_stock * (float) $this->cost_price, 2),
         ];
     }

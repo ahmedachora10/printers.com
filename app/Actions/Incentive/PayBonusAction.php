@@ -5,6 +5,7 @@ namespace App\Actions\Incentive;
 use App\Enums\IncentivePlanStatusEnum;
 use App\Models\BonusPayment;
 use App\Models\IncentivePlan;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -52,7 +53,8 @@ class PayBonusAction
                 'tier_number' => $tier['number'],
                 'paid_by' => auth()->id(),
                 'amount' => $amount,
-                'paid_at' => now(),
+                // تاسك 252: التاريخ الذي اختاره الصارف، بساعة الصرف ليبقى ترتيب الدفعات.
+                'paid_at' => Carbon::parse($data['paid_at'] ?? now())->setTimeFrom(now()),
                 'notes' => $data['notes'] ?? null,
             ]);
 

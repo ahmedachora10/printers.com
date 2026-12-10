@@ -5,6 +5,9 @@ export interface PurchaseOrderLine {
     productId: number;
     productName: string | null;
     sku: string | null;
+    /** وحدة الشراء (كرتون) أو وحدة المنتج، ومعاملها: كم وحدةَ مخزونٍ فيها */
+    unitName: string | null;
+    unitFactor: number;
     orderedQty: number;
     receivedQty: number;
     remainingQty: number;

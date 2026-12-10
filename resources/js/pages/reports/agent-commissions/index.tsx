@@ -1,16 +1,15 @@
 import { DataTable, type ColumnDef } from '@/components/data-table';
-import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
+import { ReportExportButton } from '@/components/report-export-button';
+import { ActiveFilterChips, namesOf, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import { FilterMultiSelect, FilterSelect } from '@/components/reports/filter-fields';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ReportExportButton } from '@/components/report-export-button';
 import { type BreadcrumbItem } from '@/types';
 import {
     type AgentCommissionFilters,
@@ -35,6 +34,12 @@ const agentColumns: ColumnDef<AgentCommissionRow>[] = [
     { key: 'discount', header: 'الخصم', className: 'text-amber-600', cell: (row) => formatCurrency(row.discount) },
     { key: 'rebate', header: 'الريبيت', cell: (row) => formatCurrency(row.rebate) },
     { key: 'lineCommission', header: 'عمولات البنود', className: 'text-sky-600', cell: (row) => formatCurrency(row.lineCommission) },
+    {
+        key: 'productLineCommission',
+        header: 'منها للمنتجات',
+        className: 'text-muted-foreground',
+        cell: (row) => formatCurrency(row.productLineCommission),
+    },
     { key: 'due', header: 'الإجمالي المستحق', className: 'font-semibold', cell: (row) => formatCurrency(row.due) },
     { key: 'paid', header: 'المدفوع', className: 'text-green-600', cell: (row) => formatCurrency(row.paid) },
     {
@@ -101,16 +106,13 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
     const canPickAgent = agents.length > 0;
     const canPickEmployee = employees.length > 0;
 
-    const defaults = useMemo<FilterValues>(
-        () => ({ from: defaultDate, to: defaultDate, agent: 'all', user: 'all', branch: '' }),
-        [defaultDate],
-    );
+    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, agent: '', user: '', branch: '' }), [defaultDate]);
 
     const applied: FilterValues = {
         from: filters.from,
         to: filters.to,
-        agent: filters.agent ?? 'all',
-        user: filters.user ?? 'all',
+        agent: filters.agent ?? '',
+        user: filters.user ?? '',
         branch: filters.branch ?? '',
     };
     const f = useReportFilters(REPORT_URL, applied, defaults);
@@ -121,16 +123,14 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
     // No chips for from/to — the range is always visible in the bar above.
     const chips: FilterChip[] = [];
     if (f.isActive('branch')) {
-        const ids = applied.branch.split(',');
-        const names = branches.filter((b) => ids.includes(b.id.toString())).map((b) => b.name);
-        chips.push({ key: 'branch', label: `الفرع: ${names.join('، ') || applied.branch}`, onRemove: () => f.remove('branch') });
+        chips.push({ key: 'branch', label: `الفرع: ${namesOf(branches, applied.branch)}`, onRemove: () => f.remove('branch') });
     }
     if (f.isActive('agent')) {
-        const name = agents.find((a) => a.id.toString() === applied.agent)?.name ?? applied.agent;
+        const name = namesOf(agents, applied.agent);
         chips.push({ key: 'agent', label: `المندوب: ${name}`, onRemove: () => f.remove('agent') });
     }
     if (f.isActive('user')) {
-        const name = employees.find((e) => e.id.toString() === applied.user)?.name ?? applied.user;
+        const name = namesOf(employees, applied.user);
         chips.push({ key: 'user', label: `الموظف: ${name}`, onRemove: () => f.remove('user') });
     }
 
@@ -164,23 +164,25 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
                                 />
                             )}
                             {canPickAgent && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="المندوب"
                                     value={f.draft.agent}
                                     onChange={(v) => f.setField('agent', v)}
                                     allLabel="كل المناديب"
                                     options={agents.map((a) => ({ value: a.id.toString(), label: a.name }))}
-                                    searchable
+                                    searchPlaceholder="ابحث عن مندوب..."
+                                    collapsible
                                 />
                             )}
                             {canPickEmployee && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الموظف"
                                     value={f.draft.user}
                                     onChange={(v) => f.setField('user', v)}
                                     allLabel="كل الموظفين"
                                     options={employees.map((e) => ({ value: e.id.toString(), label: e.name }))}
-                                    searchable
+                                    searchPlaceholder="ابحث عن موظف..."
+                                    collapsible
                                 />
                             )}
                         </FilterModal>
@@ -233,6 +235,7 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
                                     <TableCell className="font-bold text-amber-600">{formatCurrency(totals.discount)}</TableCell>
                                     <TableCell className="font-bold">{formatCurrency(totals.rebate)}</TableCell>
                                     <TableCell className="font-bold text-sky-600">{formatCurrency(totals.lineCommission)}</TableCell>
+                                    <TableCell className="text-muted-foreground font-bold">{formatCurrency(totals.productLineCommission)}</TableCell>
                                     <TableCell className="font-bold">{formatCurrency(totals.due)}</TableCell>
                                     <TableCell className="font-bold text-green-600">{formatCurrency(totals.paid)}</TableCell>
                                     <TableCell className="font-bold text-amber-600">{formatCurrency(totals.outstanding)}</TableCell>

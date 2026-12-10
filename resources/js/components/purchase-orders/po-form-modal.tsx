@@ -1,13 +1,7 @@
 import { store } from '@/actions/App/Http/Controllers/PurchaseOrderController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -24,7 +18,11 @@ export interface PoProductOption {
     id: number;
     name: string;
     sku: string | null;
+    /** تكلفة وحدة الشراء */
     costPrice: number;
+    /** «كرتون» حين يُشترى بوحدة غير وحدة المنتج، ومعاملها */
+    purchaseUnitName: string | null;
+    purchaseFactor: number;
 }
 
 interface LineInput {
@@ -65,15 +63,17 @@ export default function PoFormModal({ open, onOpenChange, suppliers, products }:
     const onProductChange = (index: number, productId: string) => {
         const product = products.find((p) => p.id.toString() === productId);
         const lines = data.lines.map((line, i) =>
-            i === index
-                ? { ...line, product_id: productId, unit_cost: line.unit_cost || (product ? product.costPrice.toString() : '') }
-                : line,
+            i === index ? { ...line, product_id: productId, unit_cost: line.unit_cost || (product ? product.costPrice.toString() : '') } : line,
         );
         setData('lines', lines);
     };
 
     const addLine = () => setData('lines', [...data.lines, { ...emptyLine }]);
-    const removeLine = (index: number) => setData('lines', data.lines.filter((_, i) => i !== index));
+    const removeLine = (index: number) =>
+        setData(
+            'lines',
+            data.lines.filter((_, i) => i !== index),
+        );
 
     const total = data.lines.reduce((sum, line) => {
         const qty = parseFloat(line.ordered_qty) || 0;
@@ -119,12 +119,7 @@ export default function PoFormModal({ open, onOpenChange, suppliers, products }:
 
                         <div className="space-y-1">
                             <Label htmlFor="po-order-date">تاريخ الأمر</Label>
-                            <Input
-                                id="po-order-date"
-                                type="date"
-                                value={data.order_date}
-                                onChange={(e) => setData('order_date', e.target.value)}
-                            />
+                            <Input id="po-order-date" type="date" value={data.order_date} onChange={(e) => setData('order_date', e.target.value)} />
                             <InputError message={errors.order_date} />
                         </div>
 
@@ -177,6 +172,14 @@ export default function PoFormModal({ open, onOpenChange, suppliers, products }:
                                             value={line.ordered_qty}
                                             onChange={(e) => setLine(index, 'ordered_qty', e.target.value)}
                                         />
+                                        {(() => {
+                                            const product = products.find((p) => p.id.toString() === line.product_id);
+                                            return product?.purchaseUnitName ? (
+                                                <p className="text-muted-foreground text-xs">
+                                                    بالـ{product.purchaseUnitName} (× {product.purchaseFactor})
+                                                </p>
+                                            ) : null;
+                                        })()}
                                         <InputError message={errors[`lines.${index}.ordered_qty` as keyof typeof errors]} />
                                     </div>
 
@@ -194,7 +197,7 @@ export default function PoFormModal({ open, onOpenChange, suppliers, products }:
                                     </div>
 
                                     <div className="col-span-2 flex items-center justify-between gap-2">
-                                        <span dir="ltr" className="text-sm tabular-nums text-muted-foreground">
+                                        <span dir="ltr" className="text-muted-foreground text-sm tabular-nums">
                                             {formatCurrency((parseFloat(line.ordered_qty) || 0) * (parseFloat(line.unit_cost) || 0))}
                                         </span>
                                         {data.lines.length > 1 && (
@@ -215,7 +218,7 @@ export default function PoFormModal({ open, onOpenChange, suppliers, products }:
                         </div>
 
                         <div className="flex items-center justify-end gap-2 border-t px-4 py-3">
-                            <span className="text-sm text-muted-foreground">الإجمالي:</span>
+                            <span className="text-muted-foreground text-sm">الإجمالي:</span>
                             <span dir="ltr" className="text-lg font-bold tabular-nums">
                                 {formatCurrency(total)}
                             </span>
@@ -230,7 +233,7 @@ export default function PoFormModal({ open, onOpenChange, suppliers, products }:
                             value={data.notes}
                             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setData('notes', e.target.value)}
                             placeholder="اختياري"
-                            className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[80px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                         />
                         <InputError message={errors.notes} />
                     </div>

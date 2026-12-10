@@ -208,6 +208,20 @@ describe('Incentives', function () {
                 ->has('plans.meta.total'));
     });
 
+    it('lists the plans of every picked status and employee (task 246)', function () {
+        $second = User::factory()->create(['branch_id' => $this->branch->id]);
+        $third = User::factory()->create(['branch_id' => $this->branch->id]);
+        monthPlan($this->employee, ['status' => IncentivePlanStatusEnum::Active]);
+        monthPlan($second, ['status' => IncentivePlanStatusEnum::Achieved]);
+        monthPlan($third, ['status' => IncentivePlanStatusEnum::Paid]);
+
+        $this->get(route('incentives.index', ['status' => 'active,achieved']))
+            ->assertInertia(fn ($page) => $page->has('plans.data', 2)->where('filters.status', 'active,achieved'));
+
+        $this->get(route('incentives.index', ['employee' => "{$second->id},{$third->id}"]))
+            ->assertInertia(fn ($page) => $page->has('plans.data', 2));
+    });
+
     it('prevents accountant from viewing the incentives page', function () {
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);
@@ -308,6 +322,35 @@ describe('Incentives', function () {
             'paid_by' => $this->branchAdmin->id,
         ]);
         expect($plan->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid);
+    });
+
+    /** تاسك 252: الصارف يحدّد تاريخ الصرف — لا في المستقبل ولا قبل شهر الخطة. */
+    it('records the payment date the payer picks, within the plan month and today', function () {
+        $this->travelTo(now()->startOfMonth()->addDays(14)->setTime(10, 0));
+        salesInvoice($this->branch->id, $this->employee->id, 1200, now()->year, now()->month);
+
+        $plan = IncentivePlan::factory()->create([
+            'user_id' => $this->employee->id,
+            'branch_id' => $this->branch->id,
+            'period_month' => now()->month,
+            'period_year' => now()->year,
+            'target_amount' => 1000,
+            'bonus_type' => 'fixed',
+            'bonus_value' => 300,
+            'achieved_amount' => 1200,
+            'status' => IncentivePlanStatusEnum::Achieved,
+        ]);
+
+        $this->post(route('incentives.pay', $plan), ['paid_at' => now()->addDay()->toDateString()])
+            ->assertSessionHasErrors('paid_at');
+        $this->post(route('incentives.pay', $plan), ['paid_at' => now()->startOfMonth()->subDay()->toDateString()])
+            ->assertSessionHasErrors('paid_at');
+        expect(BonusPayment::count())->toBe(0);
+
+        $this->post(route('incentives.pay', $plan), ['paid_at' => now()->subDays(3)->toDateString()])
+            ->assertSessionHasNoErrors();
+
+        expect(BonusPayment::firstOrFail()->paid_at->toDateString())->toBe(now()->subDays(3)->toDateString());
     });
 
     /**

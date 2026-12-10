@@ -172,6 +172,36 @@ describe('Service invoice edit/return', function () {
             ->and(CommissionLedger::pluck('earned_at')->every(fn ($at) => $at->equalTo($paidAt)))->toBeTrue();
     });
 
+    it('lets the branch admin switch a paid line to another service: its commission, a reversing entry, its materials', function () {
+        // تاسك 248.
+        $product = Product::factory()->create(['branch_id' => $this->branch->id, 'cost_price' => 0]);
+        StockMovement::factory()->create([
+            'product_id' => $product->id, 'branch_id' => $this->branch->id,
+            'type' => StockMovementTypeEnum::OPENING_STOCK, 'qty' => 100, 'created_by' => $this->branchAdmin->id,
+        ]);
+        $other = makeEditService();
+        BranchServiceMaterial::create(['branch_service_id' => $other->id, 'product_id' => $product->id, 'qty_per_unit' => 1, 'waste_pct' => 0]);
+        UserService::create(['user_id' => $this->employee->id, 'branch_service_id' => $other->id, 'commission_override_pct' => 20]);
+
+        $invoice = makeOwnedDueInvoice(); // 30 → commission 2.61
+        $this->actingAs($this->branchAdmin)->patch(route('invoices.service.pay', payable($invoice)));
+
+        $this->put(route('pos.service.update', $invoice), [
+            'payment_method_id' => $invoice->refresh()->payment_method_id,
+            'lines' => [['branch_service_id' => $other->id, 'qty' => 3, 'unit_price' => 10, 'discount_pct' => 0]],
+        ])->assertSessionHasNoErrors();
+
+        $line = $invoice->lines()->sole();
+
+        expect($line->branch_service_id)->toBe($other->id)
+            ->and((float) $line->commission_pct)->toBe(20.0)
+            // 30 / 1.15 = 26.09 × 20%.
+            ->and((float) CommissionLedger::where('user_id', $this->employee->id)->sum('amount'))->toBe(5.22)
+            // الأصل لا يُعدَّل: يُعكس بقيدٍ سالب.
+            ->and(CommissionLedger::where('amount', -2.61)->exists())->toBeTrue()
+            ->and((float) StockMovement::where('product_id', $product->id)->sum('qty'))->toBe(97.0);
+    });
+
     it('puts back and redraws the materials on every edit, so a later return balances to zero', function () {
         $product = Product::factory()->create(['branch_id' => $this->branch->id, 'cost_price' => 4]);
         StockMovement::factory()->create([

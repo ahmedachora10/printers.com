@@ -34,7 +34,9 @@ class AgentPaymentFilterRequest extends FormRequest
             'dir' => ['nullable', Rule::in(['asc', 'desc'])],
             'due_from' => ['nullable', 'date_format:Y-m-d'],
             'due_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:due_from'],
-            'due_branch' => ['nullable', 'integer'],
+            // تاسك 245: قائمة «3,7» (فارغ = كل الفروع)، و due_agents قائمة مناديب بالصيغة نفسها.
+            'due_branch' => ['nullable', 'regex:/^\d+(,\d+)*$/'],
+            'due_agents' => ['nullable', 'regex:/^\d+(,\d+)*$/'],
             'due_sort' => ['nullable', Rule::in(['name', 'amount'])],
         ];
     }
@@ -46,6 +48,12 @@ class AgentPaymentFilterRequest extends FormRequest
             'from' => 'من تاريخ',
             'to' => 'إلى تاريخ',
         ];
+    }
+
+    /** @return list<int> */
+    public function idList(string $key): array
+    {
+        return $this->filled($key) ? array_values(array_unique(array_map('intval', explode(',', (string) $this->input($key))))) : [];
     }
 
     public function sortColumn(): string

@@ -197,6 +197,8 @@ class CollectionEvents
                     'events.realized_at',
                     'sp.user_id',
                     DB::raw('events.realized * sp.factor as realized'),
+                    // خط المنتجات في لوحة التحكم ينقل حصتها بلا الشحن.
+                    DB::raw('events.shipping_share * sp.factor as shipping_share'),
                 ]),
             'events',
         );

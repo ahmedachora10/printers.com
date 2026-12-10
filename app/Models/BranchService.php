@@ -7,9 +7,23 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class BranchService extends Pivot
 {
+    use LogsActivity;
+
+    /** سجل إعدادات البيع والعمولة الأساسية والسعر — كالمنتج (أجوبة العميل، ملاحظة 5). */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logFillable()
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('services');
+    }
+
     protected $table = 'branch_services';
 
     protected $fillable = [
@@ -130,5 +144,16 @@ class BranchService extends Pivot
     public function materials(): HasMany
     {
         return $this->hasMany(BranchServiceMaterial::class, 'branch_service_id');
+    }
+
+    /**
+     * خدماتٌ حقيقية فقط — بلا المنتجات المربوطة («بيع كخدمة» والمحوَّلة)، فتلك
+     * تُدار من شاشة المنتجات (أجوبة العميل، 5 ديسمبر 2026).
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeServicesOnly(Builder $query): void
+    {
+        $query->whereNull('branch_services.product_id');
     }
 }

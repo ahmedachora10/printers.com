@@ -1,6 +1,6 @@
+import CommissionRateInput, { rateFrom, ratePayload, type RateValue } from '@/components/commission-rate-input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import employeeCommissions from '@/routes/branch-services/employee-commissions';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
@@ -13,6 +13,8 @@ export interface BranchEmployee {
 export interface EmployeeCommission {
     userId: number;
     commissionPct: number;
+    /** مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    commissionAmount?: number | null;
 }
 
 interface Props {
@@ -25,12 +27,12 @@ interface Props {
     current: EmployeeCommission[];
 }
 
-// Empty string means "no rate" — the employee earns 0% commission for the service.
-type RateMap = Record<number, string>;
+// Empty value means "no rate" — the employee earns 0% commission for the service.
+type RateMap = Record<number, RateValue>;
 
 function buildRates(employees: BranchEmployee[], current: EmployeeCommission[]): RateMap {
-    const byUser = new Map(current.map((c) => [c.userId, c.commissionPct]));
-    return Object.fromEntries(employees.map((e) => [e.id, byUser.has(e.id) ? String(byUser.get(e.id)) : '']));
+    const byUser = new Map(current.map((c) => [c.userId, c]));
+    return Object.fromEntries(employees.map((e) => [e.id, rateFrom(byUser.get(e.id)?.commissionPct, byUser.get(e.id)?.commissionAmount)]));
 }
 
 export default function BranchServiceEmployeesModal({ open, onOpenChange, branchServiceId, serviceName, employees, current }: Props) {
@@ -46,13 +48,7 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
         if (branchServiceId === null) return;
 
         transform(() => ({
-            commissions: employees.map((e) => {
-                const raw = rates[e.id]?.trim() ?? '';
-                return {
-                    user_id: e.id,
-                    commission_pct: raw === '' ? null : Number(raw),
-                };
-            }),
+            commissions: employees.map((e) => ({ user_id: e.id, ...ratePayload(rates[e.id]) })),
         }));
 
         put(employeeCommissions.update(branchServiceId).url, {
@@ -66,7 +62,7 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
             <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>عمولات الموظفين: {serviceName}</DialogTitle>
-                    <DialogDescription>النسبة الخاصة بكل موظف لهذه الخدمة. الموظف بدون نسبة يحصل على عمولة 0%.</DialogDescription>
+                    <DialogDescription>نسبة كل موظف أو مبلغٌ ثابت لكل وحدة (اضغط % للتبديل). الموظف بدون قيمة يحصل على عمولة 0%.</DialogDescription>
                 </DialogHeader>
 
                 <div className="flex-1 space-y-2 overflow-y-auto py-2 pe-1">
@@ -76,20 +72,11 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
                         employees.map((e) => (
                             <div key={e.id} className="bg-card flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
                                 <span className="min-w-0 truncate text-sm font-medium">{e.name}</span>
-                                <div className="flex items-center gap-1.5">
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        step="0.01"
-                                        className="h-8 w-24 text-sm"
-                                        value={rates[e.id] ?? ''}
-                                        onChange={(ev) => setRates((prev) => ({ ...prev, [e.id]: ev.target.value }))}
-                                        placeholder="0"
-                                        dir="ltr"
-                                    />
-                                    <span className="text-muted-foreground text-sm">%</span>
-                                </div>
+                                <CommissionRateInput
+                                    rate={rates[e.id] ?? rateFrom(null, null)}
+                                    onChange={(next) => setRates((prev) => ({ ...prev, [e.id]: next }))}
+                                    label={`عمولة ${e.name}`}
+                                />
                             </div>
                         ))
                     )}

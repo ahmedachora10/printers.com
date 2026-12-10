@@ -94,6 +94,7 @@ class BranchServicesExport implements WithMultipleSheets
     {
         return BranchService::query()
             ->where('branch_id', $this->branchId)
+            ->servicesOnly()
             ->with(['serviceTemplate', 'userCommissions.user', 'agentCommissions.agent'])
             ->get()
             ->sortBy(fn (BranchService $service) => $service->serviceTemplate?->name)

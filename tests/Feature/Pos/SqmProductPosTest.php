@@ -26,7 +26,7 @@ function sqmTestProduct(float $openingStock, array $attrs = []): Product
         'selling_price' => 10.00,
         'min_stock_level' => 0,
         'current_stock' => 0,
-        'is_sqm' => false,
+        'pricing_type' => 'unit',
     ], $attrs));
 
     StockMovement::factory()->create([
@@ -97,7 +97,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
 
     it('derives a sqm line quantity from its dimensions and piece count', function () {
         // 120×80 سم = 0.96 م² للقطعة × قطعتين = 1.92 م²، وسعر المتر 50
-        $product = sqmTestProduct(20, ['is_sqm' => true, 'selling_price' => 50]);
+        $product = sqmTestProduct(20, ['pricing_type' => 'sqm', 'selling_price' => 50]);
 
         $this->post(route('pos.product.store'), [
             'payment_method_id' => paymentMethodId(),
@@ -124,7 +124,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
     });
 
     it('deducts the sold area from stock, not the piece count', function () {
-        $product = sqmTestProduct(20, ['is_sqm' => true, 'selling_price' => 50]);
+        $product = sqmTestProduct(20, ['pricing_type' => 'sqm', 'selling_price' => 50]);
 
         $this->post(route('pos.product.store'), [
             'payment_method_id' => paymentMethodId(),
@@ -148,7 +148,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
     });
 
     it('recomputes the sqm quantity server-side and ignores a tampered one', function () {
-        $product = sqmTestProduct(20, ['is_sqm' => true, 'selling_price' => 50]);
+        $product = sqmTestProduct(20, ['pricing_type' => 'sqm', 'selling_price' => 50]);
 
         $this->post(route('pos.product.store'), [
             'payment_method_id' => paymentMethodId(),
@@ -171,7 +171,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
     });
 
     it('refuses a sqm product sold without its dimensions', function () {
-        $product = sqmTestProduct(20, ['is_sqm' => true, 'selling_price' => 50]);
+        $product = sqmTestProduct(20, ['pricing_type' => 'sqm', 'selling_price' => 50]);
 
         $this->post(route('pos.product.store'), [
             'payment_method_id' => paymentMethodId(),
@@ -189,7 +189,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
     });
 
     it('refuses a sqm sale whose area exceeds the stock on hand', function () {
-        $product = sqmTestProduct(1, ['is_sqm' => true, 'selling_price' => 50]);
+        $product = sqmTestProduct(1, ['pricing_type' => 'sqm', 'selling_price' => 50]);
 
         $this->post(route('pos.product.store'), [
             'payment_method_id' => paymentMethodId(),
@@ -240,7 +240,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
     // ---- المرتجع يعيد المساحة نفسها ---------------------------------------
 
     it('returns the sold area to stock on a refund', function () {
-        $product = sqmTestProduct(20, ['is_sqm' => true, 'selling_price' => 50]);
+        $product = sqmTestProduct(20, ['pricing_type' => 'sqm', 'selling_price' => 50]);
 
         $this->post(route('pos.product.store'), [
             'payment_method_id' => paymentMethodId(),
@@ -277,7 +277,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
     // ---- الجرد يوازن العشري ------------------------------------------------
 
     it('reconciles a fractional variance', function () {
-        $product = sqmTestProduct(10, ['is_sqm' => true]);
+        $product = sqmTestProduct(10, ['pricing_type' => 'sqm']);
 
         $this->actingAs($this->branchAdmin);
 
@@ -304,7 +304,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
             'name' => 'فينيل لاصق',
             'category_id' => $this->category->id,
             'unit_id' => $this->unit->id,
-            'is_sqm' => true,
+            'pricing_type' => 'sqm',
             'cost_price' => 20,
             'selling_price' => 35,
             'min_stock_level' => 2.5,

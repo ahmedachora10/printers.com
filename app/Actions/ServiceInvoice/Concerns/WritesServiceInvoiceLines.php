@@ -48,6 +48,7 @@ trait WritesServiceInvoiceLines
                 'discount_pct' => $line['discount_pct'],
                 'subtotal' => $line['subtotal'],
                 'commission_pct' => $line['commission_pct'],
+                'commission_fixed' => $line['commission_fixed'] ?? null,
                 'commission_amount' => $line['commission_amount'],
                 'materials_cost' => $line['materials_cost'] ?? 0,
                 'materials_total' => $line['materials_total'] ?? 0,

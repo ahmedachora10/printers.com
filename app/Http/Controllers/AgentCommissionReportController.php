@@ -12,10 +12,12 @@ use App\Models\Branch;
 use App\Models\ProductInvoice;
 use App\Models\ServiceInvoice;
 use App\Models\User;
+use App\Support\IdList;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
@@ -48,6 +50,7 @@ class AgentCommissionReportController extends Controller
                 'discount' => round((float) $rows->sum('discount'), 2),
                 'rebate' => round((float) $rows->sum('rebate'), 2),
                 'lineCommission' => round((float) $rows->sum('lineCommission'), 2),
+                'productLineCommission' => round((float) $rows->sum('productLineCommission'), 2),
                 'due' => round((float) $rows->sum('due'), 2),
                 'paid' => round((float) $rows->sum('paid'), 2),
                 'outstanding' => round((float) $rows->sum('outstanding'), 2),
@@ -55,8 +58,8 @@ class AgentCommissionReportController extends Controller
             'filters' => [
                 'from' => $scope['from']->toDateString(),
                 'to' => $scope['to']->toDateString(),
-                'agent' => $scope['agentId'] ? (string) $scope['agentId'] : null,
-                'user' => $scope['userId'] ? (string) $scope['userId'] : null,
+                'agent' => implode(',', $scope['agentIds']) ?: null,
+                'user' => implode(',', $scope['userIds']) ?: null,
                 // تاسك 233: أكثر من فرع — ?branch=3,7.
                 'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
             ],
@@ -87,7 +90,9 @@ class AgentCommissionReportController extends Controller
      * The employee is the invoice's creator (تاسك 179). One from another branch
      * needs no check: the branch condition already leaves nothing to match.
      *
-     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, agentId: ?int, userId: ?int, from: Carbon, to: Carbon}
+     * تاسك 246: المندوب والموظف قائمتان («3,7»)، فارغة = الكل.
+     *
+     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, agentIds: list<int>, userIds: list<int>, from: Carbon, to: Carbon}
      */
     private function scope(AgentCommissionReportFilterRequest $request, ResolveReportScope $resolveScope): array
     {
@@ -97,8 +102,8 @@ class AgentCommissionReportController extends Controller
 
         return [
             ...$resolveScope->handle($request),
-            'agentId' => $request->filled('agent') ? (int) $request->input('agent') : null,
-            'userId' => $request->filled('user') ? (int) $request->input('user') : null,
+            'agentIds' => IdList::parse($request->input('agent')),
+            'userIds' => IdList::parse($request->input('user')),
         ];
     }
 
@@ -110,9 +115,15 @@ class AgentCommissionReportController extends Controller
      */
     private function agentRows(Collection $perInvoice): Collection
     {
+        $productShares = $this->productLineShares($perInvoice);
+
         return $perInvoice->groupBy('agent_id')
-            ->map(function (Collection $rows) {
+            ->map(function (Collection $rows) use ($productShares) {
                 $sum = fn (string $column) => round((float) $rows->sum($column), 2);
+                // أجوبة العميل (السؤال 5): ما يخصّ بنود المنتجات من عمولات البنود.
+                $productLineCommission = round((float) $rows->sum(fn (AgentCommissionEntry $e) => $e->invoice_type === ProductInvoice::class
+                    ? (float) $e->line_commission
+                    : (float) $e->line_commission * ($productShares[$e->invoice_id.'-'.$e->agent_id] ?? 0.0)), 2);
                 $due = round($sum('rebate') + $sum('line_commission'), 2);
 
                 return [
@@ -123,6 +134,7 @@ class AgentCommissionReportController extends Controller
                     'discount' => $sum('discount'),
                     'rebate' => $sum('rebate'),
                     'lineCommission' => $sum('line_commission'),
+                    'productLineCommission' => $productLineCommission,
                     'due' => $due,
                     'paid' => $sum('paid'),
                     'outstanding' => round($due - $sum('paid'), 2),
@@ -143,8 +155,8 @@ class AgentCommissionReportController extends Controller
         return AgentCommissionEntry::query()
             ->whereBetween('earned_at', [$scope['from'], $scope['to']])
             ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
-            ->when($scope['agentId'], fn ($q) => $q->where('agent_id', $scope['agentId']))
-            ->when($scope['userId'], fn ($q) => $q->whereHasMorph('invoice', [ServiceInvoice::class, ProductInvoice::class], fn ($q) => $q->where('user_id', $scope['userId'])));
+            ->when($scope['agentIds'], fn ($q) => $q->whereIn('agent_id', $scope['agentIds']))
+            ->when($scope['userIds'], fn ($q) => $q->whereHasMorph('invoice', [ServiceInvoice::class, ProductInvoice::class], fn ($q) => $q->whereIn('user_id', $scope['userIds'])));
     }
 
     /**
@@ -175,5 +187,36 @@ class AgentCommissionReportController extends Controller
             ->get(['id', 'name'])
             ->map(fn (Agent $agent) => ['id' => $agent->id, 'name' => $agent->name])
             ->values();
+    }
+
+    /**
+     * حصة بنود المنتجات من عمولة بنود كل (فاتورة خدمة × مندوب): القيد يحفظ
+     * المجموع على الفاتورة، والبنود تقول كم منه لخدمةٍ مربوطة بمنتج.
+     *
+     * @param  Collection<int, AgentCommissionEntry>  $perInvoice
+     * @return array<string, float> مفتاحه "invoiceId-agentId"
+     */
+    private function productLineShares(Collection $perInvoice): array
+    {
+        $invoiceIds = $perInvoice->where('invoice_type', ServiceInvoice::class)->pluck('invoice_id')->unique();
+
+        if ($invoiceIds->isEmpty()) {
+            return [];
+        }
+
+        return DB::table('service_invoice_lines')
+            ->join('branch_services', 'branch_services.id', '=', 'service_invoice_lines.branch_service_id')
+            ->whereIn('service_invoice_lines.invoice_id', $invoiceIds)
+            ->whereNotNull('service_invoice_lines.agent_id')
+            ->groupBy('service_invoice_lines.invoice_id', 'service_invoice_lines.agent_id')
+            ->havingRaw('SUM(service_invoice_lines.agent_commission_amount) > 0')
+            ->get([
+                'service_invoice_lines.invoice_id',
+                'service_invoice_lines.agent_id',
+                DB::raw('SUM(service_invoice_lines.agent_commission_amount) as total_amount'),
+                DB::raw('SUM(CASE WHEN branch_services.product_id IS NULL THEN 0 ELSE service_invoice_lines.agent_commission_amount END) as product_amount'),
+            ])
+            ->mapWithKeys(fn ($r) => [$r->invoice_id.'-'.$r->agent_id => (float) $r->product_amount / (float) $r->total_amount])
+            ->all();
     }
 }

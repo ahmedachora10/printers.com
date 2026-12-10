@@ -3,6 +3,7 @@
 namespace App\Actions\PurchaseOrder;
 
 use App\Enums\PurchaseOrderStatusEnum;
+use App\Models\Product;
 use App\Models\PurchaseOrder;
 use Illuminate\Support\Facades\DB;
 
@@ -30,17 +31,36 @@ class CreatePurchaseOrderAction
             ]);
 
             foreach ($data['lines'] as $line) {
-                $po->lines()->create([
-                    'product_id' => $line['product_id'],
-                    'ordered_qty' => round((float) $line['ordered_qty'], 2),
-                    'received_qty' => 0,
-                    'unit_cost' => $line['unit_cost'],
-                    'subtotal' => round($line['ordered_qty'] * $line['unit_cost'], 2),
-                ]);
+                $po->lines()->create(self::lineAttributes($line));
             }
 
             return $po;
         });
+    }
+
+    /**
+     * سطر أمر الشراء بوحدة شراء المنتج: الكمية والتكلفة كما يكتبهما المورد
+     * (كرتون بـ 60 ر.س)، والمعامل لقطةٌ على السطر — الاستلام يضربه في الكمية
+     * فيدخل المخزون بوحدة المنتج. طلب الشراء الداخلي يرسل `unit_factor` = 1
+     * لأن كمياته بوحدة المخزون أصلاً.
+     *
+     * @param  array<string, mixed>  $line
+     * @return array<string, mixed>
+     */
+    public static function lineAttributes(array $line): array
+    {
+        $product = Product::find($line['product_id']);
+        $factor = (float) ($line['unit_factor'] ?? $product?->purchaseFactor() ?? 1);
+
+        return [
+            'product_id' => $line['product_id'],
+            'unit_id' => $factor !== 1.0 ? $product?->purchase_unit_id : null,
+            'unit_factor' => $factor,
+            'ordered_qty' => round((float) $line['ordered_qty'], 2),
+            'received_qty' => 0,
+            'unit_cost' => $line['unit_cost'],
+            'subtotal' => round($line['ordered_qty'] * $line['unit_cost'], 2),
+        ];
     }
 
     private function generatePoNumber(int $branchId): string

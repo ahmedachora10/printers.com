@@ -1,15 +1,14 @@
 import { DataTable, type ColumnDef } from '@/components/data-table';
-import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
+import { ReportExportButton } from '@/components/report-export-button';
+import { ActiveFilterChips, namesOf, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import { FilterSelect } from '@/components/reports/filter-fields';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDate, formatQty } from '@/lib/utils';
-import { ReportExportButton } from '@/components/report-export-button';
 import { type BreadcrumbItem } from '@/types';
 import {
     type MaterialsReportDayRow,
@@ -112,17 +111,14 @@ export default function MaterialsReportIndex({
 }: Props) {
     const canPickBranch = isSuperAdmin && branches.length > 0;
 
-    const defaults = useMemo<FilterValues>(
-        () => ({ from: defaultDate, to: defaultDate, branch: 'all', product: 'all', service: 'all' }),
-        [defaultDate],
-    );
+    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, branch: '', product: '', service: '' }), [defaultDate]);
 
     const applied: FilterValues = {
         from: filters.from ?? defaultDate,
         to: filters.to ?? defaultDate,
-        branch: filters.branch ?? 'all',
-        product: filters.product ?? 'all',
-        service: filters.service ?? 'all',
+        branch: filters.branch ?? '',
+        product: filters.product ?? '',
+        service: filters.service ?? '',
     };
     const f = useReportFilters(REPORT_URL, applied, defaults);
 
@@ -151,15 +147,15 @@ export default function MaterialsReportIndex({
 
     const chips: FilterChip[] = [];
     if (f.isActive('branch')) {
-        const name = branches.find((b) => b.id.toString() === applied.branch)?.name ?? applied.branch;
+        const name = namesOf(branches, applied.branch);
         chips.push({ key: 'branch', label: `الفرع: ${name}`, onRemove: () => f.remove('branch') });
     }
     if (f.isActive('product')) {
-        const name = products.find((p) => p.id.toString() === applied.product)?.name ?? applied.product;
+        const name = namesOf(products, applied.product);
         chips.push({ key: 'product', label: `الخامة: ${name}`, onRemove: () => f.remove('product') });
     }
     if (f.isActive('service')) {
-        const name = services.find((s) => s.id.toString() === applied.service)?.name ?? applied.service;
+        const name = namesOf(services, applied.service);
         chips.push({ key: 'service', label: `الخدمة: ${name}`, onRemove: () => f.remove('service') });
     }
 
@@ -172,27 +168,33 @@ export default function MaterialsReportIndex({
                     <div className="flex items-center gap-2">
                         <FilterModal open={f.open} onOpenChange={f.onOpenChange} onApply={f.apply} onReset={f.reset} activeCount={f.activeCount}>
                             {canPickBranch && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الفرع"
                                     value={f.draft.branch}
                                     onChange={(v) => f.setField('branch', v)}
                                     allLabel="كل الفروع"
                                     options={branches.map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                    searchPlaceholder="ابحث عن فرع..."
+                                    collapsible
                                 />
                             )}
-                            <FilterSelect
+                            <FilterMultiSelect
                                 label="الخامة"
                                 value={f.draft.product}
                                 onChange={(v) => f.setField('product', v)}
                                 allLabel="كل الخامات"
                                 options={products.map((p) => ({ value: p.id.toString(), label: p.name }))}
+                                searchPlaceholder="ابحث عن خامة..."
+                                collapsible
                             />
-                            <FilterSelect
+                            <FilterMultiSelect
                                 label="الخدمة"
                                 value={f.draft.service}
                                 onChange={(v) => f.setField('service', v)}
                                 allLabel="كل الخدمات"
                                 options={services.map((s) => ({ value: s.id.toString(), label: s.name }))}
+                                searchPlaceholder="ابحث عن خدمة..."
+                                collapsible
                             />
                         </FilterModal>
                         <ReportExportButton href={exportUrl} disabled={movements.length === 0} />

@@ -209,7 +209,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
             'pricing_type' => ServicePricingTypeEnum::Sqm,
             'price_per_sqm' => 50,
         ]);
-        $vinyl = stockProduct(100, ['is_sqm' => true]);
+        $vinyl = stockProduct(100, ['pricing_type' => 'sqm']);
         linkMaterial($service, $vinyl, 1); // متر فينيل لكل متر مبيع
 
         $this->post(route('pos.service.store'), stockPayload($service, [

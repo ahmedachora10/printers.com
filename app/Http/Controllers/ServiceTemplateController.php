@@ -2,22 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BranchService\BuildServiceCommissionEditorsAction;
+use App\Actions\Product\ConvertServicesToProductsAction;
 use App\Actions\ServiceTemplate\CreateServiceTemplateAction;
 use App\Actions\ServiceTemplate\DeleteServiceTemplateAction;
 use App\Actions\ServiceTemplate\DuplicateServiceTemplateAction;
 use App\Actions\ServiceTemplate\ReorderServiceTemplatesAction;
 use App\Actions\ServiceTemplate\UpdateServiceTemplateAction;
-use App\Enums\Roles;
 use App\Http\Requests\ServiceTemplate\ReorderServiceTemplatesRequest;
 use App\Http\Requests\ServiceTemplate\StoreServiceTemplateRequest;
 use App\Http\Requests\ServiceTemplate\UpdateServiceTemplateRequest;
 use App\Http\Resources\ServiceTemplate\ServiceTemplateResource;
-use App\Models\Agent;
-use App\Models\AgentService;
 use App\Models\Branch;
 use App\Models\ServiceTemplate;
-use App\Models\User;
-use App\Models\UserService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -26,11 +23,15 @@ use Inertia\Response;
 
 class ServiceTemplateController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, BuildServiceCommissionEditorsAction $editors): Response
     {
         Gate::authorize('viewAny', ServiceTemplate::class);
 
         $templates = ServiceTemplate::query()
+            // قالب المنتج المربوط يُدار من شاشة المنتجات — لا يظهر هنا.
+            ->whereNotExists(fn ($q) => $q->from('branch_services')
+                ->whereColumn('branch_services.service_template_id', 'service_templates.id')
+                ->whereNotNull('branch_services.product_id'))
             ->with(['branches', 'branch:id,name'])
             ->when(
                 $request->input('search'),
@@ -48,50 +49,15 @@ class ServiceTemplateController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        // Active employees per branch, plus the per-employee rates already set for
-        // the branch services on this page — so the service-side editor can list
-        // every employee with their current rate. Keyed for O(1) modal lookups.
-        $branchEmployees = User::query()
-            ->whereIn('branch_id', $branches->pluck('id'))
-            ->where('is_active', true)
-            ->whereHas('roles', fn ($q) => $q->where('name', Roles::EMPLOYEE->value))
-            ->orderBy('name')
-            ->get(['id', 'name', 'branch_id'])
-            ->groupBy('branch_id')
-            ->map(fn ($rows) => $rows->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values());
-
         $serviceIds = $templates->getCollection()
-            ->flatMap(fn (ServiceTemplate $t) => $t->branches->pluck('pivot.id'))
-            ->filter()
-            ->all();
-
-        $employeeCommissions = UserService::query()
-            ->whereIn('branch_service_id', $serviceIds)
-            ->get(['branch_service_id', 'user_id', 'commission_override_pct'])
-            ->groupBy('branch_service_id')
-            ->map(fn ($rows) => $rows->map(fn (UserService $r) => [
-                'userId' => $r->user_id,
-                'commissionPct' => (float) $r->commission_override_pct,
-            ])->values());
-
-        // تاسك 153: مناديب كل فرع (الربط في agent_branch) وعمولاتهم لكل خدمة.
-        $branchAgents = Agent::query()
-            ->where('is_active', true)
-            ->whereHas('agentBranches', fn ($q) => $q->whereIn('branches.id', $branches->pluck('id')))
-            ->with(['agentBranches' => fn ($q) => $q->whereIn('branches.id', $branches->pluck('id'))->select('branches.id')])
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->flatMap(fn (Agent $a) => $a->agentBranches->map(fn (Branch $b) => ['branchId' => $b->id, 'id' => $a->id, 'name' => $a->name]))
-            ->groupBy('branchId')
-            ->map(fn ($rows) => $rows->map(fn (array $r) => ['id' => $r['id'], 'name' => $r['name']])->values());
+            ->flatMap(fn (ServiceTemplate $t) => $t->branches->pluck('pivot.id'));
 
         return Inertia::render('service-templates/index', [
             'templates' => ServiceTemplateResource::collection($templates),
             'branches' => $branches,
-            'branchEmployees' => $branchEmployees,
-            'employeeCommissions' => $employeeCommissions,
-            'branchAgents' => $branchAgents,
-            'agentCommissions' => AgentService::groupedByService($serviceIds),
+            ...$editors->handle($branches->pluck('id'), $serviceIds),
+            // «تحويل إلى منتج» لفرعٍ من فروع القالب — يُطلب عند فتح النافذة.
+            'convertOptions' => Inertia::optional(fn () => ConvertServicesToProductsAction::options($request->integer('convert_branch'))),
             'filters' => [
                 'search' => $request->input('search'),
                 'status' => $request->input('status'),

@@ -1,30 +1,46 @@
-import ImportDialog from '@/components/import/import-dialog';
-import ProductFormModal from '@/components/products/product-form-modal';
-import StockAdjustmentModal from '@/components/products/stock-adjustment-modal';
+import productRoutes from '@/actions/App/Http/Controllers/ProductController';
+import BranchServiceAgentsModal, { type AgentCommission, type BranchAgent } from '@/components/branch-services/branch-service-agents-modal';
+import BranchServiceEmployeesModal, {
+    type BranchEmployee,
+    type EmployeeCommission,
+} from '@/components/branch-services/branch-service-employees-modal';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
+import ImportDialog from '@/components/import/import-dialog';
+import ProductFormModal from '@/components/products/product-form-modal';
+import ProductUnitsModal from '@/components/products/product-units-modal';
+import SaleSettingsModal from '@/components/products/sale-settings-modal';
+import StockAdjustmentModal from '@/components/products/stock-adjustment-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
+import { isMeasured } from '@/lib/service-pricing';
+import { formatCurrency, formatQty } from '@/lib/utils';
+import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
 import { type PaginatedProduct, type Product } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
 import { Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeftRight, Download, History, Pencil, Plus, Store, Trash2, Undo2, Upload } from 'lucide-react';
+import {
+    AlertTriangle,
+    ArrowLeftRight,
+    Download,
+    History,
+    Pencil,
+    Plus,
+    Ruler,
+    SlidersHorizontal,
+    Store,
+    Trash2,
+    Undo2,
+    Upload,
+    UserRoundCheck,
+    Users,
+} from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import productRoutes from '@/actions/App/Http/Controllers/ProductController';
-import inventory from '@/routes/inventory';
-import { formatCurrency, formatQty } from '@/lib/utils';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'المستودع', href: inventory.products.index().url },
@@ -49,6 +65,13 @@ interface Props {
     /** تاسك 72: فروع السوبر أدمن ليختار نطاق التصدير/الاستيراد — null لمن ثُبِّت فرعه. */
     branches: Branch[] | null;
     ownBranchName?: string | null;
+    /** عمولات المنتج المربوط بخدمة — null لمن لا يدير الخدمات */
+    commissionEditors: {
+        branchEmployees: Record<number, BranchEmployee[]>;
+        employeeCommissions: Record<number, EmployeeCommission[]>;
+        branchAgents: Record<number, BranchAgent[]>;
+        agentCommissions: Record<number, AgentCommission[]>;
+    } | null;
     filters: {
         search?: string;
         category_id?: string;
@@ -57,13 +80,16 @@ interface Props {
     };
 }
 
-
-export default function ProductsIndex({ items, lowStockCount, categories, units, branches, ownBranchName, filters }: Props) {
+export default function ProductsIndex({ items, lowStockCount, categories, units, branches, ownBranchName, commissionEditors, filters }: Props) {
+    const [employeesOf, setEmployeesOf] = useState<Product | null>(null);
+    const [agentsOf, setAgentsOf] = useState<Product | null>(null);
+    const [settingsOf, setSettingsOf] = useState<Product | null>(null);
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Product | null>(null);
     const [deleting, setDeleting] = useState<Product | null>(null);
     const [adjusting, setAdjusting] = useState<Product | null>(null);
     const [importOpen, setImportOpen] = useState(false);
+    const [unitsOpen, setUnitsOpen] = useState(false);
     const [sellingAsService, setSellingAsService] = useState<Product | null>(null);
     const sellForm = useForm({ commission_pct: '' });
     function handleSellAsService() {
@@ -110,11 +136,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 key: 'sku',
                 header: 'SKU',
                 sortable: true,
-                cell: (item) => (
-                    <span className="font-mono text-xs tracking-widest text-muted-foreground">
-                        {item.sku}
-                    </span>
-                ),
+                cell: (item) => <span className="text-muted-foreground font-mono text-xs tracking-widest">{item.sku}</span>,
             },
             {
                 key: 'name',
@@ -123,10 +145,10 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 cell: (item) => (
                     <span className="flex items-center gap-1.5">
                         <span className="font-medium">{item.name}</span>
-                        {/* منتج بالمتر المربع (تاسك 51) — كمياته وسعره بالمساحة */}
-                        {item.isSqm && (
+                        {/* منتج بالمتر (تاسك 51) — كمياته وسعره بالمتر المربع أو الطولي */}
+                        {item.pricingType !== 'unit' && (
                             <span className="rounded-full border px-1.5 py-0.5 text-[10px] leading-4 font-medium text-sky-700 dark:text-sky-400">
-                                م²
+                                {item.pricingType === 'linear' ? 'م.ط' : 'م²'}
                             </span>
                         )}
                         {item.soldAsService && (
@@ -146,15 +168,11 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 key: 'currentStock',
                 header: 'المخزون الحالي',
                 cell: (item) => (
-                    <span
-                        className={
-                            item.currentStock <= item.minStockLevel
-                                ? 'font-semibold text-red-600'
-                                : 'text-foreground'
-                        }
-                    >
+                    <span className={item.currentStock <= item.minStockLevel ? 'font-semibold text-red-600' : 'text-foreground'}>
                         {formatQty(item.currentStock)}
-                        {item.isSqm && <span className="text-muted-foreground text-xs"> م²</span>}
+                        {item.pricingType !== 'unit' && (
+                            <span className="text-muted-foreground text-xs"> {item.pricingType === 'linear' ? 'م' : 'م²'}</span>
+                        )}
                     </span>
                 ),
             },
@@ -192,8 +210,8 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                                 نشط
                             </Badge>
                         ) : (
-                            <Badge variant="outline" className="gap-1.5 border-border bg-muted/60 text-muted-foreground">
-                                <span className="inline-block size-1.5 rounded-full bg-muted-foreground/50" />
+                            <Badge variant="outline" className="border-border bg-muted/60 text-muted-foreground gap-1.5">
+                                <span className="bg-muted-foreground/50 inline-block size-1.5 rounded-full" />
                                 غير نشط
                             </Badge>
                         )}
@@ -206,6 +224,19 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 headerClassName: 'w-24',
                 cell: (item) => (
                     <div className="flex items-center gap-2">
+                        {commissionEditors && item.soldAsService && item.branchServiceId && (
+                            <>
+                                <Button variant="outline" size="sm" title="عمولات الموظفين" onClick={() => setEmployeesOf(item)}>
+                                    <Users className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button variant="outline" size="sm" title="عمولات المندوبين" onClick={() => setAgentsOf(item)}>
+                                    <UserRoundCheck className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button variant="outline" size="sm" title="إعدادات البيع" onClick={() => setSettingsOf(item)}>
+                                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                                </Button>
+                            </>
+                        )}
                         {item.soldAsService ? (
                             <Button
                                 variant="outline"
@@ -220,30 +251,20 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                                 <Store className="h-3.5 w-3.5" />
                             </Button>
                         )}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            title="تسوية المخزون"
-                            onClick={() => setAdjusting(item)}
-                        >
+                        <Button variant="outline" size="sm" title="تسوية المخزون" onClick={() => setAdjusting(item)}>
                             <ArrowLeftRight className="h-3.5 w-3.5" />
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
                             <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => setDeleting(item)}
-                        >
+                        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(item)}>
                             <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                     </div>
                 ),
             },
         ],
-        [],
+        [commissionEditors],
     );
 
     const [search, setSearch] = useState(filters.search ?? '');
@@ -307,6 +328,12 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                                 <History className="size-4" /> تحركات المخزون
                             </Link>
                         </Button>
+                        {/* السوبر أدمن وحده (branches ≠ null) — الوحدات عامة لكل الفروع. */}
+                        {branches && (
+                            <Button variant="outline" size="sm" onClick={() => setUnitsOpen(true)}>
+                                <Ruler className="size-4" /> وحدات القياس
+                            </Button>
+                        )}
                         <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
                             <Upload className="size-4" /> استيراد الكل
                         </Button>
@@ -324,9 +351,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 {lowStockCount > 0 && (
                     <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
                         <AlertTriangle className="size-4 shrink-0" />
-                        <span className="text-sm font-medium">
-                            ⚠️ {lowStockCount} منتجات وصلت للحد الأدنى
-                        </span>
+                        <span className="text-sm font-medium">⚠️ {lowStockCount} منتجات وصلت للحد الأدنى</span>
                     </div>
                 )}
 
@@ -367,12 +392,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                     />
                 </div>
 
-                <DataTable
-                    rowOffset={Number(items.meta.from ?? 1) - 1}
-                    columns={columns}
-                    data={items.data}
-                    keyExtractor={(item) => item.id}
-                />
+                <DataTable rowOffset={Number(items.meta.from ?? 1) - 1} columns={columns} data={items.data} keyExtractor={(item) => item.id} />
 
                 <TablePagination
                     currentPage={items.meta.current_page as number}
@@ -390,9 +410,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>تأكيد الحذف</DialogTitle>
-                        <DialogDescription>
-                            هل أنت متأكد من حذف المنتج "{deleting?.name}"؟ لا يمكن التراجع عن هذا الإجراء.
-                        </DialogDescription>
+                        <DialogDescription>هل أنت متأكد من حذف المنتج "{deleting?.name}"؟ لا يمكن التراجع عن هذا الإجراء.</DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDeleting(null)}>
@@ -424,9 +442,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                             value={sellForm.data.commission_pct}
                             onChange={(e) => sellForm.setData('commission_pct', e.target.value)}
                         />
-                        {sellForm.errors.commission_pct && (
-                            <p className="text-sm text-destructive">{sellForm.errors.commission_pct}</p>
-                        )}
+                        {sellForm.errors.commission_pct && <p className="text-destructive text-sm">{sellForm.errors.commission_pct}</p>}
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setSellingAsService(null)}>
@@ -467,6 +483,34 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 units={units}
                 branches={branches}
             />
+
+            {branches && <ProductUnitsModal open={unitsOpen} onOpenChange={setUnitsOpen} units={units} />}
+
+            {commissionEditors && (
+                <>
+                    <BranchServiceEmployeesModal
+                        key={employeesOf?.id ?? 'employees'}
+                        open={!!employeesOf}
+                        onOpenChange={(open) => !open && setEmployeesOf(null)}
+                        branchServiceId={employeesOf?.branchServiceId ?? null}
+                        serviceName={employeesOf?.name ?? ''}
+                        employees={employeesOf ? (commissionEditors.branchEmployees[employeesOf.branchId] ?? []) : []}
+                        current={employeesOf?.branchServiceId ? (commissionEditors.employeeCommissions[employeesOf.branchServiceId] ?? []) : []}
+                    />
+                    <BranchServiceAgentsModal
+                        key={agentsOf?.id ?? 'agents'}
+                        open={!!agentsOf}
+                        onOpenChange={(open) => !open && setAgentsOf(null)}
+                        branchServiceId={agentsOf?.branchServiceId ?? null}
+                        serviceName={agentsOf?.name ?? ''}
+                        measured={isMeasured(agentsOf?.pricingType ?? 'unit')}
+                        agents={agentsOf ? (commissionEditors.branchAgents[agentsOf.branchId] ?? []) : []}
+                        current={agentsOf?.branchServiceId ? (commissionEditors.agentCommissions[agentsOf.branchServiceId] ?? []) : []}
+                    />
+                </>
+            )}
+
+            {settingsOf && <SaleSettingsModal key={settingsOf.id} product={settingsOf} onOpenChange={(open) => !open && setSettingsOf(null)} />}
 
             <StockAdjustmentModal
                 key={adjusting?.id ?? 'adjust'}

@@ -1,23 +1,16 @@
-import ReceivePoModal from '@/components/purchase-orders/receive-po-modal';
 import { DataTable, type ColumnDef } from '@/components/data-table';
+import ReceivePoModal from '@/components/purchase-orders/receive-po-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
+import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
 import { PO_STATUS_BADGE, type PurchaseOrder, type PurchaseOrderLine } from '@/types/purchase-order';
 import { router } from '@inertiajs/react';
 import { PackageCheck, Send, Trash2, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import inventory from '@/routes/inventory';
 
 interface Props {
     purchaseOrder: PurchaseOrder;
@@ -43,11 +36,19 @@ export default function PurchaseOrderShow({ purchaseOrder: po }: Props) {
             {
                 key: 'sku',
                 header: 'SKU',
+                cell: (line) => <span className="text-muted-foreground font-mono text-xs">{line.sku ?? '—'}</span>,
+            },
+            {
+                key: 'orderedQty',
+                header: 'المطلوب',
                 cell: (line) => (
-                    <span className="font-mono text-xs text-muted-foreground">{line.sku ?? '—'}</span>
+                    <span>
+                        {line.orderedQty} {line.unitName}
+                        {/* وحدة شراء بمعامل: الاستلام يدخل المخزون مضروباً فيه. */}
+                        {line.unitFactor !== 1 && <span className="text-muted-foreground text-xs"> (× {line.unitFactor})</span>}
+                    </span>
                 ),
             },
-            { key: 'orderedQty', header: 'المطلوب', cell: (line) => line.orderedQty },
             {
                 key: 'receivedQty',
                 header: 'المستلم',
@@ -57,9 +58,7 @@ export default function PurchaseOrderShow({ purchaseOrder: po }: Props) {
                 key: 'remainingQty',
                 header: 'المتبقي',
                 cell: (line) => (
-                    <span className={line.remainingQty > 0 ? 'font-semibold text-amber-700' : 'text-muted-foreground'}>
-                        {line.remainingQty}
-                    </span>
+                    <span className={line.remainingQty > 0 ? 'font-semibold text-amber-700' : 'text-muted-foreground'}>{line.remainingQty}</span>
                 ),
             },
             {
@@ -87,10 +86,14 @@ export default function PurchaseOrderShow({ purchaseOrder: po }: Props) {
     const handleMarkSent = () => router.patch(inventory.purchaseOrders.sent(po.id).url, {}, { preserveScroll: true });
 
     const handleCancel = () =>
-        router.patch(inventory.purchaseOrders.cancel(po.id).url, {}, {
-            preserveScroll: true,
-            onFinish: () => setConfirm(null),
-        });
+        router.patch(
+            inventory.purchaseOrders.cancel(po.id).url,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setConfirm(null),
+            },
+        );
 
     const handleDelete = () =>
         router.delete(inventory.purchaseOrders.destroy(po.id).url, {
@@ -121,12 +124,22 @@ export default function PurchaseOrderShow({ purchaseOrder: po }: Props) {
                             </Button>
                         )}
                         {po.canCancel && (
-                            <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => setConfirm('cancel')}>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => setConfirm('cancel')}
+                            >
                                 <XCircle className="size-4" /> إلغاء
                             </Button>
                         )}
                         {po.canEdit && (
-                            <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => setConfirm('delete')}>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => setConfirm('delete')}
+                            >
                                 <Trash2 className="size-4" /> حذف
                             </Button>
                         )}
@@ -140,11 +153,15 @@ export default function PurchaseOrderShow({ purchaseOrder: po }: Props) {
                     </div>
                     <div>
                         <p className="text-muted-foreground">تاريخ الأمر</p>
-                        <p className="font-medium" dir="ltr">{po.orderDate ?? '—'}</p>
+                        <p className="font-medium" dir="ltr">
+                            {po.orderDate ?? '—'}
+                        </p>
                     </div>
                     <div>
                         <p className="text-muted-foreground">التسليم المتوقع</p>
-                        <p className="font-medium" dir="ltr">{po.expectedDelivery ?? '—'}</p>
+                        <p className="font-medium" dir="ltr">
+                            {po.expectedDelivery ?? '—'}
+                        </p>
                     </div>
                     <div>
                         <p className="text-muted-foreground">أنشأه</p>
@@ -155,14 +172,14 @@ export default function PurchaseOrderShow({ purchaseOrder: po }: Props) {
                 <DataTable columns={columns} data={po.lines ?? []} keyExtractor={(line) => line.id} />
 
                 <div className="mt-4 flex items-center justify-end gap-2">
-                    <span className="text-sm text-muted-foreground">الإجمالي:</span>
+                    <span className="text-muted-foreground text-sm">الإجمالي:</span>
                     <span dir="ltr" className="text-lg font-bold tabular-nums">
                         {formatCurrency(po.total ?? 0)}
                     </span>
                 </div>
 
                 {po.notes && (
-                    <div className="mt-6 rounded-lg border bg-muted/30 p-4 text-sm">
+                    <div className="bg-muted/30 mt-6 rounded-lg border p-4 text-sm">
                         <p className="mb-1 font-medium">ملاحظات</p>
                         <p className="text-muted-foreground">{po.notes}</p>
                     </div>

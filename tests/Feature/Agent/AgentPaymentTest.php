@@ -384,6 +384,38 @@ describe('Agent Payments', function () {
             ->assertInertia(fn ($page) => $page->has('agents', 1)->where('agents.0.branchId', $this->branch->id));
     });
 
+    // ── تاسك 245: فروع متعددة + تصفية بالمندوب ───────────────────────
+
+    it('lets the super-admin pick several branches for the outstanding card', function () {
+        $superAdmin = User::factory()->create();
+        $superAdmin->addRole(Roles::SUPER_ADMIN->value);
+        $second = Branch::factory()->create();
+        $third = Branch::factory()->create();
+        Agent::factory()->create(['branch_id' => $second->id]);
+        Agent::factory()->create(['branch_id' => $third->id]);
+
+        $this->actingAs($superAdmin)
+            ->get(route('agent-payments.index', ['due_branch' => $this->branch->id.','.$second->id]))
+            ->assertInertia(fn ($page) => expect(collect($page->toArray()['props']['agents'])->pluck('branchId')->sort()->values()->all())
+                ->toBe([$this->branch->id, $second->id]));
+    });
+
+    it('narrows the outstanding card to the chosen agents and keeps every agent as an option', function () {
+        $other = Agent::factory()->create(['branch_id' => $this->branch->id]);
+        rebateInvoice($this->branch->id, $this->agent->id, 20);
+        rebateInvoice($this->branch->id, $other->id, 7);
+
+        $this->get(route('agent-payments.index', ['due_agents' => (string) $other->id]))
+            ->assertInertia(fn ($page) => $page
+                ->has('agents', 1)
+                ->where('agents.0.id', $other->id)
+                ->where('agents.0.outstandingRebate', 7)
+                ->has('agentOptions', 2)
+                ->where('filters.due_agents', (string) $other->id));
+
+        $this->get(route('agent-payments.index', ['due_agents' => 'x']))->assertSessionHasErrors('due_agents');
+    });
+
     it('stamps the chosen payout date and refuses the future or a day before the period', function () {
         rebateInvoice($this->branch->id, $this->agent->id, 10);
         $payload = [

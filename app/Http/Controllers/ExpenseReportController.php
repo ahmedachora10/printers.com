@@ -11,6 +11,7 @@ use App\Models\BankAccount;
 use App\Models\Branch;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Support\IdList;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
@@ -51,9 +52,9 @@ class ExpenseReportController extends Controller
             'filters' => [
                 'from' => $scope['from']?->toDateString(),
                 'to' => $scope['to']?->toDateString(),
-                'branch' => $scope['isSuper'] && $scope['branchId'] ? (string) $scope['branchId'] : null,
-                'category' => $scope['categoryId'] ? (string) $scope['categoryId'] : null,
-                'bank_account' => $scope['bankAccountId'] ? (string) $scope['bankAccountId'] : null,
+                'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
+                'category' => implode(',', $scope['categoryIds']) ?: null,
+                'bank_account' => implode(',', $scope['bankAccountIds']) ?: null,
             ],
             // The "cleared" value of the date fields — the report opens on today,
             // so the client treats today as the default and not as a live filter.
@@ -79,15 +80,16 @@ class ExpenseReportController extends Controller
 
     /**
      * The shared report scope plus this report's own category and bank-account filters.
+     * تاسك 246: الثلاثة قوائم («3,7»)، فارغة = الكل.
      *
-     * @return array{isSuper: bool, branchId: ?int, categoryId: ?int, bankAccountId: ?int, from: Carbon, to: Carbon}
+     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, categoryIds: list<int>, bankAccountIds: list<int>, from: Carbon, to: Carbon}
      */
     private function scope(ExpenseReportFilterRequest $request, ResolveReportScope $resolveScope): array
     {
         return [
             ...$resolveScope->handle($request),
-            'categoryId' => $request->filled('category') ? (int) $request->input('category') : null,
-            'bankAccountId' => $request->filled('bank_account') ? (int) $request->input('bank_account') : null,
+            'categoryIds' => IdList::parse($request->input('category')),
+            'bankAccountIds' => IdList::parse($request->input('bank_account')),
         ];
     }
 
@@ -108,10 +110,10 @@ class ExpenseReportController extends Controller
             ->where(Expense::counted())
             // تاسك 123: المعتمد وغيره معاً — الاعتماد قفلُ تعديلٍ لا قيدُ حساب.
             // وغير المعتمد يُحصى على حدة في `totals` كي لا يُقرأ الرقم مثبَّتاً.
-            ->when($scope['branchId'], fn ($q) => $q->where('expenses.branch_id', $scope['branchId']))
-            ->when($scope['categoryId'], fn ($q) => $q->where('expenses.expense_category_id', $scope['categoryId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('expenses.branch_id', $scope['branchIds']))
+            ->when($scope['categoryIds'], fn ($q) => $q->whereIn('expenses.expense_category_id', $scope['categoryIds']))
             // تاسك 187: التحويلات من حسابٍ بنكي بعينه.
-            ->when($scope['bankAccountId'], fn ($q) => $q->where('expenses.bank_account_id', $scope['bankAccountId']))
+            ->when($scope['bankAccountIds'], fn ($q) => $q->whereIn('expenses.bank_account_id', $scope['bankAccountIds']))
             ->when($scope['from'], fn ($q) => $q->whereDate('expenses.date', '>=', $scope['from']->toDateString()))
             ->when($scope['to'], fn ($q) => $q->whereDate('expenses.date', '<=', $scope['to']->toDateString()));
     }

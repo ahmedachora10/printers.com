@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Enums\DeductionReasonEnum;
 use App\Models\Branch;
+use App\Models\DeductionReason;
 use App\Models\EmployeeDeduction;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,12 +20,9 @@ class EmployeeDeductionFactory extends Factory
             'user_id' => User::factory(),
             'branch_id' => Branch::factory(),
             'amount' => fake()->randomFloat(2, 25, 500),
-            'reason' => fake()->randomElement([
-                DeductionReasonEnum::Performance,
-                DeductionReasonEnum::ExecutionError,
-                DeductionReasonEnum::NonCompliance,
-            ]),
-            'reason_note' => null,
+            // الأسباب تبذرها الهجرة؛ «حالات أخرى» (تطلب شرحاً) لا تُختار عشوائياً.
+            'deduction_reason_id' => fn () => DeductionReason::inRandomOrder()->value('id'),
+            'reason_note' => 'تأخر في التسليم',
             'deducted_by' => User::factory(),
             'deducted_at' => now(),
             'notes' => fake()->optional()->sentence(),

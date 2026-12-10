@@ -15,14 +15,15 @@ export function FilterField({
     children,
     className,
 }: {
-    label: string;
+    /** فارغ = بلا عنوان (حقلٌ داخل شريط أدوات، تاسك 245). */
+    label?: string;
     htmlFor?: string;
     children: React.ReactNode;
     className?: string;
 }) {
     return (
         <div className={cn('space-y-1.5', className)}>
-            <Label htmlFor={htmlFor}>{label}</Label>
+            {label && <Label htmlFor={htmlFor}>{label}</Label>}
             {children}
         </div>
     );
@@ -218,7 +219,7 @@ export function FilterMultiSelect({
     className,
     collapsible = false,
 }: {
-    label: string;
+    label?: string;
     value: string;
     onChange: (value: string) => void;
     options: FilterOption[];

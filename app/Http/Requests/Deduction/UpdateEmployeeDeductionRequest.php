@@ -2,10 +2,7 @@
 
 namespace App\Http\Requests\Deduction;
 
-use App\Enums\DeductionReasonEnum;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Enum;
 
 /**
  * تاسك 126 — تعديل قيدٍ مسجَّل. نفس قواعد `Store` إلا `user_id`: الموظف
@@ -24,13 +21,8 @@ class UpdateEmployeeDeductionRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'numeric', 'gt:0'],
-            'reason' => ['required', new Enum(DeductionReasonEnum::class)],
-            'reason_note' => [
-                Rule::requiredIf(fn () => $this->input('reason') === DeductionReasonEnum::Other->value),
-                'nullable',
-                'string',
-                'max:255',
-            ],
+            'deduction_reason_id' => ['required', 'integer', 'exists:deduction_reasons,id'],
+            'reason_note' => ['required', 'string', 'max:255'],
             'deducted_at' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
@@ -41,7 +33,7 @@ class UpdateEmployeeDeductionRequest extends FormRequest
     {
         return [
             'amount' => 'القيمة',
-            'reason' => 'السبب',
+            'deduction_reason_id' => 'السبب',
             'reason_note' => 'شرح السبب',
             'deducted_at' => 'التاريخ',
             'notes' => 'الملاحظات',

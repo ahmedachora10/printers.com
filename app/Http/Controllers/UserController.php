@@ -146,6 +146,7 @@ class UserController extends Controller
             'user_id' => $user->id,
             'branch_service_id' => (int) $row['branch_service_id'],
             'commission_pct' => isset($row['commission_pct']) ? (float) $row['commission_pct'] : null,
+            'commission_amount' => isset($row['commission_amount']) ? (float) $row['commission_amount'] : null,
         ], $request->validated('commissions'));
 
         $action->handle($pairs);
@@ -170,12 +171,14 @@ class UserController extends Controller
             ->with(['serviceTemplate:id,name,sort_order', 'branch:id,name'])
             ->get()
             ->filter(fn (BranchService $bs) => $bs->serviceTemplate !== null)
-            ->sortBy([['branch_id', 'asc'], [fn (BranchService $bs) => $bs->serviceTemplate->sort_order, 'asc']])
+            // أجوبة العميل (السؤال 5): منتجات كل فرع بعد خدماته، في قسمٍ وحدها.
+            ->sortBy([['branch_id', 'asc'], [fn (BranchService $bs) => $bs->product_id !== null, 'asc'], [fn (BranchService $bs) => $bs->serviceTemplate->sort_order, 'asc']])
             ->map(fn (BranchService $bs) => [
                 'branchServiceId' => $bs->id,
                 'branchName' => $bs->branch?->name,
                 'serviceName' => $bs->serviceTemplate->name,
                 'measured' => $bs->pricing_type?->isMeasured() === true,
+                'isProduct' => $bs->product_id !== null,
                 'type' => $terms->get($bs->id)?->commission_type->value,
                 'value' => $terms->has($bs->id) ? (float) $terms[$bs->id]->commission_value : null,
             ])
@@ -328,7 +331,7 @@ class UserController extends Controller
      * The employee's branch services with their personal commission rate. A
      * service with no row reports a null rate (i.e. 0% until explicitly set).
      *
-     * @return list<array{branchServiceId: int, serviceName: string, baseCommissionPct: float, commissionPct: float|null}>
+     * @return list<array{branchServiceId: int, serviceName: string, baseCommissionPct: float, commissionPct: float|null, commissionAmount: float|null, isProduct: bool}>
      */
     private function serviceCommissions(User $user): array
     {
@@ -338,7 +341,8 @@ class UserController extends Controller
 
         $overrides = UserService::query()
             ->where('user_id', $user->id)
-            ->pluck('commission_override_pct', 'branch_service_id');
+            ->get(['branch_service_id', 'commission_override_pct', 'commission_amount'])
+            ->keyBy('branch_service_id');
 
         return BranchService::query()
             ->where('branch_id', $user->branch_id)
@@ -349,7 +353,10 @@ class UserController extends Controller
                 'branchServiceId' => $bs->id,
                 'serviceName' => $bs->serviceTemplate?->name,
                 'baseCommissionPct' => (float) $bs->base_commission_pct,
-                'commissionPct' => $overrides->has($bs->id) ? (float) $overrides[$bs->id] : null,
+                'commissionPct' => $overrides->has($bs->id) ? (float) $overrides[$bs->id]->commission_override_pct : null,
+                'commissionAmount' => ($amount = $overrides->get($bs->id)?->commission_amount) !== null ? (float) $amount : null,
+                // أجوبة العميل (السؤال 5): المنتجات في قسمٍ وحدها.
+                'isProduct' => $bs->product_id !== null,
             ])
             ->filter(fn (array $row) => $row['serviceName'] !== null)
             ->values()

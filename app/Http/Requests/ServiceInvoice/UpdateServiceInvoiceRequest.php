@@ -94,8 +94,9 @@ class UpdateServiceInvoiceRequest extends FormRequest
         $branch = Branch::find($invoice?->branch_id);
         $ids = $branch ? $branch->enabledPaymentMethods()->pluck('id')->all() : [];
 
-        if ($invoice?->payment_method_id !== null) {
-            $ids[] = (int) $invoice->payment_method_id;
+        // تاسك 249: والمحفوظة من آخر دفعة حين لا طريقة على الفاتورة نفسها.
+        if (($saved = $invoice?->savedPaymentMethodId()) !== null) {
+            $ids[] = $saved;
         }
 
         return array_values(array_unique($ids));
@@ -111,7 +112,7 @@ class UpdateServiceInvoiceRequest extends FormRequest
         $id = $this->input('payment_method_id');
         $requires = $id !== null && (bool) PaymentMethod::find($id)?->requires_attachment;
 
-        return $requires && ! $this->route('invoice')?->hasReceipt();
+        return $requires && ! $this->route('invoice')?->hasSavedReceipt();
     }
 
     public function messages(): array

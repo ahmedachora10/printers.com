@@ -1,17 +1,16 @@
 import { AmountSortSelect, sortByAmount, type AmountSort } from '@/components/commissions/amount-sort-select';
 import { DataTable, type ColumnDef } from '@/components/data-table';
-import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
+import { ReportExportButton } from '@/components/report-export-button';
+import { ActiveFilterChips, namesOf, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import { FilterSelect } from '@/components/reports/filter-fields';
+import { FilterMultiSelect, FilterSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ReportExportButton } from '@/components/report-export-button';
 import { type BreadcrumbItem } from '@/types';
 import {
     type CommissionReportDayRow,
@@ -69,6 +68,8 @@ const summaryColumns: ColumnDef<CommissionReportSummaryRow>[] = [
     { key: 'lineCount', header: 'عدد البنود', cell: (row) => row.lineCount },
     { key: 'revenue', header: 'الإجمالي', className: 'font-semibold', cell: (row) => formatCurrency(row.revenue) },
     { key: 'collected', header: 'المحصّل', className: 'text-blue-600', cell: (row) => formatCurrency(row.collected) },
+    { key: 'serviceEarned', header: 'عمولات الخدمات', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.serviceEarned) },
+    { key: 'productEarned', header: 'عمولات المنتجات', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.productEarned) },
     { key: 'earned', header: 'عمولات الموظفين', cell: (row) => formatCurrency(row.earned) },
     { key: 'lineCommission', header: 'عمولات خارجية', className: 'text-sky-600', cell: (row) => formatCurrency(row.lineCommission) },
     { key: 'materials', header: 'تكلفة الخامات', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.materials) },
@@ -102,6 +103,11 @@ const detailColumns: ColumnDef<CommissionReportLine>[] = [
         cell: (line) => (
             <>
                 {line.serviceName}
+                {line.isProduct && (
+                    <Badge variant="outline" className="ms-1.5 text-[10px]">
+                        منتج
+                    </Badge>
+                )}
             </>
         ),
     },
@@ -130,22 +136,30 @@ const detailColumns: ColumnDef<CommissionReportLine>[] = [
     { key: 'earnedAt', header: 'تاريخ الاستحقاق', className: 'text-sm', cell: (line) => (line.earnedAt ? formatDate(line.earnedAt) : '—') },
 ];
 
-export default function CommissionReportIndex({ summary, byDay, lines, totals, filters, defaultDate, employees, branches, isSuperAdmin, isEmployee }: Props) {
+export default function CommissionReportIndex({
+    summary,
+    byDay,
+    lines,
+    totals,
+    filters,
+    defaultDate,
+    employees,
+    branches,
+    isSuperAdmin,
+    isEmployee,
+}: Props) {
     const canPickEmployee = employees.length > 0;
     const canPickBranch = isSuperAdmin && branches.length > 0;
 
     // Today is the cleared state of the date fields, so an untouched report shows
     // no date chips and clearing one snaps that end back to today.
-    const defaults = useMemo<FilterValues>(
-        () => ({ from: defaultDate, to: defaultDate, employee: 'all', branch: 'all', status: 'all' }),
-        [defaultDate],
-    );
+    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, employee: '', branch: '', status: 'all' }), [defaultDate]);
 
     const applied: FilterValues = {
         from: filters.from ?? defaultDate,
         to: filters.to ?? defaultDate,
-        employee: filters.employee ?? 'all',
-        branch: filters.branch ?? 'all',
+        employee: filters.employee ?? '',
+        branch: filters.branch ?? '',
         status: filters.status ?? 'all',
     };
     const f = useReportFilters(REPORT_URL, applied, defaults);
@@ -156,12 +170,10 @@ export default function CommissionReportIndex({ summary, byDay, lines, totals, f
     // No chips for from/to — the range is always visible in the bar above.
     const chips: FilterChip[] = [];
     if (f.isActive('branch')) {
-        const name = branches.find((b) => b.id.toString() === applied.branch)?.name ?? applied.branch;
-        chips.push({ key: 'branch', label: `الفرع: ${name}`, onRemove: () => f.remove('branch') });
+        chips.push({ key: 'branch', label: `الفرع: ${namesOf(branches, applied.branch)}`, onRemove: () => f.remove('branch') });
     }
     if (f.isActive('employee')) {
-        const name = employees.find((e) => e.id.toString() === applied.employee)?.name ?? applied.employee;
-        chips.push({ key: 'employee', label: `الموظف: ${name}`, onRemove: () => f.remove('employee') });
+        chips.push({ key: 'employee', label: `الموظف: ${namesOf(employees, applied.employee)}`, onRemove: () => f.remove('employee') });
     }
     if (f.isActive('status')) {
         chips.push({ key: 'status', label: `الحالة: ${STATUS_LABELS[applied.status] ?? applied.status}`, onRemove: () => f.remove('status') });
@@ -188,21 +200,25 @@ export default function CommissionReportIndex({ summary, byDay, lines, totals, f
                     <div className="flex items-center gap-2">
                         <FilterModal open={f.open} onOpenChange={f.onOpenChange} onApply={f.apply} onReset={f.reset} activeCount={f.activeCount}>
                             {canPickBranch && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الفرع"
                                     value={f.draft.branch}
                                     onChange={(v) => f.setField('branch', v)}
                                     allLabel="كل الفروع"
+                                    searchPlaceholder="ابحث عن فرع..."
                                     options={branches.map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                    collapsible
                                 />
                             )}
                             {canPickEmployee && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الموظف"
                                     value={f.draft.employee}
                                     onChange={(v) => f.setField('employee', v)}
                                     allLabel="كل الموظفين"
+                                    searchPlaceholder="ابحث عن موظف..."
                                     options={employees.map((e) => ({ value: e.id.toString(), label: e.name }))}
+                                    collapsible
                                 />
                             )}
                             <FilterSelect
@@ -335,6 +351,8 @@ export default function CommissionReportIndex({ summary, byDay, lines, totals, f
                                     <TableCell className="font-bold">{totals.lineCount}</TableCell>
                                     <TableCell className="font-bold">{formatCurrency(totals.revenue)}</TableCell>
                                     <TableCell className="font-bold text-blue-600">{formatCurrency(totals.collected)}</TableCell>
+                                    <TableCell className="text-muted-foreground font-bold">{formatCurrency(totals.serviceEarned)}</TableCell>
+                                    <TableCell className="text-muted-foreground font-bold">{formatCurrency(totals.productEarned)}</TableCell>
                                     <TableCell className="font-bold">{formatCurrency(totals.earned)}</TableCell>
                                     <TableCell className="font-bold text-sky-600">{formatCurrency(totals.lineCommission)}</TableCell>
                                     <TableCell className="text-muted-foreground font-bold">{formatCurrency(totals.materials)}</TableCell>

@@ -1,0 +1,103 @@
+import { updateSaleSettings } from '@/actions/App/Http/Controllers/BranchServiceController';
+import NoteExamplesField from '@/components/branch-services/note-examples-field';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { type Product } from '@/types/product';
+import { useForm } from '@inertiajs/react';
+
+interface Props {
+    product: Product;
+    onOpenChange: (open: boolean) => void;
+}
+
+/**
+ * «إعدادات البيع» لمنتجٍ يُباع من شاشة الموظف (أجوبة العميل — السؤال 4): ما لا
+ * يأخذه البيع من المنتج نفسه — حدّا سعر البيع للموظف، أقصى خصم، وأمثلة الملاحظات.
+ */
+export default function SaleSettingsModal({ product, onOpenChange }: Props) {
+    const settings = product.saleSettings;
+    const { data, setData, patch, processing, errors } = useForm({
+        max_discount_pct: String(settings?.maxDiscountPct ?? 0),
+        max_selling_price: settings?.maxSellingPrice?.toString() ?? '',
+        min_selling_price: settings?.minSellingPrice?.toString() ?? '',
+        note_examples: settings?.noteExamples ?? [],
+    });
+
+    const err = errors as Record<string, string | undefined>;
+    const noteError = Object.entries(err).find(([key]) => key.startsWith('note_examples'))?.[1];
+
+    function submit() {
+        if (!product.branchServiceId) return;
+        patch(updateSaleSettings.url(product.branchServiceId), {
+            preserveScroll: true,
+            onSuccess: () => onOpenChange(false),
+        });
+    }
+
+    return (
+        <Dialog open onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>إعدادات البيع — {product.name}</DialogTitle>
+                    <DialogDescription>تسري على البيع من شاشة الموظف. السعر والتكلفة من بيانات المنتج نفسه.</DialogDescription>
+                </DialogHeader>
+
+                <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="space-y-1">
+                        <Label htmlFor="min_selling_price">أقل سعر</Label>
+                        <Input
+                            id="min_selling_price"
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            placeholder="بلا حد"
+                            value={data.min_selling_price}
+                            onChange={(e) => setData('min_selling_price', e.target.value)}
+                        />
+                        <InputError message={err.min_selling_price} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="max_selling_price">أعلى سعر</Label>
+                        <Input
+                            id="max_selling_price"
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            placeholder="مفتوح"
+                            value={data.max_selling_price}
+                            onChange={(e) => setData('max_selling_price', e.target.value)}
+                        />
+                        <InputError message={err.max_selling_price} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="max_discount_pct">أقصى خصم %</Label>
+                        <Input
+                            id="max_discount_pct"
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="0.01"
+                            value={data.max_discount_pct}
+                            onChange={(e) => setData('max_discount_pct', e.target.value)}
+                        />
+                        <InputError message={err.max_discount_pct} />
+                    </div>
+                </div>
+
+                <NoteExamplesField value={data.note_examples} onChange={(next) => setData('note_examples', next)} error={noteError} />
+
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>
+                        إلغاء
+                    </Button>
+                    <Button onClick={submit} disabled={processing}>
+                        حفظ
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

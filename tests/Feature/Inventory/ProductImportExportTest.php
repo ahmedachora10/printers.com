@@ -185,7 +185,7 @@ describe('products', function () {
     it('creates a product from a row whose sku is new', function () {
         $response = $this->post(route('inventory.products.import'), [
             'file' => exportedProductsSheet([
-                ['SKU-NEW', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'لا', 1, '', ''],
+                ['SKU-NEW', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', ''],
             ]),
         ])->assertOk();
 
@@ -210,7 +210,7 @@ describe('products', function () {
 
         $this->post(route('inventory.products.import'), [
             'file' => exportedProductsSheet([
-                ['SKU-A', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '25.00', '5', '', 'لا', 1, '', ''],
+                ['SKU-A', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '25.00', '5', '', 'بالقطعة', '', '', 1, '', ''],
             ]),
         ])->assertOk();
 
@@ -223,7 +223,7 @@ describe('products', function () {
     it('rejects the row whose category name is unknown, with its reason', function () {
         $response = $this->post(route('inventory.products.import'), [
             'file' => exportedProductsSheet([
-                ['SKU-X', 'ورق', 'فئة لا وجود لها', 'قطعة', '12.00', '18.00', '5', '', 'لا', 1, '', ''],
+                ['SKU-X', 'ورق', 'فئة لا وجود لها', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', ''],
             ]),
         ])->assertOk();
 
@@ -247,7 +247,7 @@ describe('products', function () {
         $response = $this->post(route('inventory.products.import'), [
             'file' => exportedProductsSheet([
                 // العمود الأخير «المخزون الحالي» يحمل 999 — ويُتجاهل بصوتٍ عالٍ.
-                ['SKU-S', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'لا', 1, '', '999'],
+                ['SKU-S', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', '999'],
             ]),
         ])->assertOk();
 
@@ -264,7 +264,7 @@ describe('products', function () {
         $this->post(route('inventory.products.import'), [
             'branch' => $other->id, // مُهمَل: الوجهة تأتي من الخادم لا من الطلب
             'file' => exportedProductsSheet([
-                ['SKU-P', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'لا', 1, '', ''],
+                ['SKU-P', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', ''],
             ]),
         ])->assertOk();
 
@@ -278,7 +278,7 @@ describe('products', function () {
         $this->actingAs($superAdmin)
             ->post(route('inventory.products.import'), [
                 'file' => exportedProductsSheet([
-                    ['SKU-Q', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'لا', 1, '', ''],
+                    ['SKU-Q', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', ''],
                 ]),
             ])
             ->assertSessionHasErrors('branch');
@@ -293,7 +293,7 @@ describe('products', function () {
         $this->actingAs($accountant)
             ->post(route('inventory.products.import'), [
                 'file' => exportedProductsSheet([
-                    ['SKU-R', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'لا', 1, '', ''],
+                    ['SKU-R', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', ''],
                 ]),
             ])
             ->assertForbidden();

@@ -60,6 +60,8 @@ class ConvertToPurchaseOrderAction
                 'lines' => $lines->map(fn (PurchaseRequestLine $line) => [
                     'product_id' => $line->effectiveProductId(),
                     'ordered_qty' => $line->effectiveQty(),
+                    // كميات الطلب الداخلي بوحدة المخزون — لا تحويل.
+                    'unit_factor' => 1,
                     'unit_cost' => $line->effectiveUnitCost()
                         ?? (float) ($line->approvedProduct?->cost_price ?? $line->product?->cost_price ?? 0),
                 ])->values()->all(),

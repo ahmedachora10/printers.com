@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Enums\ServicePricingTypeEnum;
 use App\Imports\Concerns\ReadsArabicHeadings;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -51,7 +52,14 @@ class ProductsImport implements ToCollection, WithHeadingRow
 
     public const BARCODE = ['الباركود', 'barcode'];
 
+    public const PRICING_TYPE = ['طريقة البيع', 'نوع التسعير', 'pricing_type'];
+
+    /** عمود ملفات ما قبل `pricing_type` — «نعم» = بالمتر المربع. */
     public const SQM = ['بالمتر المربع', 'is_sqm'];
+
+    public const PURCHASE_UNIT = ['وحدة الشراء', 'purchase_unit'];
+
+    public const PURCHASE_FACTOR = ['معامل التحويل', 'purchase_unit_factor'];
 
     public const ACTIVE = ['نشط', 'active'];
 
@@ -127,6 +135,24 @@ class ProductsImport implements ToCollection, WithHeadingRow
             return;
         }
 
+        $pricingType = $this->pricingType($row);
+
+        if ($pricingType === false) {
+            $this->report->skip($number, $label, 'طريقة بيع غير معروفة: '.$this->cell($row, self::PRICING_TYPE));
+
+            return;
+        }
+
+        $purchaseUnitId = $this->resolveReference($row, self::PURCHASE_UNIT, $this->unitCache,
+            fn (string $value) => ProductUnit::query()->where('name', $value)->value('id'));
+        $factor = $this->money($row, self::PURCHASE_FACTOR);
+
+        if ($purchaseUnitId === false || $factor === false || ($purchaseUnitId !== null && ! ($factor > 0))) {
+            $this->report->skip($number, $label, 'وحدة شراء غير معروفة أو معامل تحويل غير صالح');
+
+            return;
+        }
+
         if (! $existed && ($categoryId === null || $unitId === null)) {
             $this->report->skip($number, $label, 'منتج جديد بلا فئة أو وحدة');
 
@@ -169,12 +195,39 @@ class ProductsImport implements ToCollection, WithHeadingRow
             $product->barcode = $this->cell($row, self::BARCODE);
         }
 
-        $product->is_sqm = $this->bool($row, self::SQM, $existed ? (bool) $product->is_sqm : false);
+        $product->pricing_type = $pricingType ?? ($existed ? $product->pricing_type : ServicePricingTypeEnum::Unit);
+
+        // وحدة الشراء تُمحى بعمودٍ أُفرغ عمداً، كالباركود.
+        if ($row->has(self::headingKey(self::PURCHASE_UNIT[0]))) {
+            $product->purchase_unit_id = $purchaseUnitId;
+            $product->purchase_unit_factor = $purchaseUnitId !== null ? $factor : null;
+        }
         $product->is_active = $this->bool($row, self::ACTIVE, $existed ? (bool) $product->is_active : true);
         $product->save();
 
         $this->report->count($existed ? 'productsUpdated' : 'productsCreated');
         $this->report->row($number, $label, $existed ? 'update' : 'create');
+    }
+
+    /**
+     * طريقة البيع: من عمودها، أو من عمود «بالمتر المربع» في الملفات القديمة. null
+     * حين لا عمود (فتبقى كما كانت)، وfalse حين كُتب نصٌّ لا يقابل نوعاً.
+     *
+     * @param  Collection<string, mixed>  $row
+     */
+    private function pricingType(Collection $row): ServicePricingTypeEnum|false|null
+    {
+        $raw = $this->cell($row, self::PRICING_TYPE);
+
+        if ($raw !== null) {
+            return ServicePricingTypeEnum::fromLabel($raw) ?? false;
+        }
+
+        if ($this->cell($row, self::SQM) === null) {
+            return null;
+        }
+
+        return $this->bool($row, self::SQM, false) ? ServicePricingTypeEnum::Sqm : ServicePricingTypeEnum::Unit;
     }
 
     /**

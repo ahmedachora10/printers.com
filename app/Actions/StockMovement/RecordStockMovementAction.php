@@ -46,7 +46,11 @@ class RecordStockMovementAction
                 'created_by' => $attributes['created_by'] ?? Auth::id(),
             ]);
 
-            $this->maybeNotifyLowStock($product, $signedQty);
+            // تصفير المخزون التجريبي (inventory:reset-trial) يُنزل كل الأرصدة
+            // دفعةً واحدة — لا تنبيهات «وصل الحد الأدنى» لكل منتج.
+            if (! ($attributes['silent'] ?? false)) {
+                $this->maybeNotifyLowStock($product, $signedQty);
+            }
 
             return $movement;
         });

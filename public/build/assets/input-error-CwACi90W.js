@@ -1,1 +1,0 @@
-import{j as n}from"./app-lLyPk5RD.js";import{c as o}from"./createLucideIcon-Cq3RnkAz.js";function m({message:r,className:t="",...e}){return r?n.jsx("p",{...e,className:o("text-sm text-red-600 dark:text-red-400",t),children:r}):null}export{m as I};

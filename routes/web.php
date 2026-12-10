@@ -56,6 +56,7 @@ use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ProductCategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductInvoiceController;
+use App\Http\Controllers\ProductUnitController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\PurchaseRequestController;
 use App\Http\Controllers\QuotationController;
@@ -123,6 +124,11 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('role:super-admin')->group(function () {
+        // وحدات القياس عامة لكل الفروع — يديرها السوبر أدمن من نافذة في شاشة المنتجات.
+        Route::resource('product-units', ProductUnitController::class)
+            ->only(['store', 'update', 'destroy'])
+            ->parameters(['product-units' => 'productUnit']);
+
         // تاسك 244: الإضافة لمدير الفرع أيضاً — في مجموعة branch-admin|super-admin أدناه.
         Route::resource('cities', CityController::class)->except('store');
         Route::patch('cities/{city}/toggle-status', [CityController::class, 'toggleStatus'])
@@ -654,6 +660,10 @@ Route::middleware(['auth'])->group(function () {
             Route::get('branch-services/import/template', 'importTemplate')->name('branch-services.import.template');
             Route::post('branch-services/import/preview', 'importPreview')->name('branch-services.import.preview');
             Route::post('branch-services/import', 'import')->name('branch-services.import');
+            // «تحويل إلى منتجات» — صفٌّ لكل خدمة، الصف نفسه يصير المنتج المربوط.
+            Route::post('branch-services/convert-to-products', 'convertToProducts')->name('branch-services.convert-to-products');
+            // إعدادات البيع للمنتج المربوط من شاشة المنتجات (حدود السعر، أقصى خصم، أمثلة الملاحظات).
+            Route::patch('branch-services/{branchService}/sale-settings', 'updateSaleSettings')->name('branch-services.sale-settings.update');
         });
 
         Route::resource('branch-services', BranchServiceController::class)
@@ -717,6 +727,9 @@ Route::middleware(['auth'])->group(function () {
         // «للإدارة صلاحية تطبيق الخصم» يحقّقها role:branch-admin|super-admin.
         Route::post('employee-deductions', [EmployeeDeductionController::class, 'store'])
             ->name('employee-deductions.store');
+        // تاسك 253: «+ سبب جديد» في نافذة الحسم.
+        Route::post('deduction-reasons', [EmployeeDeductionController::class, 'storeReason'])
+            ->name('deduction-reasons.store');
         // تاسك 126 — «إضافة زر التعديل عند تسجيل حسم».
         Route::patch('employee-deductions/{employee_deduction}', [EmployeeDeductionController::class, 'update'])
             ->name('employee-deductions.update');

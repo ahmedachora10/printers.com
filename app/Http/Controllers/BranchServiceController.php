@@ -4,31 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Actions\AgentService\SyncAgentServiceCommissionsAction;
 use App\Actions\BranchService\AttachBranchServiceAction;
+use App\Actions\BranchService\BuildServiceCommissionEditorsAction;
 use App\Actions\BranchService\BulkUpsertBranchServicesAction;
 use App\Actions\BranchService\DetachBranchServiceAction;
 use App\Actions\BranchService\SyncBranchServiceMaterialsAction;
 use App\Actions\BranchService\UpdateBranchServiceAction;
+use App\Actions\Product\ConvertServicesToProductsAction;
 use App\Actions\UserService\SyncUserServiceCommissionsAction;
-use App\Enums\Roles;
 use App\Exports\BranchServicesExport;
 use App\Exports\BranchServicesTemplateExport;
 use App\Http\Controllers\Concerns\RunsExcelImports;
 use App\Http\Requests\BranchService\BulkUpsertBranchServicesRequest;
+use App\Http\Requests\BranchService\ConvertServicesToProductsRequest;
 use App\Http\Requests\BranchService\StoreBranchServiceRequest;
 use App\Http\Requests\BranchService\UpdateAgentCommissionsRequest;
 use App\Http\Requests\BranchService\UpdateBranchServiceMaterialsRequest;
 use App\Http\Requests\BranchService\UpdateBranchServiceRequest;
 use App\Http\Requests\BranchService\UpdateEmployeeCommissionsRequest;
+use App\Http\Requests\BranchService\UpdateSaleSettingsRequest;
 use App\Http\Resources\BranchService\BranchServiceResource;
 use App\Imports\BranchServicesImport;
-use App\Models\Agent;
-use App\Models\AgentService;
 use App\Models\Branch;
 use App\Models\BranchService;
-use App\Models\Product;
 use App\Models\ServiceTemplate;
-use App\Models\User;
-use App\Models\UserService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,7 +43,7 @@ class BranchServiceController extends Controller
 {
     use RunsExcelImports;
 
-    public function index(Request $request): Response
+    public function index(Request $request, BuildServiceCommissionEditorsAction $buildEditors): Response
     {
         Gate::authorize('viewAny', BranchService::class);
 
@@ -54,6 +52,7 @@ class BranchServiceController extends Controller
         $branchId = $userBranch->id;
 
         $query = BranchService::with(['serviceTemplate', 'branch', 'materials.product.unit'])
+            ->servicesOnly()
             ->where('branch_services.branch_id', $branchId);
 
         $query->filteredBy($request->only(['search', 'status']));
@@ -75,66 +74,18 @@ class BranchServiceController extends Controller
             ->ordered()
             ->get(['id', 'name']);
 
-        // Branch employees who can earn service commission, plus the per-employee
-        // rates already set for the services on this page — so the service-side
-        // editor can list every employee with their current rate.
-        $employees = User::query()
-            ->where('branch_id', $branchId)
-            ->where('is_active', true)
-            ->whereHas('roles', fn ($q) => $q->where('name', Roles::EMPLOYEE->value))
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])
-            ->values();
-
         $serviceIds = collect($branchServices->items())->pluck('id');
-
-        $employeeCommissions = UserService::query()
-            ->whereIn('branch_service_id', $serviceIds)
-            ->get(['branch_service_id', 'user_id', 'commission_override_pct'])
-            ->groupBy('branch_service_id')
-            ->map(fn ($rows) => $rows->map(fn (UserService $r) => [
-                'userId' => $r->user_id,
-                'commissionPct' => (float) $r->commission_override_pct,
-            ])->values());
-
-        // تاسك 153: مناديب الفرع وعمولاتهم المحدَّدة لكل خدمة في هذه الصفحة.
-        $agents = Agent::query()
-            ->forBranch($branchId)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (Agent $a) => ['id' => $a->id, 'name' => $a->name])
-            ->values();
-
-        $agentCommissions = AgentService::groupedByService($serviceIds);
-
-        // منتجات الفرع التي يجوز تعريفها خامةً لخدمة (تاسك 50). المنتج المسعّر
-        // بالمتر المربع يُستهلك بالمتر، وغيره بوحدته — والتسمية تقول ذلك للمستخدم.
-        $products = Product::query()
-            ->where('branch_id', $branchId)
-            ->where('is_active', true)
-            ->with('unit:id,name')
-            ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'unit_id', 'is_sqm'])
-            ->map(fn (Product $p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'sku' => $p->sku,
-                'unitName' => $p->is_sqm ? 'متر مربع' : $p->unit?->name,
-                'isSqm' => (bool) $p->is_sqm,
-            ])
-            ->values();
+        $editors = $buildEditors->handle([$branchId], $serviceIds);
 
         return Inertia::render('branch-services/index', [
             'branchServices' => BranchServiceResource::collection($branchServices),
             'serviceTemplates' => $serviceTemplates,
-            'products' => $products,
+            ...ConvertServicesToProductsAction::options($branchId),
             'userBranch' => ['id' => $userBranch->id, 'name' => $userBranch->name],
-            'employees' => $employees,
-            'employeeCommissions' => $employeeCommissions,
-            'agents' => $agents,
-            'agentCommissions' => $agentCommissions,
+            'employees' => $editors['branchEmployees']->get($branchId, collect()),
+            'employeeCommissions' => $editors['employeeCommissions'],
+            'agents' => $editors['branchAgents']->get($branchId, collect()),
+            'agentCommissions' => $editors['agentCommissions'],
             'filters' => $request->only(['search', 'status']),
         ]);
     }
@@ -164,6 +115,27 @@ class BranchServiceController extends Controller
         $action->handle($branchService);
 
         return back(fallback: route($this->redirectRoute()));
+    }
+
+    /**
+     * «تحويل إلى منتجات» (أجوبة العميل، 5 ديسمبر 2026): كل خدمة محدَّدة تصير
+     * منتج مخزون — الصف نفسه، فتبقى عمولاتها وفواتيرها. الصلاحية لكل صف في الطلب.
+     */
+    public function convertToProducts(ConvertServicesToProductsRequest $request, ConvertServicesToProductsAction $action): RedirectResponse
+    {
+        $products = $action->handle($request->validated('rows'));
+
+        return back()->with('success', 'تم تحويل '.count($products).' خدمة إلى منتجات — تُدار الآن من شاشة المنتجات');
+    }
+
+    /** إعدادات البيع للمنتج المربوط — من شاشة المنتجات (السؤال 4). */
+    public function updateSaleSettings(UpdateSaleSettingsRequest $request, BranchService $branchService): RedirectResponse
+    {
+        Gate::authorize('update', $branchService);
+
+        $branchService->update($request->validated());
+
+        return back()->with('success', 'تم حفظ إعدادات البيع');
     }
 
     /** ربط/تعديل القالب على عدّة فروع من نافذة «إدارة فروع القالب» (سوبر أدمن). */
@@ -231,6 +203,7 @@ class BranchServiceController extends Controller
             'user_id' => (int) $row['user_id'],
             'branch_service_id' => $branchService->id,
             'commission_pct' => isset($row['commission_pct']) ? (float) $row['commission_pct'] : null,
+            'commission_amount' => isset($row['commission_amount']) ? (float) $row['commission_amount'] : null,
         ], $request->validated('commissions'));
 
         $action->handle($pairs);

@@ -19,8 +19,9 @@ class CommissionReportFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'employee' => ['nullable', 'integer', 'exists:users,id'],
-            'branch' => ['nullable', 'integer', 'exists:branches,id'],
+            // تاسك 246: «3,7» — IdList يحلّلها في المتحكّم.
+            'employee' => ['nullable', 'string'],
+            'branch' => ['nullable', 'string'],
             'status' => ['nullable', 'in:all,paid,pending,returned'],
         ];
     }

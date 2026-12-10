@@ -32,6 +32,7 @@ use App\Models\Customer;
 use App\Models\DeliveryProvider;
 use App\Models\DeliveryZone;
 use App\Models\LoyaltyConfig;
+use App\Models\PaymentMethod;
 use App\Models\Quotation;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceLine;
@@ -223,8 +224,8 @@ class ServiceInvoiceController extends Controller
             ] : null,
             'pointsRedeemed' => (int) $invoice->points_redeemed,
             'manualDiscount' => (float) $invoice->manual_discount,
-            'paymentMethodId' => $invoice->payment_method_id,
-            'hasReceipt' => $invoice->hasReceipt(),
+            'paymentMethodId' => $invoice->savedPaymentMethodId(),
+            'hasReceipt' => $invoice->hasSavedReceipt(),
             'notes' => $invoice->notes,
             // تاسك 100: لا ملاحظة داخلية تُعاد — خانة التعديل تبدأ فارغة، وما
             // يُكتب فيها رسالةٌ جديدة في المحادثة لا استبدالٌ لما سبق.
@@ -267,6 +268,7 @@ class ServiceInvoiceController extends Controller
                     'maxSellingPrice' => $service['maxSellingPrice'] ?? null,
                     'minSellingPrice' => $service['minSellingPrice'] ?? null,
                     'baseCommissionPct' => (float) ($service['baseCommissionPct'] ?? $line->commission_pct),
+                    'commissionFixed' => $service !== null ? ($service['commissionFixed'] ?? null) : ($line->commission_fixed !== null ? (float) $line->commission_fixed : null),
                     'pricingType' => $service['pricingType'] ?? 'unit',
                     'pricePerSqm' => (float) ($service['pricePerSqm'] ?? 0),
                     'priceTiers' => $service['priceTiers'] ?? [],
@@ -717,13 +719,18 @@ class ServiceInvoiceController extends Controller
 
         $loyalty = $branchId ? LoyaltyConfig::forBranch($branchId) : null;
 
-        $paymentMethods = $branch
-            ? $branch->enabledPaymentMethods()->map(fn ($method) => [
-                'id' => $method->id,
-                'name' => $method->name,
-                'requiresAttachment' => (bool) $method->requires_attachment,
-            ])->values()
-            : collect();
+        $methods = $branch ? $branch->enabledPaymentMethods() : collect();
+        // تاسك 249: الطريقة المحفوظة تبقى زرّاً مختاراً وإن عُطّلت للفرع بعدها —
+        // الخادم يقبلها (UpdateServiceInvoiceRequest::allowedPaymentMethodIds).
+        $savedMethodId = $invoice?->savedPaymentMethodId();
+        if ($savedMethodId !== null && ! $methods->contains('id', $savedMethodId)) {
+            $methods = $methods->push(PaymentMethod::find($savedMethodId))->filter();
+        }
+        $paymentMethods = $methods->map(fn ($method) => [
+            'id' => $method->id,
+            'name' => $method->name,
+            'requiresAttachment' => (bool) $method->requires_attachment,
+        ])->values();
 
         return [
             // العمولات بموظف الفاتورة، والمفضّلة بمن يفتح الشاشة: تفضيلٌ شخصيّ
@@ -765,7 +772,8 @@ class ServiceInvoiceController extends Controller
     {
         $commissionRates = UserService::query()
             ->where('user_id', $userId)
-            ->pluck('commission_override_pct', 'branch_service_id');
+            ->get(['branch_service_id', 'commission_override_pct', 'commission_amount'])
+            ->keyBy('branch_service_id');
 
         // تاسك 76: مفضّلات من يفتح الشاشة — استعلامٌ واحد لا واحدٌ لكل خدمة.
         $favorites = $favoriteUserId === null
@@ -782,7 +790,7 @@ class ServiceInvoiceController extends Controller
             ->with([
                 'serviceTemplate:id,name,sort_order',
                 // خامات المخزون ومتاحُها — استعلامان ثابتان لا واحدٌ لكل خدمة.
-                'materials.product:id,name,unit_id,is_sqm,current_stock',
+                'materials.product:id,name,unit_id,pricing_type,current_stock',
                 'materials.product.unit:id,name',
                 'agentCommissions',
                 // تصنيف المنتج المبيع كخدمة — يجمع بطاقاته في تبويب «المنتجات كخدمة».
@@ -799,7 +807,9 @@ class ServiceInvoiceController extends Controller
             ->map(fn (BranchService $service) => [
                 'id' => $service->id,
                 'name' => $service->serviceTemplate?->name,
-                'baseCommissionPct' => (float) ($commissionRates[$service->id] ?? 0),
+                'baseCommissionPct' => (float) ($commissionRates->get($service->id)?->commission_override_pct ?? 0),
+                // مبلغٌ ثابت للوحدة بدل النسبة (أجوبة العميل — السؤال 5).
+                'commissionFixed' => ($fixed = $commissionRates->get($service->id)?->commission_amount) !== null ? (float) $fixed : null,
                 'maxDiscountPct' => (float) $service->max_discount_pct,
                 // حدّا سعر البيع للموظف (null = مفتوح من تلك الجهة) — تُقيَّد بهما نقطة البيع.
                 'maxSellingPrice' => $service->max_selling_price !== null ? (float) $service->max_selling_price : null,

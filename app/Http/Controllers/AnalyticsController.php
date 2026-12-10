@@ -7,6 +7,7 @@ use App\Actions\Report\ResolveReportScope;
 use App\Enums\InvoiceStatusEnum;
 use App\Http\Requests\Report\AnalyticsFilterRequest;
 use App\Models\Branch;
+use App\Models\ServiceInvoiceLine;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -105,6 +106,23 @@ class AnalyticsController extends Controller
                 $days[$key] ??= ['date' => $key, 'product' => 0.0, 'service' => 0.0];
                 $days[$key][$series] = (float) $row->total;
             }
+        }
+
+        // أجوبة العميل (السؤال 7): حصة المنتجات من فواتير الخدمات — بلا الشحن —
+        // تنتقل إلى خط المنتجات؛ مجموع الخطّين لا يتغيّر.
+        $moved = $this->baseQuery('service_invoices', $scope)
+            ->joinSub(ServiceInvoiceLine::productShares(), 'pf', 'pf.invoice_id', '=', 'service_invoices.id')
+            ->groupBy(DB::raw('DATE(paid_at)'))
+            ->get([
+                DB::raw('DATE(paid_at) as day'),
+                DB::raw('COALESCE(SUM((total_amount - shipping_fee) * pf.product_factor), 0) as total'),
+            ]);
+
+        foreach ($moved as $row) {
+            $key = (string) $row->day;
+            $days[$key] ??= ['date' => $key, 'product' => 0.0, 'service' => 0.0];
+            $days[$key]['product'] = round($days[$key]['product'] + (float) $row->total, 2);
+            $days[$key]['service'] = round($days[$key]['service'] - (float) $row->total, 2);
         }
 
         ksort($days);

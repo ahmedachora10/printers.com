@@ -244,7 +244,7 @@ describe('Internal purchase requests', function () {
             'branch_id' => $this->branch->id,
             'category_id' => ProductCategory::factory(),
             'unit_id' => ProductUnit::factory(),
-            'is_sqm' => true,
+            'pricing_type' => 'sqm',
             'current_stock' => 0,
         ]);
 
@@ -493,7 +493,7 @@ describe('Internal purchase requests', function () {
             'branch_id' => $this->branch->id,
             'category_id' => ProductCategory::factory(),
             'unit_id' => ProductUnit::factory(),
-            'is_sqm' => true,
+            'pricing_type' => 'sqm',
             'cost_price' => 20,
         ]);
 
@@ -570,7 +570,7 @@ describe('Internal purchase requests', function () {
             'category_id' => ProductCategory::factory(),
             'unit_id' => ProductUnit::factory(),
             'name' => 'ورق A3',
-            'is_sqm' => false,
+            'pricing_type' => 'unit',
             'current_stock' => 0,
         ]);
 

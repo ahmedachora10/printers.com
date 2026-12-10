@@ -1,6 +1,6 @@
 import { ChartCard, PaymentMethodsChart, RevenueTrendChart, SalesByTypeChart, TopServicesChart } from '@/components/dashboard/charts';
 import { DataTable, type ColumnDef } from '@/components/data-table';
-import { ActiveFilterChips } from '@/components/reports/active-filter-chips';
+import { ActiveFilterChips, namesOf } from '@/components/reports/active-filter-chips';
 import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
 import { Badge } from '@/components/ui/badge';
@@ -287,8 +287,7 @@ function IncentiveCard({ incentive }: { incentive: DashboardIncentive }) {
  */
 function BranchFilter({ branches, applied }: { branches: { id: number; name: string }[]; applied: string }) {
     const f = useReportFilters('/dashboard', { branch: applied }, { branch: '' });
-    const ids = applied.split(',');
-    const names = branches.filter((b) => ids.includes(b.id.toString())).map((b) => b.name);
+    const names = namesOf(branches, applied);
 
     return (
         <div className="flex flex-col items-end gap-2">
@@ -304,7 +303,7 @@ function BranchFilter({ branches, applied }: { branches: { id: number; name: str
                 />
             </FilterModal>
             <ActiveFilterChips
-                chips={f.isActive('branch') ? [{ key: 'branch', label: `الفرع: ${names.join('، ')}`, onRemove: () => f.remove('branch') }] : []}
+                chips={f.isActive('branch') ? [{ key: 'branch', label: `الفرع: ${names}`, onRemove: () => f.remove('branch') }] : []}
             />
         </div>
     );

@@ -68,7 +68,7 @@ class PurchaseOrderController extends Controller
     {
         Gate::authorize('view', $purchaseOrder);
 
-        $purchaseOrder->load(['supplier', 'orderedBy', 'lines.product'])->loadCount('lines');
+        $purchaseOrder->load(['supplier', 'orderedBy', 'lines.product.unit', 'lines.unit'])->loadCount('lines');
 
         return Inertia::render('inventory/purchase-orders/show', [
             'purchaseOrder' => new PurchaseOrderResource($purchaseOrder),
@@ -137,12 +137,16 @@ class PurchaseOrderController extends Controller
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'cost_price'])
+            ->with('purchaseUnit:id,name')
+            ->get(['id', 'name', 'sku', 'cost_price', 'purchase_unit_id', 'purchase_unit_factor'])
             ->map(fn (Product $product) => [
                 'id' => $product->id,
                 'name' => $product->name,
                 'sku' => $product->sku,
-                'costPrice' => (float) $product->cost_price,
+                // تكلفة وحدة الشراء (الكرتون) — الأمر يُكتب بها.
+                'costPrice' => round((float) $product->cost_price * $product->purchaseFactor(), 2),
+                'purchaseUnitName' => $product->purchaseFactor() !== 1.0 ? $product->purchaseUnit?->name : null,
+                'purchaseFactor' => $product->purchaseFactor(),
             ]);
     }
 

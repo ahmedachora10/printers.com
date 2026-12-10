@@ -27,6 +27,23 @@ enum ServicePricingTypeEnum: string
         return $this !== self::Unit;
     }
 
+    /**
+     * نوع التسعير من نصٍّ في ورقة Excel — التسمية العربية أو قيمة الـenum نفسها.
+     * null حين لا يقابل النصُّ نوعاً.
+     */
+    public static function fromLabel(string $raw): ?self
+    {
+        $raw = trim($raw);
+
+        return match ($raw) {
+            'بالوحدة', 'وحدة', 'بالقطعة', 'قطعة' => self::Unit,
+            'بالمتر المربع', 'المتر المربع', 'متر مربع' => self::Sqm,
+            // تاسك 80: وحدة القياس الثالثة — بُعدٌ واحد لا بُعدان.
+            'بالمتر الطولي', 'المتر الطولي', 'متر طولي', 'طولي' => self::Linear,
+            default => self::tryFrom(mb_strtolower($raw)),
+        };
+    }
+
     /** لاحقة وحدة القياس كما تُكتب بجانب رقم — «م²» أو «م» أو لا شيء. */
     public function unitSuffix(): string
     {

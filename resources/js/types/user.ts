@@ -63,6 +63,10 @@ export interface UserServiceCommission {
     serviceName: string;
     baseCommissionPct: number;
     commissionPct: number | null;
+    /** مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    commissionAmount: number | null;
+    /** خدمةٌ هي منتج مخزون — تُعرض في قسم «المنتجات» */
+    isProduct: boolean;
 }
 
 export interface UserCommissionLedgerItem {

@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\DeductionReasonEnum;
 use App\Enums\IncentiveBonusTypeEnum;
 use App\Enums\IncentivePlanStatusEnum;
 use App\Enums\Roles;
@@ -57,7 +56,7 @@ describe('Incentive & deduction report', function () {
             'user_id' => $this->employee->id,
             'branch_id' => $this->branch->id,
             'amount' => 200,
-            'reason' => DeductionReasonEnum::Performance,
+            'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
             'deducted_by' => $this->branchAdmin->id,
             'deducted_at' => now(),
         ]);
@@ -74,7 +73,7 @@ describe('Incentive & deduction report', function () {
                     ->where('totals.net', 600)
                     ->where('summary.0.userId', $this->employee->id)
                     ->where('summary.0.deductionCount', 1)
-                    ->where('byReason.0.reason', DeductionReasonEnum::Performance->value)
+                    ->where('byReason.0.reason', (string) deductionReasonId('قصور في الأداء'))
             );
     });
 

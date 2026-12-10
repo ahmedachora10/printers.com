@@ -3,6 +3,7 @@
 use App\Actions\Agent\SyncAgentCommissionAction;
 use App\Models\Customer;
 use App\Models\CustomerBranch;
+use App\Models\DeductionReason;
 use App\Models\InvoiceReturnRequest;
 use App\Models\PaymentMethod;
 use App\Models\ProductInvoice;
@@ -180,4 +181,10 @@ function syncAgentLedger(ProductInvoice|ServiceInvoice $invoice): void
 function account(Customer $customer, ?int $branchId = null): CustomerBranch
 {
     return $customer->accounts()->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->sole();
+}
+
+/** تاسك 253: id سبب الحسم باسمه — الهجرة تبذر الأربعة الأصلية. */
+function deductionReasonId(string $name): int
+{
+    return (int) DeductionReason::where('name', $name)->value('id');
 }

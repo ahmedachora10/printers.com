@@ -21,6 +21,11 @@ export interface BranchProductOption {
     sku: string;
     unitName: string | null;
     isSqm: boolean;
+    pricingType: ServicePricingType;
+    sellingPrice: number;
+    costPrice: number;
+    /** مربوطٌ بخدمة من قبل — لا يُعرض في «تحويل إلى منتجات» */
+    linked: boolean;
 }
 
 export interface BranchService {

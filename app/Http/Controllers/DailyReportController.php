@@ -78,7 +78,7 @@ class DailyReportController extends Controller
             'filters' => [
                 'from' => $scope['from']?->toDateString(),
                 'to' => $scope['to']?->toDateString(),
-                'branch' => $scope['isSuper'] && $scope['branchId'] ? (string) $scope['branchId'] : null,
+                'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
                 'employee' => $employeeIds !== [] ? implode(',', $employeeIds) : null,
             ],
             // The "cleared" value of the date fields — the report opens on today,
@@ -87,7 +87,7 @@ class DailyReportController extends Controller
             'branches' => $scope['isSuper']
                 ? Branch::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
                 : [],
-            'employees' => User::invoiceRaiserOptions($scope['branchId']),
+            'employees' => User::invoiceRaiserOptions($scope['branchIds']),
             'isSuperAdmin' => $scope['isSuper'],
         ]);
     }
@@ -126,7 +126,7 @@ class DailyReportController extends Controller
      * detailed mode each day yields one row per employee (ordered by name)
      * followed by that day's total row; otherwise one row per day.
      *
-     * @param  array{isSuper: bool, branchId: ?int, from: ?Carbon, to: ?Carbon}  $scope
+     * @param  array{isSuper: bool, branchIds: list<int>, from: ?Carbon, to: ?Carbon}  $scope
      * @param  array<int, int>  $employeeIds
      * @return Collection<int, array<string, mixed>>
      */
@@ -335,7 +335,7 @@ class DailyReportController extends Controller
             // حارس ضد صفٍّ معتمَد بلا تاريخ اعتماد إطلاقاً (بيانات قديمة): DATE(NULL)
             // كان سيفتح يوماً فارغاً في التقرير.
             ->whereRaw($approvedAt.' is not null')
-            ->when($scope['branchId'], fn ($q) => $q->where($table.'.branch_id', $scope['branchId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn($table.'.branch_id', $scope['branchIds']))
             ->when($employeeIds !== [], fn ($q) => $q->whereIn($table.'.user_id', $employeeIds))
             ->when($scope['from'], fn ($q) => $q->whereRaw($approvedAt.' >= ?', [$scope['from']]))
             ->when($scope['to'], fn ($q) => $q->whereRaw($approvedAt.' <= ?', [$scope['to']]))
@@ -383,7 +383,7 @@ class DailyReportController extends Controller
                 ->where('p.invoice_type', $model)
                 ->whereNull('i.deleted_at')
                 ->where('i.status', '!=', InvoiceStatusEnum::CANCELLED->value)
-                ->when($scope['branchId'], fn ($q) => $q->where('i.branch_id', $scope['branchId']))
+                ->when($scope['branchIds'], fn ($q) => $q->whereIn('i.branch_id', $scope['branchIds']))
                 ->when($employeeIds !== [], fn ($q) => $q->whereIn('i.user_id', $employeeIds))
                 ->when($scope['from'], fn ($q) => $q->where('p.paid_at', '>=', $scope['from']))
                 ->when($scope['to'], fn ($q) => $q->where('p.paid_at', '<=', $scope['to']))
@@ -398,7 +398,7 @@ class DailyReportController extends Controller
                 ->whereNotExists(fn ($q) => $q->from('invoice_payments as p')
                     ->where('p.invoice_type', $model)
                     ->whereColumn('p.invoice_id', 'i.id'))
-                ->when($scope['branchId'], fn ($q) => $q->where('i.branch_id', $scope['branchId']))
+                ->when($scope['branchIds'], fn ($q) => $q->whereIn('i.branch_id', $scope['branchIds']))
                 ->when($employeeIds !== [], fn ($q) => $q->whereIn('i.user_id', $employeeIds))
                 ->when($scope['from'], fn ($q) => $q->where('i.paid_at', '>=', $scope['from']))
                 ->when($scope['to'], fn ($q) => $q->where('i.paid_at', '<=', $scope['to']))
@@ -451,7 +451,7 @@ class DailyReportController extends Controller
                     ->where('r.invoice_type', $model)
                     ->whereNull('r.deleted_at')
                     ->whereNull('i.deleted_at')
-                    ->when($scope['branchId'], fn ($q) => $q->where('r.branch_id', $scope['branchId']))
+                    ->when($scope['branchIds'], fn ($q) => $q->whereIn('r.branch_id', $scope['branchIds']))
                     ->when($employeeIds !== [], fn ($q) => $q->whereIn('i.user_id', $employeeIds))
                     ->when($scope['from'], fn ($q) => $q->where('r.created_at', '>=', $scope['from']))
                     ->when($scope['to'], fn ($q) => $q->where('r.created_at', '<=', $scope['to']))
@@ -488,7 +488,7 @@ class DailyReportController extends Controller
         }
 
         $query = DB::table('commission_ledger')
-            ->when($scope['branchId'], fn ($q) => $q->where('branch_id', $scope['branchId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->when($employeeIds !== [], fn ($q) => $q->whereIn('user_id', $employeeIds))
             ->when($scope['from'], fn ($q) => $q->where('earned_at', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('earned_at', '<=', $scope['to']));
@@ -518,7 +518,7 @@ class DailyReportController extends Controller
             // تاسك 123: المعتمد وغيره معاً — الاعتماد قفلُ تعديلٍ لا قيدُ حساب.
             // تاسك 157: أما طلب الموظف فلا يُحسب قبل قبول المحاسب.
             ->where(Expense::counted())
-            ->when($scope['branchId'], fn ($q) => $q->where('branch_id', $scope['branchId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->when($scope['from'], fn ($q) => $q->where('date', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('date', '<=', $scope['to']))
             ->groupBy('date')
@@ -534,7 +534,7 @@ class DailyReportController extends Controller
 
         $stock = DB::table('stock_movements')
             ->where('type', StockMovementTypeEnum::PURCHASE_IN->value)
-            ->when($scope['branchId'], fn ($q) => $q->where('branch_id', $scope['branchId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->when($scope['from'], fn ($q) => $q->where('created_at', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('created_at', '<=', $scope['to']))
             ->groupBy(DB::raw('DATE(created_at)'))

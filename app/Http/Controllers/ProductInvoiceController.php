@@ -139,7 +139,8 @@ class ProductInvoiceController extends Controller
                 'maxStock' => $line->product_id ? ($stock[$line->product_id] ?? $heldQty[$line->product_id] ?? null) : null,
                 'unitName' => null,
                 'isManual' => false,
-                'isSqm' => $line->width_cm !== null,
+                // سطرٌ بمقاسين مربعٌ، وبطولٍ وحده طولي — كما كُتب وقت البيع.
+                'pricingType' => $line->width_cm === null ? 'unit' : ($line->height_cm === null ? 'linear' : 'sqm'),
                 'widthCm' => $line->width_cm !== null ? (float) $line->width_cm : null,
                 'heightCm' => $line->height_cm !== null ? (float) $line->height_cm : null,
                 'pieces' => (int) ($line->pieces ?? 1),
@@ -278,7 +279,7 @@ class ProductInvoiceController extends Controller
             ->where('branch_id', $branchId)
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'selling_price', 'price_tiers', 'current_stock', 'unit_id', 'is_sqm'])
+            ->get(['id', 'name', 'sku', 'selling_price', 'price_tiers', 'current_stock', 'unit_id', 'pricing_type'])
             ->map(fn (Product $product) => [
                 'id' => $product->id,
                 'name' => $product->name,
@@ -288,8 +289,8 @@ class ProductInvoiceController extends Controller
                 'priceTiers' => $product->price_tiers ?? [],
                 'currentStock' => round((float) $product->current_stock + ($heldQty[$product->id] ?? 0), 2),
                 'unitName' => $product->unit?->name,
-                // منتج بالمتر المربع: السعر أعلاه سعرُ المتر، والكاشير يُدخل المقاس.
-                'isSqm' => (bool) $product->is_sqm,
+                // منتج بالمتر المربع أو الطولي: السعر أعلاه سعرُ المتر، والكاشير يُدخل المقاس.
+                'pricingType' => $product->pricing_type->value,
             ]);
 
         $loyalty = $branchId ? LoyaltyConfig::forBranch($branchId) : null;

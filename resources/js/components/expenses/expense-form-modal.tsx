@@ -1,6 +1,7 @@
 import { request, store, update } from '@/actions/App/Http/Controllers/ExpenseController';
 import BankAccountField, { keepAccount } from '@/components/expenses/bank-account-field';
 import { AsyncCombobox, type AsyncOption } from '@/components/ui/async-combobox';
+import { Combobox } from '@/components/ui/combobox';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type BankAccountOption, type Expense, type ExpenseSource } from '@/types/expense';
+import { todayIso } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { useForm, usePage } from '@inertiajs/react';
 import { Paperclip, X } from 'lucide-react';
@@ -76,11 +78,6 @@ const FIELD_LABELS: Record<string, string> = {
 
 function money(value: number): string {
     return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function todayIso(): string {
-    // Local day, not UTC — after midnight in Riyadh UTC is still yesterday.
-    return new Date().toLocaleDateString('en-CA');
 }
 
 function linkedOf(expense: Expense): LinkedInvoice[] {
@@ -232,21 +229,17 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <Label htmlFor="exp-category">الفئة</Label>
-                            <Select
+                            {/* تاسك 247: قائمة الفئات طويلة — يُبحث فيها بالكتابة. */}
+                            <Combobox
+                                id="exp-category"
+                                inline
+                                options={branchCategories.map((c) => ({ value: c.id.toString(), label: c.name }))}
                                 value={data.expense_category_id}
-                                onValueChange={(val) => setData('expense_category_id', val)}
-                            >
-                                <SelectTrigger id="exp-category">
-                                    <SelectValue placeholder="اختر الفئة" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {branchCategories.map((c) => (
-                                        <SelectItem key={c.id} value={c.id.toString()}>
-                                            {c.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                onChange={(val) => setData('expense_category_id', val)}
+                                placeholder="اختر الفئة"
+                                searchPlaceholder="ابحث باسم الفئة..."
+                                triggerClassName="w-full"
+                            />
                             <InputError message={errors.expense_category_id} />
                         </div>
 

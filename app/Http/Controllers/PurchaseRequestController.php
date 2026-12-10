@@ -175,7 +175,7 @@ class PurchaseRequestController extends Controller
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'branch_id', 'name', 'sku', 'cost_price', 'is_sqm'])
+            ->get(['id', 'branch_id', 'name', 'sku', 'cost_price', 'pricing_type'])
             ->map(fn (Product $product) => [
                 'id' => $product->id,
                 'branchId' => $product->branch_id,

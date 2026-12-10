@@ -297,6 +297,33 @@ describe('Employee Commission Report', function () {
 
     // ── FILTERS ────────────────────────────────────────────────────
 
+    it('sums several picked branches and employees, leaving the rest out (task 246)', function () {
+        $third = Branch::factory()->create();
+        $thirdEmployee = User::factory()->create(['branch_id' => $third->id]);
+        ledgerLine($this->employee, $this->branch, ['amount' => 30]);
+        ledgerLine($this->otherEmployee, $this->otherBranch, ['amount' => 90]);
+        ledgerLine($thirdEmployee, $third, ['amount' => 500]);
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('reports.commissions', ['branch' => "{$this->branch->id},{$this->otherBranch->id}"]))
+            ->assertInertia(fn ($page) => $page
+                ->where('totals.earned', 120)
+                ->where('filters.branch', "{$this->branch->id},{$this->otherBranch->id}"));
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('reports.commissions', ['employee' => "{$this->employee->id},{$thirdEmployee->id}"]))
+            ->assertInertia(fn ($page) => $page->where('totals.earned', 530));
+    });
+
+    it('keeps an employee on their own rows whatever employee list they send', function () {
+        ledgerLine($this->employee, $this->branch, ['amount' => 30]);
+        ledgerLine($this->otherEmployee, $this->otherBranch, ['amount' => 90]);
+
+        $this->actingAs($this->employee)
+            ->get(route('reports.commissions', ['employee' => "{$this->employee->id},{$this->otherEmployee->id}"]))
+            ->assertInertia(fn ($page) => $page->where('totals.earned', 30));
+    });
+
     it('filters by status pending', function () {
         ledgerLine($this->employee, $this->branch, ['amount' => 30, 'paid_at' => now()]);
         ledgerLine($this->employee, $this->branch, ['amount' => 45, 'paid_at' => null]);

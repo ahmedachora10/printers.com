@@ -7,6 +7,7 @@ use App\Exports\NetworkReportExport;
 use App\Models\Branch;
 use App\Models\CardType;
 use App\Models\NetworkDevice;
+use App\Support\IdList;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -37,14 +38,14 @@ class NetworkReportController extends Controller
             'filters' => [
                 'from' => $scope['from']->toDateString(),
                 'to' => $scope['to']->toDateString(),
-                'branch' => $scope['isSuper'] && $scope['branchId'] ? (string) $scope['branchId'] : null,
-                'device' => $scope['deviceId'] ? (string) $scope['deviceId'] : null,
-                'cardType' => $scope['cardTypeId'] ? (string) $scope['cardTypeId'] : null,
+                'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
+                'device' => implode(',', $scope['deviceIds']) ?: null,
+                'cardType' => implode(',', $scope['cardTypeIds']) ?: null,
             ],
             'defaultDate' => Carbon::today()->toDateString(),
             'branches' => $scope['isSuper'] ? Branch::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : [],
             'devices' => NetworkDevice::withTrashed()
-                ->when($scope['branchId'], fn ($q) => $q->where('branch_id', $scope['branchId']))
+                ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
                 ->orderBy('name')
                 ->get(['id', 'name', 'number'])
                 ->map(fn (NetworkDevice $d) => ['id' => $d->id, 'name' => "{$d->name} — {$d->number}"]),
@@ -61,20 +62,24 @@ class NetworkReportController extends Controller
         );
     }
 
-    /** @return array{isSuper: bool, branchId: ?int, from: Carbon, to: Carbon, deviceId: ?int, cardTypeId: ?int} */
+    /**
+     * تاسك 246: الفرع والجهاز ونوع البطاقة قوائم («3,7»)، فارغة = الكل.
+     *
+     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, from: Carbon, to: Carbon, deviceIds: list<int>, cardTypeIds: list<int>}
+     */
     private function scope(Request $request, ResolveReportScope $resolveScope): array
     {
         $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'device' => ['nullable', 'integer'],
-            'card_type' => ['nullable', 'integer'],
+            'device' => ['nullable', 'string'],
+            'card_type' => ['nullable', 'string'],
         ]);
 
         return [
             ...$resolveScope->handle($request),
-            'deviceId' => $request->integer('device') ?: null,
-            'cardTypeId' => $request->integer('card_type') ?: null,
+            'deviceIds' => IdList::parse($request->input('device')),
+            'cardTypeIds' => IdList::parse($request->input('card_type')),
         ];
     }
 
@@ -93,9 +98,9 @@ class NetworkReportController extends Controller
             ->join('branches as b', 'b.id', '=', 'r.branch_id')
             // DB::table يتخطّى الحذف الناعم — المطابقة المحذوفة تُستبعد صراحةً.
             ->whereNull('r.deleted_at')
-            ->when($scope['branchId'], fn (Builder $q) => $q->where('r.branch_id', $scope['branchId']))
-            ->when($scope['deviceId'], fn (Builder $q) => $q->where('d.network_device_id', $scope['deviceId']))
-            ->when($scope['cardTypeId'], fn (Builder $q) => $q->where('d.card_type_id', $scope['cardTypeId']))
+            ->when($scope['branchIds'], fn (Builder $q) => $q->whereIn('r.branch_id', $scope['branchIds']))
+            ->when($scope['deviceIds'], fn (Builder $q) => $q->whereIn('d.network_device_id', $scope['deviceIds']))
+            ->when($scope['cardTypeIds'], fn (Builder $q) => $q->whereIn('d.card_type_id', $scope['cardTypeIds']))
             ->whereBetween('r.date', [$scope['from']->toDateString(), $scope['to']->toDateString()])
             ->orderByDesc('r.date')
             ->orderBy('n.name')

@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\ProductInvoice;
 use App\Models\Refund;
 use App\Models\ServiceInvoice;
+use App\Support\IdList;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Response as HttpResponse;
@@ -59,9 +60,9 @@ class MaterialsReportController extends Controller
             'filters' => [
                 'from' => $scope['from']?->toDateString(),
                 'to' => $scope['to']?->toDateString(),
-                'branch' => $scope['isSuper'] && $scope['branchId'] ? (string) $scope['branchId'] : null,
-                'product' => $scope['productId'] ? (string) $scope['productId'] : null,
-                'service' => $scope['serviceId'] ? (string) $scope['serviceId'] : null,
+                'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
+                'product' => implode(',', $scope['productIds']) ?: null,
+                'service' => implode(',', $scope['serviceIds']) ?: null,
             ],
             'defaultDate' => Carbon::today()->toDateString(),
             'branches' => $scope['isSuper']
@@ -86,14 +87,16 @@ class MaterialsReportController extends Controller
     /**
      * النطاق المشترك زائد مرشِّحَي هذا التقرير: خامةٌ بعينها أو خدمةٌ بعينها.
      *
-     * @return array{isSuper: bool, branchId: ?int, productId: ?int, serviceId: ?int, from: Carbon, to: Carbon}
+     * تاسك 246: الفرع والخامة والخدمة قوائم («3,7»)، فارغة = الكل.
+     *
+     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, productIds: list<int>, serviceIds: list<int>, from: Carbon, to: Carbon}
      */
     private function scope(MaterialsReportFilterRequest $request, ResolveReportScope $resolveScope): array
     {
         return [
             ...$resolveScope->handle($request),
-            'productId' => $request->filled('product') ? (int) $request->input('product') : null,
-            'serviceId' => $request->filled('service') ? (int) $request->input('service') : null,
+            'productIds' => IdList::parse($request->input('product')),
+            'serviceIds' => IdList::parse($request->input('service')),
         ];
     }
 
@@ -138,11 +141,11 @@ class MaterialsReportController extends Controller
                     ->where('stock_movements.type', StockMovementTypeEnum::RETURN_IN->value)
                     ->whereIn('stock_movements.reference_id', $this->settledProductRefunds()))
             )
-            ->when($scope['branchId'], fn ($q) => $q->where('stock_movements.branch_id', $scope['branchId']))
-            ->when($scope['productId'], fn ($q) => $q->where('stock_movements.product_id', $scope['productId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('stock_movements.branch_id', $scope['branchIds']))
+            ->when($scope['productIds'], fn ($q) => $q->whereIn('stock_movements.product_id', $scope['productIds']))
             // مرشِّح الخدمة يقصر التقرير على استهلاك الخدمات وحدها — والبيع المباشر
             // لا خدمة له، فيسقط من تلقاء نفسه.
-            ->when($scope['serviceId'], fn ($q) => $q->where('service_invoice_lines.branch_service_id', $scope['serviceId']))
+            ->when($scope['serviceIds'], fn ($q) => $q->whereIn('service_invoice_lines.branch_service_id', $scope['serviceIds']))
             ->when($scope['from'], fn ($q) => $q->where('stock_movements.created_at', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('stock_movements.created_at', '<=', $scope['to']));
     }
@@ -213,12 +216,12 @@ class MaterialsReportController extends Controller
         return $this->baseQuery($scope)
             ->leftJoin('products', 'products.id', '=', 'stock_movements.product_id')
             ->leftJoin('product_units', 'product_units.id', '=', 'products.unit_id')
-            ->groupBy('stock_movements.product_id', 'products.name', 'products.is_sqm', 'product_units.name')
+            ->groupBy('stock_movements.product_id', 'products.name', 'products.pricing_type', 'product_units.name')
             ->orderByDesc(DB::raw('SUM(-stock_movements.qty * COALESCE(stock_movements.unit_cost, 0))'))
             ->get([
                 'stock_movements.product_id as product_id',
                 'products.name as product_name',
-                'products.is_sqm as is_sqm',
+                'products.pricing_type as pricing_type',
                 'product_units.name as unit_name',
                 DB::raw('COALESCE(SUM(-stock_movements.qty), 0) as net_qty'),
                 DB::raw('COALESCE(SUM(-stock_movements.qty * COALESCE(stock_movements.unit_cost, 0)), 0) as net_cost'),
@@ -226,7 +229,7 @@ class MaterialsReportController extends Controller
             ->map(fn ($row) => [
                 'productId' => (int) $row->product_id,
                 'name' => $row->product_name ?? 'خامة محذوفة',
-                'unitName' => $row->is_sqm ? 'متر مربع' : $row->unit_name,
+                'unitName' => $row->pricing_type === 'sqm' ? 'متر مربع' : $row->unit_name,
                 'netQty' => round((float) $row->net_qty, 2),
                 'netCost' => round((float) $row->net_cost, 2),
             ])
@@ -382,7 +385,7 @@ class MaterialsReportController extends Controller
                 'stock_movements.unit_cost as unit_cost',
                 'stock_movements.reference_type as reference_type',
                 'products.name as product_name',
-                'products.is_sqm as is_sqm',
+                'products.pricing_type as pricing_type',
                 'product_units.name as unit_name',
                 'service_invoice_lines.service_name as service_name',
                 DB::raw('COALESCE(service_invoices.invoice_number, product_invoices.invoice_number, refunded_invoices.invoice_number) as invoice_number'),
@@ -401,7 +404,7 @@ class MaterialsReportController extends Controller
                     'direction' => $type->value,
                     'directionLabel' => $type === StockMovementTypeEnum::RETURN_IN ? 'إرجاع' : 'صرف',
                     'productName' => $row->product_name ?? 'خامة محذوفة',
-                    'unitName' => $row->is_sqm ? 'متر مربع' : $row->unit_name,
+                    'unitName' => $row->pricing_type === 'sqm' ? 'متر مربع' : $row->unit_name,
                     // الكمية تُعرض موجبةً واتجاهُها في العمود المجاور — أما التكلفة
                     // فموقَّعة، فيقرأ مجموعُ العمود الصافيَ مباشرةً.
                     'qty' => round(abs($qty), 2),
@@ -437,7 +440,7 @@ class MaterialsReportController extends Controller
                     ->select('product_id')
                     ->whereNotNull('product_id')
                     ->whereIn('invoice_id', $this->settledProductInvoices())))
-            ->when($scope['branchId'], fn ($q) => $q->where('branch_id', $scope['branchId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (Product $p) => ['id' => $p->id, 'name' => $p->name])
@@ -454,7 +457,7 @@ class MaterialsReportController extends Controller
     {
         return BranchService::query()
             ->whereIn('id', DB::table('branch_service_materials')->select('branch_service_id'))
-            ->when($scope['branchId'], fn ($q) => $q->where('branch_id', $scope['branchId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->with('serviceTemplate:id,name')
             ->get()
             ->map(fn (BranchService $s) => ['id' => $s->id, 'name' => $s->serviceTemplate?->name])

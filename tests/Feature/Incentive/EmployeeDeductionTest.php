@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\DeductionReasonEnum;
 use App\Enums\Roles;
 use App\Models\Branch;
 use App\Models\CommissionLedger;
@@ -39,7 +38,8 @@ describe('Employee deductions', function () {
         $this->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
             'amount' => 150.5,
-            'reason' => DeductionReasonEnum::Performance->value,
+            'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
+            'reason_note' => 'تأخر عن التسليم',
             'notes' => 'تكرار التأخر عن التسليم',
         ])->assertRedirect();
 
@@ -47,7 +47,7 @@ describe('Employee deductions', function () {
             'user_id' => $this->employee->id,
             'branch_id' => $this->branch->id,
             'amount' => 150.5,
-            'reason' => 'performance',
+            'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
             'deducted_by' => $this->branchAdmin->id,
         ]);
 
@@ -62,7 +62,8 @@ describe('Employee deductions', function () {
         $this->post(route('employee-deductions.store'), [
             'user_id' => $stranger->id,
             'amount' => 100,
-            'reason' => DeductionReasonEnum::ExecutionError->value,
+            'deduction_reason_id' => deductionReasonId('أخطاء في تنفيذ العمل'),
+            'reason_note' => 'خطأ في الطباعة',
         ])->assertForbidden();
 
         expect(EmployeeDeduction::count())->toBe(0);
@@ -77,17 +78,18 @@ describe('Employee deductions', function () {
         $this->actingAs($user)->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
             'amount' => 100,
-            'reason' => DeductionReasonEnum::Performance->value,
+            'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
         ])->assertForbidden();
 
         expect(EmployeeDeduction::count())->toBe(0);
     })->with([Roles::ACCOUNTANT->value, Roles::EMPLOYEE->value]);
 
-    it('refuses «other» without the note that explains it', function () {
+    // تاسك 253: الشرح إلزامي مع كل سبب، لا مع «حالات أخرى» وحدها.
+    it('refuses any reason without the note that explains it', function () {
         $this->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
             'amount' => 100,
-            'reason' => DeductionReasonEnum::Other->value,
+            'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
         ])->assertSessionHasErrors('reason_note');
 
         expect(EmployeeDeduction::count())->toBe(0);
@@ -97,13 +99,13 @@ describe('Employee deductions', function () {
         $this->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
             'amount' => 100,
-            'reason' => DeductionReasonEnum::Other->value,
+            'deduction_reason_id' => deductionReasonId('حالات أخرى'),
             'reason_note' => 'إتلاف خامة بغير قصد',
         ])->assertRedirect();
 
         $deduction = EmployeeDeduction::firstOrFail();
 
-        expect($deduction->reason)->toBe(DeductionReasonEnum::Other)
+        expect($deduction->reason->name)->toBe('حالات أخرى')
             ->and($deduction->reasonLabel())->toContain('إتلاف خامة بغير قصد');
     });
 
@@ -111,7 +113,7 @@ describe('Employee deductions', function () {
         $this->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
             'amount' => 0,
-            'reason' => DeductionReasonEnum::Performance->value,
+            'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
         ])->assertSessionHasErrors('amount');
 
         expect(EmployeeDeduction::count())->toBe(0);
@@ -123,7 +125,8 @@ describe('Employee deductions', function () {
         $this->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
             'amount' => 250,
-            'reason' => DeductionReasonEnum::NonCompliance->value,
+            'deduction_reason_id' => deductionReasonId('عدم الالتزام بالمهام والتعليمات'),
+            'reason_note' => 'لم يلتزم بتعليمات التغليف',
         ])->assertRedirect();
 
         expect(CommissionLedger::count())->toBe($before)
@@ -229,6 +232,44 @@ describe('Employee deductions', function () {
         });
     });
 
+    // تاسك 253 — «إمكانية إضافة أسباب أخرى يمكن حفظها».
+    it('saves a new reason, deducts with it and reports it by name', function () {
+        $this->post(route('deduction-reasons.store'), ['name' => '  تأخر في الحضور '])->assertRedirect();
+
+        $this->get(route('incentives.index'))
+            ->assertInertia(fn ($page) => $page->where('deductionReasons.4.label', 'تأخر في الحضور'));
+
+        $this->post(route('employee-deductions.store'), [
+            'user_id' => $this->employee->id,
+            'amount' => 40,
+            'deduction_reason_id' => deductionReasonId('تأخر في الحضور'),
+            'reason_note' => 'ساعتان',
+        ])->assertSessionHasNoErrors();
+
+        expect(EmployeeDeduction::sole()->reasonLabel())->toBe('تأخر في الحضور — ساعتان');
+
+        $this->get(route('reports.incentives', ['from' => now()->startOfMonth()->toDateString(), 'to' => now()->toDateString()]))
+            ->assertInertia(fn ($page) => $page->where('byReason.0.reasonLabel', 'تأخر في الحضور')->where('byReason.0.amount', 40));
+
+        // لا يتكرّر الاسم.
+        $this->post(route('deduction-reasons.store'), ['name' => 'تأخر في الحضور'])->assertSessionHasErrors('name');
+    });
+
+    it('keeps the employee and the accountant from adding a reason', function (string $role) {
+        $user = User::factory()->create(['branch_id' => $this->branch->id]);
+        $user->addRole($role);
+
+        $this->actingAs($user)->post(route('deduction-reasons.store'), ['name' => 'سبب'])->assertForbidden();
+    })->with([Roles::ACCOUNTANT->value, Roles::EMPLOYEE->value]);
+
+    it('refuses a reason that does not exist', function () {
+        $this->post(route('employee-deductions.store'), [
+            'user_id' => $this->employee->id,
+            'amount' => 40,
+            'deduction_reason_id' => 999,
+        ])->assertSessionHasErrors('deduction_reason_id');
+    });
+
     // تاسك 126 — «إضافة زر التعديل عند تسجيل حسم».
     describe('editing', function () {
         beforeEach(function () {
@@ -236,7 +277,7 @@ describe('Employee deductions', function () {
                 'user_id' => $this->employee->id,
                 'branch_id' => $this->branch->id,
                 'amount' => 300,
-                'reason' => DeductionReasonEnum::Performance,
+                'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
                 'deducted_by' => $this->branchAdmin->id,
                 'deducted_at' => now()->subDays(3),
             ]);
@@ -245,7 +286,7 @@ describe('Employee deductions', function () {
         it('lets a branch admin correct a deduction in their own branch', function () {
             $this->patch(route('employee-deductions.update', $this->deduction), [
                 'amount' => 150,
-                'reason' => DeductionReasonEnum::Other->value,
+                'deduction_reason_id' => deductionReasonId('حالات أخرى'),
                 'reason_note' => 'تصحيح المبلغ بعد المراجعة',
                 'deducted_at' => '2026-09-01',
                 'notes' => 'صُحِّح',
@@ -254,7 +295,7 @@ describe('Employee deductions', function () {
             $fresh = $this->deduction->fresh();
 
             expect((float) $fresh->amount)->toBe(150.0)
-                ->and($fresh->reason)->toBe(DeductionReasonEnum::Other)
+                ->and($fresh->reason->name)->toBe('حالات أخرى')
                 ->and($fresh->reason_note)->toBe('تصحيح المبلغ بعد المراجعة')
                 ->and($fresh->deducted_at->toDateString())->toBe('2026-09-01')
                 // الموظف المحسوم عليه لا يُغيَّر: ليس في الطلب أصلاً.
@@ -264,7 +305,8 @@ describe('Employee deductions', function () {
         it('writes the change to the activity log and shows it on the screen', function () {
             $this->patch(route('employee-deductions.update', $this->deduction), [
                 'amount' => 150,
-                'reason' => DeductionReasonEnum::Performance->value,
+                'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
+                'reason_note' => $this->deduction->reason_note,
                 'deducted_at' => $this->deduction->deducted_at->toDateString(),
             ])->assertRedirect();
 
@@ -291,7 +333,8 @@ describe('Employee deductions', function () {
             $this->actingAs($otherAdmin)
                 ->patch(route('employee-deductions.update', $this->deduction), [
                     'amount' => 1,
-                    'reason' => DeductionReasonEnum::Performance->value,
+                    'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
+                    'reason_note' => 'تصحيح',
                     'deducted_at' => '2026-09-01',
                 ])
                 ->assertForbidden();
@@ -302,7 +345,7 @@ describe('Employee deductions', function () {
         it('refuses «other» with no explanation', function () {
             $this->patch(route('employee-deductions.update', $this->deduction), [
                 'amount' => 150,
-                'reason' => DeductionReasonEnum::Other->value,
+                'deduction_reason_id' => deductionReasonId('حالات أخرى'),
                 'deducted_at' => '2026-09-01',
             ])->assertSessionHasErrors('reason_note');
         });

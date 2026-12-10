@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Incentive\ResolveIncentiveScope;
-use App\Enums\DeductionReasonEnum;
 use App\Enums\IncentivePlanStatusEnum;
 use App\Enums\Roles;
 use App\Exports\IncentiveReportExport;
@@ -52,19 +51,19 @@ class IncentiveReportController extends Controller
             'summary' => $summary,
             'totals' => $this->totals($summary),
             'byReason' => $this->byReason($deductions),
-            'plans' => $plans->map(fn(IncentivePlan $plan) => $this->planRow($plan))->values(),
-            'deductions' => $deductions->map(fn(EmployeeDeduction $d) => $this->deductionRow($d))->values(),
+            'plans' => $plans->map(fn (IncentivePlan $plan) => $this->planRow($plan))->values(),
+            'deductions' => $deductions->map(fn (EmployeeDeduction $d) => $this->deductionRow($d))->values(),
             'filters' => [
                 'from' => $scope['from']->toDateString(),
                 'to' => $scope['to']->toDateString(),
-                'branch' => $scope['isSuper'] && $scope['branchId'] ? (string) $scope['branchId'] : null,
-                'employee' => $scope['userId'] ? (string) $scope['userId'] : null,
-                'status' => $scope['status'],
+                'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
+                'employee' => implode(',', $scope['userIds']) ?: null,
+                'status' => implode(',', $scope['statuses']) ?: null,
             ],
             'defaultFrom' => $this->defaultFrom()->toDateString(),
             'defaultTo' => $this->defaultTo()->toDateString(),
             'statuses' => array_map(
-                fn(IncentivePlanStatusEnum $c) => ['value' => $c->value, 'label' => $c->label()],
+                fn (IncentivePlanStatusEnum $c) => ['value' => $c->value, 'label' => $c->label()],
                 IncentivePlanStatusEnum::cases(),
             ),
             'employees' => $this->employeeOptions($scope),
@@ -86,20 +85,20 @@ class IncentiveReportController extends Controller
         return Excel::download(
             new IncentiveReportExport(
                 $this->summary($plans, $deductions, $scope['isSuper']),
-                $plans->map(fn(IncentivePlan $plan) => $this->planRow($plan))->values(),
-                $deductions->map(fn(EmployeeDeduction $d) => $this->deductionRow($d))->values(),
+                $plans->map(fn (IncentivePlan $plan) => $this->planRow($plan))->values(),
+                $deductions->map(fn (EmployeeDeduction $d) => $this->deductionRow($d))->values(),
                 $scope['isSuper'],
             ),
-            'incentives-report-' . now()->format('Y-m-d') . '.xlsx',
+            'incentives-report-'.now()->format('Y-m-d').'.xlsx',
         );
     }
 
     /**
-     * @return array{isSuper: bool, branchId: ?int, userId: ?int, from: Carbon, to: Carbon, status: ?string}
+     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, userIds: list<int>, from: Carbon, to: Carbon, statuses: list<string>}
      */
     private function scope(IncentiveReportFilterRequest $request, ResolveIncentiveScope $resolveScope): array
     {
-        /** @var array{isSuper: bool, branchId: ?int, userId: ?int, from: Carbon, to: Carbon, status: ?string} */
+        /** @var array{isSuper: bool, branchId: ?int, branchIds: list<int>, userIds: list<int>, from: Carbon, to: Carbon, statuses: list<string>} */
         return $resolveScope->handle($request, $this->defaultFrom(), $this->defaultTo());
     }
 
@@ -121,9 +120,9 @@ class IncentiveReportController extends Controller
     {
         return IncentivePlan::query()
             ->with(['user:id,name', 'branch:id,name', 'bonusPayments'])
-            ->when($scope['branchId'], fn(Builder $q) => $q->where('branch_id', $scope['branchId']))
-            ->when($scope['userId'], fn(Builder $q) => $q->where('user_id', $scope['userId']))
-            ->when($scope['status'], fn(Builder $q) => $q->where('status', $scope['status']))
+            ->when($scope['branchIds'], fn (Builder $q) => $q->whereIn('branch_id', $scope['branchIds']))
+            ->when($scope['userIds'], fn (Builder $q) => $q->whereIn('user_id', $scope['userIds']))
+            ->when($scope['statuses'], fn (Builder $q) => $q->whereIn('status', $scope['statuses']))
             ->inPeriodRange($scope['from'], $scope['to'])
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')
@@ -141,8 +140,8 @@ class IncentiveReportController extends Controller
     {
         return EmployeeDeduction::query()
             ->with(['user:id,name', 'branch:id,name', 'deductedBy:id,name'])
-            ->when($scope['branchId'], fn(Builder $q) => $q->where('branch_id', $scope['branchId']))
-            ->when($scope['userId'], fn(Builder $q) => $q->where('user_id', $scope['userId']))
+            ->when($scope['branchIds'], fn (Builder $q) => $q->whereIn('branch_id', $scope['branchIds']))
+            ->when($scope['userIds'], fn (Builder $q) => $q->whereIn('user_id', $scope['userIds']))
             ->deductedBetween($scope['from'], $scope['to'])
             ->orderByDesc('deducted_at')
             ->get();
@@ -170,13 +169,13 @@ class IncentiveReportController extends Controller
                 /** @var Collection<int, EmployeeDeduction> $userDeductions */
                 $userDeductions = $deductionsByUser->get($userId, collect());
 
-                $target = (float) $userPlans->sum(fn(IncentivePlan $p) => (float) $p->target_amount);
-                $achieved = (float) $userPlans->sum(fn(IncentivePlan $p) => (float) $p->achieved_amount);
+                $target = (float) $userPlans->sum(fn (IncentivePlan $p) => (float) $p->target_amount);
+                $achieved = (float) $userPlans->sum(fn (IncentivePlan $p) => (float) $p->achieved_amount);
                 // المستحق: مكافآت الخطط التي بلغت هدفها. والمصروف: ما كُتب في
                 // bonus_payments فعلاً — والفرق بينهما هو ما لم يُصرف بعد.
-                $earned = (float) $userPlans->filter(fn(IncentivePlan $p) => $p->isTargetMet())->sum(fn(IncentivePlan $p) => $p->bonusAmount());
-                $paid = (float) $userPlans->sum(fn(IncentivePlan $p) => (float) $p->bonusPayments->sum('amount'));
-                $deducted = (float) $userDeductions->sum(fn(EmployeeDeduction $d) => (float) $d->amount);
+                $earned = (float) $userPlans->filter(fn (IncentivePlan $p) => $p->isTargetMet())->sum(fn (IncentivePlan $p) => $p->bonusAmount());
+                $paid = (float) $userPlans->sum(fn (IncentivePlan $p) => (float) $p->bonusPayments->sum('amount'));
+                $deducted = (float) $userDeductions->sum(fn (EmployeeDeduction $d) => (float) $d->amount);
 
                 $first = $userPlans->first() ?? $userDeductions->first();
 
@@ -208,7 +207,7 @@ class IncentiveReportController extends Controller
      */
     private function totals(array $summary): array
     {
-        $sum = fn(string $key) => round(array_sum(array_column($summary, $key)), 2);
+        $sum = fn (string $key) => round(array_sum(array_column($summary, $key)), 2);
         $target = $sum('target');
         $achieved = $sum('achieved');
 
@@ -227,25 +226,22 @@ class IncentiveReportController extends Controller
     }
 
     /**
-     * الخصومات حسب سببها — أسبابٌ مغلقة، فالتصنيف يقيس ما تتكرّر لأجله.
+     * الخصومات حسب سببها — التصنيف يقيس ما تتكرّر لأجله (تاسك 253: بأسماء الجدول، بترتيبه).
      *
      * @param  Collection<int, EmployeeDeduction>  $deductions
      * @return array<int, array<string, mixed>>
      */
     private function byReason(Collection $deductions): array
     {
-        return collect(DeductionReasonEnum::cases())
-            ->map(function (DeductionReasonEnum $reason) use ($deductions) {
-                $rows = $deductions->filter(fn(EmployeeDeduction $d) => $d->reason === $reason);
-
-                return [
-                    'reason' => $reason->value,
-                    'reasonLabel' => $reason->label(),
-                    'count' => $rows->count(),
-                    'amount' => round((float) $rows->sum(fn(EmployeeDeduction $d) => (float) $d->amount), 2),
-                ];
-            })
-            ->filter(fn(array $row) => $row['count'] > 0)
+        return $deductions
+            ->groupBy('deduction_reason_id')
+            ->sortKeys()
+            ->map(fn (Collection $rows) => [
+                'reason' => (string) $rows->first()->deduction_reason_id,
+                'reasonLabel' => $rows->first()->reason->name,
+                'count' => $rows->count(),
+                'amount' => round((float) $rows->sum(fn (EmployeeDeduction $d) => (float) $d->amount), 2),
+            ])
             ->values()
             ->all();
     }
@@ -283,7 +279,7 @@ class IncentiveReportController extends Controller
             'userName' => $deduction->user?->name,
             'branchName' => $deduction->branch?->name,
             'amount' => round((float) $deduction->amount, 2),
-            'reasonLabel' => $deduction->reason->label(),
+            'reasonLabel' => $deduction->reason->name,
             'reasonText' => $deduction->reasonLabel(),
             'deductedBy' => $deduction->deductedBy?->name,
             'deductedAt' => $deduction->deducted_at?->toDateString(),
@@ -300,11 +296,11 @@ class IncentiveReportController extends Controller
     private function employeeOptions(array $scope): Collection
     {
         return User::query()
-            ->whereHas('roles', fn(Builder $q) => $q->where('name', Roles::EMPLOYEE->value))
-            ->when($scope['branchId'], fn(Builder $q) => $q->where('branch_id', $scope['branchId']))
+            ->whereHas('roles', fn (Builder $q) => $q->where('name', Roles::EMPLOYEE->value))
+            ->when($scope['branchIds'], fn (Builder $q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->orderBy('name')
             ->get(['id', 'name'])
-            ->map(fn(User $u) => ['id' => $u->id, 'name' => $u->name])
+            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])
             ->values();
     }
 }

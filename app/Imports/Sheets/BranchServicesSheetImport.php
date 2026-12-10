@@ -53,20 +53,6 @@ class BranchServicesSheetImport implements ToCollection, WithHeadingRow
 
     public const ACTIVE = ['نشط', 'الحالة', 'active'];
 
-    /** ما يُقبل نصّاً لنوع التسعير، إلى جانب قيمتَي الـenum نفسيهما. */
-    private const PRICING_LABELS = [
-        'بالوحدة' => 'unit',
-        'وحدة' => 'unit',
-        'بالمتر المربع' => 'sqm',
-        'المتر المربع' => 'sqm',
-        'متر مربع' => 'sqm',
-        // تاسك 80: وحدة القياس الثالثة — بُعدٌ واحد لا بُعدان.
-        'بالمتر الطولي' => 'linear',
-        'المتر الطولي' => 'linear',
-        'متر طولي' => 'linear',
-        'طولي' => 'linear',
-    ];
-
     public function __construct(
         private readonly int $branchId,
         private readonly ImportReport $report,
@@ -164,6 +150,13 @@ class BranchServicesSheetImport implements ToCollection, WithHeadingRow
             ->where('service_template_id', $template->id)
             ->first();
 
+        // خدمةٌ صارت منتج مخزون: سعرها وتكلفتها من المنتج، وإعداداتها من شاشة المنتجات.
+        if ($service?->product_id !== null) {
+            $this->report->skip($number, $name, 'منتج — يُعدَّل من المخزون');
+
+            return;
+        }
+
         // الأسعار الحدّية وحدها تحتاج التفريق بين «عمودٍ غائب» و«خليّةٍ أُفرغت
         // عمداً»: الأولى تُبقي الحدّ، والثانية تفتحه. وبقية الأعمدة يكفيها أن
         // تسقط على القيمة القائمة.
@@ -241,9 +234,7 @@ class BranchServicesSheetImport implements ToCollection, WithHeadingRow
             return null;
         }
 
-        return self::PRICING_LABELS[$raw]
-            ?? ServicePricingTypeEnum::tryFrom(mb_strtolower($raw))?->value
-            ?? false;
+        return ServicePricingTypeEnum::fromLabel($raw)?->value ?? false;
     }
 
     /**

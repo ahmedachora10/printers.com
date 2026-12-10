@@ -4,16 +4,11 @@ import PriceTiersField from '@/components/price-tiers-field';
 import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { type ServicePricingType } from '@/types/branch-service';
 import { type Product } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
 import { useForm } from '@inertiajs/react';
@@ -40,42 +35,55 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
     const pickBranches = !isEdit && !!branches;
 
     const { data, setData, post, put, processing, errors, reset, transform } = useForm({
-        branch_ids:      '',
-        sku:             product?.sku ?? '',
-        name:            product?.name ?? '',
-        category_id:     product?.categoryId?.toString() ?? '',
-        unit_id:         product?.unitId?.toString() ?? '',
-        is_sqm:          product?.isSqm ?? false,
-        cost_price:      product?.costPrice?.toString() ?? '',
-        selling_price:   product?.sellingPrice?.toString() ?? '',
-        price_tiers:     product?.priceTiers ?? [],
+        branch_ids: '',
+        sku: product?.sku ?? '',
+        name: product?.name ?? '',
+        category_id: product?.categoryId?.toString() ?? '',
+        unit_id: product?.unitId?.toString() ?? '',
+        pricing_type: (product?.pricingType ?? 'unit') as ServicePricingType,
+        purchase_unit_id: product?.purchaseUnitId?.toString() ?? '',
+        purchase_unit_factor: product?.purchaseUnitFactor?.toString() ?? '',
+        cost_price: product?.costPrice?.toString() ?? '',
+        selling_price: product?.sellingPrice?.toString() ?? '',
+        price_tiers: product?.priceTiers ?? [],
         min_stock_level: product?.minStockLevel?.toString() ?? '0',
-        barcode:         product?.barcode ?? '',
-        is_active:       product?.isActive ?? true,
+        barcode: product?.barcode ?? '',
+        is_active: product?.isActive ?? true,
     });
 
     useEffect(() => {
         if (product) {
             setData({
-                branch_ids:      '',
-                sku:             product.sku ?? '',
-                name:            product.name ?? '',
-                category_id:     product.categoryId?.toString() ?? '',
-                unit_id:         product.unitId?.toString() ?? '',
-                is_sqm:          product.isSqm ?? false,
-                cost_price:      product.costPrice?.toString() ?? '',
-                selling_price:   product.sellingPrice?.toString() ?? '',
-                price_tiers:     product.priceTiers ?? [],
+                branch_ids: '',
+                sku: product.sku ?? '',
+                name: product.name ?? '',
+                category_id: product.categoryId?.toString() ?? '',
+                unit_id: product.unitId?.toString() ?? '',
+                pricing_type: product.pricingType ?? 'unit',
+                purchase_unit_id: product.purchaseUnitId?.toString() ?? '',
+                purchase_unit_factor: product.purchaseUnitFactor?.toString() ?? '',
+                cost_price: product.costPrice?.toString() ?? '',
+                selling_price: product.sellingPrice?.toString() ?? '',
+                price_tiers: product.priceTiers ?? [],
                 min_stock_level: product.minStockLevel?.toString() ?? '0',
-                barcode:         product.barcode ?? '',
-                is_active:       product.isActive ?? true,
+                barcode: product.barcode ?? '',
+                is_active: product.isActive ?? true,
             });
         } else {
             reset();
         }
     }, [product, open]);
 
-    transform((d) => ({ ...d, branch_ids: scopeIds(d.branch_ids, pickBranches ? branches : null) }));
+    transform((d) => ({
+        ...d,
+        branch_ids: scopeIds(d.branch_ids, pickBranches ? branches : null),
+        purchase_unit_id: d.purchase_unit_id || null,
+        purchase_unit_factor: d.purchase_unit_id ? d.purchase_unit_factor : null,
+    }));
+
+    const meter = data.pricing_type === 'linear' ? 'متر طولي' : 'متر مربع';
+    const meterShort = data.pricing_type === 'linear' ? 'م' : 'م²';
+    const stockUnit = data.pricing_type === 'unit' ? (units.find((u) => u.id.toString() === data.unit_id)?.name ?? 'وحدة') : meter;
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -83,12 +91,18 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
         if (isEdit) {
             put(update.url(product), {
                 preserveScroll: true,
-                onSuccess: () => { onOpenChange(false); reset(); },
+                onSuccess: () => {
+                    onOpenChange(false);
+                    reset();
+                },
             });
         } else {
             post(store.url(), {
                 preserveScroll: true,
-                onSuccess: () => { onOpenChange(false); reset(); },
+                onSuccess: () => {
+                    onOpenChange(false);
+                    reset();
+                },
             });
         }
     }
@@ -159,10 +173,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <Label htmlFor="prod-category">الفئة</Label>
-                            <Select
-                                value={data.category_id}
-                                onValueChange={(val) => setData('category_id', val)}
-                            >
+                            <Select value={data.category_id} onValueChange={(val) => setData('category_id', val)}>
                                 <SelectTrigger id="prod-category">
                                     <SelectValue placeholder="اختر الفئة" />
                                 </SelectTrigger>
@@ -179,10 +190,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
 
                         <div className="space-y-1">
                             <Label htmlFor="prod-unit">وحدة القياس</Label>
-                            <Select
-                                value={data.unit_id}
-                                onValueChange={(val) => setData('unit_id', val)}
-                            >
+                            <Select value={data.unit_id} onValueChange={(val) => setData('unit_id', val)}>
                                 <SelectTrigger id="prod-unit">
                                     <SelectValue placeholder="اختر الوحدة" />
                                 </SelectTrigger>
@@ -198,29 +206,75 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                         </div>
                     </div>
 
-                    {/* تاسك 51: منتج يُباع بالمساحة — نقطة البيع تطلب مقاسه وتخصم
-                        المتر المربع من المخزون بدل القطعة. */}
-                    <div className="bg-muted/40 space-y-1.5 rounded-lg border p-3">
-                        <div className="flex items-center gap-2">
-                            <Checkbox
-                                id="prod-is-sqm"
-                                checked={data.is_sqm}
-                                onCheckedChange={(checked) => setData('is_sqm', checked === true)}
-                            />
-                            <Label htmlFor="prod-is-sqm" className="cursor-pointer">
-                                يُحتسب بالمتر المربع
-                            </Label>
+                    {/* تاسك 51: منتج يُباع بالمتر — نقطة البيع تطلب مقاسه وتخصم
+                        المتر (المربع أو الطولي) من المخزون بدل القطعة. */}
+                    <div className="bg-muted/40 grid grid-cols-2 gap-4 rounded-lg border p-3">
+                        <div className="space-y-1">
+                            <Label htmlFor="prod-pricing-type">طريقة البيع</Label>
+                            <Select value={data.pricing_type} onValueChange={(val) => setData('pricing_type', val as ServicePricingType)}>
+                                <SelectTrigger id="prod-pricing-type">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="unit">بالقطعة</SelectItem>
+                                    <SelectItem value="sqm">بالمتر المربع</SelectItem>
+                                    <SelectItem value="linear">بالمتر الطولي</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError message={errors.pricing_type} />
                         </div>
-                        <p className="text-muted-foreground text-xs">
-                            سعر البيع والتكلفة أدناه يصيران <strong>لكل متر مربع</strong>، ونقطة البيع تطلب العرض والطول وعدد القطع فتشتقّ منها
-                            المساحة المباعة وتخصمها من المخزون.
+                        <p className="text-muted-foreground self-end text-xs">
+                            {data.pricing_type === 'unit'
+                                ? 'الكمية تُباع وتُخصم من المخزون بالقطعة.'
+                                : `سعر البيع والتكلفة يصيران لكل ${meter}، ونقطة البيع تطلب ${data.pricing_type === 'sqm' ? 'العرض والطول' : 'الطول'} وعدد القطع وتخصم الناتج من المخزون.`}
                         </p>
-                        <InputError message={errors.is_sqm} />
+                    </div>
+
+                    {/* وحدة شراء واحدة بمعامل — أمر الشراء يُكتب بها ويدخل المخزون بوحدة المنتج. */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                            <Label htmlFor="prod-purchase-unit">وحدة الشراء (اختياري)</Label>
+                            <Select
+                                value={data.purchase_unit_id || 'none'}
+                                onValueChange={(val) => setData('purchase_unit_id', val === 'none' ? '' : val)}
+                            >
+                                <SelectTrigger id="prod-purchase-unit">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">نفس وحدة البيع</SelectItem>
+                                    {units.map((u) => (
+                                        <SelectItem key={u.id} value={u.id.toString()}>
+                                            {u.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <InputError message={errors.purchase_unit_id} />
+                        </div>
+                        {data.purchase_unit_id && (
+                            <div className="space-y-1">
+                                <Label htmlFor="prod-purchase-factor">
+                                    كم {stockUnit} في الـ{units.find((u) => u.id.toString() === data.purchase_unit_id)?.name}؟
+                                </Label>
+                                <Input
+                                    id="prod-purchase-factor"
+                                    type="number"
+                                    min="0"
+                                    step="0.0001"
+                                    value={data.purchase_unit_factor}
+                                    onChange={(e) => setData('purchase_unit_factor', e.target.value)}
+                                    placeholder="12"
+                                    dir="ltr"
+                                />
+                                <InputError message={errors.purchase_unit_factor} />
+                            </div>
+                        )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
-                            <Label htmlFor="prod-cost">سعر التكلفة {data.is_sqm ? '(ر.س / م²)' : '(ر.س)'}</Label>
+                            <Label htmlFor="prod-cost">سعر التكلفة {data.pricing_type !== 'unit' ? `(ر.س / ${meterShort})` : '(ر.س)'}</Label>
                             <Input
                                 id="prod-cost"
                                 type="number"
@@ -235,7 +289,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                         </div>
 
                         <div className="space-y-1">
-                            <Label htmlFor="prod-selling">سعر البيع {data.is_sqm ? '(ر.س / م²)' : '(ر.س)'}</Label>
+                            <Label htmlFor="prod-selling">سعر البيع {data.pricing_type !== 'unit' ? `(ر.س / ${meterShort})` : '(ر.س)'}</Label>
                             <Input
                                 id="prod-selling"
                                 type="number"
@@ -254,12 +308,12 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                     <PriceTiersField
                         value={data.price_tiers}
                         onChange={(next) => setData('price_tiers', next)}
-                        unit={data.is_sqm ? 'م²' : 'قطعة'}
+                        unit={data.pricing_type !== 'unit' ? meterShort : 'قطعة'}
                         errors={errors}
                     />
 
                     <div className="space-y-1">
-                        <Label htmlFor="prod-min-stock">الحد الأدنى للمخزون {data.is_sqm && '(م²)'}</Label>
+                        <Label htmlFor="prod-min-stock">الحد الأدنى للمخزون {data.pricing_type !== 'unit' && `(${meterShort})`}</Label>
                         <Input
                             id="prod-min-stock"
                             type="number"
@@ -286,12 +340,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                 </form>
 
                 <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => onOpenChange(false)}
-                        disabled={processing}
-                    >
+                    <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={processing}>
                         إلغاء
                     </Button>
                     <Button type="submit" form="product-form" disabled={processing}>
