@@ -316,16 +316,16 @@ class InvoiceController extends Controller
         // Product invoices carry a single agent on the row; service invoices list
         // several via the pivot, plus the per-line commission owners.
         if ($invoice instanceof ServiceInvoice) {
-            $invoice->load('invoiceAgents', 'cancelledBy:id,name', 'deliveredBy:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name', 'pendingShipments.provider:id,name', 'pendingShipments.zone:id,name', 'pendingShipments.requestedBy:id,name');
+            $invoice->load('invoiceAgents', 'lines.lineAgents', 'cancelledBy:id,name', 'deliveredBy:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name', 'pendingShipments.provider:id,name', 'pendingShipments.zone:id,name', 'pendingShipments.requestedBy:id,name');
 
             // مناديب الفاتورة وأصحاب عمولة البنود غالباً الأشخاص أنفسهم — استعلامٌ
             // واحد لهم جميعاً بدل اثنين يجلبان الصفّ نفسه.
             $agents = Agent::query()
-                ->whereIn('id', $invoice->invoiceAgents->pluck('agent_id')->merge($invoice->lines->pluck('agent_id'))->filter()->unique())
+                ->whereIn('id', $invoice->invoiceAgents->pluck('agent_id')->merge($invoice->lines->flatMap->lineAgents->pluck('agent_id'))->unique())
                 ->get(['id', 'name'])
                 ->keyBy('id');
             $invoice->invoiceAgents->each(fn ($a) => $a->setRelation('agent', $agents->get($a->agent_id)));
-            $invoice->lines->each(fn ($l) => $l->setRelation('lineAgent', $agents->get($l->agent_id)));
+            $invoice->lines->flatMap->lineAgents->each(fn ($a) => $a->setRelation('agent', $agents->get($a->agent_id)));
             $invoice->load('helpers.user:id,name');
 
             if ($canSettleDeliveries) {
@@ -488,7 +488,7 @@ class InvoiceController extends Controller
         ]);
 
         if ($invoice instanceof ServiceInvoice) {
-            $invoice->load('invoiceAgents.agent:id,name', 'lines.lineAgent:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name');
+            $invoice->load('invoiceAgents.agent:id,name', 'lines.lineAgents.agent:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name');
         } else {
             $invoice->load('agent:id,name');
         }

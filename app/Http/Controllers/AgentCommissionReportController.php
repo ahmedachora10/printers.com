@@ -204,17 +204,17 @@ class AgentCommissionReportController extends Controller
             return [];
         }
 
-        return DB::table('service_invoice_lines')
+        return DB::table('service_invoice_line_agents as la')
+            ->join('service_invoice_lines', 'service_invoice_lines.id', '=', 'la.service_invoice_line_id')
             ->join('branch_services', 'branch_services.id', '=', 'service_invoice_lines.branch_service_id')
             ->whereIn('service_invoice_lines.invoice_id', $invoiceIds)
-            ->whereNotNull('service_invoice_lines.agent_id')
-            ->groupBy('service_invoice_lines.invoice_id', 'service_invoice_lines.agent_id')
-            ->havingRaw('SUM(service_invoice_lines.agent_commission_amount) > 0')
+            ->groupBy('service_invoice_lines.invoice_id', 'la.agent_id')
+            ->havingRaw('SUM(la.commission_amount) > 0')
             ->get([
                 'service_invoice_lines.invoice_id',
-                'service_invoice_lines.agent_id',
-                DB::raw('SUM(service_invoice_lines.agent_commission_amount) as total_amount'),
-                DB::raw('SUM(CASE WHEN branch_services.product_id IS NULL THEN 0 ELSE service_invoice_lines.agent_commission_amount END) as product_amount'),
+                'la.agent_id',
+                DB::raw('SUM(la.commission_amount) as total_amount'),
+                DB::raw('SUM(CASE WHEN branch_services.product_id IS NULL THEN 0 ELSE la.commission_amount END) as product_amount'),
             ])
             ->mapWithKeys(fn ($r) => [$r->invoice_id.'-'.$r->agent_id => (float) $r->product_amount / (float) $r->total_amount])
             ->all();

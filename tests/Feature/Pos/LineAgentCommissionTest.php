@@ -76,9 +76,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
     it('computes a percentage commission on the line subtotal, without touching the total', function () {
         $this->post(route('pos.service.store'), lineWithAgent([
-            'agent_id' => $this->agent->id,
-            'agent_commission_type' => 'percentage',
-            'agent_commission_value' => 10,
+            'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
         ]))->assertRedirect(route('pos.service.create'));
 
         $invoice = ServiceInvoice::firstOrFail();
@@ -87,9 +85,9 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
         // Line subtotal 30, net of VAT 26.09 → 10% = 2.61. السعر شامل الضريبة
         // فالإجمالي يبقى 30، والصف المحوري بلا خصم ولا ريبيت على مستوى الفاتورة.
-        expect((float) $line->agent_commission_amount)->toBe(2.61)
-            ->and($line->agent_id)->toBe($this->agent->id)
-            ->and($line->agent_commission_type->value)->toBe('percentage')
+        expect((float) $line->lineAgents->first()->commission_amount)->toBe(2.61)
+            ->and($line->lineAgents->first()->agent_id)->toBe($this->agent->id)
+            ->and($line->lineAgents->first()->commission_type->value)->toBe('percentage')
             ->and((float) $invoice->total_amount)->toBe(30.00)
             ->and((float) $invoice->agent_discount)->toBe(0.00)
             ->and($pivot->agent_id)->toBe($this->agent->id)
@@ -100,14 +98,12 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
     it('multiplies a fixed commission by the quantity', function () {
         $this->post(route('pos.service.store'), lineWithAgent([
-            'agent_id' => $this->agent->id,
-            'agent_commission_type' => 'fixed',
-            'agent_commission_value' => 7,
+            'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'fixed', 'commission_value' => 7]],
         ]));
 
         // 7 ر.س × 3 قطع = 21.00
         $invoice = ServiceInvoice::firstOrFail();
-        expect((float) $invoice->lines->first()->agent_commission_amount)->toBe(21.00)
+        expect((float) $invoice->lines->first()->lineAgents->first()->commission_amount)->toBe(21.00)
             ->and((float) $invoice->invoiceAgents()->first()->line_commission_amount)->toBe(21.00);
     });
 
@@ -128,15 +124,13 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                 'discount_pct' => 0,
                 'width_cm' => 100,
                 'height_cm' => 70,
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'per_sqm',
-                'agent_commission_value' => 5,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'per_sqm', 'commission_value' => 5]],
             ]],
         ]);
 
         // 2 قطع × 0.7 م² × 5 = 7.00
         $invoice = ServiceInvoice::firstOrFail();
-        expect((float) $invoice->lines->first()->agent_commission_amount)->toBe(7.00)
+        expect((float) $invoice->lines->first()->lineAgents->first()->commission_amount)->toBe(7.00)
             ->and((float) $invoice->invoiceAgents()->first()->line_commission_amount)->toBe(7.00);
     });
 
@@ -153,16 +147,14 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                 'qty' => 1,
                 'unit_price' => 100,
                 'discount_pct' => 0,
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'percentage',
-                'agent_commission_value' => 10,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
             ]],
         ])->assertRedirect();
 
         $line = ServiceInvoice::firstOrFail()->lines->firstOrFail();
 
         expect((float) $line->materials_total)->toBe(10.00)
-            ->and((float) $line->agent_commission_amount)->toBe(8.70);
+            ->and((float) $line->lineAgents->first()->commission_amount)->toBe(8.70);
     });
 
     it('takes the materials cost off the base when the branch terms say so', function () {
@@ -185,13 +177,11 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                 'qty' => 1,
                 'unit_price' => 100,
                 'discount_pct' => 0,
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'percentage',
-                'agent_commission_value' => 10,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
             ]],
         ])->assertRedirect();
 
-        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->agent_commission_amount)->toBe(7.70);
+        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->lineAgents->first()->commission_amount)->toBe(7.70);
     });
 
     it('leaves a fixed commission untouched by the deduction option', function () {
@@ -211,15 +201,13 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                 'qty' => 3,
                 'unit_price' => 100,
                 'discount_pct' => 0,
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'fixed',
-                'agent_commission_value' => 7,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'fixed', 'commission_value' => 7]],
             ]],
         ])->assertRedirect();
 
         // An agreed SAR amount per piece is not a share of a base, so there is
         // nothing for the materials to come out of: 7 × 3 = 21.00.
-        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->agent_commission_amount)->toBe(21.00);
+        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->lineAgents->first()->commission_amount)->toBe(21.00);
     });
 
     it('floors the commission at zero when the materials cost more than the line', function () {
@@ -242,22 +230,18 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                 'qty' => 1,
                 'unit_price' => 100,
                 'discount_pct' => 0,
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'percentage',
-                'agent_commission_value' => 10,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
             ]],
         ])->assertRedirect();
 
         // 200 of materials against 86.96 net earns no commission — never a
         // negative one.
-        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->agent_commission_amount)->toBe(0.00);
+        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->lineAgents->first()->commission_amount)->toBe(0.00);
     });
 
     it('rejects a per-sqm commission on a unit-priced service', function () {
         $this->post(route('pos.service.store'), lineWithAgent([
-            'agent_id' => $this->agent->id,
-            'agent_commission_type' => 'per_sqm',
-            'agent_commission_value' => 5,
+            'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'per_sqm', 'commission_value' => 5]],
         ]))->assertSessionHasErrors('lines');
 
         expect(ServiceInvoice::count())->toBe(0);
@@ -265,17 +249,15 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
     it('requires the commission type and value when an agent is picked', function () {
         $this->post(route('pos.service.store'), lineWithAgent([
-            'agent_id' => $this->agent->id,
-        ]))->assertSessionHasErrors(['lines.0.agent_commission_type', 'lines.0.agent_commission_value']);
+            'agents' => [['agent_id' => $this->agent->id]],
+        ]))->assertSessionHasErrors(['lines.0.agents.0.commission_type', 'lines.0.agents.0.commission_value']);
     });
 
     it('rejects a line agent from another branch', function () {
         $other = Agent::factory()->create(['branch_id' => Branch::factory()->create()->id]);
 
         $this->post(route('pos.service.store'), lineWithAgent([
-            'agent_id' => $other->id,
-            'agent_commission_type' => 'percentage',
-            'agent_commission_value' => 10,
+            'agents' => [['agent_id' => $other->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
         ]))->assertSessionHasErrors('lines');
 
         expect(ServiceInvoice::count())->toBe(0);
@@ -291,9 +273,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                 'qty' => 3,
                 'unit_price' => 10,
                 'discount_pct' => 0,
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'percentage',
-                'agent_commission_value' => 10,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
             ]],
         ]);
 
@@ -319,15 +299,13 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                 'qty' => 1,
                 'unit_price' => 100,
                 'discount_pct' => 0,
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'percentage',
-                'agent_commission_value' => 50,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 50]],
             ]],
         ])->assertRedirect(route('pos.service.create'));
 
         $invoice = ServiceInvoice::firstOrFail();
 
-        expect((float) $invoice->lines->first()->agent_commission_amount)->toBe(43.48)
+        expect((float) $invoice->lines->first()->lineAgents->first()->commission_amount)->toBe(43.48)
             ->and((float) $invoice->invoiceAgents()->first()->line_commission_amount)->toBe(43.48);
     });
 
@@ -340,14 +318,12 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                 'qty' => 3,
                 'unit_price' => 100,
                 'discount_pct' => 0,
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'fixed',
-                'agent_commission_value' => 5,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'fixed', 'commission_value' => 5]],
             ]],
         ]);
 
         // 5 SAR per piece × 3 = 15.00, untouched by the VAT division.
-        expect((float) ServiceInvoice::firstOrFail()->lines->first()->agent_commission_amount)->toBe(15.00);
+        expect((float) ServiceInvoice::firstOrFail()->lines->first()->lineAgents->first()->commission_amount)->toBe(15.00);
     });
 
     it('sums the line commissions of several lines for the same agent', function () {
@@ -360,18 +336,14 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
                     'qty' => 3,
                     'unit_price' => 10,
                     'discount_pct' => 0,
-                    'agent_id' => $this->agent->id,
-                    'agent_commission_type' => 'percentage',
-                    'agent_commission_value' => 10,
+                    'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
                 ],
                 [
                     'branch_service_id' => $this->service->id,
                     'qty' => 1,
                     'unit_price' => 50,
                     'discount_pct' => 0,
-                    'agent_id' => $this->agent->id,
-                    'agent_commission_type' => 'fixed',
-                    'agent_commission_value' => 20,
+                    'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'fixed', 'commission_value' => 20]],
                 ],
             ],
         ]);
@@ -385,9 +357,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
     it('leaves the employee commission and its ledger untouched', function () {
         $this->post(route('pos.service.store'), lineWithAgent([
-            'agent_id' => $this->agent->id,
-            'agent_commission_type' => 'percentage',
-            'agent_commission_value' => 50,
+            'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 50]],
         ]));
 
         $invoice = ServiceInvoice::firstOrFail();
@@ -404,9 +374,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
     it('re-syncs the line commission when the invoice is edited', function () {
         $this->post(route('pos.service.store'), lineWithAgent([
-            'agent_id' => $this->agent->id,
-            'agent_commission_type' => 'percentage',
-            'agent_commission_value' => 10,
+            'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
         ]));
 
         $invoice = ServiceInvoice::firstOrFail();
@@ -424,7 +392,73 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
         ])->assertRedirect();
 
         expect($invoice->invoiceAgents()->count())->toBe(0)
-            ->and($invoice->lines()->whereNotNull('agent_id')->count())->toBe(0);
+            ->and($invoice->lines()->has('lineAgents')->count())->toBe(0);
+    });
+
+    // تاسك 251 — مثال العميل: أساس العمولة 100، الأول 10% والثاني 5 ثابتة ⇒ 10 + 5.
+    it('gives each of several line agents their own commission on the same line base', function () {
+        $second = Agent::factory()->create(['branch_id' => $this->branch->id]);
+        setAgentBranchTerms($second, $this->branch->id, ['discount_mode' => 'rebate', 'rate' => 0]);
+
+        $this->post(route('pos.service.store'), lineWithAgent([
+            'agents' => [
+                ['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10],
+                ['agent_id' => $second->id, 'commission_type' => 'fixed', 'commission_value' => 5],
+            ],
+        ], ['qty' => 1, 'unit_price' => 115]))->assertRedirect();
+
+        $invoice = ServiceInvoice::firstOrFail();
+        $amounts = $invoice->lines->firstOrFail()->lineAgents->mapWithKeys(fn ($a) => [$a->agent_id => (float) $a->commission_amount]);
+        $pivot = $invoice->invoiceAgents->mapWithKeys(fn ($a) => [$a->agent_id => (float) $a->line_commission_amount]);
+
+        // 115 شاملة ⇒ 100 قبل الضريبة. والعميل يدفع 115 كما هي، وعمولة الموظف 10% من 100.
+        expect($amounts->all())->toBe([$this->agent->id => 10.0, $second->id => 5.0])
+            ->and($pivot->all())->toBe([$this->agent->id => 10.0, $second->id => 5.0])
+            ->and((float) $invoice->total_amount)->toBe(115.00)
+            ->and((float) $invoice->lines->first()->commission_amount)->toBe(10.00);
+
+        // التعديل يحذف الثاني ⇒ صفّه يختفي من السطر ومن تجميع الفاتورة.
+        $this->actingAs($this->branchAdmin)->put(route('pos.service.update', $invoice), [
+            'payment_method_id' => paymentMethodId(),
+            'lines' => lineWithAgent([
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
+            ], ['qty' => 1, 'unit_price' => 115])['lines'],
+        ])->assertRedirect();
+
+        $invoice->refresh();
+        expect($invoice->lines->firstOrFail()->lineAgents->pluck('agent_id')->all())->toBe([$this->agent->id])
+            ->and($invoice->invoiceAgents->pluck('agent_id')->all())->toBe([$this->agent->id]);
+    });
+
+    it('rejects the same agent twice on one line', function () {
+        $this->post(route('pos.service.store'), lineWithAgent([
+            'agents' => [
+                ['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10],
+                ['agent_id' => $this->agent->id, 'commission_type' => 'fixed', 'commission_value' => 5],
+            ],
+        ]))->assertSessionHasErrors('lines');
+
+        expect(ServiceInvoice::count())->toBe(0);
+    });
+
+    it('seeds every line agent into the edit form', function () {
+        $second = Agent::factory()->create(['branch_id' => $this->branch->id]);
+        setAgentBranchTerms($second, $this->branch->id, ['discount_mode' => 'rebate', 'rate' => 0]);
+
+        $this->post(route('pos.service.store'), lineWithAgent([
+            'agents' => [
+                ['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 10],
+                ['agent_id' => $second->id, 'commission_type' => 'fixed', 'commission_value' => 5],
+            ],
+        ]))->assertRedirect();
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('pos.service.edit', ServiceInvoice::firstOrFail()))
+            ->assertInertia(fn ($page) => $page
+                ->where('invoice.lines.0.agents', [
+                    ['agentId' => $this->agent->id, 'type' => 'percentage', 'value' => 10],
+                    ['agentId' => $second->id, 'type' => 'fixed', 'value' => 5],
+                ]));
     });
 
     it('does not reopen a line-only owner as an invoice-level agent on edit', function () {
@@ -436,9 +470,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
         $this->post(route('pos.service.store'), [
             ...lineWithAgent([
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'fixed',
-                'agent_commission_value' => 20,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'fixed', 'commission_value' => 20]],
             ], ['qty' => 1, 'unit_price' => 100]),
             'agent_ids' => [$invoiceLevel->id],
         ])->assertRedirect();
@@ -460,16 +492,14 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
         ]);
 
         $this->post(route('pos.service.store'), lineWithAgent([
-            'agent_id' => $this->agent->id,
-            'agent_commission_type' => 'percentage',
-            'agent_commission_value' => 90,
+            'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 90]],
         ]))->assertRedirect();
 
         // 2 ر.س × 3 قطع = 6 — لا 90% التي أرسلها الموظف.
         $line = ServiceInvoice::firstOrFail()->lines->firstOrFail();
-        expect($line->agent_commission_type->value)->toBe('fixed')
-            ->and((float) $line->agent_commission_value)->toBe(2.00)
-            ->and((float) $line->agent_commission_amount)->toBe(6.00);
+        expect($line->lineAgents->first()->commission_type->value)->toBe('fixed')
+            ->and((float) $line->lineAgents->first()->commission_value)->toBe(2.00)
+            ->and((float) $line->lineAgents->first()->commission_amount)->toBe(6.00);
     });
 
     it('lets the branch admin override the admin-set agent commission', function () {
@@ -482,12 +512,10 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
         $this->actingAs($this->branchAdmin)
             ->post(route('pos.service.store'), lineWithAgent([
-                'agent_id' => $this->agent->id,
-                'agent_commission_type' => 'fixed',
-                'agent_commission_value' => 5,
+                'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'fixed', 'commission_value' => 5]],
             ]))->assertRedirect();
 
-        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->agent_commission_amount)->toBe(15.00);
+        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->lineAgents->first()->commission_amount)->toBe(15.00);
     });
 
     it('passes the agent terms to the POS per service', function () {

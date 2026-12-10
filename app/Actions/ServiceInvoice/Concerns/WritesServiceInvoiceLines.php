@@ -35,7 +35,7 @@ trait WritesServiceInvoiceLines
     protected function writeLines(ServiceInvoice $invoice, array $lines): void
     {
         foreach ($lines as $line) {
-            $invoice->lines()->create([
+            $created = $invoice->lines()->create([
                 'branch_service_id' => $line['branch_service_id'],
                 'service_name' => $line['service_name'],
                 'notes' => $line['notes'] ?? null,
@@ -53,11 +53,9 @@ trait WritesServiceInvoiceLines
                 'materials_cost' => $line['materials_cost'] ?? 0,
                 'materials_total' => $line['materials_total'] ?? 0,
                 'is_tahazir' => $line['is_tahazir'],
-                'agent_id' => $line['agent_id'] ?? null,
-                'agent_commission_type' => $line['agent_commission_type'] ?? null,
-                'agent_commission_value' => $line['agent_commission_value'] ?? null,
-                'agent_commission_amount' => $line['agent_commission_amount'] ?? 0,
             ]);
+
+            $created->lineAgents()->createMany($line['agents'] ?? []);
         }
     }
 

@@ -130,8 +130,8 @@ it('never lets the invoice owner be its own agent', function () {
     $this->post(route('pos.service.store'), [
         'status' => 'due',
         'agent_ids' => [$ahmed->id],
-        'lines' => [['branch_service_id' => 1, 'qty' => 1, 'unit_price' => 10, 'agent_id' => $ahmed->id]],
-    ])->assertSessionHasErrors(['agent_ids.0', 'lines.0.agent_id']);
+        'lines' => [['branch_service_id' => 1, 'qty' => 1, 'unit_price' => 10, 'agents' => [['agent_id' => $ahmed->id, 'commission_type' => 'fixed', 'commission_value' => 1]]]],
+    ])->assertSessionHasErrors(['agent_ids.0', 'lines.0.agents.0.agent_id']);
 
     // Another user's invoice may still name Ahmed as its agent.
     $this->actingAs($other)->post(route('pos.service.store'), ['agent_ids' => [$ahmed->id]])

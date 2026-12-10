@@ -85,10 +85,13 @@ class InvoiceLineResource extends JsonResource
             'tierApplied' => $this->showsInternalCosts && $isService && $this->resource->tier_applied !== null
                 ? (int) $this->resource->tier_applied
                 : null,
-            'lineAgentName' => $isService ? $this->resource->lineAgent?->name : null,
-            'lineAgentCommissionAmount' => $isService && $this->resource->agent_id !== null
-                ? (float) $this->resource->agent_commission_amount
-                : null,
+            // تاسك 251: أصحاب العمولة على السطر، كلٌّ بعمولته.
+            'lineAgents' => $isService && $this->resource->relationLoaded('lineAgents')
+                ? $this->resource->lineAgents->map(fn ($a) => [
+                    'name' => $a->agent?->name,
+                    'amount' => (float) $a->commission_amount,
+                ])->values()->all()
+                : [],
         ];
     }
 }

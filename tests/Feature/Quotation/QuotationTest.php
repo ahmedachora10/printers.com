@@ -4,6 +4,7 @@ use App\Enums\InvoiceStatusEnum;
 use App\Enums\QuotationStatusEnum;
 use App\Enums\Roles;
 use App\Enums\StockMovementTypeEnum;
+use App\Models\Agent;
 use App\Models\Branch;
 use App\Models\BranchService;
 use App\Models\CommissionLedger;
@@ -172,6 +173,28 @@ it('opens the point of sale prefilled from the quotation for conversion', functi
             ->where('invoice.id', null)
             ->where('invoice.lines.0.qty', 3)
             ->where('quotation.mode', 'convert'));
+});
+
+it('keeps every line agent of a quotation when it is reopened (task 251)', function () {
+    $agents = collect([10, 5])->map(function ($rate) {
+        $agent = Agent::factory()->create(['branch_id' => $this->branch->id]);
+        setAgentBranchTerms($agent, $this->branch->id, ['discount_mode' => 'rebate', 'rate' => $rate]);
+
+        return $agent;
+    });
+    $quotation = createServiceQuotation(['lines' => [[
+        ...quoteServiceLines()['lines'][0],
+        'agents' => [
+            ['agent_id' => $agents[0]->id, 'commission_type' => 'percentage', 'commission_value' => 10],
+            ['agent_id' => $agents[1]->id, 'commission_type' => 'fixed', 'commission_value' => 1],
+        ],
+    ]]]);
+
+    $this->get(route('pos.service.quotation', $quotation))
+        ->assertInertia(fn ($page) => $page->where('invoice.lines.0.agents', [
+            ['agentId' => $agents[0]->id, 'type' => 'percentage', 'value' => 10],
+            ['agentId' => $agents[1]->id, 'type' => 'fixed', 'value' => 1],
+        ]));
 });
 
 it('converts an approved quotation into a due invoice exactly once', function () {

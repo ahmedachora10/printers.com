@@ -136,7 +136,7 @@ class ServiceInvoiceController extends Controller
     {
         Gate::authorize('update', $invoice);
 
-        $invoice->load(['lines', 'helpers', 'shipments', 'user:id,name', 'customer:id,full_name,phone,tax_number,customer_type', 'customer.addresses', 'customer.accounts', 'invoiceAgents:id,service_invoice_id,agent_id,discount_amount,rebate_amount,line_commission_amount']);
+        $invoice->load(['lines.lineAgents', 'helpers', 'shipments', 'user:id,name', 'customer:id,full_name,phone,tax_number,customer_type', 'customer.addresses', 'customer.accounts', 'invoiceAgents:id,service_invoice_id,agent_id,discount_amount,rebate_amount,line_commission_amount']);
 
         return Inertia::render('pos/service/index', [
             ...$this->posFormData(Auth::user(), $listBranchAgents, $invoice),
@@ -281,9 +281,11 @@ class ServiceInvoiceController extends Controller
                     'materialsCostIsOpen' => (bool) ($service['materialsCostIsOpen'] ?? false),
                     'widthCm' => $line->width_cm !== null ? (float) $line->width_cm : null,
                     'heightCm' => $line->height_cm !== null ? (float) $line->height_cm : null,
-                    'agentId' => $line->agent_id,
-                    'agentCommissionType' => $line->agent_commission_type?->value,
-                    'agentCommissionValue' => $line->agent_commission_value !== null ? (float) $line->agent_commission_value : null,
+                    'agents' => $line->lineAgents->map(fn ($a) => [
+                        'agentId' => (int) $a->agent_id,
+                        'type' => $a->commission_type->value,
+                        'value' => (float) $a->commission_value,
+                    ])->values(),
                 ];
             })->values(),
         ];

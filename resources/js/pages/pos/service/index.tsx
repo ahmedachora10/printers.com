@@ -45,6 +45,7 @@ import {
     type EditServiceInvoice,
     type InvoiceHelper,
     type LineAgentCommissionType,
+    type LineAgentEntry,
     type PosAgent,
     type PosCustomer,
     type PosLoyalty,
@@ -232,23 +233,28 @@ function commissionLabel(s: PosService): string {
     return s.commissionFixed != null ? `${formatCurrency(s.commissionFixed)} للوحدة` : `${s.baseCommissionPct}%`;
 }
 
-function lineAgentCommission(line: ServiceCartLine, vatPct: number, agents: PosAgent[]): number {
-    if (!line.agentId || !line.agentCommissionType) return 0;
-    switch (line.agentCommissionType) {
+/** عمولة صاحب عمولةٍ واحد على السطر — على أساس السطر نفسه، مستقلةً عن غيره (تاسك 251). */
+function lineAgentCommission(line: ServiceCartLine, entry: LineAgentEntry, vatPct: number, agents: PosAgent[]): number {
+    switch (entry.type) {
         case 'percentage': {
             const netBeforeVat = round2(lineTotal(line) / (1 + vatPct / 100));
-            const deducts = agents.find((a) => a.id === line.agentId)?.deductMaterials ?? false;
+            const deducts = agents.find((a) => a.id === entry.agentId)?.deductMaterials ?? false;
             // Materials dearer than the line leave no commission, never a
             // negative one — the same clamp the employee's base uses.
             const base = deducts ? Math.max(0, round2(netBeforeVat - lineMaterialsTotal(line))) : netBeforeVat;
 
-            return round2((base * line.agentCommissionValue) / 100);
+            return round2((base * entry.value) / 100);
         }
         case 'fixed':
-            return round2(line.agentCommissionValue * line.qty);
+            return round2(entry.value * line.qty);
         case 'per_sqm':
-            return round2(lineUnits(line) * line.agentCommissionValue);
+            return round2(lineUnits(line) * entry.value);
     }
+}
+
+/** مجموع عمولات أصحاب العمولة على السطر. */
+function lineAgentsTotal(line: ServiceCartLine, vatPct: number, agents: PosAgent[]): number {
+    return round2(line.agents.reduce((sum, entry) => sum + lineAgentCommission(line, entry, vatPct, agents), 0));
 }
 
 /**
@@ -420,9 +426,7 @@ export default function ServicePos({
                 agentCommissionPerSqm: l.agentCommissionPerSqm ?? 0,
                 widthCm: l.widthCm,
                 heightCm: l.heightCm,
-                agentId: l.agentId,
-                agentCommissionType: l.agentCommissionType,
-                agentCommissionValue: l.agentCommissionValue ?? 0,
+                agents: l.agents ?? [],
             });
         }),
     );
@@ -713,10 +717,7 @@ export default function ServicePos({
     );
     // Per-line commission owners' shares — informational: paid to the agents
     // later, never deducted from the customer's total.
-    const lineAgentsCommission = useMemo(
-        () => round2(cart.reduce((sum, l) => sum + lineAgentCommission(l, vatPct, agents), 0)),
-        [cart, vatPct, agents],
-    );
+    const lineAgentsCommission = useMemo(() => round2(cart.reduce((sum, l) => sum + lineAgentsTotal(l, vatPct, agents), 0)), [cart, vatPct, agents]);
 
     function addService(s: PosService) {
         setCart((prev) => {
@@ -754,9 +755,7 @@ export default function ServicePos({
                     agentCommissionPerSqm: s.agentCommissionPerSqm,
                     widthCm: null,
                     heightCm: null,
-                    agentId: null,
-                    agentCommissionType: null,
-                    agentCommissionValue: 0,
+                    agents: [],
                 }),
             ];
         });
@@ -847,9 +846,7 @@ export default function ServicePos({
                 agentCommissionPerSqm: 0,
                 widthCm: null,
                 heightCm: null,
-                agentId: null,
-                agentCommissionType: null,
-                agentCommissionValue: 0,
+                agents: [],
             },
         ]);
     }
@@ -880,7 +877,6 @@ export default function ServicePos({
         const s = services.find((x) => x.id === branchServiceId);
         if (!s) return;
         const cap = s.maxDiscountPct > 0 ? s.maxDiscountPct : 100;
-        const term = line.agentId ? s.agentTerms?.[line.agentId] : undefined;
         updateLine(line.key, {
             branchServiceId: s.id,
             name: s.name,
@@ -905,12 +901,15 @@ export default function ServicePos({
             ...(isMeasured(s.pricingType) || s.productId
                 ? { unitPrice: s.pricePerSqm, widthCm: null, heightCm: null }
                 : { widthCm: null, heightCm: null }),
-            // A per_sqm commission type no longer applies on a unit service.
-            ...(!isMeasured(s.pricingType) && line.agentCommissionType === 'per_sqm'
-                ? { agentCommissionType: 'percentage' as LineAgentCommissionType, agentCommissionValue: 0 }
-                : {}),
-            // تاسك 153: الخدمة الجديدة قد تحمل عمولةً محدَّدة لصاحب العمولة نفسه.
-            ...(term ? { agentCommissionType: term.type, agentCommissionValue: term.value } : {}),
+            agents: line.agents.map((entry) => {
+                // تاسك 153: الخدمة الجديدة قد تحمل عمولةً محدَّدة لصاحب العمولة نفسه.
+                const term = s.agentTerms?.[entry.agentId];
+                if (term) return { ...entry, type: term.type, value: term.value };
+                // A per_sqm commission type no longer applies on a unit service.
+                return !isMeasured(s.pricingType) && entry.type === 'per_sqm'
+                    ? { ...entry, type: 'percentage' as LineAgentCommissionType, value: 0 }
+                    : entry;
+            }),
         });
     }
 
@@ -920,32 +919,25 @@ export default function ServicePos({
         return services.find((s) => s.id === branchServiceId)?.agentTerms?.[agentId];
     }
 
-    /** Attach/replace a line's commission owner, prefilling their saved terms. */
-    function setLineAgent(line: ServiceCartLine, agentId: number | null) {
-        if (agentId === null) {
-            updateLine(line.key, { agentId: null, agentCommissionType: null, agentCommissionValue: 0 });
-            return;
-        }
+    /** تاسك 251: يضيف صاحب عمولةٍ إلى السطر بشروطه المقترحة؛ والمندوب لا يتكرّر في السطر. */
+    function addLineAgent(line: ServiceCartLine, agentId: number) {
         const agent = agents.find((a) => a.id === agentId);
-        if (!agent) return;
+        if (!agent || line.agents.some((e) => e.agentId === agentId)) return;
         // تاسك 153: عمولة الإدارة لهذا المندوب على هذه الخدمة تسبق كل اقتراح.
-        const term = agentTermFor(line.branchServiceId, agentId);
-        if (term) {
-            updateLine(line.key, { agentId, agentCommissionType: term.type, agentCommissionValue: term.value });
-            return;
-        }
         // Sqm services default to the per-sqm rate from the service settings;
-        // otherwise the agent's saved profile terms are the suggestion. Both stay
+        // otherwise the agent's saved profile terms are the suggestion. All stay
         // editable — the server recomputes the amount from what is submitted.
-        if (isMeasured(line.pricingType) && line.agentCommissionPerSqm > 0) {
-            updateLine(line.key, { agentId, agentCommissionType: 'per_sqm', agentCommissionValue: line.agentCommissionPerSqm });
-        } else {
-            updateLine(line.key, {
-                agentId,
-                agentCommissionType: agent.discountType === 'fixed' ? 'fixed' : 'percentage',
-                agentCommissionValue: agent.rate,
-            });
-        }
+        const term = agentTermFor(line.branchServiceId, agentId);
+        const entry: LineAgentEntry = term
+            ? { agentId, type: term.type, value: term.value }
+            : isMeasured(line.pricingType) && line.agentCommissionPerSqm > 0
+              ? { agentId, type: 'per_sqm', value: line.agentCommissionPerSqm }
+              : { agentId, type: agent.discountType === 'fixed' ? 'fixed' : 'percentage', value: agent.rate };
+        updateLine(line.key, { agents: [...line.agents, entry] });
+    }
+
+    function updateLineAgent(line: ServiceCartLine, agentId: number, patch: Partial<LineAgentEntry>) {
+        updateLine(line.key, { agents: line.agents.map((e) => (e.agentId === agentId ? { ...e, ...patch } : e)) });
     }
 
     function changeQty(line: ServiceCartLine, delta: number) {
@@ -1120,9 +1112,7 @@ export default function ServicePos({
                 height_cm: l.pricingType === 'sqm' ? l.heightCm : null,
                 has_materials: l.hasMaterials,
                 materials_cost: l.hasMaterials ? l.materialsCost : 0,
-                agent_id: l.agentId,
-                agent_commission_type: l.agentId ? l.agentCommissionType : null,
-                agent_commission_value: l.agentId ? l.agentCommissionValue : null,
+                agents: l.agents.map((e) => ({ agent_id: e.agentId, commission_type: e.type, commission_value: e.value })),
             })),
         };
 
@@ -2100,7 +2090,7 @@ export default function ServicePos({
                                     // الموظف أن يفتح كل سطرٍ ليعرف أن فيه ما يُكتب.
                                     const needsMaterialsCost = lineMaterialsCostMissing(line);
 
-                                    if (!measured && !line.agentId && materials <= 0 && !note && !needsMaterialsCost) return null;
+                                    if (!measured && line.agents.length === 0 && materials <= 0 && !note && !needsMaterialsCost) return null;
 
                                     return (
                                         <>
@@ -2117,10 +2107,9 @@ export default function ServicePos({
                                                     </LineChip>
                                                 ))}
 
-                                            {!!line.agentId && (
+                                            {line.agents.length > 0 && (
                                                 <LineChip tone="info">
-                                                    <BadgePercent className="size-3" /> عمولة{' '}
-                                                    {formatCurrency(lineAgentCommission(line, vatPct, agents))}
+                                                    <BadgePercent className="size-3" /> عمولة {formatCurrency(lineAgentsTotal(line, vatPct, agents))}
                                                 </LineChip>
                                             )}
 
@@ -2149,9 +2138,6 @@ export default function ServicePos({
                                     if (!line.branchServiceId) return null;
                                     const measured = isMeasured(line.pricingType);
                                     const isLinear = line.pricingType === 'linear';
-                                    const hasAgent = !!line.agentId;
-                                    // تاسك 153: عمولةٌ حدّدتها الإدارة لا يغيّرها الموظف — والخادم يفرضها أيضاً.
-                                    const agentLocked = isEmployee && !!agentTermFor(line.branchServiceId, line.agentId);
 
                                     return (
                                         <>
@@ -2275,83 +2261,118 @@ export default function ServicePos({
                                                 </LineSection>
                                             )}
 
-                                            {/* تاسك 56: «صاحب العمولة» نزل من عمود في الجدول إلى هنا —
-                                                المنتقي أولاً، وشروط العمولة تظهر بعده متى اختير مندوب. */}
+                                            {/* تاسك 56: «صاحب العمولة» نزل من عمود في الجدول إلى هنا.
+                                                تاسك 251: أكثر من واحد — صفٌّ لكلٍّ بنوع عمولته وقيمتها، و«إضافة مندوب» بعد الأول. */}
                                             {agents.length > 0 && (
                                                 <LineSection
                                                     title="صاحب العمولة"
-                                                    aside={hasAgent ? 'تُدفع للمندوب لاحقاً — لا تُخصم من العميل' : 'اختياري'}
+                                                    aside={line.agents.length > 0 ? 'تُدفع للمندوب لاحقاً — لا تُخصم من العميل' : 'اختياري'}
                                                 >
-                                                    <LineField label="المندوب" htmlFor={`line-agent-${line.key}`}>
-                                                        {/* تاسك 247: يُبحث في المناديب بالكتابة؛ «بدون» قيمته فارغة. */}
-                                                        <Combobox
-                                                            id={`line-agent-${line.key}`}
-                                                            options={[
-                                                                { value: '', label: '— بدون —' },
-                                                                ...agents.map((a) => ({ value: String(a.id), label: a.name })),
-                                                            ]}
-                                                            value={line.agentId ? String(line.agentId) : ''}
-                                                            onChange={(v) => setLineAgent(line, v ? Number(v) : null)}
-                                                            searchPlaceholder="ابحث باسم المندوب..."
-                                                            className="w-64"
-                                                            triggerClassName="w-full sm:w-64"
-                                                        />
-                                                    </LineField>
+                                                    {line.agents.map((entry) => {
+                                                        // تاسك 153: عمولةٌ حدّدتها الإدارة لا يغيّرها الموظف — والخادم يفرضها أيضاً.
+                                                        const locked = isEmployee && !!agentTermFor(line.branchServiceId, entry.agentId);
+                                                        const id = `${line.key}-${entry.agentId}`;
 
-                                                    {hasAgent && (
-                                                        <div className="grid gap-3 sm:grid-cols-3">
-                                                            <LineField label={agentLocked ? 'نوع العمولة (محدَّدة من الإدارة)' : 'نوع العمولة'}>
-                                                                <Select
-                                                                    disabled={agentLocked}
-                                                                    value={line.agentCommissionType ?? 'percentage'}
-                                                                    onValueChange={(v) =>
-                                                                        updateLine(line.key, { agentCommissionType: v as LineAgentCommissionType })
+                                                        return (
+                                                            <div
+                                                                key={entry.agentId}
+                                                                className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]"
+                                                            >
+                                                                <LineField label="المندوب">
+                                                                    <LineReadout>
+                                                                        {agents.find((a) => a.id === entry.agentId)?.name ?? '—'}
+                                                                    </LineReadout>
+                                                                </LineField>
+                                                                <LineField label={locked ? 'نوع العمولة (محدَّدة من الإدارة)' : 'نوع العمولة'}>
+                                                                    <Select
+                                                                        disabled={locked}
+                                                                        value={entry.type}
+                                                                        onValueChange={(v) =>
+                                                                            updateLineAgent(line, entry.agentId, {
+                                                                                type: v as LineAgentCommissionType,
+                                                                            })
+                                                                        }
+                                                                    >
+                                                                        <SelectTrigger className="h-9 w-full">
+                                                                            <SelectValue />
+                                                                        </SelectTrigger>
+                                                                        <SelectContent>
+                                                                            <SelectItem value="percentage">نسبة %</SelectItem>
+                                                                            <SelectItem value="fixed">مبلغ ثابت</SelectItem>
+                                                                            {measured && (
+                                                                                <SelectItem value="per_sqm">
+                                                                                    لكل {unitSuffix(line.pricingType)}
+                                                                                </SelectItem>
+                                                                            )}
+                                                                        </SelectContent>
+                                                                    </Select>
+                                                                </LineField>
+                                                                <LineField
+                                                                    label={
+                                                                        entry.type === 'percentage'
+                                                                            ? 'النسبة (%)'
+                                                                            : entry.type === 'per_sqm'
+                                                                              ? `ر.س / ${unitSuffix(line.pricingType)}`
+                                                                              : 'المبلغ (ر.س)'
+                                                                    }
+                                                                    htmlFor={`agent-value-${id}`}
+                                                                >
+                                                                    <DraftNumberInput
+                                                                        id={`agent-value-${id}`}
+                                                                        min={0}
+                                                                        step="0.01"
+                                                                        max={entry.type === 'percentage' ? 100 : undefined}
+                                                                        disabled={locked}
+                                                                        title={locked ? 'محدَّدة من الإدارة' : undefined}
+                                                                        value={entry.value}
+                                                                        onValueChange={(value) =>
+                                                                            updateLineAgent(line, entry.agentId, { value: Math.max(0, value) })
+                                                                        }
+                                                                        className="h-9 text-center"
+                                                                    />
+                                                                </LineField>
+                                                                <LineField label="العمولة المحتسبة">
+                                                                    <LineReadout tone="info">
+                                                                        {formatCurrency(lineAgentCommission(line, entry, vatPct, agents))}
+                                                                    </LineReadout>
+                                                                </LineField>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    className="text-muted-foreground hover:text-destructive size-9"
+                                                                    aria-label="إزالة المندوب"
+                                                                    onClick={() =>
+                                                                        updateLine(line.key, {
+                                                                            agents: line.agents.filter((e) => e.agentId !== entry.agentId),
+                                                                        })
                                                                     }
                                                                 >
-                                                                    <SelectTrigger className="h-9 w-full">
-                                                                        <SelectValue />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        <SelectItem value="percentage">نسبة %</SelectItem>
-                                                                        <SelectItem value="fixed">مبلغ ثابت</SelectItem>
-                                                                        {measured && (
-                                                                            <SelectItem value="per_sqm">
-                                                                                لكل {unitSuffix(line.pricingType)}
-                                                                            </SelectItem>
-                                                                        )}
-                                                                    </SelectContent>
-                                                                </Select>
-                                                            </LineField>
-                                                            <LineField
-                                                                label={
-                                                                    line.agentCommissionType === 'percentage'
-                                                                        ? 'النسبة (%)'
-                                                                        : line.agentCommissionType === 'per_sqm'
-                                                                          ? `ر.س / ${unitSuffix(line.pricingType)}`
-                                                                          : 'المبلغ (ر.س)'
-                                                                }
-                                                                htmlFor={`agent-value-${line.key}`}
-                                                            >
-                                                                <DraftNumberInput
-                                                                    id={`agent-value-${line.key}`}
-                                                                    min={0}
-                                                                    step="0.01"
-                                                                    max={line.agentCommissionType === 'percentage' ? 100 : undefined}
-                                                                    disabled={agentLocked}
-                                                                    title={agentLocked ? 'محدَّدة من الإدارة' : undefined}
-                                                                    value={line.agentCommissionValue}
-                                                                    onValueChange={(value) =>
-                                                                        updateLine(line.key, { agentCommissionValue: Math.max(0, value) })
-                                                                    }
-                                                                    className="h-9 text-center"
-                                                                />
-                                                            </LineField>
-                                                            <LineField label="العمولة المحتسبة">
-                                                                <LineReadout tone="info">
-                                                                    {formatCurrency(lineAgentCommission(line, vatPct, agents))}
-                                                                </LineReadout>
-                                                            </LineField>
-                                                        </div>
+                                                                    <X className="size-4" />
+                                                                </Button>
+                                                            </div>
+                                                        );
+                                                    })}
+
+                                                    {/* تاسك 247: يُبحث في المناديب بالكتابة. المختار يُضاف صفّاً ويعود المنتقي فارغاً. */}
+                                                    {line.agents.length < agents.length && (
+                                                        <LineField
+                                                            label={line.agents.length === 0 ? 'المندوب' : undefined}
+                                                            htmlFor={`line-agent-${line.key}`}
+                                                        >
+                                                            <Combobox
+                                                                id={`line-agent-${line.key}`}
+                                                                options={agents
+                                                                    .filter((a) => !line.agents.some((e) => e.agentId === a.id))
+                                                                    .map((a) => ({ value: String(a.id), label: a.name }))}
+                                                                value=""
+                                                                onChange={(v) => v && addLineAgent(line, Number(v))}
+                                                                placeholder={line.agents.length === 0 ? 'اختر المندوب...' : '+ إضافة مندوب'}
+                                                                searchPlaceholder="ابحث باسم المندوب..."
+                                                                className="w-64"
+                                                                triggerClassName="w-full sm:w-64"
+                                                            />
+                                                        </LineField>
                                                     )}
                                                 </LineSection>
                                             )}

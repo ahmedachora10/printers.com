@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -91,7 +92,13 @@ class Quotation extends Model
             'created_at' => $this->created_at,
         ]);
 
-        $invoice->setRelation('lines', $this->hydrate($lineClass, $this->data['lines']));
+        $rows = $this->data['lines'];
+        $invoice->setRelation('lines', $this->hydrate($lineClass, array_map(fn ($row) => Arr::except($row, 'agents'), $rows)));
+
+        // تاسك 251: أصحاب عمولة السطر في اللقطة صفوفٌ لا أعمدة — علاقةٌ كما في الفاتورة.
+        if ($isService) {
+            $invoice->lines->each(fn ($line, $i) => $line->setRelation('lineAgents', $this->hydrate(ServiceInvoiceLineAgent::class, $rows[$i]['agents'] ?? [])));
+        }
         $invoice->setRelation('customer', $this->customer);
         $invoice->setRelation('user', $this->user);
         $invoice->setRelation('branch', $this->branch);

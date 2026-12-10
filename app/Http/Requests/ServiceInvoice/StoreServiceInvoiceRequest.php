@@ -83,9 +83,11 @@ class StoreServiceInvoiceRequest extends FormRequest
             // تكلفة الخامات للوحدة الواحدة — داخلية، تُخصم من أساس عمولة الموظف.
             'lines.*.has_materials' => ['nullable', 'boolean'],
             'lines.*.materials_cost' => ['nullable', 'numeric', 'min:0'],
-            'lines.*.agent_id' => ['nullable', 'integer', 'exists:users,id', $notSelf],
-            'lines.*.agent_commission_type' => ['nullable', 'required_with:lines.*.agent_id', Rule::enum(LineAgentCommissionTypeEnum::class)],
-            'lines.*.agent_commission_value' => ['nullable', 'required_with:lines.*.agent_id', 'numeric', 'min:0'],
+            // تاسك 251: أصحاب العمولة على السطر، ولا يتكرّر أحدهم فيه (الحاسبة تفحصه).
+            'lines.*.agents' => ['nullable', 'array'],
+            'lines.*.agents.*.agent_id' => ['required', 'integer', 'exists:users,id', $notSelf],
+            'lines.*.agents.*.commission_type' => ['required', Rule::enum(LineAgentCommissionTypeEnum::class)],
+            'lines.*.agents.*.commission_value' => ['required', 'numeric', 'min:0'],
         ];
     }
 
@@ -159,7 +161,7 @@ class StoreServiceInvoiceRequest extends FormRequest
     {
         return [
             'agent_ids.*.not_in' => 'لا يمكن اختيار صاحب الفاتورة مندوباً عليها.',
-            'lines.*.agent_id.not_in' => 'لا يمكن اختيار صاحب الفاتورة صاحبَ عمولة على سطرها.',
+            'lines.*.agents.*.agent_id.not_in' => 'لا يمكن اختيار صاحب الفاتورة صاحبَ عمولة على سطرها.',
             'walkin_tax_number.digits' => 'الرقم الضريبي يجب أن يكون 15 رقماً.',
             'payment_method_id.required' => 'طريقة الدفع مطلوبة — اخترها قبل حفظ الفاتورة.',
             'payment_method_id.in' => 'طريقة الدفع غير متاحة لهذا الفرع.',
@@ -176,8 +178,9 @@ class StoreServiceInvoiceRequest extends FormRequest
             'lines.*.notes.max' => 'تفاصيل الخدمة يجب ألا تتجاوز 500 حرف.',
             'lines.*.width_cm.min' => 'العرض يجب أن يكون 1 سم على الأقل.',
             'lines.*.height_cm.min' => 'الطول يجب أن يكون 1 سم على الأقل.',
-            'lines.*.agent_commission_type.required_with' => 'حدد نوع عمولة صاحب العمولة.',
-            'lines.*.agent_commission_value.required_with' => 'أدخل قيمة عمولة صاحب العمولة.',
+            'lines.*.agents.*.agent_id.required' => 'اختر صاحب العمولة.',
+            'lines.*.agents.*.commission_type.required' => 'حدد نوع عمولة صاحب العمولة.',
+            'lines.*.agents.*.commission_value.required' => 'أدخل قيمة عمولة صاحب العمولة.',
         ];
     }
 }

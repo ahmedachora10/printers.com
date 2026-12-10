@@ -30,8 +30,8 @@ export interface InvoiceLine {
     materialsTotal: number | null;
     /** شريحة العمولة المطبَّقة على السطر (M15) */
     tierApplied: number | null;
-    lineAgentName: string | null;
-    lineAgentCommissionAmount: number | null;
+    /** تاسك 251: أصحاب العمولة على السطر، كلٌّ بعمولته */
+    lineAgents: { name: string | null; amount: number }[];
 }
 
 export interface InvoiceBranch {

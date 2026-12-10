@@ -104,10 +104,15 @@ export interface ServiceCartLine {
     agentCommissionPerSqm: number;
     widthCm: number | null;
     heightCm: number | null;
-    /** per-line commission owner (صاحب العمولة) — optional */
-    agentId: number | null;
-    agentCommissionType: LineAgentCommissionType | null;
-    agentCommissionValue: number;
+    /** تاسك 251: أصحاب العمولة على السطر (اختياري)، كلٌّ بشروطه */
+    agents: LineAgentEntry[];
+}
+
+/** صاحب عمولةٍ على سطر خدمة: المندوب ونوع عمولته وقيمتها. */
+export interface LineAgentEntry {
+    agentId: number;
+    type: LineAgentCommissionType;
+    value: number;
 }
 
 export interface PosCustomer {
@@ -219,9 +224,7 @@ export interface EditServiceInvoiceLine {
     agentCommissionPerSqm: number;
     widthCm: number | null;
     heightCm: number | null;
-    agentId: number | null;
-    agentCommissionType: LineAgentCommissionType | null;
-    agentCommissionValue: number | null;
+    agents: LineAgentEntry[];
 }
 
 /** عرض سعر مفتوح على شاشة نقطة البيع: يُحرَّر (edit)، أو يُحوَّل إلى فاتورة جديدة (convert). */
