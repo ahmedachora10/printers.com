@@ -24,8 +24,6 @@ return new class extends Migration
         Schema::create('deduction_reasons', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100)->unique();
-            // «حالات أخرى» تُلزم بشرحٍ نصّي.
-            $table->boolean('requires_note')->default(false);
             $table->timestamps();
         });
 
@@ -36,7 +34,6 @@ return new class extends Migration
         foreach (self::LEGACY as $code => $name) {
             $id = DB::table('deduction_reasons')->insertGetId([
                 'name' => $name,
-                'requires_note' => $code === 'other',
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

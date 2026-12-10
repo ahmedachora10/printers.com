@@ -58,9 +58,7 @@ export interface PaginatedIncentivePlan {
 }
 
 /** تاسك 74: حسم مطبَّق على موظف — بند مستقل بجانب الحوافز لا يمسّ عمولةً ولا مكافأة. */
-export interface DeductionReasonOption extends EnumOption {
-    requiresNote: boolean;
-}
+export type DeductionReasonOption = EnumOption;
 
 export interface EmployeeDeduction {
     id: number;

@@ -39,6 +39,7 @@ describe('Employee deductions', function () {
             'user_id' => $this->employee->id,
             'amount' => 150.5,
             'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
+            'reason_note' => 'تأخر عن التسليم',
             'notes' => 'تكرار التأخر عن التسليم',
         ])->assertRedirect();
 
@@ -62,6 +63,7 @@ describe('Employee deductions', function () {
             'user_id' => $stranger->id,
             'amount' => 100,
             'deduction_reason_id' => deductionReasonId('أخطاء في تنفيذ العمل'),
+            'reason_note' => 'خطأ في الطباعة',
         ])->assertForbidden();
 
         expect(EmployeeDeduction::count())->toBe(0);
@@ -82,11 +84,12 @@ describe('Employee deductions', function () {
         expect(EmployeeDeduction::count())->toBe(0);
     })->with([Roles::ACCOUNTANT->value, Roles::EMPLOYEE->value]);
 
-    it('refuses «other» without the note that explains it', function () {
+    // تاسك 253: الشرح إلزامي مع كل سبب، لا مع «حالات أخرى» وحدها.
+    it('refuses any reason without the note that explains it', function () {
         $this->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
             'amount' => 100,
-            'deduction_reason_id' => deductionReasonId('حالات أخرى'),
+            'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
         ])->assertSessionHasErrors('reason_note');
 
         expect(EmployeeDeduction::count())->toBe(0);
@@ -123,6 +126,7 @@ describe('Employee deductions', function () {
             'user_id' => $this->employee->id,
             'amount' => 250,
             'deduction_reason_id' => deductionReasonId('عدم الالتزام بالمهام والتعليمات'),
+            'reason_note' => 'لم يلتزم بتعليمات التغليف',
         ])->assertRedirect();
 
         expect(CommissionLedger::count())->toBe($before)
@@ -233,15 +237,16 @@ describe('Employee deductions', function () {
         $this->post(route('deduction-reasons.store'), ['name' => '  تأخر في الحضور '])->assertRedirect();
 
         $this->get(route('incentives.index'))
-            ->assertInertia(fn ($page) => $page->where('deductionReasons.4.label', 'تأخر في الحضور')->where('deductionReasons.4.requiresNote', false));
+            ->assertInertia(fn ($page) => $page->where('deductionReasons.4.label', 'تأخر في الحضور'));
 
         $this->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
             'amount' => 40,
             'deduction_reason_id' => deductionReasonId('تأخر في الحضور'),
+            'reason_note' => 'ساعتان',
         ])->assertSessionHasNoErrors();
 
-        expect(EmployeeDeduction::sole()->reasonLabel())->toBe('تأخر في الحضور');
+        expect(EmployeeDeduction::sole()->reasonLabel())->toBe('تأخر في الحضور — ساعتان');
 
         $this->get(route('reports.incentives', ['from' => now()->startOfMonth()->toDateString(), 'to' => now()->toDateString()]))
             ->assertInertia(fn ($page) => $page->where('byReason.0.reasonLabel', 'تأخر في الحضور')->where('byReason.0.amount', 40));
@@ -301,6 +306,7 @@ describe('Employee deductions', function () {
             $this->patch(route('employee-deductions.update', $this->deduction), [
                 'amount' => 150,
                 'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
+                'reason_note' => $this->deduction->reason_note,
                 'deducted_at' => $this->deduction->deducted_at->toDateString(),
             ])->assertRedirect();
 
@@ -328,6 +334,7 @@ describe('Employee deductions', function () {
                 ->patch(route('employee-deductions.update', $this->deduction), [
                     'amount' => 1,
                     'deduction_reason_id' => deductionReasonId('قصور في الأداء'),
+                    'reason_note' => 'تصحيح',
                     'deducted_at' => '2026-09-01',
                 ])
                 ->assertForbidden();

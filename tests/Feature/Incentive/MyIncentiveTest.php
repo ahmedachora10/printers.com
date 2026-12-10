@@ -104,6 +104,7 @@ describe('My incentives & deductions', function () {
             'branch_id' => $this->branch->id,
             'amount' => 60,
             'deduction_reason_id' => deductionReasonId('أخطاء في تنفيذ العمل'),
+            'reason_note' => 'خطأ في المقاس',
             'deducted_by' => $this->branchAdmin->id,
             'deducted_at' => now(),
         ]);
@@ -114,7 +115,7 @@ describe('My incentives & deductions', function () {
             ->assertInertia(fn ($page) => $page
                 ->where('deductions.monthTotal', 60)
                 ->where('deductions.monthCount', 1)
-                ->where('deductions.lastReason', 'أخطاء في تنفيذ العمل')
+                ->where('deductions.lastReason', 'أخطاء في تنفيذ العمل — خطأ في المقاس')
             );
     });
 

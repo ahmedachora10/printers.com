@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\Deduction;
 
-use App\Models\DeductionReason;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreEmployeeDeductionRequest extends FormRequest
 {
@@ -20,13 +18,8 @@ class StoreEmployeeDeductionRequest extends FormRequest
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'deduction_reason_id' => ['required', 'integer', 'exists:deduction_reasons,id'],
-            // «حالات أخرى» بلا شرح ليست سبباً — نصّ العميل يطلب السبب والقيمة معاً.
-            'reason_note' => [
-                Rule::requiredIf(fn () => (bool) DeductionReason::whereKey($this->integer('deduction_reason_id'))->value('requires_note')),
-                'nullable',
-                'string',
-                'max:255',
-            ],
+            // تاسك 253: الشرح إلزامي مع كل سبب، بطلب العميل.
+            'reason_note' => ['required', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

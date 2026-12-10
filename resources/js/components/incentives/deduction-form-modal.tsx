@@ -41,9 +41,6 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
         notes: editing?.notes ?? '',
     });
 
-    // «حالات أخرى» وحدها تطالب بشرح — والخادم يفرضه كذلك بـrequired_if.
-    const needsNote = reasons.find((r) => r.value === data.deduction_reason_id)?.requiresNote ?? false;
-
     // تاسك 253: سببٌ جديد يُحفظ في القائمة العامة ويُختار فوراً.
     const [addingReason, setAddingReason] = useState(false);
     const reasonForm = useForm({ name: '' });
@@ -168,18 +165,17 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
                         <InputError message={reasonForm.errors.name} />
                     </div>
 
-                    {needsNote && (
-                        <div className="space-y-1">
-                            <Label htmlFor="deduction-reason-note">شرح السبب</Label>
-                            <Input
-                                id="deduction-reason-note"
-                                value={data.reason_note}
-                                onChange={(e) => setData('reason_note', e.target.value)}
-                                placeholder="اكتب الحالة التي استوجبت الحسم"
-                            />
-                            <InputError message={errors.reason_note} />
-                        </div>
-                    )}
+                    {/* تاسك 253: الشرح إلزامي مع كل سبب. */}
+                    <div className="space-y-1">
+                        <Label htmlFor="deduction-reason-note">شرح السبب</Label>
+                        <Input
+                            id="deduction-reason-note"
+                            value={data.reason_note}
+                            onChange={(e) => setData('reason_note', e.target.value)}
+                            placeholder="اكتب الحالة التي استوجبت الحسم"
+                        />
+                        <InputError message={errors.reason_note} />
+                    </div>
 
                     {isEdit && (
                         <div className="space-y-1">
@@ -209,8 +205,7 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
                     </div>
 
                     <p className="text-muted-foreground text-xs">
-                        الحسم لا يمسّ عمولة الموظف ولا مكافأته: يُعرض بجانبهما في كشفه. وكلُّ تعديلٍ عليه مكتوبٌ في
-                        سجلّه.
+                        الحسم لا يمسّ عمولة الموظف ولا مكافأته: يُعرض بجانبهما في كشفه. وكلُّ تعديلٍ عليه مكتوبٌ في سجلّه.
                     </p>
 
                     {/* تاسك 126: سجلّ التعديلات — القديم ⇒ الجديد، من ومتى. */}

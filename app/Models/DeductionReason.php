@@ -9,9 +9,5 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DeductionReason extends Model
 {
-    protected $fillable = ['name', 'requires_note'];
-
-    protected $casts = [
-        'requires_note' => 'boolean',
-    ];
+    protected $fillable = ['name'];
 }

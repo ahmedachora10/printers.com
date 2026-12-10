@@ -21,8 +21,8 @@ class EmployeeDeductionFactory extends Factory
             'branch_id' => Branch::factory(),
             'amount' => fake()->randomFloat(2, 25, 500),
             // الأسباب تبذرها الهجرة؛ «حالات أخرى» (تطلب شرحاً) لا تُختار عشوائياً.
-            'deduction_reason_id' => fn () => DeductionReason::where('requires_note', false)->inRandomOrder()->value('id'),
-            'reason_note' => null,
+            'deduction_reason_id' => fn () => DeductionReason::inRandomOrder()->value('id'),
+            'reason_note' => 'تأخر في التسليم',
             'deducted_by' => User::factory(),
             'deducted_at' => now(),
             'notes' => fake()->optional()->sentence(),

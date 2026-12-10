@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\Deduction;
 
-use App\Models\DeductionReason;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
  * تاسك 126 — تعديل قيدٍ مسجَّل. نفس قواعد `Store` إلا `user_id`: الموظف
@@ -24,12 +22,7 @@ class UpdateEmployeeDeductionRequest extends FormRequest
         return [
             'amount' => ['required', 'numeric', 'gt:0'],
             'deduction_reason_id' => ['required', 'integer', 'exists:deduction_reasons,id'],
-            'reason_note' => [
-                Rule::requiredIf(fn () => (bool) DeductionReason::whereKey($this->integer('deduction_reason_id'))->value('requires_note')),
-                'nullable',
-                'string',
-                'max:255',
-            ],
+            'reason_note' => ['required', 'string', 'max:255'],
             'deducted_at' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

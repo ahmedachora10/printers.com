@@ -74,7 +74,7 @@ class IncentiveController extends Controller
             'deductionsTotal' => (float) $deductionQuery()->sum('amount'),
             // تاسك 253: قائمة تُضاف إليها — فتُقرأ من جدولها بترتيب الإضافة.
             'deductionReasons' => DeductionReason::query()->orderBy('id')->get()
-                ->map(fn (DeductionReason $r) => ['value' => (string) $r->id, 'label' => $r->name, 'requiresNote' => $r->requires_note]),
+                ->map(fn (DeductionReason $r) => ['value' => (string) $r->id, 'label' => $r->name]),
             'employees' => $this->employees($branchId, $isSuper),
             'bonusTypes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], IncentiveBonusTypeEnum::cases()),
             'statuses' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], IncentivePlanStatusEnum::cases()),

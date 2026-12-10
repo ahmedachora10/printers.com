@@ -65,8 +65,8 @@ class EmployeeDeduction extends Model
     public function scopeDeductedBetween(Builder $query, ?CarbonInterface $from, ?CarbonInterface $to): void
     {
         $query
-            ->when($from, fn(Builder $q) => $q->where('deducted_at', '>=', $from))
-            ->when($to, fn(Builder $q) => $q->where('deducted_at', '<=', $to));
+            ->when($from, fn (Builder $q) => $q->where('deducted_at', '>=', $from))
+            ->when($to, fn (Builder $q) => $q->where('deducted_at', '<=', $to));
     }
 
     /** @return BelongsTo<User, $this> */
@@ -93,11 +93,11 @@ class EmployeeDeduction extends Model
         return $this->belongsTo(User::class, 'deducted_by');
     }
 
-    /** السبب كما يُقرأ: اسمه، ونصّ «أخرى» حين كُتب. */
+    /** السبب كما يُقرأ: اسمه وشرحه (الحسومات القديمة قد تخلو من الشرح). */
     public function reasonLabel(): string
     {
-        return $this->reason->requires_note && $this->reason_note
-            ? $this->reason->name . ' — ' . $this->reason_note
+        return $this->reason_note
+            ? $this->reason->name.' — '.$this->reason_note
             : $this->reason->name;
     }
 }
