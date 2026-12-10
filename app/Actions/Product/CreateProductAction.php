@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\DB;
 class CreateProductAction
 {
     /**
-     * صفٌّ مستقلٌّ لكل فرع — المخزون والسعر ملك الفرع (UNIQUE sku, branch_id).
+     * بطاقةٌ رئيسية واحدة وصفٌّ لكل فرع — الصف الأول ينشئ البطاقة
+     * (Product::creating) وما بعده يُربط بها، فيحمل كلُّ الفروع رمزاً واحداً.
+     * السعر والحد الأدنى والتفعيل والتكلفة ملك كل فرع.
      *
      * @param  array<string, mixed>  $data
      * @param  array<int, int>  $branchIds
@@ -19,18 +21,15 @@ class CreateProductAction
     {
         $data['min_stock_level'] = $data['min_stock_level'] ?? 0;
 
-        return DB::transaction(fn () => collect($branchIds)->map(fn (int $branchId) => Product::create([
-            ...$data,
-            'branch_id' => $branchId,
-            'sku' => ($data['sku'] ?? null) ?: $this->generateUniqueSku($branchId),
-        ])));
-    }
+        return DB::transaction(function () use ($data, $branchIds) {
+            $masterId = $data['product_master_id'] ?? null;
 
-    private function generateUniqueSku(int $branchId): string
-    {
-        $maxId = (int) Product::max('id') + 1;
+            return collect($branchIds)->map(function (int $branchId) use ($data, &$masterId) {
+                $product = Product::create([...$data, 'product_master_id' => $masterId, 'branch_id' => $branchId]);
+                $masterId = $product->product_master_id;
 
-        // I want to be formated like this "SKU-BRANCHID-00000001"
-        return 'SKU-'.$branchId.'-'.str_pad((string) $maxId, 8, '0', STR_PAD_LEFT);
+                return $product;
+            });
+        });
     }
 }

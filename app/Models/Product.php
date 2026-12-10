@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Actions\Product\SellProductAsServiceAction;
 use App\Enums\ServicePricingTypeEnum;
+use App\Enums\StockTransferStatusEnum;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -38,8 +40,46 @@ class Product extends Model
      * خدمة الفرع المربوطة تتبع المنتج عند كل حفظ — من نافذة التعديل وزر الحالة
      * والاستيراد معاً — وتُعطَّل بحذفه.
      */
+    /** صفوفٌ تُكتب من البطاقة نفسها — لا تُعاد إليها. */
+    private static bool $fromMaster = false;
+
+    /** @template T @param callable(): T $callback @return T */
+    public static function fromMaster(callable $callback): mixed
+    {
+        $previous = self::$fromMaster;
+        self::$fromMaster = true;
+
+        try {
+            return $callback();
+        } finally {
+            self::$fromMaster = $previous;
+        }
+    }
+
     protected static function booted(): void
     {
+        // كل صفّ فرعٍ له بطاقة: المعطاة، أو التي يطابقها رمزه/اسمه، أو جديدة منه.
+        // والحقول المشتركة تُؤخذ من البطاقة لا من الصف.
+        static::creating(function (Product $product): void {
+            $master = $product->product_master_id !== null
+                ? ProductMaster::findOrFail($product->product_master_id)
+                : ProductMaster::resolveFor($product);
+
+            if (static::withTrashed()->where('product_master_id', $master->id)->where('branch_id', $product->branch_id)->exists()) {
+                throw ValidationException::withMessages(['name' => "المنتج «{$master->name}» موجودٌ في هذا الفرع."]);
+            }
+
+            $product->product_master_id = $master->id;
+            $product->fill($master->sharedAttributes());
+        });
+
+        // تعديل حقلٍ مشترك على صف فرع = تعديل البطاقة، فيسري على كل فروعها.
+        static::updated(function (Product $product): void {
+            if (! self::$fromMaster && $product->product_master_id !== null && $product->wasChanged(ProductMaster::SHARED)) {
+                $product->master->update($product->only(ProductMaster::SHARED));
+            }
+        });
+
         // لا عند كل حركة مخزون: recalculateStock() يحفظ المنتج أيضاً.
         static::saved(function (Product $product): void {
             if ($product->wasChanged(['name', 'pricing_type', 'selling_price', 'price_tiers', 'cost_price', 'is_active', 'deleted_at'])) {
@@ -50,6 +90,7 @@ class Product extends Model
     }
 
     protected $fillable = [
+        'product_master_id',
         'branch_id',
         'category_id',
         'unit_id',
@@ -82,6 +123,12 @@ class Product extends Model
         'current_stock' => 'float',
         'is_active' => 'boolean',
     ];
+
+    /** @return BelongsTo<ProductMaster, $this> */
+    public function master(): BelongsTo
+    {
+        return $this->belongsTo(ProductMaster::class, 'product_master_id');
+    }
 
     /** @return BelongsTo<Branch, $this> */
     public function branch(): BelongsTo
@@ -152,6 +199,22 @@ class Product extends Model
         $this->forceFill([
             'current_stock' => round((float) $this->stockMovements()->sum('qty'), 2),
         ])->save();
+    }
+
+    /**
+     * «قيد النقل» إلى هذا الصف: ما سُلِّم من فرعٍ آخر ولم يُعتمد استلامه — يُعرض
+     * بجانب الرصيد ولا يدخله.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeWithInTransit(Builder $query): void
+    {
+        $query->addSelect(['in_transit' => StockTransferLine::query()
+            ->join('stock_transfers', 'stock_transfers.id', '=', 'stock_transfer_lines.stock_transfer_id')
+            ->where('stock_transfers.status', StockTransferStatusEnum::IN_TRANSIT->value)
+            ->whereColumn('stock_transfers.to_branch_id', 'products.branch_id')
+            ->whereColumn('stock_transfer_lines.product_master_id', 'products.product_master_id')
+            ->selectRaw('COALESCE(SUM(stock_transfer_lines.shipped_qty), 0)')]);
     }
 
     /**

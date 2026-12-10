@@ -5,6 +5,7 @@ namespace App\Http\Requests\Product;
 use App\Enums\ServicePricingTypeEnum;
 use App\Http\Requests\Concerns\ValidatesPriceTiers;
 use App\Models\ProductCategory;
+use App\Models\ProductMaster;
 use App\Rules\VisibleToBranch;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -22,17 +23,11 @@ class UpdateProductRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return [
-            'sku' => [
-                'nullable',
-                'string',
-                'max:100',
-                Rule::unique('products', 'sku')
-                    // فرع المنتج لا فرع المستخدم — السوبر أدمن بلا فرع.
-                    ->where('branch_id', $this->route('product')?->branch_id)
-                    ->ignore($this->route('product')),
-            ],
-            'name' => ['required', 'string', 'max:255'],
+        $masterId = $this->route('product')?->product_master_id;
+
+        $rules = [
+            'sku' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'sku')->ignore($masterId)->withoutTrashed()],
+            'name' => ['required', 'string', 'max:255', StoreProductRequest::uniqueMasterName($masterId)],
             // تاسك 237: فئةٌ يراها فرع المنتج (عامة أو تشمله).
             'category_id' => ['required', 'integer', new VisibleToBranch(ProductCategory::class, $this->route('product')?->branch_id)],
             'unit_id' => ['required', 'integer', 'exists:product_units,id'],
@@ -47,9 +42,19 @@ class UpdateProductRequest extends FormRequest
             // تاسك 241: شرائح السعر حسب الكمية.
             ...$this->priceTierRules(),
             'min_stock_level' => ['nullable', 'numeric', 'min:0'],
-            'barcode' => ['nullable', 'string', 'max:100'],
+            'barcode' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'barcode')->ignore($masterId)->withoutTrashed()],
             'is_active' => ['boolean'],
         ];
+
+        // البيانات الأساسية مشتركةٌ بين الفروع ويعدّلها مدير النظام وحده؛ ما يرسله
+        // غيره منها يُسقط، ويبقى له سعر فرعه وحدّه الأدنى وتفعيله وتكلفته.
+        if (! $this->user()->roleName?->isSuperAdmin()) {
+            foreach (ProductMaster::SHARED as $field) {
+                $rules[$field] = ['exclude'];
+            }
+        }
+
+        return $rules;
     }
 
     protected function prepareForValidation(): void

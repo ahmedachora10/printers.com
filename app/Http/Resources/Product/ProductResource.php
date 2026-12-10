@@ -32,6 +32,9 @@ class ProductResource extends JsonResource
             'priceTiers' => $this->price_tiers ?? [],
             'minStockLevel' => (float) $this->min_stock_level,
             'currentStock' => (float) $this->current_stock,
+            // النقل بين الفروع: في الطريق إلى هذا الفرع، خارج رصيده حتى يُستلم.
+            'inTransit' => (float) ($this->in_transit ?? 0),
+            'productMasterId' => $this->product_master_id,
             'barcode' => $this->barcode,
             'isActive' => $this->is_active,
             // يُباع أيضاً من شاشة الموظف كخدمة (SellProductAsServiceAction).

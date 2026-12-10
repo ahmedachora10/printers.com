@@ -28,10 +28,13 @@ interface Props {
     units: ProductUnit[];
     /** السوبر أدمن وحده: يُنشأ المنتج في كل فرعٍ مختار. null لمدير الفرع. */
     branches?: { id: number; name: string }[] | null;
+    /** البيانات الأساسية مشتركة بين الفروع يعدّلها مدير النظام وحده — مدير الفرع يعدّل سعر فرعه وحدّه وتفعيله. */
+    lockShared?: boolean;
 }
 
-export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches }: Props) {
+export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches, lockShared = false }: Props) {
     const isEdit = !!product;
+    const sharedLocked = isEdit && lockShared;
     const pickBranches = !isEdit && !!branches;
 
     const { data, setData, post, put, processing, errors, reset, transform } = useForm({
@@ -115,6 +118,11 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                 </DialogHeader>
 
                 <form id="product-form" onSubmit={handleSubmit} className="space-y-4 py-2">
+                    {sharedLocked && (
+                        <p className="text-muted-foreground bg-muted/40 rounded-md border px-3 py-2 text-xs">
+                            الاسم والرمز والفئة والوحدة وطريقة البيع مشتركة بين الفروع، يعدّلها مدير النظام من «البطاقات الرئيسية».
+                        </p>
+                    )}
                     {pickBranches && branches && (
                         <div className="space-y-1">
                             <FilterMultiSelect
@@ -135,6 +143,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                             <Label htmlFor="prod-sku">رمز SKU</Label>
                             <Input
                                 id="prod-sku"
+                                disabled={sharedLocked}
                                 value={data.sku}
                                 onChange={(e) => setData('sku', e.target.value.toUpperCase())}
                                 placeholder="تلقائي إذا تُرك فارغاً"
@@ -148,6 +157,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                             <Label htmlFor="prod-barcode">الباركود</Label>
                             <Input
                                 id="prod-barcode"
+                                disabled={sharedLocked}
                                 value={data.barcode}
                                 onChange={(e) => setData('barcode', e.target.value)}
                                 placeholder="اختياري"
@@ -162,6 +172,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                         <Label htmlFor="prod-name">اسم المنتج</Label>
                         <Input
                             id="prod-name"
+                            disabled={sharedLocked}
                             value={data.name}
                             onChange={(e) => setData('name', e.target.value)}
                             placeholder="أدخل اسم المنتج"
@@ -173,7 +184,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <Label htmlFor="prod-category">الفئة</Label>
-                            <Select value={data.category_id} onValueChange={(val) => setData('category_id', val)}>
+                            <Select disabled={sharedLocked} value={data.category_id} onValueChange={(val) => setData('category_id', val)}>
                                 <SelectTrigger id="prod-category">
                                     <SelectValue placeholder="اختر الفئة" />
                                 </SelectTrigger>
@@ -190,7 +201,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
 
                         <div className="space-y-1">
                             <Label htmlFor="prod-unit">وحدة القياس</Label>
-                            <Select value={data.unit_id} onValueChange={(val) => setData('unit_id', val)}>
+                            <Select disabled={sharedLocked} value={data.unit_id} onValueChange={(val) => setData('unit_id', val)}>
                                 <SelectTrigger id="prod-unit">
                                     <SelectValue placeholder="اختر الوحدة" />
                                 </SelectTrigger>
@@ -211,7 +222,11 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                     <div className="bg-muted/40 grid grid-cols-2 gap-4 rounded-lg border p-3">
                         <div className="space-y-1">
                             <Label htmlFor="prod-pricing-type">طريقة البيع</Label>
-                            <Select value={data.pricing_type} onValueChange={(val) => setData('pricing_type', val as ServicePricingType)}>
+                            <Select
+                                disabled={sharedLocked}
+                                value={data.pricing_type}
+                                onValueChange={(val) => setData('pricing_type', val as ServicePricingType)}
+                            >
                                 <SelectTrigger id="prod-pricing-type">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -235,6 +250,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                         <div className="space-y-1">
                             <Label htmlFor="prod-purchase-unit">وحدة الشراء (اختياري)</Label>
                             <Select
+                                disabled={sharedLocked}
                                 value={data.purchase_unit_id || 'none'}
                                 onValueChange={(val) => setData('purchase_unit_id', val === 'none' ? '' : val)}
                             >
@@ -259,6 +275,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                                 </Label>
                                 <Input
                                     id="prod-purchase-factor"
+                                    disabled={sharedLocked}
                                     type="number"
                                     min="0"
                                     step="0.0001"

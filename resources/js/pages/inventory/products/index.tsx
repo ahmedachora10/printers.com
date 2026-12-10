@@ -29,12 +29,14 @@ import {
     ArrowLeftRight,
     Download,
     History,
+    Layers,
     Pencil,
     Plus,
     Ruler,
     SlidersHorizontal,
     Store,
     Trash2,
+    Truck,
     Undo2,
     Upload,
     UserRoundCheck,
@@ -173,6 +175,8 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                         {item.pricingType !== 'unit' && (
                             <span className="text-muted-foreground text-xs"> {item.pricingType === 'linear' ? 'م' : 'م²'}</span>
                         )}
+                        {/* النقل بين الفروع: في الطريق إلى الفرع، خارج رصيده حتى يُستلم. */}
+                        {item.inTransit > 0 && <span className="block text-xs font-normal text-sky-700">+{formatQty(item.inTransit)} قيد النقل</span>}
                     </span>
                 ),
             },
@@ -323,6 +327,16 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-bold">المنتجات</h1>
                     <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href={inventory.productMasters.index().url}>
+                                <Layers className="size-4" /> البطاقات الرئيسية
+                            </Link>
+                        </Button>
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href={inventory.stockTransfers.index().url}>
+                                <Truck className="size-4" /> النقل بين الفروع
+                            </Link>
+                        </Button>
                         <Button variant="outline" size="sm" asChild>
                             <Link href={inventory.stockMovements.index().url}>
                                 <History className="size-4" /> تحركات المخزون
@@ -482,6 +496,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 categories={categories}
                 units={units}
                 branches={branches}
+                lockShared={!branches}
             />
 
             {branches && <ProductUnitsModal open={unitsOpen} onOpenChange={setUnitsOpen} units={units} />}

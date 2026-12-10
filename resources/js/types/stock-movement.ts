@@ -4,7 +4,9 @@ export type StockMovementType =
     | 'return_in'
     | 'adjustment_in'
     | 'adjustment_out'
-    | 'opening_stock';
+    | 'opening_stock'
+    | 'transfer_out'
+    | 'transfer_in';
 
 /** Manual types staff may record from the adjustment modal. */
 export const MANUAL_MOVEMENT_TYPES: { value: StockMovementType; label: string }[] = [

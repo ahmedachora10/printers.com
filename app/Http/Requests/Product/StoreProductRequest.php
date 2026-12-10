@@ -5,7 +5,9 @@ namespace App\Http\Requests\Product;
 use App\Enums\ServicePricingTypeEnum;
 use App\Http\Requests\Concerns\ValidatesPriceTiers;
 use App\Models\ProductCategory;
+use App\Models\ProductMaster;
 use App\Rules\VisibleToBranch;
+use App\Support\ArabicName;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -43,13 +45,9 @@ class StoreProductRequest extends FormRequest
             // مدير الفرع لا يرسلها، وإن أرسلها تُتجاهل — branchIds() تثبّته على فرعه.
             'branch_ids' => [Rule::requiredIf((bool) $this->user()->roleName?->isSuperAdmin()), 'array'],
             'branch_ids.*' => ['integer', 'distinct', 'exists:branches,id'],
-            'sku' => [
-                'nullable',
-                'string',
-                'max:100',
-                Rule::unique('products', 'sku')->whereIn('branch_id', $branchIds),
-            ],
-            'name' => ['required', 'string', 'max:255'],
+            // رمزٌ واحد للمنتج في كل الفروع: فريدٌ على البطاقات الرئيسية.
+            'sku' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'sku')->withoutTrashed()],
+            'name' => ['required', 'string', 'max:255', self::uniqueMasterName()],
             // تاسك 237: فئةٌ يراها كل فرعٍ مختار (عامة أو تشمله).
             'category_id' => ['required', 'integer', ...array_map(
                 fn (?int $id) => new VisibleToBranch(ProductCategory::class, $id),
@@ -67,9 +65,27 @@ class StoreProductRequest extends FormRequest
             // تاسك 241: شرائح السعر حسب الكمية.
             ...$this->priceTierRules(),
             'min_stock_level' => ['nullable', 'numeric', 'min:0'],
-            'barcode' => ['nullable', 'string', 'max:100'],
+            'barcode' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'barcode')->withoutTrashed()],
             'is_active' => ['boolean'],
         ];
+    }
+
+    /**
+     * منع التكرار (أجوبة 10 ديسمبر): اسمٌ يطابق بطاقةً قائمة بعد التطبيع يُرفض،
+     * ويُدلّ صاحبه على ربطها بفرعه بدل إنشائها مرة أخرى.
+     */
+    public static function uniqueMasterName(?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($ignoreId): void {
+            $existing = ProductMaster::query()
+                ->where('name_key', ArabicName::normalize((string) $value))
+                ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))
+                ->first(['id', 'sku']);
+
+            if ($existing !== null) {
+                $fail("يوجد منتجٌ بهذا الاسم في البطاقات الرئيسية (رمزه {$existing->sku}) — اربطه بفرعك بدل إنشائه مرة أخرى.");
+            }
+        };
     }
 
     protected function prepareForValidation(): void

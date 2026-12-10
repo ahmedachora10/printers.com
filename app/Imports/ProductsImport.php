@@ -6,7 +6,9 @@ use App\Enums\ServicePricingTypeEnum;
 use App\Imports\Concerns\ReadsArabicHeadings;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductMaster;
 use App\Models\ProductUnit;
+use App\Support\ArabicName;
 use App\Support\Import\ImportReport;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -73,7 +75,11 @@ class ProductsImport implements ToCollection, WithHeadingRow
     /** @var array<string, int|null> */
     private array $unitCache = [];
 
-    public function __construct(private readonly int $branchId, bool $dryRun = false)
+    /**
+     * @param  bool  $canEditShared  مدير النظام وحده يعدّل البيانات المشتركة (البطاقة الرئيسية)؛
+     *                               من سواه يحدّث صفّ فرعه (السعر، التكلفة، الحد الأدنى، التفعيل) ويُنشئ الجديد.
+     */
+    public function __construct(private readonly int $branchId, bool $dryRun = false, private readonly bool $canEditShared = true)
     {
         $this->report = (new ImportReport($dryRun))
             ->declareCounter('productsCreated', 'منتجات جديدة', 'success')
@@ -115,6 +121,19 @@ class ProductsImport implements ToCollection, WithHeadingRow
 
             return;
         }
+
+        // منع التكرار: رمزٌ جديد باسم بطاقةٍ قائمة = المنتج نفسه برمزٍ آخر.
+        if (! $existed && ! ProductMaster::query()->where('sku', strtoupper($sku))->exists()) {
+            $twin = ProductMaster::query()->where('name_key', ArabicName::normalize($name))->value('sku');
+
+            if ($twin !== null) {
+                $this->report->skip($number, $label, "الاسم موجود في البطاقات الرئيسية برمز {$twin} — استعمل رمزها");
+
+                return;
+            }
+        }
+
+        $editsShared = $this->canEditShared || ! $existed;
 
         $categoryId = $this->resolveReference($row, self::CATEGORY, $this->categoryCache,
             // تاسك 237: فئةٌ يراها فرع الاستيراد — لا فئةَ فرعٍ آخر بالاسم نفسه.
@@ -182,25 +201,25 @@ class ProductsImport implements ToCollection, WithHeadingRow
         }
 
         $product->fill(array_filter([
-            'name' => $name,
-            'category_id' => $categoryId,
-            'unit_id' => $unitId,
+            ...($editsShared ? ['name' => $name, 'category_id' => $categoryId, 'unit_id' => $unitId] : []),
             'cost_price' => $cost,
             'selling_price' => $price,
             'min_stock_level' => $minStock,
         ], fn ($value) => $value !== null));
 
-        // الباركود يُمحى بعمودٍ أُفرغ عمداً، فلا يمرّ عبر array_filter أعلاه.
-        if ($row->has(self::headingKey(self::BARCODE[0]))) {
-            $product->barcode = $this->cell($row, self::BARCODE);
-        }
+        if ($editsShared) {
+            // الباركود يُمحى بعمودٍ أُفرغ عمداً، فلا يمرّ عبر array_filter أعلاه.
+            if ($row->has(self::headingKey(self::BARCODE[0]))) {
+                $product->barcode = $this->cell($row, self::BARCODE);
+            }
 
-        $product->pricing_type = $pricingType ?? ($existed ? $product->pricing_type : ServicePricingTypeEnum::Unit);
+            $product->pricing_type = $pricingType ?? ($existed ? $product->pricing_type : ServicePricingTypeEnum::Unit);
 
-        // وحدة الشراء تُمحى بعمودٍ أُفرغ عمداً، كالباركود.
-        if ($row->has(self::headingKey(self::PURCHASE_UNIT[0]))) {
-            $product->purchase_unit_id = $purchaseUnitId;
-            $product->purchase_unit_factor = $purchaseUnitId !== null ? $factor : null;
+            // وحدة الشراء تُمحى بعمودٍ أُفرغ عمداً، كالباركود.
+            if ($row->has(self::headingKey(self::PURCHASE_UNIT[0]))) {
+                $product->purchase_unit_id = $purchaseUnitId;
+                $product->purchase_unit_factor = $purchaseUnitId !== null ? $factor : null;
+            }
         }
         $product->is_active = $this->bool($row, self::ACTIVE, $existed ? (bool) $product->is_active : true);
         $product->save();

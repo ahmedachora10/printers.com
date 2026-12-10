@@ -56,6 +56,7 @@ use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ProductCategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductInvoiceController;
+use App\Http\Controllers\ProductMasterController;
 use App\Http\Controllers\ProductUnitController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\PurchaseRequestController;
@@ -70,6 +71,7 @@ use App\Http\Controllers\ShipmentRequestController;
 use App\Http\Controllers\ShippingController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\StockReconciliationController;
+use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserAttachmentController;
 use App\Http\Controllers\UserController;
@@ -298,6 +300,16 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('inventory/stock-movements', [StockMovementController::class, 'index'])
             ->name('inventory.stock-movements.index');
+
+        // النقل بين الفروع — مدير الفرع ومحاسبه في كل طرف، ومدير النظام يطّلع (StockTransferPolicy).
+        Route::controller(StockTransferController::class)->prefix('inventory/stock-transfers')->name('inventory.stock-transfers.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::post('{stockTransfer}/ship', 'ship')->name('ship');
+            Route::post('{stockTransfer}/reject', 'reject')->name('reject');
+            Route::post('{stockTransfer}/receive', 'receive')->name('receive');
+            Route::post('{stockTransfer}/cancel', 'cancel')->name('cancel');
+        });
 
         // Read-only procurement views are open to accountants for audit; all
         // mutations live in the branch-admin/super-admin group below.
@@ -759,6 +771,16 @@ Route::middleware(['auth'])->group(function () {
                 ->name('products.stop-selling-as-service');
             Route::resource('products', ProductController::class)
                 ->only(['index', 'store', 'update', 'destroy']);
+
+            // البطاقات الرئيسية — الإنشاء عبر products.store.
+            Route::controller(ProductMasterController::class)->prefix('product-masters')->name('product-masters.')->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::put('{productMaster}', 'update')->name('update');
+                Route::post('{productMaster}/branches', 'link')->name('link');
+                Route::post('{productMaster}/variants', 'storeVariants')->name('variants.store');
+                Route::post('{productMaster}/images', 'storeImages')->name('images.store');
+                Route::delete('{productMaster}/images/{media}', 'destroyImage')->name('images.destroy');
+            });
 
             Route::post('stock-movements', [StockMovementController::class, 'store'])
                 ->name('stock-movements.store');
