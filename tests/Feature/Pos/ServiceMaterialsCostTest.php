@@ -374,9 +374,7 @@ describe('Materials cost (الخامات) before commission', function () {
         setAgentBranchTerms($agent, $this->branch->id, ['discount_mode' => 'rebate', 'rate' => 10]);
 
         $this->post(route('pos.service.store'), materialsPayload([
-            'agent_id' => $agent->id,
-            'agent_commission_type' => 'percentage',
-            'agent_commission_value' => 10,
+            'agents' => [['agent_id' => $agent->id, 'commission_type' => 'percentage', 'commission_value' => 10]],
         ], ['agent_ids' => [$agent->id]]))->assertRedirect();
 
         $invoice = ServiceInvoice::firstOrFail();
@@ -385,7 +383,7 @@ describe('Materials cost (الخامات) before commission', function () {
 
         // Both agent figures still sit on the full net-of-VAT value (86.96),
         // untouched by the 20 that came off the employee's base.
-        expect((float) $line->agent_commission_amount)->toEqual(8.70)
+        expect((float) $line->lineAgents->first()->commission_amount)->toEqual(8.70)
             ->and((float) $pivot->rebate_amount)->toEqual(8.70)
             ->and((float) $line->commission_amount)->toEqual(33.48);
     });

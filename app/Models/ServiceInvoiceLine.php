@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
-use App\Enums\LineAgentCommissionTypeEnum;
 use App\Enums\ServicePricingTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -30,10 +30,6 @@ class ServiceInvoiceLine extends Model
         'materials_total',
         'is_tahazir',
         'tier_applied',
-        'agent_id',
-        'agent_commission_type',
-        'agent_commission_value',
-        'agent_commission_amount',
     ];
 
     protected $casts = [
@@ -51,9 +47,6 @@ class ServiceInvoiceLine extends Model
         'materials_total' => 'decimal:2',
         'is_tahazir' => 'boolean',
         'tier_applied' => 'integer',
-        'agent_commission_type' => LineAgentCommissionTypeEnum::class,
-        'agent_commission_value' => 'decimal:2',
-        'agent_commission_amount' => 'decimal:2',
     ];
 
     /**
@@ -132,10 +125,14 @@ class ServiceInvoiceLine extends Model
         return $this->belongsTo(BranchService::class);
     }
 
-    /** @return BelongsTo<Agent, $this> */
-    public function lineAgent(): BelongsTo
+    /**
+     * تاسك 251: أصحاب العمولة على السطر، لكلٍّ شروطه ومبلغه.
+     *
+     * @return HasMany<ServiceInvoiceLineAgent, $this>
+     */
+    public function lineAgents(): HasMany
     {
-        return $this->belongsTo(Agent::class, 'agent_id');
+        return $this->hasMany(ServiceInvoiceLineAgent::class);
     }
 
     /**

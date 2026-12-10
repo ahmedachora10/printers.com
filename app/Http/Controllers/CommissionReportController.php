@@ -13,6 +13,7 @@ use App\Models\Branch;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceHelper;
 use App\Models\ServiceInvoiceLine;
+use App\Models\ServiceInvoiceLineAgent;
 use App\Models\User;
 use App\Support\IdList;
 use Illuminate\Database\Query\Builder;
@@ -368,6 +369,8 @@ class CommissionReportController extends Controller
             ->leftJoin('service_invoice_helpers', fn ($j) => $j
                 ->on('service_invoice_helpers.id', '=', 'commission_ledger.invoice_line_id')
                 ->where('commission_ledger.invoice_line_type', ServiceInvoiceHelper::class))
+            // تاسك 251: عمولات أصحاب العمولة على السطر مجموعةً — قد يكونون أكثر من واحد.
+            ->leftJoinSub(ServiceInvoiceLineAgent::totalsPerLine(), 'la', 'la.service_invoice_line_id', '=', 'service_invoice_lines.id')
             ->join('service_invoices', 'service_invoices.id', '=', DB::raw('COALESCE(service_invoice_lines.invoice_id, service_invoice_helpers.service_invoice_id)'))
             ->leftJoin('branch_services as pbs', 'pbs.id', '=', DB::raw('COALESCE(service_invoice_lines.branch_service_id, service_invoice_helpers.branch_service_id)'))
             ->orderByDesc('commission_ledger.earned_at')
@@ -381,7 +384,7 @@ class CommissionReportController extends Controller
                 'service_invoices.total_amount as invoice_total',
                 'service_invoices.status as invoice_status',
                 DB::raw('COALESCE(service_invoice_lines.service_name, service_invoice_helpers.service_name) as service_name'),
-                DB::raw('COALESCE(service_invoice_lines.agent_commission_amount, 0) as agent_commission_amount'),
+                DB::raw('COALESCE(la.amount, 0) as agent_commission_amount'),
                 DB::raw('COALESCE(service_invoice_lines.materials_total, 0) as materials_total'),
                 'commission_ledger.invoice_line_type as invoice_line_type',
                 'commission_ledger.amount as amount',
@@ -453,7 +456,7 @@ class CommissionReportController extends Controller
             ->get([
                 'service_invoices.user_id as user_id',
                 'users.name as user_name',
-                DB::raw('COALESCE(SUM(service_invoice_lines.agent_commission_amount), 0) as amount'),
+                DB::raw('COALESCE(SUM(la.amount), 0) as amount'),
                 DB::raw('COALESCE(SUM(service_invoice_lines.materials_total), 0) as materials'),
             ])
             ->map(fn ($row) => [
@@ -476,7 +479,7 @@ class CommissionReportController extends Controller
             ->groupBy(DB::raw('DATE('.self::APPROVED_AT.')'))
             ->get([
                 DB::raw('DATE('.self::APPROVED_AT.') as day'),
-                DB::raw('COALESCE(SUM(service_invoice_lines.agent_commission_amount), 0) as amount'),
+                DB::raw('COALESCE(SUM(la.amount), 0) as amount'),
                 DB::raw('COALESCE(SUM(service_invoice_lines.materials_total), 0) as materials'),
             ])
             ->mapWithKeys(fn ($row) => [(string) $row->day => [
@@ -665,7 +668,9 @@ class CommissionReportController extends Controller
     {
         return $this->approvedInvoiceQuery(
             DB::table('service_invoice_lines')
-                ->join('service_invoices', 'service_invoices.id', '=', 'service_invoice_lines.invoice_id'),
+                ->join('service_invoices', 'service_invoices.id', '=', 'service_invoice_lines.invoice_id')
+                // تاسك 251: صفٌّ واحد لكل سطر، فلا يتضاعف مجموع الخامات.
+                ->leftJoinSub(ServiceInvoiceLineAgent::totalsPerLine(), 'la', 'la.service_invoice_line_id', '=', 'service_invoice_lines.id'),
             $scope,
         );
     }

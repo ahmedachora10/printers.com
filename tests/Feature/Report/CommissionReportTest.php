@@ -17,6 +17,27 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
+ * سطر خدمة للتقرير؛ و`agent_commission_amount` (إن وُجد) يصير صاحب عمولةٍ بذلك
+ * المبلغ على السطر — تاسك 251 نقل العمولة من عمود السطر إلى صفوفها.
+ */
+function reportServiceLine(array $attrs): ServiceInvoiceLine
+{
+    $agentAmount = $attrs['agent_commission_amount'] ?? null;
+    $line = ServiceInvoiceLine::create(array_diff_key($attrs, ['agent_commission_amount' => true]));
+
+    if ($agentAmount !== null) {
+        $line->lineAgents()->create([
+            'agent_id' => User::factory()->create()->id,
+            'commission_type' => 'fixed',
+            'commission_value' => $agentAmount,
+            'commission_amount' => $agentAmount,
+        ]);
+    }
+
+    return $line;
+}
+
+/**
  * Create a commission ledger entry backed by a real service invoice line so the
  * report's drill-down join resolves it.
  */
@@ -37,7 +58,7 @@ function ledgerLine(User $user, Branch $branch, array $ledger = [], array $lineO
         'paid_at' => now(),
     ]);
 
-    $line = ServiceInvoiceLine::create(array_merge([
+    $line = reportServiceLine(array_merge([
         'invoice_id' => $invoice->id,
         'service_name' => 'طباعة',
         'qty' => 1,
@@ -423,7 +444,7 @@ describe('Employee Commission Report', function () {
             'status' => 'paid',
             'paid_at' => now(),
         ]);
-        ServiceInvoiceLine::create([
+        reportServiceLine([
             'invoice_id' => $invoice->id,
             'service_name' => 'طباعة',
             'qty' => 1,
@@ -457,7 +478,7 @@ describe('Employee Commission Report', function () {
             'employee_commission' => 0,
             'status' => 'due',
         ]);
-        ServiceInvoiceLine::create([
+        reportServiceLine([
             'invoice_id' => $invoice->id,
             'service_name' => 'طباعة',
             'qty' => 1,
@@ -489,7 +510,7 @@ describe('Employee Commission Report', function () {
             'paid_at' => now(),
         ]);
         foreach ([['materials_total' => 25, 'agent_commission_amount' => 30], ['materials_total' => 0, 'agent_commission_amount' => 20]] as $extra) {
-            $line = ServiceInvoiceLine::create([
+            $line = reportServiceLine([
                 'invoice_id' => $invoice->id,
                 'service_name' => 'طباعة',
                 'qty' => 1,

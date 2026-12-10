@@ -36,7 +36,7 @@ use Illuminate\Validation\ValidationException;
  * attributes and line rows to persist. It performs no invoice/ledger writes; the
  * only side effect is finding-or-creating a walk-in customer from name/phone.
  *
- * @phpstan-type CalculatedLine array{branch_service_id:int, service_name:string, notes:?string, qty:int, unit_price:float, width_cm:?float, height_cm:?float, unit_price_basis:ServicePricingTypeEnum, discount_pct:float, subtotal:float, commission_pct:float, commission_fixed:?float, commission_amount:float, is_tahazir:bool, agent_id:?int, agent_commission_type:?LineAgentCommissionTypeEnum, agent_commission_value:?float, agent_commission_amount:float}
+ * @phpstan-type CalculatedLine array{branch_service_id:int, service_name:string, notes:?string, qty:int, unit_price:float, width_cm:?float, height_cm:?float, unit_price_basis:ServicePricingTypeEnum, discount_pct:float, subtotal:float, commission_pct:float, commission_fixed:?float, commission_amount:float, is_tahazir:bool, agents:list<array{agent_id:int, commission_type:LineAgentCommissionTypeEnum, commission_value:float, commission_amount:float}>}
  */
 class CalculateServiceInvoiceAction
 {
@@ -198,12 +198,22 @@ class CalculateServiceInvoiceAction
                 $this->assertPriceAboveFloor($branchService, $unitPrice, $discountPct, $materialsCost, $vatPct, $tier);
             }
 
-            [$lineAgentId, $agentCommissionType, $agentCommissionValue, $agentCommissionAmount] =
-                $this->lineAgentCommission(
-                    $line, $branchService, $lineAgents, $lineSubtotal, $qty,
-                    $units, $vatPct, $branchId, $materialsTotal,
-                    $lockedAgentTerms->get(((int) ($line['agent_id'] ?? 0)).'-'.$branchService->id),
-                );
+            // تاسك 251: لكل صاحب عمولة صفّه، على أساس السطر نفسه مستقلاً عن غيره —
+            // 100 ريال بنسبة 10% لأحدهم و5 ثابتة لآخر = 10 و5. ولا يتكرّر في السطر.
+            $agentEntries = array_values((array) ($line['agents'] ?? []));
+            $agentIds = array_column($agentEntries, 'agent_id');
+
+            if (count($agentIds) !== count(array_unique($agentIds))) {
+                throw ValidationException::withMessages([
+                    'lines' => 'لا يتكرّر صاحب العمولة في السطر نفسه.',
+                ]);
+            }
+
+            $lineAgentRows = array_map(fn (array $entry) => $this->lineAgentCommission(
+                $entry, $branchService, $lineAgents, $lineSubtotal, $qty,
+                $units, $vatPct, $branchId, $materialsTotal,
+                $lockedAgentTerms->get(((int) ($entry['agent_id'] ?? 0)).'-'.$branchService->id),
+            ), $agentEntries);
 
             $subtotal += $lineSubtotal;
 
@@ -229,10 +239,7 @@ class CalculateServiceInvoiceAction
                 // مفتاحٌ للسجلّ لا للجدول — `writeLines()` يكتب مفاتيح مسمّاة.
                 'materials_cost_authored' => ! $mayEditMaterials && self::materialsCostIsOpen($branchService),
                 'is_tahazir' => $branchService->is_tahazir,
-                'agent_id' => $lineAgentId,
-                'agent_commission_type' => $agentCommissionType,
-                'agent_commission_value' => $agentCommissionValue,
-                'agent_commission_amount' => $agentCommissionAmount,
+                'agents' => $lineAgentRows,
             ];
         }
 
@@ -347,11 +354,13 @@ class CalculateServiceInvoiceAction
         $lineCommissions = [];
 
         foreach ($lines as $line) {
-            if ($line['agent_id'] !== null && $line['agent_commission_amount'] > 0) {
-                $lineCommissions[$line['agent_id']] = round(
-                    ($lineCommissions[$line['agent_id']] ?? 0.0) + $line['agent_commission_amount'],
-                    2,
-                );
+            foreach ($line['agents'] as $entry) {
+                if ($entry['commission_amount'] > 0) {
+                    $lineCommissions[$entry['agent_id']] = round(
+                        ($lineCommissions[$entry['agent_id']] ?? 0.0) + $entry['commission_amount'],
+                        2,
+                    );
+                }
             }
         }
 
@@ -603,7 +612,7 @@ class CalculateServiceInvoiceAction
     private function resolveLineAgents(array $data, int $branchId): Collection
     {
         $ids = collect((array) $data['lines'])
-            ->map(fn ($line) => (int) ($line['agent_id'] ?? 0))
+            ->pluck('agents')->collapse()->pluck('agent_id')->map('intval')
             ->filter()
             ->unique()
             ->values();
@@ -975,12 +984,12 @@ class CalculateServiceInvoiceAction
      * or per-sqm rate is an agreed amount, not a share of a base, so there is
      * nothing to deduct from.
      *
-     * @param  array<string, mixed>  $line
+     * @param  array<string, mixed>  $entry  صفّ صاحب عمولة من السطر: agent_id, commission_type, commission_value
      * @param  Collection<int, Agent>  $lineAgents
-     * @return array{0: ?int, 1: ?LineAgentCommissionTypeEnum, 2: ?float, 3: float}
+     * @return array{agent_id: int, commission_type: LineAgentCommissionTypeEnum, commission_value: float, commission_amount: float}
      */
     private function lineAgentCommission(
-        array $line,
+        array $entry,
         BranchService $branchService,
         Collection $lineAgents,
         float $lineSubtotal,
@@ -991,11 +1000,7 @@ class CalculateServiceInvoiceAction
         float $materialsTotal,
         ?AgentService $lockedTerm = null,
     ): array {
-        $agentId = (int) ($line['agent_id'] ?? 0);
-
-        if ($agentId === 0) {
-            return [null, null, null, 0.0];
-        }
+        $agentId = (int) ($entry['agent_id'] ?? 0);
 
         // Presence in the collection already means the agent is linked to this
         // branch — resolveLineAgents() filters on that link.
@@ -1009,7 +1014,7 @@ class CalculateServiceInvoiceAction
 
         // تاسك 153: إعداد الإدارة يحلّ محلّ ما أرسله الموظف؛ ولا إعداد = ما أرسله.
         $type = $lockedTerm?->commission_type
-            ?? LineAgentCommissionTypeEnum::tryFrom((string) ($line['agent_commission_type'] ?? ''));
+            ?? LineAgentCommissionTypeEnum::tryFrom((string) ($entry['commission_type'] ?? ''));
 
         if ($type === null) {
             throw ValidationException::withMessages([
@@ -1017,7 +1022,7 @@ class CalculateServiceInvoiceAction
             ]);
         }
 
-        $value = (float) ($lockedTerm?->commission_value ?? $line['agent_commission_value'] ?? 0);
+        $value = (float) ($lockedTerm?->commission_value ?? $entry['commission_value'] ?? 0);
 
         if ($type === LineAgentCommissionTypeEnum::Percentage && $value > 100) {
             throw ValidationException::withMessages([
@@ -1053,7 +1058,7 @@ class CalculateServiceInvoiceAction
             LineAgentCommissionTypeEnum::PerSqm => round($units * $value, 2),
         };
 
-        return [$agentId, $type, $value, $amount];
+        return ['agent_id' => $agentId, 'commission_type' => $type, 'commission_value' => $value, 'commission_amount' => $amount];
     }
 
     /**

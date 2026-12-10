@@ -183,14 +183,12 @@ describe('Linear-meter priced services', function () {
                 'unit_price' => 5,
                 'discount_pct' => 0,
                 'width_cm' => 200,
-                'agent_id' => $agent->id,
-                'agent_commission_type' => 'per_sqm',
-                'agent_commission_value' => 2,
+                'agents' => [['agent_id' => $agent->id, 'commission_type' => 'per_sqm', 'commission_value' => 2]],
             ]],
         ])->assertRedirect();
 
         // 4 أمتار طولية × 2 = 8.00 — نفس الوحدات التي فُوتر بها السطر.
-        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->agent_commission_amount)->toEqual(8.00);
+        expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->lineAgents->first()->commission_amount)->toEqual(8.00);
     });
 
     it('leaves a square-metre service exactly as it was', function () {
@@ -258,9 +256,7 @@ describe('Linear-meter priced services', function () {
                 'qty' => 1,
                 'unit_price' => 50,
                 'discount_pct' => 0,
-                'agent_id' => $agent->id,
-                'agent_commission_type' => 'per_sqm',
-                'agent_commission_value' => 2,
+                'agents' => [['agent_id' => $agent->id, 'commission_type' => 'per_sqm', 'commission_value' => 2]],
             ]],
         ])->assertSessionHasErrors('lines');
     });

@@ -76,14 +76,12 @@ const lineColumns: ColumnDef<InvoiceLine>[] = [
                     </span>
                 )}
                 {formatLineSize(line) && <span className="text-muted-foreground block text-xs">الأبعاد: {formatLineSize(line)}</span>}
-                {line.lineAgentName && (
-                    <span className="block text-xs text-sky-700 dark:text-sky-400">
-                        صاحب العمولة: {line.lineAgentName}
-                        {line.lineAgentCommissionAmount != null && line.lineAgentCommissionAmount > 0 && (
-                            <> — {formatCurrency(line.lineAgentCommissionAmount)}</>
-                        )}
+                {line.lineAgents.map((agent, i) => (
+                    <span key={i} className="block text-xs text-sky-700 dark:text-sky-400">
+                        صاحب العمولة: {agent.name}
+                        {agent.amount > 0 && <> — {formatCurrency(agent.amount)}</>}
                     </span>
-                )}
+                ))}
                 <LineInternals line={line} />
             </>
         ),
