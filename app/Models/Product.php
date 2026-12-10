@@ -70,7 +70,7 @@ class Product extends Model
             }
 
             $product->product_master_id = $master->id;
-            $product->fill($master->sharedAttributes());
+            $product->fill($master->only(ProductMaster::SHARED));
         });
 
         // تعديل حقلٍ مشترك على صف فرع = تعديل البطاقة، فيسري على كل فروعها.

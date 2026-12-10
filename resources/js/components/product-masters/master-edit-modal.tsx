@@ -1,19 +1,14 @@
 import InputError from '@/components/input-error';
+import ProductSharedFields from '@/components/products/product-shared-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import productMasters from '@/routes/inventory/product-masters';
 import { type ServicePricingType } from '@/types/branch-service';
-import { type ProductMaster } from '@/types/product';
+import { type Option, type ProductMaster } from '@/types/product';
 import { router, useForm } from '@inertiajs/react';
 import { ImagePlus, Trash2 } from 'lucide-react';
-
-interface Option {
-    id: number;
-    name: string;
-}
 
 interface Props {
     master: ProductMaster;
@@ -66,7 +61,7 @@ export default function MasterEditModal({ master, categories, units, onClose }: 
                 </DialogHeader>
 
                 <form id="master-form" onSubmit={submit} className="space-y-4 py-2">
-                    {isVariant ? (
+                    {isVariant && (
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <Label>اللون</Label>
@@ -79,127 +74,16 @@ export default function MasterEditModal({ master, categories, units, onClose }: 
                                 <InputError message={form.errors.size} />
                             </div>
                         </div>
-                    ) : (
-                        <div className="space-y-1">
-                            <Label>اسم المنتج</Label>
-                            <Input value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
-                            <InputError message={form.errors.name} />
-                        </div>
                     )}
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1">
-                            <Label>رمز SKU</Label>
-                            <Input
-                                value={form.data.sku}
-                                onChange={(e) => form.setData('sku', e.target.value.toUpperCase())}
-                                dir="ltr"
-                                className="font-mono tracking-widest"
-                            />
-                            <InputError message={form.errors.sku} />
-                        </div>
-                        <div className="space-y-1">
-                            <Label>الباركود</Label>
-                            <Input
-                                value={form.data.barcode}
-                                onChange={(e) => form.setData('barcode', e.target.value)}
-                                dir="ltr"
-                                className="font-mono"
-                            />
-                            <InputError message={form.errors.barcode} />
-                        </div>
-                    </div>
-
-                    {/* المتغيّر يرث الفئة والوحدة وطريقة البيع من أبيه. */}
-                    {!isVariant && (
-                        <>
-                            <div className="grid grid-cols-3 gap-4">
-                                <div className="space-y-1">
-                                    <Label>الفئة</Label>
-                                    <Select value={form.data.category_id} onValueChange={(v) => form.setData('category_id', v)}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {categories.map((c) => (
-                                                <SelectItem key={c.id} value={String(c.id)}>
-                                                    {c.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <InputError message={form.errors.category_id} />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label>الوحدة</Label>
-                                    <Select value={form.data.unit_id} onValueChange={(v) => form.setData('unit_id', v)}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {units.map((u) => (
-                                                <SelectItem key={u.id} value={String(u.id)}>
-                                                    {u.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label>طريقة البيع</Label>
-                                    <Select
-                                        value={form.data.pricing_type}
-                                        onValueChange={(v) => form.setData('pricing_type', v as ServicePricingType)}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="unit">بالقطعة</SelectItem>
-                                            <SelectItem value="sqm">بالمتر المربع</SelectItem>
-                                            <SelectItem value="linear">بالمتر الطولي</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-1">
-                                    <Label>وحدة الشراء (اختياري)</Label>
-                                    <Select
-                                        value={form.data.purchase_unit_id || 'none'}
-                                        onValueChange={(v) => form.setData('purchase_unit_id', v === 'none' ? '' : v)}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="none">نفس وحدة البيع</SelectItem>
-                                            {units.map((u) => (
-                                                <SelectItem key={u.id} value={String(u.id)}>
-                                                    {u.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                {form.data.purchase_unit_id && (
-                                    <div className="space-y-1">
-                                        <Label>معامل التحويل</Label>
-                                        <Input
-                                            type="number"
-                                            min="0"
-                                            step="0.0001"
-                                            dir="ltr"
-                                            value={form.data.purchase_unit_factor}
-                                            onChange={(e) => form.setData('purchase_unit_factor', e.target.value)}
-                                        />
-                                        <InputError message={form.errors.purchase_unit_factor} />
-                                    </div>
-                                )}
-                            </div>
-                        </>
-                    )}
+                    <ProductSharedFields
+                        data={form.data}
+                        setData={form.setData}
+                        errors={form.errors}
+                        categories={categories}
+                        units={units}
+                        variant={isVariant}
+                    />
 
                     <div className="space-y-1">
                         <Label>الوصف</Label>

@@ -141,7 +141,7 @@ class BuildProductMastersCommand extends Command
             ?? ProductMaster::create($oldest->only(ProductMaster::SHARED));
 
         Product::fromMaster(fn () => $group->each(fn (Product $p) => $p
-            ->fill(['product_master_id' => $master->id, ...$master->sharedAttributes()])
+            ->fill(['product_master_id' => $master->id, ...$master->only(ProductMaster::SHARED)])
             ->save()));
     }
 

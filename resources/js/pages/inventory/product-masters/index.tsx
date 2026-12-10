@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import AppLayout from '@/layouts/app-layout';
 import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
-import { type ProductMaster } from '@/types/product';
+import { type Option, type ProductMaster } from '@/types/product';
 import { router } from '@inertiajs/react';
 import { Building2, Layers, Pencil, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -19,11 +19,6 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'المستودع', href: inventory.products.index().url },
     { title: 'البطاقات الرئيسية', href: inventory.productMasters.index().url },
 ];
-
-interface Option {
-    id: number;
-    name: string;
-}
 
 interface Props {
     masters: { data: ProductMaster[]; meta: Record<string, unknown> };
@@ -61,7 +56,7 @@ export default function ProductMastersIndex({ masters, categories, units, branch
     const branchesCell = (master: ProductMaster) =>
         myBranchId === null ? (
             <span className="text-muted-foreground text-sm">{master.branches.length ? `${master.branches.length} فرع` : 'غير مربوط'}</span>
-        ) : master.linkedBranchIds.includes(myBranchId) ? (
+        ) : master.branches.some((row) => row.branchId === myBranchId) ? (
             <Badge variant="outline" className="border-green-200 bg-green-50 text-green-700">
                 في فرعي
             </Badge>

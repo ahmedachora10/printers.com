@@ -22,9 +22,4 @@ class ProductMasterPolicy
     {
         return $user->roleName->isSuperAdmin();
     }
-
-    public function link(User $user, ProductMaster $master): bool
-    {
-        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin();
-    }
 }

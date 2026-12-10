@@ -61,6 +61,11 @@ export interface ProductMasterBranchRow {
     isActive: boolean;
 }
 
+export interface Option {
+    id: number;
+    name: string;
+}
+
 /** البطاقة الرئيسية — مشتركة بين الفروع، ولكل فرعٍ مربوط صفُّه. */
 export interface ProductMaster {
     id: number;
@@ -80,6 +85,5 @@ export interface ProductMaster {
     size: string | null;
     images?: { id: number; url: string }[];
     branches: ProductMasterBranchRow[];
-    linkedBranchIds: number[];
     variants?: ProductMaster[];
 }

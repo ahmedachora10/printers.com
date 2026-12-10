@@ -19,8 +19,8 @@ interface Props {
 
 /** فروع البطاقة: صفّ كل فرعٍ مربوط، وربط فروعٍ جديدة بسعرها وتكلفتها وحدّها الأدنى. */
 export default function MasterBranchesModal({ master, branches, onClose }: Props) {
-    const unlinked = branches?.filter((b) => !master.linkedBranchIds.includes(b.id)) ?? [];
-    const canLink = branches ? unlinked.length > 0 : master.linkedBranchIds.length === 0;
+    const unlinked = branches?.filter((b) => !master.branches.some((row) => row.branchId === b.id)) ?? [];
+    const canLink = branches ? unlinked.length > 0 : master.branches.length === 0;
 
     const form = useForm({ branch_ids: '', cost_price: '', selling_price: '', min_stock_level: '0', is_active: true as boolean });
     form.transform((d) => ({ ...d, branch_ids: branches ? (d.branch_ids ? d.branch_ids.split(',') : []) : undefined }));

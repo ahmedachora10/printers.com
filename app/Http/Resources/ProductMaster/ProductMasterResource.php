@@ -45,7 +45,6 @@ class ProductMasterResource extends JsonResource
                 'currentStock' => (float) $p->current_stock,
                 'isActive' => (bool) $p->is_active,
             ])->values()),
-            'linkedBranchIds' => $this->whenLoaded('products', fn () => $this->products->pluck('branch_id')->values()),
             'variants' => self::collection($this->whenLoaded('variants')),
         ];
     }

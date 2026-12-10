@@ -25,9 +25,9 @@ class ReceiveStockTransferAction
     ) {}
 
     /** @param  array<int, array{received_qty: float, note?: string|null}>  $receivedById */
-    public function handle(StockTransfer $transfer, array $receivedById, int $userId): StockTransfer
+    public function handle(StockTransfer $transfer, array $receivedById, int $userId): void
     {
-        return DB::transaction(function () use ($transfer, $receivedById, $userId) {
+        DB::transaction(function () use ($transfer, $receivedById, $userId) {
             $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
 
             if ($transfer->status !== StockTransferStatusEnum::IN_TRANSIT) {
@@ -37,7 +37,7 @@ class ReceiveStockTransferAction
             foreach ($transfer->lines()->with('fromProduct')->get() as $line) {
                 /** @var StockTransferLine $line */
                 $shipped = (float) $line->shipped_qty;
-                $received = min(round((float) ($receivedById[$line->id]['received_qty'] ?? 0), 2), $shipped);
+                $received = round((float) ($receivedById[$line->id]['received_qty'] ?? 0), 2);
 
                 $line->fill([
                     'received_qty' => $received,
@@ -62,8 +62,6 @@ class ReceiveStockTransferAction
             }
 
             $transfer->update(['status' => StockTransferStatusEnum::RECEIVED, 'received_by' => $userId, 'received_at' => now()]);
-
-            return $transfer;
         });
     }
 

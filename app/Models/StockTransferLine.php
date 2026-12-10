@@ -30,12 +30,6 @@ class StockTransferLine extends Model
         'unit_cost' => 'decimal:2',
     ];
 
-    /** @return BelongsTo<StockTransfer, $this> */
-    public function transfer(): BelongsTo
-    {
-        return $this->belongsTo(StockTransfer::class, 'stock_transfer_id');
-    }
-
     /** @return BelongsTo<ProductMaster, $this> */
     public function master(): BelongsTo
     {
@@ -46,11 +40,5 @@ class StockTransferLine extends Model
     public function fromProduct(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'from_product_id');
-    }
-
-    /** @return BelongsTo<Product, $this> */
-    public function toProduct(): BelongsTo
-    {
-        return $this->belongsTo(Product::class, 'to_product_id');
     }
 }

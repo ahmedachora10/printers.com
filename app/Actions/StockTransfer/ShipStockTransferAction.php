@@ -20,9 +20,9 @@ class ShipStockTransferAction
     public function __construct(private readonly RecordStockMovementAction $record) {}
 
     /** @param  array<int, float>  $shippedById  line id => الكمية المسلَّمة */
-    public function handle(StockTransfer $transfer, array $shippedById, int $userId): StockTransfer
+    public function handle(StockTransfer $transfer, array $shippedById, int $userId): void
     {
-        return DB::transaction(function () use ($transfer, $shippedById, $userId) {
+        DB::transaction(function () use ($transfer, $shippedById, $userId) {
             $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
 
             if ($transfer->status !== StockTransferStatusEnum::REQUESTED) {
@@ -57,8 +57,6 @@ class ShipStockTransferAction
             }
 
             $transfer->update(['status' => StockTransferStatusEnum::IN_TRANSIT, 'shipped_by' => $userId, 'shipped_at' => now()]);
-
-            return $transfer;
         });
     }
 }

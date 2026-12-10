@@ -27,7 +27,7 @@ class ProductMaster extends Model implements HasMedia
     public const SHARED = ['name', 'sku', 'barcode', 'category_id', 'unit_id', 'pricing_type', 'purchase_unit_id', 'purchase_unit_factor'];
 
     /** ما يرثه المتغيّر من أبيه عند كل تعديل. */
-    private const INHERITED = ['category_id', 'unit_id', 'pricing_type', 'purchase_unit_id', 'purchase_unit_factor'];
+    public const INHERITED = ['category_id', 'unit_id', 'pricing_type', 'purchase_unit_id', 'purchase_unit_factor'];
 
     protected $fillable = [
         'variant_of_id',
@@ -96,17 +96,11 @@ class ProductMaster extends Model implements HasMedia
         });
     }
 
-    /** الحقول المشتركة كما تُكتب على صف الفرع. @return array<string, mixed> */
-    public function sharedAttributes(): array
-    {
-        return $this->only(self::SHARED);
-    }
-
     /** يكتب الحقول المشتركة على صفوف كل الفروع — بأحداثها، فتتبعها خدمة المنتج المباع كخدمة. */
     public function pushToBranches(): void
     {
         Product::fromMaster(fn () => $this->products()->withTrashed()->get()
-            ->each(fn (Product $product) => $product->fill($this->sharedAttributes())->save()));
+            ->each(fn (Product $product) => $product->fill($this->only(self::SHARED))->save()));
     }
 
     /** «تيشيرت — أحمر — L» */

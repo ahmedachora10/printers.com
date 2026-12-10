@@ -73,7 +73,7 @@ class ProductMasterController extends Controller
     /** ربط البطاقة بفرع أو أكثر — مدير الفرع بفرعه وحده. */
     public function link(LinkProductMasterRequest $request, ProductMaster $productMaster, CreateProductAction $action): RedirectResponse
     {
-        Gate::authorize('link', $productMaster);
+        Gate::authorize('viewAny', ProductMaster::class);
 
         $action->handle(['product_master_id' => $productMaster->id, ...$request->safe()->except('branch_ids')], $request->branchIds());
 
