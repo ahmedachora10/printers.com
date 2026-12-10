@@ -5,9 +5,9 @@ import DeductionFormModal from '@/components/incentives/deduction-form-modal';
 import PayBonusModal from '@/components/incentives/pay-bonus-modal';
 import PlanFormModal from '@/components/incentives/plan-form-modal';
 import TierProgress from '@/components/incentives/tier-progress';
-import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
+import { ActiveFilterChips, namesOf, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import { FilterSelect } from '@/components/reports/filter-fields';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -284,28 +284,31 @@ export default function IncentivesIndex({
 
     // نفس آليّة تصفية التقارير: الفروق كلها في الحقول، فلا نسخةَ ثانية من منطق
     // المسوّدة والتنقّل. والمدى هنا يبدأ فارغاً — القائمة تُفتح على كل الفترات.
-    const defaults = useMemo<FilterValues>(() => ({ from: '', to: '', employee: 'all', branch: 'all', status: 'all' }), []);
+    const defaults = useMemo<FilterValues>(() => ({ from: '', to: '', employee: '', branch: '', status: '' }), []);
 
     const applied: FilterValues = {
         from: filters.from ?? '',
         to: filters.to ?? '',
-        employee: filters.employee ?? 'all',
-        branch: filters.branch ?? 'all',
-        status: filters.status ?? 'all',
+        employee: filters.employee ?? '',
+        branch: filters.branch ?? '',
+        status: filters.status ?? '',
     };
     const f = useReportFilters(index.url(), applied, defaults);
 
     const chips: FilterChip[] = [];
     if (f.isActive('branch')) {
-        const name = branches?.find((b) => b.id.toString() === applied.branch)?.name ?? applied.branch;
+        const name = namesOf(branches ?? [], applied.branch);
         chips.push({ key: 'branch', label: `الفرع: ${name}`, onRemove: () => f.remove('branch') });
     }
     if (f.isActive('employee')) {
-        const name = employees.find((e) => e.id.toString() === applied.employee)?.name ?? applied.employee;
+        const name = namesOf(employees, applied.employee);
         chips.push({ key: 'employee', label: `الموظف: ${name}`, onRemove: () => f.remove('employee') });
     }
     if (f.isActive('status')) {
-        const label = statuses.find((s) => s.value === applied.status)?.label ?? applied.status;
+        const label = namesOf(
+            statuses.map((s) => ({ id: s.value, name: s.label })),
+            applied.status,
+        );
         chips.push({ key: 'status', label: `الحالة: ${label}`, onRemove: () => f.remove('status') });
     }
     if (f.isActive('from')) {
@@ -330,27 +333,33 @@ export default function IncentivesIndex({
                     <div className="flex items-center gap-2">
                         <FilterModal open={f.open} onOpenChange={f.onOpenChange} onApply={f.apply} onReset={f.reset} activeCount={f.activeCount}>
                             {isSuperAdmin && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الفرع"
                                     value={f.draft.branch}
                                     onChange={(v) => f.setField('branch', v)}
                                     allLabel="كل الفروع"
                                     options={branches!.map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                    searchPlaceholder="ابحث عن فرع..."
+                                    collapsible
                                 />
                             )}
-                            <FilterSelect
+                            <FilterMultiSelect
                                 label="الموظف"
                                 value={f.draft.employee}
                                 onChange={(v) => f.setField('employee', v)}
                                 allLabel="كل الموظفين"
                                 options={employees.map((e) => ({ value: e.id.toString(), label: e.name }))}
+                                searchPlaceholder="ابحث عن موظف..."
+                                collapsible
                             />
-                            <FilterSelect
+                            <FilterMultiSelect
                                 label="الحالة"
                                 value={f.draft.status}
                                 onChange={(v) => f.setField('status', v)}
                                 allLabel="كل الحالات"
                                 options={statuses}
+                                searchPlaceholder="ابحث عن حالة..."
+                                collapsible
                             />
                         </FilterModal>
                         <Button size="sm" onClick={openCreate}>
@@ -475,12 +484,7 @@ export default function IncentivesIndex({
                 bonusTypes={bonusTypes}
             />
 
-            <PayBonusModal
-                key={paying?.id ?? 'none'}
-                open={!!paying}
-                onOpenChange={(open) => !open && setPaying(null)}
-                plan={paying}
-            />
+            <PayBonusModal key={paying?.id ?? 'none'} open={!!paying} onOpenChange={(open) => !open && setPaying(null)} plan={paying} />
 
             <DeductionFormModal
                 // تاسك 126: مفتاحٌ لكل قيد — يُعيد تركيب النافذة فتُبتدأ حقولها

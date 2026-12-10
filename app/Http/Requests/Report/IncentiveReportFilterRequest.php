@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\Report;
 
-use App\Enums\IncentivePlanStatusEnum;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class IncentiveReportFilterRequest extends FormRequest
 {
@@ -19,9 +17,10 @@ class IncentiveReportFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'branch' => ['nullable', 'integer', 'exists:branches,id'],
-            'employee' => ['nullable', 'integer', 'exists:users,id'],
-            'status' => ['nullable', Rule::enum(IncentivePlanStatusEnum::class)],
+            // تاسك 246: قوائم «3,7» — ResolveIncentiveScope يحلّلها.
+            'branch' => ['nullable', 'string'],
+            'employee' => ['nullable', 'string'],
+            'status' => ['nullable', 'string'],
         ];
     }
 }

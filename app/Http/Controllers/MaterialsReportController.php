@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\ProductInvoice;
 use App\Models\Refund;
 use App\Models\ServiceInvoice;
+use App\Support\IdList;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Response as HttpResponse;
@@ -59,9 +60,9 @@ class MaterialsReportController extends Controller
             'filters' => [
                 'from' => $scope['from']?->toDateString(),
                 'to' => $scope['to']?->toDateString(),
-                'branch' => $scope['isSuper'] && $scope['branchId'] ? (string) $scope['branchId'] : null,
-                'product' => $scope['productId'] ? (string) $scope['productId'] : null,
-                'service' => $scope['serviceId'] ? (string) $scope['serviceId'] : null,
+                'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
+                'product' => implode(',', $scope['productIds']) ?: null,
+                'service' => implode(',', $scope['serviceIds']) ?: null,
             ],
             'defaultDate' => Carbon::today()->toDateString(),
             'branches' => $scope['isSuper']
@@ -86,14 +87,16 @@ class MaterialsReportController extends Controller
     /**
      * النطاق المشترك زائد مرشِّحَي هذا التقرير: خامةٌ بعينها أو خدمةٌ بعينها.
      *
-     * @return array{isSuper: bool, branchId: ?int, productId: ?int, serviceId: ?int, from: Carbon, to: Carbon}
+     * تاسك 246: الفرع والخامة والخدمة قوائم («3,7»)، فارغة = الكل.
+     *
+     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, productIds: list<int>, serviceIds: list<int>, from: Carbon, to: Carbon}
      */
     private function scope(MaterialsReportFilterRequest $request, ResolveReportScope $resolveScope): array
     {
         return [
             ...$resolveScope->handle($request),
-            'productId' => $request->filled('product') ? (int) $request->input('product') : null,
-            'serviceId' => $request->filled('service') ? (int) $request->input('service') : null,
+            'productIds' => IdList::parse($request->input('product')),
+            'serviceIds' => IdList::parse($request->input('service')),
         ];
     }
 
@@ -138,11 +141,11 @@ class MaterialsReportController extends Controller
                     ->where('stock_movements.type', StockMovementTypeEnum::RETURN_IN->value)
                     ->whereIn('stock_movements.reference_id', $this->settledProductRefunds()))
             )
-            ->when($scope['branchId'], fn ($q) => $q->where('stock_movements.branch_id', $scope['branchId']))
-            ->when($scope['productId'], fn ($q) => $q->where('stock_movements.product_id', $scope['productId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('stock_movements.branch_id', $scope['branchIds']))
+            ->when($scope['productIds'], fn ($q) => $q->whereIn('stock_movements.product_id', $scope['productIds']))
             // مرشِّح الخدمة يقصر التقرير على استهلاك الخدمات وحدها — والبيع المباشر
             // لا خدمة له، فيسقط من تلقاء نفسه.
-            ->when($scope['serviceId'], fn ($q) => $q->where('service_invoice_lines.branch_service_id', $scope['serviceId']))
+            ->when($scope['serviceIds'], fn ($q) => $q->whereIn('service_invoice_lines.branch_service_id', $scope['serviceIds']))
             ->when($scope['from'], fn ($q) => $q->where('stock_movements.created_at', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('stock_movements.created_at', '<=', $scope['to']));
     }
@@ -437,7 +440,7 @@ class MaterialsReportController extends Controller
                     ->select('product_id')
                     ->whereNotNull('product_id')
                     ->whereIn('invoice_id', $this->settledProductInvoices())))
-            ->when($scope['branchId'], fn ($q) => $q->where('branch_id', $scope['branchId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (Product $p) => ['id' => $p->id, 'name' => $p->name])
@@ -454,7 +457,7 @@ class MaterialsReportController extends Controller
     {
         return BranchService::query()
             ->whereIn('id', DB::table('branch_service_materials')->select('branch_service_id'))
-            ->when($scope['branchId'], fn ($q) => $q->where('branch_id', $scope['branchId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->with('serviceTemplate:id,name')
             ->get()
             ->map(fn (BranchService $s) => ['id' => $s->id, 'name' => $s->serviceTemplate?->name])

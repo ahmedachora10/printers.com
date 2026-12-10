@@ -208,6 +208,20 @@ describe('Incentives', function () {
                 ->has('plans.meta.total'));
     });
 
+    it('lists the plans of every picked status and employee (task 246)', function () {
+        $second = User::factory()->create(['branch_id' => $this->branch->id]);
+        $third = User::factory()->create(['branch_id' => $this->branch->id]);
+        monthPlan($this->employee, ['status' => IncentivePlanStatusEnum::Active]);
+        monthPlan($second, ['status' => IncentivePlanStatusEnum::Achieved]);
+        monthPlan($third, ['status' => IncentivePlanStatusEnum::Paid]);
+
+        $this->get(route('incentives.index', ['status' => 'active,achieved']))
+            ->assertInertia(fn ($page) => $page->has('plans.data', 2)->where('filters.status', 'active,achieved'));
+
+        $this->get(route('incentives.index', ['employee' => "{$second->id},{$third->id}"]))
+            ->assertInertia(fn ($page) => $page->has('plans.data', 2));
+    });
+
     it('prevents accountant from viewing the incentives page', function () {
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);

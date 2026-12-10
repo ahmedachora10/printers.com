@@ -39,12 +39,13 @@ class IncentiveController extends Controller
         $scope = $resolveScope->handle($request);
         $isSuper = $scope['isSuper'];
         $branchId = $scope['branchId'];
+        $branchIds = $scope['branchIds'];
 
         $plans = IncentivePlan::query()
             ->with(['user:id,name', 'branch:id,name', 'bonusPayments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
-            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            ->when($scope['userId'], fn ($q) => $q->where('user_id', $scope['userId']))
-            ->when($scope['status'], fn ($q) => $q->where('status', $scope['status']))
+            ->when($branchIds, fn ($q) => $q->whereIn('branch_id', $branchIds))
+            ->when($scope['userIds'], fn ($q) => $q->whereIn('user_id', $scope['userIds']))
+            ->when($scope['statuses'], fn ($q) => $q->whereIn('status', $scope['statuses']))
             ->inPeriodRange($scope['from'], $scope['to'])
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')
@@ -55,8 +56,8 @@ class IncentiveController extends Controller
         // منشور — لا عمولة ولا مكافأة. صفحتها الخاصّة كي لا يزاحم تصفيحُها تصفيحَ
         // الخطط في الشاشة الواحدة.
         $deductionQuery = fn () => EmployeeDeduction::query()
-            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            ->when($scope['userId'], fn ($q) => $q->where('user_id', $scope['userId']))
+            ->when($branchIds, fn ($q) => $q->whereIn('branch_id', $branchIds))
+            ->when($scope['userIds'], fn ($q) => $q->whereIn('user_id', $scope['userIds']))
             ->deductedBetween($scope['from'], $scope['to']);
 
         $deductions = $deductionQuery()
@@ -82,11 +83,11 @@ class IncentiveController extends Controller
                 ? Branch::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
                 : null,
             'filters' => [
-                'employee' => $scope['userId'] ? (string) $scope['userId'] : null,
-                'status' => $scope['status'],
+                'employee' => implode(',', $scope['userIds']) ?: null,
+                'status' => implode(',', $scope['statuses']) ?: null,
                 'from' => $scope['from']?->toDateString(),
                 'to' => $scope['to']?->toDateString(),
-                'branch' => $isSuper && $branchId ? (string) $branchId : null,
+                'branch' => $isSuper && $branchIds ? implode(',', $branchIds) : null,
             ],
         ]);
     }

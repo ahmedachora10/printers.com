@@ -21,8 +21,9 @@ class AgentCommissionReportFilterRequest extends FormRequest
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             // تاسك 233: «3,7» — ResolveReportScope يحلّلها ويثبّت غير السوبر أدمن على فرعه.
             'branch' => ['nullable', 'string'],
-            'agent' => ['nullable', 'integer', 'exists:users,id'],
-            'user' => ['nullable', 'integer', 'exists:users,id'],
+            // تاسك 246: قائمتان «3,7» — IdList يحلّلهما.
+            'agent' => ['nullable', 'string'],
+            'user' => ['nullable', 'string'],
         ];
     }
 }

@@ -1,8 +1,8 @@
 import { DataTable, type ColumnDef } from '@/components/data-table';
 import { ReportExportButton } from '@/components/report-export-button';
-import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
+import { ActiveFilterChips, namesOf, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import { FilterMultiSelect, FilterSelect } from '@/components/reports/filter-fields';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -106,13 +106,13 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
     const canPickAgent = agents.length > 0;
     const canPickEmployee = employees.length > 0;
 
-    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, agent: 'all', user: 'all', branch: '' }), [defaultDate]);
+    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, agent: '', user: '', branch: '' }), [defaultDate]);
 
     const applied: FilterValues = {
         from: filters.from,
         to: filters.to,
-        agent: filters.agent ?? 'all',
-        user: filters.user ?? 'all',
+        agent: filters.agent ?? '',
+        user: filters.user ?? '',
         branch: filters.branch ?? '',
     };
     const f = useReportFilters(REPORT_URL, applied, defaults);
@@ -128,11 +128,11 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
         chips.push({ key: 'branch', label: `الفرع: ${names.join('، ') || applied.branch}`, onRemove: () => f.remove('branch') });
     }
     if (f.isActive('agent')) {
-        const name = agents.find((a) => a.id.toString() === applied.agent)?.name ?? applied.agent;
+        const name = namesOf(agents, applied.agent);
         chips.push({ key: 'agent', label: `المندوب: ${name}`, onRemove: () => f.remove('agent') });
     }
     if (f.isActive('user')) {
-        const name = employees.find((e) => e.id.toString() === applied.user)?.name ?? applied.user;
+        const name = namesOf(employees, applied.user);
         chips.push({ key: 'user', label: `الموظف: ${name}`, onRemove: () => f.remove('user') });
     }
 
@@ -166,23 +166,25 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
                                 />
                             )}
                             {canPickAgent && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="المندوب"
                                     value={f.draft.agent}
                                     onChange={(v) => f.setField('agent', v)}
                                     allLabel="كل المناديب"
                                     options={agents.map((a) => ({ value: a.id.toString(), label: a.name }))}
-                                    searchable
+                                    searchPlaceholder="ابحث عن مندوب..."
+                                    collapsible
                                 />
                             )}
                             {canPickEmployee && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الموظف"
                                     value={f.draft.user}
                                     onChange={(v) => f.setField('user', v)}
                                     allLabel="كل الموظفين"
                                     options={employees.map((e) => ({ value: e.id.toString(), label: e.name }))}
-                                    searchable
+                                    searchPlaceholder="ابحث عن موظف..."
+                                    collapsible
                                 />
                             )}
                         </FilterModal>

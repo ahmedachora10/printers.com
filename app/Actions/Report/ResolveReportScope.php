@@ -2,6 +2,7 @@
 
 namespace App\Actions\Report;
 
+use App\Support\IdList;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -37,12 +38,7 @@ class ResolveReportScope
         // بلا فرعٍ لا نطاق له: branchIds الفارغة تعني «كل الفروع»، فلا تُعطى لغير السوبر أدمن.
         abort_if(! $isSuper && ! $actor->branchId, 403);
         // غير السوبر أدمن مثبَّتٌ على فرعه مهما أرسل.
-        $branchIds = $isSuper
-            ? array_values(array_unique(array_map('intval', array_filter(
-                is_array($raw = $request->input('branch')) ? $raw : explode(',', (string) $raw),
-                'is_numeric',
-            ))))
-            : array_filter([$actor->branchId]);
+        $branchIds = $isSuper ? IdList::parse($request->input('branch')) : array_filter([$actor->branchId]);
 
         $from = $request->filled('from')
             ? Carbon::parse($request->input('from'))->startOfDay()

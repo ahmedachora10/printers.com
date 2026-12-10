@@ -34,3 +34,14 @@ export function ActiveFilterChips({ chips }: { chips: FilterChip[] }) {
         </div>
     );
 }
+
+/** تاسك 246: أسماء ما اختير في فلترٍ متعدد («3,7») لنصّ شارته. */
+export function namesOf(options: { id: number | string; name: string }[], value: string): string {
+    const ids = value.split(',');
+    return (
+        options
+            .filter((o) => ids.includes(String(o.id)))
+            .map((o) => o.name)
+            .join('، ') || value
+    );
+}

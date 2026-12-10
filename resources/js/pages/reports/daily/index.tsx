@@ -1,15 +1,14 @@
 import { DataTable, type ColumnDef } from '@/components/data-table';
-import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
+import { ReportExportButton } from '@/components/report-export-button';
+import { ActiveFilterChips, namesOf, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import { FilterMultiSelect, FilterSelect } from '@/components/reports/filter-fields';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ReportExportButton } from '@/components/report-export-button';
 import { type BreadcrumbItem } from '@/types';
 import { type DailyReportFilters, type DailyReportRow, type DailyReportTotals } from '@/types/daily-report';
 import { Head } from '@inertiajs/react';
@@ -41,12 +40,12 @@ export default function DailyReportIndex({ rows, totals, showPurchases, detailed
 
     // Today is the cleared state of the date fields, so an untouched report shows
     // no date chips and clearing one snaps that end back to today.
-    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, branch: 'all', employee: '' }), [defaultDate]);
+    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, branch: '', employee: '' }), [defaultDate]);
 
     const applied: FilterValues = {
         from: filters.from ?? defaultDate,
         to: filters.to ?? defaultDate,
-        branch: filters.branch ?? 'all',
+        branch: filters.branch ?? '',
         employee: filters.employee ?? '',
     };
     const f = useReportFilters(REPORT_URL, applied, defaults);
@@ -59,8 +58,7 @@ export default function DailyReportIndex({ rows, totals, showPurchases, detailed
     const chips: FilterChip[] = [];
     // No chips for from/to — the range is always visible in the bar above.
     if (f.isActive('branch')) {
-        const name = branches.find((b) => b.id.toString() === applied.branch)?.name ?? applied.branch;
-        chips.push({ key: 'branch', label: `الفرع: ${name}`, onRemove: () => f.remove('branch') });
+        chips.push({ key: 'branch', label: `الفرع: ${namesOf(branches, applied.branch)}`, onRemove: () => f.remove('branch') });
     }
     // One removable chip per selected employee; removing narrows the list.
     for (const id of selectedEmployees) {
@@ -127,12 +125,14 @@ export default function DailyReportIndex({ rows, totals, showPurchases, detailed
                     <div className="flex items-center gap-2">
                         <FilterModal open={f.open} onOpenChange={f.onOpenChange} onApply={f.apply} onReset={f.reset} activeCount={f.activeCount}>
                             {canPickBranch && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الفرع"
                                     value={f.draft.branch}
                                     onChange={(v) => f.setField('branch', v)}
                                     allLabel="كل الفروع"
                                     options={branches.map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                    searchPlaceholder="ابحث عن فرع..."
+                                    collapsible
                                 />
                             )}
                             <FilterMultiSelect

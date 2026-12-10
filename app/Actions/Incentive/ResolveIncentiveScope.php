@@ -2,6 +2,7 @@
 
 namespace App\Actions\Incentive;
 
+use App\Support\IdList;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -19,26 +20,30 @@ use Illuminate\Support\Carbon;
 class ResolveIncentiveScope
 {
     /**
-     * @return array{isSuper: bool, branchId: ?int, userId: ?int, from: ?Carbon, to: ?Carbon, status: ?string}
+     * تاسك 246: الفرع والموظف والحالة قوائم («3,7»)، فارغة = الكل. و`branchId` هو
+     * الفرع حين يكون واحداً (لقوائم الخيارات)، وإلا null.
+     *
+     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, userIds: list<int>, from: ?Carbon, to: ?Carbon, statuses: list<string>}
      */
     public function handle(Request $request, ?Carbon $defaultFrom = null, ?Carbon $defaultTo = null): array
     {
         $actor = $request->user();
         $isSuper = $actor->roleName?->isSuperAdmin() ?? false;
 
+        $branchIds = $isSuper ? IdList::parse($request->input('branch')) : array_values(array_filter([$actor->branchId]));
+
         return [
             'isSuper' => $isSuper,
-            'branchId' => $isSuper
-                ? ($request->filled('branch') ? (int) $request->input('branch') : null)
-                : $actor->branchId,
-            'userId' => $request->filled('employee') ? (int) $request->input('employee') : null,
+            'branchId' => count($branchIds) === 1 ? $branchIds[0] : null,
+            'branchIds' => $branchIds,
+            'userIds' => IdList::parse($request->input('employee')),
             'from' => $request->filled('from')
                 ? Carbon::parse($request->input('from'))->startOfDay()
                 : $defaultFrom?->copy()->startOfDay(),
             'to' => $request->filled('to')
                 ? Carbon::parse($request->input('to'))->endOfDay()
                 : $defaultTo?->copy()->endOfDay(),
-            'status' => $request->filled('status') ? (string) $request->input('status') : null,
+            'statuses' => array_values(array_filter(explode(',', (string) $request->input('status')))),
         ];
     }
 }

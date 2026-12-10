@@ -17,9 +17,10 @@ class MaterialsReportFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'branch' => ['nullable', 'integer', 'exists:branches,id'],
-            'product' => ['nullable', 'integer', 'exists:products,id'],
-            'service' => ['nullable', 'integer', 'exists:branch_services,id'],
+            // تاسك 246: قوائم «3,7» — ResolveReportScope وIdList يحلّلانها.
+            'branch' => ['nullable', 'string'],
+            'product' => ['nullable', 'string'],
+            'service' => ['nullable', 'string'],
         ];
     }
 }

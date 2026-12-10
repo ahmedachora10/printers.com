@@ -1,15 +1,14 @@
 import { DataTable, type ColumnDef } from '@/components/data-table';
-import { ActiveFilterChips, type FilterChip } from '@/components/reports/active-filter-chips';
+import { ReportExportButton } from '@/components/report-export-button';
+import { ActiveFilterChips, namesOf, type FilterChip } from '@/components/reports/active-filter-chips';
 import DateRangeBar from '@/components/reports/date-range-bar';
-import { FilterSelect } from '@/components/reports/filter-fields';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useReportFilters, type FilterValues } from '@/hooks/use-report-filters';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ReportExportButton } from '@/components/report-export-button';
 import { type BreadcrumbItem } from '@/types';
 import {
     type ExpenseReportCategoryRow,
@@ -79,14 +78,14 @@ export default function ExpenseReportIndex({
 
     // Today is the cleared state of the date fields, so an untouched report shows
     // no date chips and clearing one snaps that end back to today.
-    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, branch: 'all', category: 'all', bank_account: 'all' }), [defaultDate]);
+    const defaults = useMemo<FilterValues>(() => ({ from: defaultDate, to: defaultDate, branch: '', category: '', bank_account: '' }), [defaultDate]);
 
     const applied: FilterValues = {
         from: filters.from ?? defaultDate,
         to: filters.to ?? defaultDate,
-        branch: filters.branch ?? 'all',
-        category: filters.category ?? 'all',
-        bank_account: filters.bank_account ?? 'all',
+        branch: filters.branch ?? '',
+        category: filters.category ?? '',
+        bank_account: filters.bank_account ?? '',
     };
     const f = useReportFilters(REPORT_URL, applied, defaults);
 
@@ -99,9 +98,7 @@ export default function ExpenseReportIndex({
         () => [
             { key: 'date', header: 'التاريخ', cell: (row) => formatDate(row.date) },
             { key: 'categoryName', header: 'الفئة', className: 'font-medium', cell: (row) => row.categoryName },
-            ...(isSuperAdmin
-                ? [{ key: 'branchName', header: 'الفرع', cell: (row: ExpenseReportRow) => row.branchName ?? dash }]
-                : []),
+            ...(isSuperAdmin ? [{ key: 'branchName', header: 'الفرع', cell: (row: ExpenseReportRow) => row.branchName ?? dash }] : []),
             { key: 'supplierName', header: 'المورّد', cell: (row) => row.supplierName ?? dash },
             {
                 key: 'qty',
@@ -125,15 +122,15 @@ export default function ExpenseReportIndex({
     // No chips for from/to — the range is always visible in the bar above.
     const chips: FilterChip[] = [];
     if (f.isActive('branch')) {
-        const name = branches.find((b) => b.id.toString() === applied.branch)?.name ?? applied.branch;
+        const name = namesOf(branches, applied.branch);
         chips.push({ key: 'branch', label: `الفرع: ${name}`, onRemove: () => f.remove('branch') });
     }
     if (f.isActive('category')) {
-        const name = categories.find((c) => c.id.toString() === applied.category)?.name ?? applied.category;
+        const name = namesOf(categories, applied.category);
         chips.push({ key: 'category', label: `الفئة: ${name}`, onRemove: () => f.remove('category') });
     }
     if (f.isActive('bank_account')) {
-        const name = bankAccounts.find((a) => a.id.toString() === applied.bank_account)?.name ?? applied.bank_account;
+        const name = namesOf(bankAccounts, applied.bank_account);
         chips.push({ key: 'bank_account', label: `الحساب: ${name}`, onRemove: () => f.remove('bank_account') });
     }
 
@@ -146,28 +143,34 @@ export default function ExpenseReportIndex({
                     <div className="flex items-center gap-2">
                         <FilterModal open={f.open} onOpenChange={f.onOpenChange} onApply={f.apply} onReset={f.reset} activeCount={f.activeCount}>
                             {canPickBranch && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الفرع"
                                     value={f.draft.branch}
                                     onChange={(v) => f.setField('branch', v)}
                                     allLabel="كل الفروع"
                                     options={branches.map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                    searchPlaceholder="ابحث عن فرع..."
+                                    collapsible
                                 />
                             )}
-                            <FilterSelect
+                            <FilterMultiSelect
                                 label="الفئة"
                                 value={f.draft.category}
                                 onChange={(v) => f.setField('category', v)}
                                 allLabel="كل الفئات"
                                 options={categories.map((c) => ({ value: c.id.toString(), label: c.name }))}
+                                searchPlaceholder="ابحث عن فئة..."
+                                collapsible
                             />
                             {bankAccounts.length > 0 && (
-                                <FilterSelect
+                                <FilterMultiSelect
                                     label="الحساب البنكي"
                                     value={f.draft.bank_account}
                                     onChange={(v) => f.setField('bank_account', v)}
                                     allLabel="كل الحسابات"
                                     options={bankAccounts.map((a) => ({ value: a.id.toString(), label: a.name }))}
+                                    searchPlaceholder="ابحث عن حساب..."
+                                    collapsible
                                 />
                             )}
                         </FilterModal>

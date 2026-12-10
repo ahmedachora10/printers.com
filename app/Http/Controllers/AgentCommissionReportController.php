@@ -12,6 +12,7 @@ use App\Models\Branch;
 use App\Models\ProductInvoice;
 use App\Models\ServiceInvoice;
 use App\Models\User;
+use App\Support\IdList;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
@@ -57,8 +58,8 @@ class AgentCommissionReportController extends Controller
             'filters' => [
                 'from' => $scope['from']->toDateString(),
                 'to' => $scope['to']->toDateString(),
-                'agent' => $scope['agentId'] ? (string) $scope['agentId'] : null,
-                'user' => $scope['userId'] ? (string) $scope['userId'] : null,
+                'agent' => implode(',', $scope['agentIds']) ?: null,
+                'user' => implode(',', $scope['userIds']) ?: null,
                 // تاسك 233: أكثر من فرع — ?branch=3,7.
                 'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
             ],
@@ -89,7 +90,9 @@ class AgentCommissionReportController extends Controller
      * The employee is the invoice's creator (تاسك 179). One from another branch
      * needs no check: the branch condition already leaves nothing to match.
      *
-     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, agentId: ?int, userId: ?int, from: Carbon, to: Carbon}
+     * تاسك 246: المندوب والموظف قائمتان («3,7»)، فارغة = الكل.
+     *
+     * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, agentIds: list<int>, userIds: list<int>, from: Carbon, to: Carbon}
      */
     private function scope(AgentCommissionReportFilterRequest $request, ResolveReportScope $resolveScope): array
     {
@@ -99,8 +102,8 @@ class AgentCommissionReportController extends Controller
 
         return [
             ...$resolveScope->handle($request),
-            'agentId' => $request->filled('agent') ? (int) $request->input('agent') : null,
-            'userId' => $request->filled('user') ? (int) $request->input('user') : null,
+            'agentIds' => IdList::parse($request->input('agent')),
+            'userIds' => IdList::parse($request->input('user')),
         ];
     }
 
@@ -152,8 +155,8 @@ class AgentCommissionReportController extends Controller
         return AgentCommissionEntry::query()
             ->whereBetween('earned_at', [$scope['from'], $scope['to']])
             ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
-            ->when($scope['agentId'], fn ($q) => $q->where('agent_id', $scope['agentId']))
-            ->when($scope['userId'], fn ($q) => $q->whereHasMorph('invoice', [ServiceInvoice::class, ProductInvoice::class], fn ($q) => $q->where('user_id', $scope['userId'])));
+            ->when($scope['agentIds'], fn ($q) => $q->whereIn('agent_id', $scope['agentIds']))
+            ->when($scope['userIds'], fn ($q) => $q->whereHasMorph('invoice', [ServiceInvoice::class, ProductInvoice::class], fn ($q) => $q->whereIn('user_id', $scope['userIds'])));
     }
 
     /**

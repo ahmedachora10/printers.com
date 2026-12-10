@@ -14,6 +14,7 @@ use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceHelper;
 use App\Models\ServiceInvoiceLine;
 use App\Models\User;
+use App\Support\IdList;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
@@ -62,14 +63,14 @@ class CommissionReportController extends Controller
             'filters' => [
                 'from' => $scope['from']?->toDateString(),
                 'to' => $scope['to']?->toDateString(),
-                'employee' => $scope['forcedUserId'] ? null : ($scope['userId'] ? (string) $scope['userId'] : null),
-                'branch' => $scope['forcedBranchId'] ? null : ($scope['branchId'] ? (string) $scope['branchId'] : null),
+                'employee' => $scope['forcedUserId'] ? null : (implode(',', $scope['userIds']) ?: null),
+                'branch' => $scope['forcedBranchId'] ? null : (implode(',', $scope['branchIds']) ?: null),
                 'status' => $scope['status'],
             ],
             // The "cleared" value of the date fields — the report opens on today,
             // so the client treats today as the default and not as a live filter.
             'defaultDate' => Carbon::today()->toDateString(),
-            'employees' => $scope['forcedUserId'] ? [] : $this->employeeOptions($scope['branchId']),
+            'employees' => $scope['forcedUserId'] ? [] : $this->employeeOptions($scope['branchIds']),
             'branches' => $scope['forcedBranchId']
                 ? []
                 : Branch::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
@@ -94,7 +95,9 @@ class CommissionReportController extends Controller
      * raw request filters. Employees are locked to their own rows; branch-admins
      * and the auditor to their own branch. Only super-admin may pick freely.
      *
-     * @return array{isSuper: bool, branchId: ?int, userId: ?int, forcedBranchId: bool, forcedUserId: bool, from: ?Carbon, to: ?Carbon, status: string}
+     * تاسك 246: الفرع والموظف قائمتان («3,7»)، فارغة = الكل.
+     *
+     * @return array{isSuper: bool, branchIds: list<int>, userIds: list<int>, forcedBranchId: bool, forcedUserId: bool, from: ?Carbon, to: ?Carbon, status: string}
      */
     private function resolveScope(CommissionReportFilterRequest $request): array
     {
@@ -108,20 +111,16 @@ class CommissionReportController extends Controller
 
         // Branch: super-admin picks; everyone else is pinned to their own branch.
         $forcedBranchId = ! $isSuper;
-        $branchId = $isSuper
-            ? ($request->filled('branch') ? (int) $request->input('branch') : null)
-            : $actor->branchId;
+        $branchIds = $isSuper ? IdList::parse($request->input('branch')) : array_filter([$actor->branchId]);
 
         // Employee: pinned to their own ledger rows.
         $forcedUserId = $isEmployee;
-        $userId = $isEmployee
-            ? $actor->id
-            : ($request->filled('employee') ? (int) $request->input('employee') : null);
+        $userIds = $isEmployee ? [$actor->id] : IdList::parse($request->input('employee'));
 
         return [
             'isSuper' => $isSuper,
-            'branchId' => $branchId,
-            'userId' => $userId,
+            'branchIds' => array_values($branchIds),
+            'userIds' => $userIds,
             'forcedBranchId' => $forcedBranchId,
             'forcedUserId' => $forcedUserId,
             // Unfiltered, the report shows TODAY only — widening the window is
@@ -145,8 +144,8 @@ class CommissionReportController extends Controller
     private function baseQuery(array $scope): Builder
     {
         return DB::table('commission_ledger')
-            ->when($scope['branchId'], fn ($q) => $q->where('commission_ledger.branch_id', $scope['branchId']))
-            ->when($scope['userId'], fn ($q) => $q->where('commission_ledger.user_id', $scope['userId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('commission_ledger.branch_id', $scope['branchIds']))
+            ->when($scope['userIds'], fn ($q) => $q->whereIn('commission_ledger.user_id', $scope['userIds']))
             ->when($scope['from'], fn ($q) => $q->where('commission_ledger.earned_at', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('commission_ledger.earned_at', '<=', $scope['to']))
             ->when($scope['status'] === 'paid', fn ($q) => $q->whereNotNull('commission_ledger.paid_at'))
@@ -612,8 +611,8 @@ class CommissionReportController extends Controller
 
         return DB::query()
             ->fromSub($payments->unionAll($settledAtTill), 'c')
-            ->when($scope['branchId'], fn ($q) => $q->where('c.branch_id', $scope['branchId']))
-            ->when($scope['userId'], fn ($q) => $q->where('c.user_id', $scope['userId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('c.branch_id', $scope['branchIds']))
+            ->when($scope['userIds'], fn ($q) => $q->whereIn('c.user_id', $scope['userIds']))
             ->when($scope['from'], fn ($q) => $q->where('c.collected_at', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('c.collected_at', '<=', $scope['to']));
     }
@@ -634,8 +633,8 @@ class CommissionReportController extends Controller
             ->whereNull('r.deleted_at')
             ->whereNull('service_invoices.deleted_at')
             ->whereIn('service_invoices.status', InvoiceStatusEnum::approved())
-            ->when($scope['branchId'], fn ($q) => $q->where('service_invoices.branch_id', $scope['branchId']))
-            ->when($scope['userId'], fn ($q) => $q->where('sp.user_id', $scope['userId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('service_invoices.branch_id', $scope['branchIds']))
+            ->when($scope['userIds'], fn ($q) => $q->whereIn('sp.user_id', $scope['userIds']))
             ->when($scope['from'], fn ($q) => $q->where('r.created_at', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('r.created_at', '<=', $scope['to']));
     }
@@ -697,8 +696,8 @@ class CommissionReportController extends Controller
             ->whereIn('service_invoices.status', InvoiceStatusEnum::approved())
             // DB::table() bypasses the model's soft-delete scope.
             ->whereNull('service_invoices.deleted_at')
-            ->when($scope['branchId'], fn ($q) => $q->where('service_invoices.branch_id', $scope['branchId']))
-            ->when($scope['userId'], fn ($q) => $q->where($userColumn, $scope['userId']))
+            ->when($scope['branchIds'], fn ($q) => $q->whereIn('service_invoices.branch_id', $scope['branchIds']))
+            ->when($scope['userIds'], fn ($q) => $q->whereIn($userColumn, $scope['userIds']))
             ->when($scope['from'], fn ($q) => $q->whereRaw(self::APPROVED_AT.' >= ?', [$scope['from']]))
             ->when($scope['to'], fn ($q) => $q->whereRaw(self::APPROVED_AT.' <= ?', [$scope['to']]));
     }
@@ -709,13 +708,14 @@ class CommissionReportController extends Controller
      *
      * @return Collection<int, array{id: int, name: string}>
      */
-    private function employeeOptions(?int $branchId): Collection
+    /** @param  list<int>  $branchIds */
+    private function employeeOptions(array $branchIds): Collection
     {
         return User::query()
-            ->whereIn('id', function ($q) use ($branchId) {
+            ->whereIn('id', function ($q) use ($branchIds) {
                 $q->select('user_id')
                     ->from('commission_ledger')
-                    ->when($branchId, fn ($sub) => $sub->where('branch_id', $branchId));
+                    ->when($branchIds, fn ($sub) => $sub->whereIn('branch_id', $branchIds));
             })
             ->orderBy('name')
             ->get(['id', 'name'])

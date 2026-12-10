@@ -19,9 +19,10 @@ class ExpenseReportFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'branch' => ['nullable', 'integer', 'exists:branches,id'],
-            'category' => ['nullable', 'integer', 'exists:expense_categories,id'],
-            'bank_account' => ['nullable', 'integer', 'exists:bank_accounts,id'],
+            // تاسك 246: قوائم «3,7» — ResolveReportScope وIdList يحلّلانها.
+            'branch' => ['nullable', 'string'],
+            'category' => ['nullable', 'string'],
+            'bank_account' => ['nullable', 'string'],
         ];
     }
 }
