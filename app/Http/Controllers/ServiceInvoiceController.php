@@ -285,7 +285,7 @@ class ServiceInvoiceController extends Controller
                         'agentId' => (int) $a->agent_id,
                         'type' => $a->commission_type->value,
                         'value' => (float) $a->commission_value,
-                    ])->values(),
+                    ]),
                 ];
             })->values(),
         ];

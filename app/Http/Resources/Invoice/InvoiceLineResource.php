@@ -90,7 +90,7 @@ class InvoiceLineResource extends JsonResource
                 ? $this->resource->lineAgents->map(fn ($a) => [
                     'name' => $a->agent?->name,
                     'amount' => (float) $a->commission_amount,
-                ])->values()->all()
+                ])->all()
                 : [],
         ];
     }

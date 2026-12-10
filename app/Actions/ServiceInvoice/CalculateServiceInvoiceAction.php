@@ -201,7 +201,7 @@ class CalculateServiceInvoiceAction
             // تاسك 251: لكل صاحب عمولة صفّه، على أساس السطر نفسه مستقلاً عن غيره —
             // 100 ريال بنسبة 10% لأحدهم و5 ثابتة لآخر = 10 و5. ولا يتكرّر في السطر.
             $agentEntries = array_values((array) ($line['agents'] ?? []));
-            $agentIds = array_map(fn ($entry) => (int) ($entry['agent_id'] ?? 0), $agentEntries);
+            $agentIds = array_column($agentEntries, 'agent_id');
 
             if (count($agentIds) !== count(array_unique($agentIds))) {
                 throw ValidationException::withMessages([
@@ -612,7 +612,7 @@ class CalculateServiceInvoiceAction
     private function resolveLineAgents(array $data, int $branchId): Collection
     {
         $ids = collect((array) $data['lines'])
-            ->flatMap(fn ($line) => array_map(fn ($entry) => (int) ($entry['agent_id'] ?? 0), (array) ($line['agents'] ?? [])))
+            ->pluck('agents')->collapse()->pluck('agent_id')->map('intval')
             ->filter()
             ->unique()
             ->values();
