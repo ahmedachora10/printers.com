@@ -16,6 +16,23 @@ interface Props {
 /** تسميات الخصومات في مقاس A4، بترتيب مصفوفة printTotals. */
 const A4_DISCOUNT_LABELS = ['خصم الفئة', 'خصم الكوبون', 'خصم المندوب', 'استبدال النقاط', 'خصم إضافي'];
 
+/**
+ * تاسك 250: فاتورة الخدمة تحمل «رقم الطلب» في الوسط بدل «رقم الفاتورة» — مؤقتاً
+ * حتى الربط بالفوترة الإلكترونية، كعنوان «تعميد واتفاقية عمل» (lib/invoice.ts).
+ */
+function OrderNumber({ invoice, thermal = false }: { invoice: Invoice; thermal?: boolean }) {
+    return (
+        <div className="mt-3">
+            <p className={thermal ? 'text-base font-bold' : 'text-xl font-bold'}>
+                رقم الطلب: <span dir="ltr">{invoice.invoiceNumber}</span>
+            </p>
+            <p className={thermal ? 'text-[10px]' : 'text-xs'}>لسرعة خدمتك يرجى ذكر رقم الطلب عند الاستلام</p>
+        </div>
+    );
+}
+
+const isOrder = (invoice: Invoice) => invoice.type === 'service';
+
 function ThermalReceipt({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: string | null }) {
     const doc = invoiceDocument(invoice);
     const hasPayments = (invoice.payments?.length ?? 0) > 0;
@@ -26,17 +43,20 @@ function ThermalReceipt({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: strin
                 <ThermalBranchHeader branch={invoice.branch} />
                 <h2 className="mt-2 text-sm font-bold">{doc.title}</h2>
                 {doc.disclaimer && <p className="mt-1 text-[10px] font-semibold">{doc.disclaimer}</p>}
+                {isOrder(invoice) && <OrderNumber invoice={invoice} thermal />}
             </div>
 
             <div className="my-3 border-t border-dashed border-black" />
 
             <div className="space-y-0.5 text-xs">
-                <div className="flex justify-between">
-                    <span>رقم الفاتورة</span>
-                    <span className="font-semibold" dir="ltr">
-                        {invoice.invoiceNumber}
-                    </span>
-                </div>
+                {!isOrder(invoice) && (
+                    <div className="flex justify-between">
+                        <span>رقم الفاتورة</span>
+                        <span className="font-semibold" dir="ltr">
+                            {invoice.invoiceNumber}
+                        </span>
+                    </div>
+                )}
                 {invoice.createdAt && (
                     <div className="flex justify-between">
                         <span>التاريخ</span>
@@ -164,17 +184,20 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: string | n
             <div className="my-6 text-center">
                 <h2 className="text-lg font-bold">{doc.title}</h2>
                 {doc.disclaimer && <p className="mt-1 text-xs font-semibold">{doc.disclaimer}</p>}
+                {isOrder(invoice) && <OrderNumber invoice={invoice} />}
             </div>
 
             {/* Meta — تاسك 155: عمودان صريحان، فيبقى الجوال تحت العميل أيّاً كانت الخلايا الاختيارية. */}
             <div className="mb-6 grid grid-cols-2 gap-x-8 text-sm">
                 <div className="space-y-1">
-                    <div className="flex justify-between">
-                        <span className="text-neutral-500">رقم الفاتورة</span>
-                        <span className="font-semibold" dir="ltr">
-                            {invoice.invoiceNumber}
-                        </span>
-                    </div>
+                    {!isOrder(invoice) && (
+                        <div className="flex justify-between">
+                            <span className="text-neutral-500">رقم الفاتورة</span>
+                            <span className="font-semibold" dir="ltr">
+                                {invoice.invoiceNumber}
+                            </span>
+                        </div>
+                    )}
                     {invoice.createdAt && (
                         <div className="flex justify-between">
                             <span className="text-neutral-500">التاريخ</span>
@@ -241,9 +264,7 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: string | n
                             <td className="border border-neutral-300 p-2">
                                 {line.name}
                                 {line.notes && <span className="block text-[10px] whitespace-pre-line text-neutral-500">{line.notes}</span>}
-                                {formatLineSize(line) && (
-                                    <span className="block text-[10px] text-neutral-500">المقاس: {formatLineSize(line)}</span>
-                                )}
+                                {formatLineSize(line) && <span className="block text-[10px] text-neutral-500">المقاس: {formatLineSize(line)}</span>}
                             </td>
                             <td className="border border-neutral-300 p-2 text-center">{formatQty(line.qty)}</td>
                             <td className="border border-neutral-300 p-2 text-center">{formatLineUnitPrice(line)}</td>
