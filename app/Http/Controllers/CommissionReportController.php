@@ -119,7 +119,7 @@ class CommissionReportController extends Controller
 
         return [
             'isSuper' => $isSuper,
-            'branchIds' => array_values($branchIds),
+            'branchIds' => $branchIds,
             'userIds' => $userIds,
             'forcedBranchId' => $forcedBranchId,
             'forcedUserId' => $forcedUserId,

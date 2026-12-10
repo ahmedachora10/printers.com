@@ -30,7 +30,7 @@ class ResolveIncentiveScope
         $actor = $request->user();
         $isSuper = $actor->roleName?->isSuperAdmin() ?? false;
 
-        $branchIds = $isSuper ? IdList::parse($request->input('branch')) : array_values(array_filter([$actor->branchId]));
+        $branchIds = $isSuper ? IdList::parse($request->input('branch')) : array_filter([$actor->branchId]);
 
         return [
             'isSuper' => $isSuper,

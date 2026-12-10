@@ -123,9 +123,7 @@ export default function AgentCommissionReportIndex({ rows, lines, totals, filter
     // No chips for from/to — the range is always visible in the bar above.
     const chips: FilterChip[] = [];
     if (f.isActive('branch')) {
-        const ids = applied.branch.split(',');
-        const names = branches.filter((b) => ids.includes(b.id.toString())).map((b) => b.name);
-        chips.push({ key: 'branch', label: `الفرع: ${names.join('، ') || applied.branch}`, onRemove: () => f.remove('branch') });
+        chips.push({ key: 'branch', label: `الفرع: ${namesOf(branches, applied.branch)}`, onRemove: () => f.remove('branch') });
     }
     if (f.isActive('agent')) {
         const name = namesOf(agents, applied.agent);
