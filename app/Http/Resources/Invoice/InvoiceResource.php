@@ -122,6 +122,8 @@ class InvoiceResource extends JsonResource
         // تاسك 125: مراجع الحسابات يطّلع على الفاتورة ولا ينزّل إيصالاتها —
         // ومساراتها خارج مجموعته أصلاً، فلا يُعرض له رابطٌ يردّ 403.
         $showsReceipts = ! ($user?->roleName?->isAuditor() ?? false);
+        // تاسك 254: الموظف صاحب الفاتورة يفتح مرفقات مصروفاتها (ExpensePolicy::viewAttachment).
+        $showsExpenseAttachments = $user !== null && $user->roleName?->isEmployee() && $this->user_id === $user->id;
 
         $canReturn = $user !== null
             && $isServiceInvoice
@@ -260,8 +262,9 @@ class InvoiceResource extends JsonResource
                     'canApprove' => (bool) $request->user()?->can('approve', $expense),
                     // تاسك 256: وإلغاء الاعتماد كذلك.
                     'canUnapprove' => (bool) $request->user()?->can('unapprove', $expense),
-                    // تاسك 157: الموظف يرى طلبه ولا يفتح مسار المرفق (مسار المحاسبين).
-                    'attachments' => $request->user()?->can('view', $expense) ? ExpenseResource::attachmentLinks($expense) : [],
+                    // تاسك 254: والموظف صاحب الفاتورة يفتحها — شرط viewAttachment نفسه
+                    // بلا استعلامٍ لكل مصروف، فالفاتورة هي الرابط.
+                    'attachments' => $showsExpenseAttachments || $request->user()?->can('view', $expense) ? ExpenseResource::attachmentLinks($expense) : [],
                 ])->all()
                 : [],
             'refundedTotal' => $refundedTotal,

@@ -211,7 +211,7 @@ class ExpenseController extends Controller
     /** تاسك 112 — مرفق المصروف من القرص الخاص، مفوَّضاً بصلاحية العرض (فرع المصروف). */
     public function attachment(Expense $expense, int $media, Request $request): FileResponse
     {
-        Gate::authorize('view', $expense);
+        Gate::authorize('viewAttachment', $expense);
 
         // من مرفقات هذا المصروف وحده — لا ملفّ نموذجٍ آخر بمعرّفه.
         $media = $expense->attachments()->firstWhere('id', $media);

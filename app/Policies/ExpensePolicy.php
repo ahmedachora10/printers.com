@@ -25,6 +25,18 @@ class ExpensePolicy
             && ($user->roleName->isSuperAdmin() || $user->branchId === $expense->branch_id);
     }
 
+    /**
+     * تاسك 254: المرفق لمن يرى المصروف، وللموظف صاحب فاتورةٍ مربوطة به — قراءةً
+     * فقط، فلا يفتح له هذا شيئاً من مسارات التعديل.
+     */
+    public function viewAttachment(User $user, Expense $expense): bool
+    {
+        return $this->view($user, $expense)
+            || ($user->roleName?->isEmployee()
+                && $user->branchId === $expense->branch_id
+                && $expense->invoices()->where('service_invoices.user_id', $user->id)->exists());
+    }
+
     public function create(User $user): bool
     {
         return $this->viewAny($user);
