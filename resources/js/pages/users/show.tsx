@@ -76,6 +76,8 @@ interface Props {
     commissionHistory: UserCommissionLedgerItem[];
     invoiceHistory: UserInvoiceHistoryItem[];
     serviceCommissions: UserServiceCommission[];
+    /** تاسك 257 — سجلّ الراتب، الأحدث أولاً. */
+    salaryHistory: { id: number; month: string; salary: number; createdByName: string | null }[];
     roles: RoleOption[];
     branches: BranchOption[];
     isSuperAdmin: boolean;
@@ -88,6 +90,7 @@ export default function UserShow({
     commissionHistory,
     invoiceHistory,
     serviceCommissions,
+    salaryHistory,
     roles,
     branches,
     isSuperAdmin,
@@ -204,6 +207,25 @@ export default function UserShow({
                                         </p>
                                     </div>
                                 </div>
+                                {/* تاسك 257: كل راتبٍ وشهرُ سريانه — راتب كل شهرٍ مضى يبقى كما كان. */}
+                                {salaryHistory.length > 0 && (
+                                    <div className="mt-4">
+                                        <p className="text-muted-foreground mb-2 text-sm">سجلّ الراتب</p>
+                                        <div className="divide-y rounded-lg border text-sm">
+                                            {salaryHistory.map((change) => (
+                                                <div key={change.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                                                    <span>
+                                                        يسري من <span dir="ltr">{change.month.split('-').reverse().join('/')}</span>
+                                                    </span>
+                                                    <span className="text-muted-foreground text-xs">{change.createdByName ?? ''}</span>
+                                                    <span className="font-semibold tabular-nums" dir="ltr">
+                                                        {formatCurrency(change.salary)}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
 

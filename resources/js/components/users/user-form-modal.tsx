@@ -14,6 +14,7 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { RichTextField } from '@/components/ui/rich-text-field';
 import UserAttachmentsSection from '@/components/users/user-attachments-section';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { todayIso } from '@/lib/utils';
 import { type BranchOption, type ManagedUser, type RoleOption } from '@/types/user';
 import { useForm } from '@inertiajs/react';
 import InputError from '../input-error';
@@ -41,6 +42,7 @@ export default function UserFormModal({ open, onOpenChange, user, roles, branche
         role:                     user?.role ?? '',
         branch_id:                user?.branchId?.toString() ?? '',
         salary:                   user?.salary?.toString() ?? '0',
+        salary_from:              todayIso().slice(0, 7),
         base_commission_pct:      user?.baseCommissionPct?.toString() ?? '0',
         referral_commission_pct:  user?.referralCommissionPct?.toString() ?? '0',
         joined_date:              user?.joinedDate ?? '',
@@ -61,6 +63,7 @@ export default function UserFormModal({ open, onOpenChange, user, roles, branche
                 role: user.role ?? '',
                 branch_id: user.branchId?.toString() ?? '',
                 salary: user.salary?.toString() ?? '0',
+                salary_from: todayIso().slice(0, 7),
                 base_commission_pct: user.baseCommissionPct?.toString() ?? '0',
                 referral_commission_pct: user.referralCommissionPct?.toString() ?? '0',
                 joined_date: user.joinedDate ?? '',
@@ -244,6 +247,23 @@ export default function UserFormModal({ open, onOpenChange, user, roles, branche
                                 dir="ltr"
                             />
                             <InputError message={errors.salary} />
+                            {/* تاسك 257: راتبٌ جديد يسري من شهرٍ — هذا الشهر أو بعده، وما مضى يبقى براتبه. */}
+                            {isEdit && Number(data.salary) !== user.salary && (
+                                <div className="space-y-1 pt-1">
+                                    <Label htmlFor="user-salary-from" className="text-muted-foreground text-xs">
+                                        يسري من شهر
+                                    </Label>
+                                    <Input
+                                        id="user-salary-from"
+                                        type="month"
+                                        min={todayIso().slice(0, 7)}
+                                        value={data.salary_from}
+                                        onChange={(e) => e.target.value && setData('salary_from', e.target.value)}
+                                        dir="ltr"
+                                    />
+                                    <InputError message={errors.salary_from} />
+                                </div>
+                            )}
                         </div>
 
                         <div className="space-y-1">
