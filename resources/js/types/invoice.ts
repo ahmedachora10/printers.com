@@ -147,7 +147,7 @@ export interface Invoice {
     statusLabel: string;
     /** ملاحظة داخلية — فواتير المنتجات وحدها؛ الخدمات صارت محادثة (تاسك 100). null لمن لا يملك رؤيتها ولكل ورقة طباعة */
     internalNotes: string | null;
-    /** تاسك 112 — المصروفات المربوطة؛ فارغة لمن لا يدير المصروفات وفي الطباعة */
+    /** تاسك 112 — المصروفات المربوطة؛ فارغة في الطباعة ولمن لا يديرها إلا الموظف صاحب الفاتورة (تاسك 254) */
     linkedExpenses: {
         id: number;
         categoryName: string | null;
@@ -161,6 +161,8 @@ export interface Invoice {
         pendingRequest: boolean;
         /** تاسك 224 */
         canApprove: boolean;
+        /** تاسك 256 */
+        canUnapprove: boolean;
     }[];
     canEditInternalNotes: boolean;
     /** Why a reviewer rejected the invoice — service invoices only. */

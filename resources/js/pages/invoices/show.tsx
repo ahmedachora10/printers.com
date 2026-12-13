@@ -1,5 +1,5 @@
 import { DataTable, type ColumnDef } from '@/components/data-table';
-import { approve as approveExpense } from '@/actions/App/Http/Controllers/ExpenseController';
+import { approve as approveExpense, unapprove as unapproveExpense } from '@/actions/App/Http/Controllers/ExpenseController';
 import DeliveryBadge from '@/components/invoices/delivery-badge';
 import InternalNotesCard from '@/components/invoices/internal-notes-card';
 import InvoiceNotes from '@/components/invoices/invoice-notes';
@@ -959,7 +959,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                     </Card>
                 </div>
 
-                {/* تاسك 112: المصروفات المربوطة بالطلب — داخلية، لمن يدير المصروفات. */}
+                {/* تاسك 112: المصروفات المربوطة بالطلب — لمن يدير المصروفات، وللموظف صاحب الفاتورة قراءةً (تاسك 254). */}
                 {invoice.linkedExpenses.length > 0 && (
                     <Card className="mt-6">
                         <CardHeader>
@@ -1008,6 +1008,17 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                         {expense.canApprove && (
                                             <Button variant="outline" size="sm" onClick={() => router.post(approveExpense.url(expense.id), {}, { preserveScroll: true })}>
                                                 <CheckCircle2 className="size-3.5" /> اعتماد
+                                            </Button>
+                                        )}
+                                        {expense.canUnapprove && (
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                title="إلغاء الاعتماد"
+                                                aria-label="إلغاء الاعتماد"
+                                                onClick={() => router.post(unapproveExpense.url(expense.id), {}, { preserveScroll: true })}
+                                            >
+                                                <Undo2 className="size-3.5" />
                                             </Button>
                                         )}
                                     </span>
