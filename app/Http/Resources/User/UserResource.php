@@ -32,7 +32,8 @@ class UserResource extends JsonResource
             'role' => $role,
             'roleLabel' => $role ? Roles::tryFrom($role)?->label() : null,
             'isAgent' => $names->contains(Roles::AGENT->value),
-            'salary' => (float) $this->salary,
+            // تاسك 257: الراتب الساري هذا الشهر من سجلّه (محمَّلٌ في القائمة والصفحة).
+            'salary' => $this->currentSalary(),
             'baseCommissionPct' => (float) $this->base_commission_pct,
             'referralCommissionPct' => (float) $this->referral_commission_pct,
             'joinedDate' => $this->joined_date?->toDateString(),

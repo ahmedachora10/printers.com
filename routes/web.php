@@ -239,6 +239,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
         Route::get('invoices/{type}/{id}', [InvoiceController::class, 'show'])
             ->whereIn('type', ['product', 'service'])->whereNumber('id')->name('invoices.show');
+
+        // تاسك 254: والموظف صاحب الفاتورة يفتح مرفقات مصروفاتها — السياسة (viewAttachment) تحصره.
+        Route::get('expenses/{expense}/attachment/{media}', [ExpenseController::class, 'attachment'])->name('expenses.attachment');
     });
 
     // Employee commission report (M18): managers see their branch; employees
@@ -332,7 +335,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('refunds/requests/{returnRequest}/reject', [InvoiceReturnRequestController::class, 'reject'])->name('refunds.requests.reject');
 
         Route::get('expenses/invoice-options', [ExpenseController::class, 'invoiceOptions'])->name('expenses.invoice-options');
-        Route::get('expenses/{expense}/attachment/{media}', [ExpenseController::class, 'attachment'])->name('expenses.attachment');
         Route::get('expenses/attachments', [ExpenseController::class, 'attachments'])->name('expenses.attachments');
         Route::post('expenses/approve-all', [ExpenseController::class, 'approveAll'])->name('expenses.approve-all');
         Route::post('expenses/{expense}/approve', [ExpenseController::class, 'approve'])->name('expenses.approve');

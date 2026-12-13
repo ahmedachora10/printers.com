@@ -19,8 +19,9 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     employee: CommissionEmployeeRow | null;
-    /** YYYY-MM — the month the commissions screen is showing. */
-    month: string;
+    /** YYYY-MM — the month range the commissions screen is showing (تاسك 255). */
+    monthFrom: string;
+    monthTo: string;
 }
 
 function monthStart(month: string): string {
@@ -32,22 +33,22 @@ function monthEnd(month: string): string {
     return new Date(year, m, 0).toLocaleDateString('en-CA');
 }
 
-export default function CommissionPayModal({ open, onOpenChange, employee, month }: Props) {
+export default function CommissionPayModal({ open, onOpenChange, employee, monthFrom, monthTo }: Props) {
     const { data, setData, post, processing, errors, reset } = useForm({
         user_id: employee?.userId ?? 0,
-        period_start: monthStart(month),
-        period_end: monthEnd(month),
+        period_start: monthStart(monthFrom),
+        period_end: monthEnd(monthTo),
         notes: '',
     });
 
     useEffect(() => {
         setData({
             user_id: employee?.userId ?? 0,
-            period_start: monthStart(month),
-            period_end: monthEnd(month),
+            period_start: monthStart(monthFrom),
+            period_end: monthEnd(monthTo),
             notes: '',
         });
-    }, [employee, open, month]);
+    }, [employee, open, monthFrom, monthTo]);
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();

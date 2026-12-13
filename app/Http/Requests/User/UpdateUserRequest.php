@@ -31,6 +31,8 @@ class UpdateUserRequest extends StoreUserRequest
             'is_agent' => ['sometimes', 'boolean'],
             'branch_id' => [Rule::requiredIf(fn () => $this->input('role') === Roles::AUDITOR->value && $this->user()->roleName->isSuperAdmin()), 'nullable', 'integer', 'exists:branches,id', new SingleBranchManager($this->input('role'), $userId)],
             'salary' => ['nullable', 'numeric', 'min:0'],
+            // تاسك 257: شهر سريان الراتب الجديد — هذا الشهر أو بعده، فلا يُمسّ شهرٌ مضى.
+            'salary_from' => ['nullable', 'date_format:Y-m', 'after_or_equal:'.now()->format('Y-m')],
             'base_commission_pct' => ['nullable', 'numeric', 'between:0,100'],
             'referral_commission_pct' => ['nullable', 'numeric', 'between:0,100'],
             'joined_date' => ['nullable', 'date'],

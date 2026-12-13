@@ -18,6 +18,7 @@ use App\Models\Branch;
 use App\Models\BranchService;
 use App\Models\CommissionLedger;
 use App\Models\ProductInvoice;
+use App\Models\SalaryChange;
 use App\Models\ServiceInvoice;
 use App\Models\User;
 use App\Models\UserService;
@@ -40,7 +41,7 @@ class UserController extends Controller
         $isSuper = $actor->roleName->isSuperAdmin();
 
         $users = User::query()
-            ->with(['roles', 'branch'])
+            ->with(['roles', 'branch', 'salaryChanges'])
             ->when(! $isSuper, fn ($q) => $q
                 ->where('branch_id', $actor->branchId)
                 ->whereHas('roles', fn ($r) => $r->whereNotIn('name', [
@@ -81,12 +82,19 @@ class UserController extends Controller
     {
         Gate::authorize('view', $user);
 
-        $user->load(['roles', 'branch']);
+        $user->load(['roles', 'branch', 'salaryChanges.createdBy:id,name']);
 
         $isSuper = Auth::user()->roleName->isSuperAdmin();
 
         return Inertia::render('users/show', [
             'user' => new UserResource($user),
+            // تاسك 257: سجلّ الراتب، الأحدث أولاً — والمستقبلي منه ظاهرٌ قبل سريانه.
+            'salaryHistory' => $user->salaryChanges->reverse()->map(fn (SalaryChange $change) => [
+                'id' => $change->id,
+                'month' => substr($change->effective_from, 0, 7),
+                'salary' => (float) $change->salary,
+                'createdByName' => $change->createdBy?->name,
+            ])->values(),
             'commissionSummary' => $this->commissionSummary($user),
             'salesSummary' => $this->salesSummary($user),
             'commissionHistory' => $this->recentCommissionLedger($user),

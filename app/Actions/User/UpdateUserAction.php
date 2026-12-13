@@ -6,6 +6,7 @@ use App\Actions\Branch\UpdateBranchAction;
 use App\Enums\Roles;
 use App\Models\Branch;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -30,13 +31,22 @@ class UpdateUserAction
             $data['branch_id'] = $actor->branchId;
         }
 
+        // تاسك 257: الراتب سجلٌّ بشهر سريان — لا عمود يُستبدل.
+        $salary = Arr::pull($data, 'salary');
+        $salaryFrom = Arr::pull($data, 'salary_from');
+
         // Leave the password untouched when not provided.
         if (array_key_exists('password', $data) && empty($data['password'])) {
             unset($data['password']);
         }
 
-        return DB::transaction(function () use ($user, $data, $role, $isAgent) {
+        return DB::transaction(function () use ($user, $data, $role, $isAgent, $salary, $salaryFrom) {
             $user->update($data);
+
+            if ($salary !== null) {
+                $from = $salaryFrom ? CarbonImmutable::createFromFormat('!Y-m', $salaryFrom) : CarbonImmutable::now();
+                $user->setSalary($salary, $from, Auth::id());
+            }
 
             if ($role) {
                 $user->syncRoles(array_unique([$role, ...($isAgent ? [Roles::AGENT->value] : [])]));

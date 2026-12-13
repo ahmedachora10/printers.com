@@ -52,7 +52,6 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
         'password',
         'phone',
         'branch_id',
-        'salary',
         'base_commission_pct',
         'referral_commission_pct',
         'joined_date',
@@ -119,6 +118,52 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     public function branchManager(): HasOne
     {
         return $this->hasOne(Branch::class, 'owner_id');
+    }
+
+    /**
+     * تاسك 257: سجلّ الراتب بشهر سريانه، الأقدم أولاً.
+     *
+     * @return HasMany<SalaryChange, $this>
+     */
+    public function salaryChanges(): HasMany
+    {
+        return $this->hasMany(SalaryChange::class)->orderBy('effective_from');
+    }
+
+    /**
+     * راتب الشهر: آخر تغييرٍ سرى في أوله أو قبله، وإلا صفر (قبل التعيين). من
+     * العلاقة المحمّلة — من يقرأ أشهراً لموظفين كثيرين يحمّلها مرّةً واحدة.
+     */
+    public function salaryFor(CarbonImmutable $month): float
+    {
+        $start = $month->startOfMonth()->toDateString();
+
+        return (float) ($this->salaryChanges->last(fn (SalaryChange $change) => $change->effective_from <= $start)?->salary ?? 0);
+    }
+
+    /** الراتب الساري هذا الشهر. */
+    public function currentSalary(): float
+    {
+        return $this->salaryFor(CarbonImmutable::now());
+    }
+
+    /**
+     * يسجّل راتباً يسري من أول الشهر المعطى. لا شيء إن كان هو الساري فيه أصلاً؛
+     * وتغييرٌ ثانٍ للشهر نفسه يستبدل صفّه (تصحيح).
+     */
+    public function setSalary(float|int|string $salary, CarbonImmutable $from, ?int $by = null): void
+    {
+        $from = $from->startOfMonth();
+
+        if (round((float) $salary, 2) === round($this->salaryFor($from), 2)) {
+            return;
+        }
+
+        $this->salaryChanges()->updateOrCreate(
+            ['effective_from' => $from->toDateString()],
+            ['salary' => $salary, 'created_by' => $by],
+        );
+        $this->unsetRelation('salaryChanges');
     }
 
     /** @return HasMany<UserService, $this> */

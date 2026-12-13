@@ -7,15 +7,29 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import AppLayout from '@/layouts/app-layout';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, todayIso } from '@/lib/utils';
 import commissions from '@/routes/commissions';
 import { type BreadcrumbItem } from '@/types';
 import { type CommissionEmployeeRow, type CommissionPayment, type CommissionSummary, type PaginatedCommissionPayment } from '@/types/commission';
 import { router } from '@inertiajs/react';
-import { Banknote, ChevronDown, Coins, TrendingUp, Wallet, WalletCards } from 'lucide-react';
+import { Banknote, ChevronDown, ChevronLeft, ChevronRight, Coins, TrendingUp, Wallet, WalletCards } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'العمولات', href: '/commissions' }];
+
+/** تاسك 255: YYYY-MM مُزاحاً بعدد أشهر. */
+function shiftMonth(month: string, by: number): string {
+    const [year, m] = month.split('-').map(Number);
+    const date = new Date(year, m - 1 + by, 1);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** عدد أشهر النطاق، طرفاه داخله. */
+function monthCount(from: string, to: string): number {
+    const [fy, fm] = from.split('-').map(Number);
+    const [ty, tm] = to.split('-').map(Number);
+    return (ty - fy) * 12 + (tm - fm) + 1;
+}
 
 interface Props {
     employees: CommissionEmployeeRow[];
@@ -24,7 +38,7 @@ interface Props {
     branches: { id: number; name: string }[];
     isSuperAdmin: boolean;
     paymentEmployees: FilterOption[];
-    filters: { branch?: string; month: string; paymentsUser?: string; paymentsFrom?: string; paymentsTo?: string };
+    filters: { branch?: string; monthFrom: string; monthTo: string; paymentsUser?: string; paymentsFrom?: string; paymentsTo?: string };
 }
 
 export default function CommissionsIndex({ employees, summary, payments, branches, isSuperAdmin, paymentEmployees, filters }: Props) {
@@ -33,6 +47,8 @@ export default function CommissionsIndex({ employees, summary, payments, branche
     const [sort, setSort] = useState<AmountSort>('name');
     const branchCount = filters.branch ? filters.branch.split(',').length : 0;
     const sortedEmployees = useMemo(() => sortByAmount(employees, sort, (e) => e.totalEarned), [employees, sort]);
+    const months = monthCount(filters.monthFrom, filters.monthTo);
+    const currentMonth = todayIso().slice(0, 7);
 
     function openPay(employee: CommissionEmployeeRow) {
         setPaying(employee);
@@ -41,19 +57,29 @@ export default function CommissionsIndex({ employees, summary, payments, branche
 
     // Every filter rides along so changing one keeps the others; the page resets to 1.
     function applyFilters(next: Partial<Props['filters']>) {
-        const { branch, month, paymentsUser, paymentsFrom, paymentsTo } = { ...filters, ...next };
+        const { branch, monthFrom, monthTo, paymentsUser, paymentsFrom, paymentsTo } = { ...filters, ...next };
         const keep = (value?: string) => (value && value !== 'all' ? value : undefined);
         router.get(
             commissions.index().url,
             {
                 branch: keep(branch),
-                month,
+                month_from: monthFrom,
+                month_to: monthTo,
                 payments_user: keep(paymentsUser),
                 payments_from: keep(paymentsFrom),
                 payments_to: keep(paymentsTo),
             },
             { preserveState: true, replace: true },
         );
+    }
+
+    // تاسك 255: السهم يزيح النطاق بطوله، و«التالي» لا يتجاوز الشهر الحالي.
+    function stepRange(dir: -1 | 1) {
+        let to = shiftMonth(filters.monthTo, dir * months);
+        if (to > currentMonth) {
+            to = currentMonth;
+        }
+        applyFilters({ monthFrom: shiftMonth(to, 1 - months), monthTo: to });
     }
 
     const employeeColumns = useMemo<ColumnDef<CommissionEmployeeRow>[]>(
@@ -65,7 +91,8 @@ export default function CommissionsIndex({ employees, summary, payments, branche
             },
             {
                 key: 'salary',
-                header: 'الراتب',
+                // تاسك 257: مجموع راتب كل شهرٍ في النطاق كما كان فيه.
+                header: months > 1 ? `الراتب (${months} أشهر)` : 'الراتب',
                 cell: (item) => formatCurrency(item.salary),
             },
             {
@@ -121,7 +148,7 @@ export default function CommissionsIndex({ employees, summary, payments, branche
                 ),
             },
         ],
-        [],
+        [months],
     );
 
     const paymentColumns = useMemo<ColumnDef<CommissionPayment>[]>(
@@ -165,14 +192,59 @@ export default function CommissionsIndex({ employees, summary, payments, branche
                 <div className="mb-6 flex items-center justify-between">
                     <h1 className="text-2xl font-bold">العمولات</h1>
                     <div className="flex flex-wrap items-center gap-2">
-                        <Input
-                            type="month"
-                            className="w-44"
-                            dir="ltr"
-                            aria-label="الشهر"
-                            value={filters.month}
-                            onChange={(e) => e.target.value && applyFilters({ month: e.target.value })}
-                        />
+                        {/* تاسك 255: نطاق أشهر بأسهم كشريط التواريخ — السابق قبل «من» والتالي بعد «إلى». */}
+                        <div className="flex items-center gap-1">
+                            <Button type="button" variant="outline" size="icon" className="size-9" aria-label="الفترة السابقة" onClick={() => stepRange(-1)}>
+                                <ChevronRight className="size-4" />
+                            </Button>
+                            <Input
+                                type="month"
+                                className="w-40"
+                                dir="ltr"
+                                aria-label="من شهر"
+                                value={filters.monthFrom}
+                                max={filters.monthTo}
+                                onChange={(e) => e.target.value && applyFilters({ monthFrom: e.target.value })}
+                            />
+                            <span className="text-muted-foreground px-1 text-sm">إلى</span>
+                            <Input
+                                type="month"
+                                className="w-40"
+                                dir="ltr"
+                                aria-label="إلى شهر"
+                                value={filters.monthTo}
+                                min={filters.monthFrom}
+                                max={currentMonth}
+                                onChange={(e) => e.target.value && applyFilters({ monthTo: e.target.value })}
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                className="size-9"
+                                aria-label="الفترة التالية"
+                                disabled={filters.monthTo >= currentMonth}
+                                onClick={() => stepRange(1)}
+                            >
+                                <ChevronLeft className="size-4" />
+                            </Button>
+                        </div>
+                        {(
+                            [
+                                ['الشهر الحالي', currentMonth],
+                                ['الشهر الماضي', shiftMonth(currentMonth, -1)],
+                            ] as const
+                        ).map(([label, month]) => (
+                            <Button
+                                key={label}
+                                type="button"
+                                size="sm"
+                                variant={filters.monthFrom === month && filters.monthTo === month ? 'default' : 'outline'}
+                                onClick={() => applyFilters({ monthFrom: month, monthTo: month })}
+                            >
+                                {label}
+                            </Button>
+                        ))}
                         {isSuperAdmin && branches.length > 0 && (
                             // تاسك 215: أكثر من فرع — ?branch=3,7، والفارغة = كل الفروع.
                             <Popover>
@@ -303,7 +375,7 @@ export default function CommissionsIndex({ employees, summary, payments, branche
                 </Card>
             </div>
 
-            <CommissionPayModal key={paying?.userId ?? 'none'} open={payOpen} onOpenChange={setPayOpen} employee={paying} month={filters.month} />
+            <CommissionPayModal key={paying?.userId ?? 'none'} open={payOpen} onOpenChange={setPayOpen} employee={paying} monthFrom={filters.monthFrom} monthTo={filters.monthTo} />
         </AppLayout>
     );
 }

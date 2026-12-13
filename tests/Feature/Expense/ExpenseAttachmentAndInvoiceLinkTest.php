@@ -172,11 +172,19 @@ describe('Expense attachment & invoice link', function () {
             ->where('invoice.linkedExpenses.0.total', 25)
             ->has('invoice.linkedExpenses.0.attachments', 1));
 
+        // والمرفق يُفتح له قراءةً (جواب العميل 13/12)، ولا يُفتح لموظفٍ آخر في الفرع.
         $this->actingAs($this->employee)->get($show)->assertInertia(fn ($page) => $page
             ->has('invoice.linkedExpenses', 1)
             ->where('invoice.linkedExpenses.0.amount', 25)
             ->where('invoice.linkedExpenses.0.canApprove', false)
-            ->where('invoice.linkedExpenses.0.attachments', []));
+            ->has('invoice.linkedExpenses.0.attachments', 1));
+        $media = $expense->attachments()->first();
+        $this->get(route('expenses.attachment', [$expense, $media->id]))->assertOk();
+
+        $colleague = User::factory()->create(['branch_id' => $this->branch->id]);
+        $colleague->addRole(Roles::EMPLOYEE->value);
+        $this->actingAs($colleague)->get(route('expenses.attachment', [$expense, $media->id]))->assertForbidden();
+        $this->actingAs($this->otherAdmin)->get(route('expenses.attachment', [$expense, $media->id]))->assertForbidden();
 
         $this->actingAs($this->accountant)
             ->get(route('invoices.print', ['type' => 'service', 'id' => $this->invoice->id]))

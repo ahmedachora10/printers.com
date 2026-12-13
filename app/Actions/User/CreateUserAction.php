@@ -6,6 +6,7 @@ use App\Actions\Branch\UpdateBranchAction;
 use App\Enums\Roles;
 use App\Models\Branch;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,9 +30,15 @@ class CreateUserAction
         return DB::transaction(function () use ($data) {
             $role = Arr::pull($data, 'role');
             $isAgent = (bool) Arr::pull($data, 'is_agent', false);
+            $salary = Arr::pull($data, 'salary');
 
             // Password is hashed via the model's 'hashed' cast.
             $user = User::create($data);
+
+            // تاسك 257: راتب الموظف الجديد يسري من شهر تعيينه، وإلا من هذا الشهر.
+            if ((float) $salary > 0) {
+                $user->setSalary($salary, $user->joined_date ?? CarbonImmutable::now(), Auth::id());
+            }
 
             if ($role) {
                 $user->addRoles(array_unique([$role, ...($isAgent ? [Roles::AGENT->value] : [])]));

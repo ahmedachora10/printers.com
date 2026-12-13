@@ -3,6 +3,7 @@
 use App\Enums\Roles;
 use App\Models\Branch;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Hash;
 
 uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
@@ -188,6 +189,65 @@ describe('User Management', function () {
         expect($user->name)->toBe('تمت الترقية')
             ->and($user->hasRole(Roles::ACCOUNTANT->value))->toBeTrue()
             ->and($user->hasRole(Roles::EMPLOYEE->value))->toBeFalse();
+    });
+
+    // ── SALARY HISTORY (task 257) ──────────────────────────────────
+
+    it('starts a new user salary from the month they joined', function () {
+        $this->post(route('users.store'), [
+            'name' => 'موظف براتب',
+            'username' => 'salaried',
+            'email' => 'salaried@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => Roles::EMPLOYEE->value,
+            'branch_id' => $this->branch->id,
+            'salary' => 2000,
+            'joined_date' => now()->subMonths(2)->toDateString(),
+            'is_active' => true,
+        ])->assertSessionHasNoErrors();
+
+        $user = User::where('username', 'salaried')->firstOrFail();
+        expect($user->salaryChanges->pluck('effective_from')->all())->toBe([now()->subMonths(2)->startOfMonth()->toDateString()])
+            ->and($user->currentSalary())->toEqual(2000.0);
+    });
+
+    it('records a raise from its effective month and leaves the months before it alone', function () {
+        $user = User::factory()->create(['branch_id' => $this->branch->id]);
+        $user->addRole(Roles::EMPLOYEE->value);
+        $user->setSalary(2000, CarbonImmutable::parse('2000-01-01'));
+        $payload = fn (array $extra) => [
+            'name' => $user->name,
+            'username' => $user->username,
+            'email' => $user->email,
+            'role' => Roles::EMPLOYEE->value,
+            'branch_id' => $this->branch->id,
+            'is_active' => true,
+            ...$extra,
+        ];
+
+        // شهرٌ مضى ⇒ مرفوض (لا أثر رجعي).
+        $this->put(route('users.update', $user), $payload(['salary' => 2500, 'salary_from' => now()->subMonth()->format('Y-m')]))
+            ->assertSessionHasErrors('salary_from');
+
+        // يسري من الشهر القادم ⇒ هذا الشهر براتبه القديم.
+        $this->put(route('users.update', $user), $payload(['salary' => 2500, 'salary_from' => now()->addMonth()->format('Y-m')]))
+            ->assertSessionHasNoErrors();
+        $user->refresh();
+        expect($user->currentSalary())->toEqual(2000.0)
+            ->and($user->salaryFor(CarbonImmutable::now()->addMonth()))->toEqual(2500.0)
+            ->and($user->salaryChanges)->toHaveCount(2);
+
+        // حفظ النموذج بلا تغيير الراتب لا يُضيف صفّاً.
+        $this->put(route('users.update', $user), $payload(['salary' => 2000, 'salary_from' => now()->format('Y-m')]))
+            ->assertSessionHasNoErrors();
+        expect($user->fresh()->salaryChanges)->toHaveCount(2);
+
+        $this->get(route('users.show', $user))->assertInertia(fn ($page) => $page
+            ->where('user.salary', 2000)
+            ->has('salaryHistory', 2)
+            ->where('salaryHistory.0.month', now()->addMonth()->format('Y-m'))
+            ->where('salaryHistory.0.createdByName', $this->superAdmin->name));
     });
 
     it('keeps the existing password when none is provided on update', function () {
