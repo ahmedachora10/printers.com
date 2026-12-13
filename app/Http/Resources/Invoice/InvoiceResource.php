@@ -258,6 +258,8 @@ class InvoiceResource extends JsonResource
                     'pendingRequest' => $expense->isPendingRequest(),
                     // تاسك 224: يُعتمد من هنا كما من قائمة المصروفات.
                     'canApprove' => (bool) $request->user()?->can('approve', $expense),
+                    // تاسك 256: وإلغاء الاعتماد كذلك.
+                    'canUnapprove' => (bool) $request->user()?->can('unapprove', $expense),
                     // تاسك 157: الموظف يرى طلبه ولا يفتح مسار المرفق (مسار المحاسبين).
                     'attachments' => $request->user()?->can('view', $expense) ? ExpenseResource::attachmentLinks($expense) : [],
                 ])->all()

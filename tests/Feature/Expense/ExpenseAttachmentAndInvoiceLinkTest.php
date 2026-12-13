@@ -114,6 +114,36 @@ describe('Expense attachment & invoice link', function () {
         expect($expense->refresh()->isApproved())->toBeTrue();
     });
 
+    // تاسك 256: وإلغاء اعتماده من شاشة الفاتورة — للمدير وحده كما في قائمة المصروفات.
+    it('lets the branch admin unapprove a linked expense from the invoice', function () {
+        $expense = Expense::factory()->create([
+            'branch_id' => $this->branch->id,
+            'expense_category_id' => $this->category->id,
+            'user_id' => $this->accountant->id,
+            'total' => 70,
+            'approved_at' => now(),
+            'approved_by' => $this->branchAdmin->id,
+        ]);
+        $expense->invoices()->attach($this->invoice->id, ['amount' => 70]);
+        $show = route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id]);
+
+        $this->actingAs($this->accountant)->get($show)
+            ->assertInertia(fn ($page) => $page->where('invoice.linkedExpenses.0.canUnapprove', false));
+        $this->actingAs($this->employee)->get($show)
+            ->assertInertia(fn ($page) => $page->where('invoice.linkedExpenses.0.canUnapprove', false));
+
+        $this->actingAs($this->branchAdmin)->get($show)
+            ->assertInertia(fn ($page) => $page
+                ->where('invoice.linkedExpenses.0.canApprove', false)
+                ->where('invoice.linkedExpenses.0.canUnapprove', true));
+        $this->post(route('expenses.unapprove', $expense))->assertSessionHasNoErrors();
+
+        expect($expense->refresh()->isApproved())->toBeFalse();
+        $this->get($show)->assertInertia(fn ($page) => $page
+            ->where('invoice.linkedExpenses.0.canApprove', true)
+            ->where('invoice.linkedExpenses.0.canUnapprove', false));
+    });
+
     it('searches only the branch invoices', function () {
         linkableInvoice($this->otherBranch, $this->otherAdmin, 'SINV-018-00999');
 
@@ -124,22 +154,29 @@ describe('Expense attachment & invoice link', function () {
             ->assertJsonPath('data.0.invoiceNumber', 'SINV-018-00025');
     });
 
-    it('shows the linked expense on the invoice to reviewers, not to the employee or the print sheet', function () {
-        Expense::factory()->create([
+    // تاسك 254: والموظف صاحب الفاتورة يرى مصروف المحاسب — قراءةً بلا مرفق.
+    it('shows the linked expense on the invoice to reviewers and the invoice owner, not to the print sheet', function () {
+        $expense = Expense::factory()->create([
             'branch_id' => $this->branch->id,
             'expense_category_id' => $this->category->id,
             'user_id' => $this->accountant->id,
             'total' => 25,
-        ])->invoices()->attach($this->invoice->id, ['amount' => 25]);
+        ]);
+        $expense->invoices()->attach($this->invoice->id, ['amount' => 25]);
+        $expense->addMedia(UploadedFile::fake()->createWithContent('receipt.pdf', "%PDF-1.4\n%%EOF"))->toMediaCollection('attachment');
         $show = route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id]);
 
         $this->actingAs($this->accountant)->get($show)->assertInertia(fn ($page) => $page
             ->has('invoice.linkedExpenses', 1)
             ->where('invoice.linkedExpenses.0.categoryName', 'توصيل')
-            ->where('invoice.linkedExpenses.0.total', 25));
+            ->where('invoice.linkedExpenses.0.total', 25)
+            ->has('invoice.linkedExpenses.0.attachments', 1));
 
-        $this->actingAs($this->employee)->get($show)
-            ->assertInertia(fn ($page) => $page->has('invoice.linkedExpenses', 0));
+        $this->actingAs($this->employee)->get($show)->assertInertia(fn ($page) => $page
+            ->has('invoice.linkedExpenses', 1)
+            ->where('invoice.linkedExpenses.0.amount', 25)
+            ->where('invoice.linkedExpenses.0.canApprove', false)
+            ->where('invoice.linkedExpenses.0.attachments', []));
 
         $this->actingAs($this->accountant)
             ->get(route('invoices.print', ['type' => 'service', 'id' => $this->invoice->id]))
