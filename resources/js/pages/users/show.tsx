@@ -77,7 +77,7 @@ interface Props {
     invoiceHistory: UserInvoiceHistoryItem[];
     serviceCommissions: UserServiceCommission[];
     /** تاسك 257 — سجلّ الراتب، الأحدث أولاً. */
-    salaryHistory: { id: number; month: string; salary: number; createdByName: string | null }[];
+    salaryHistory: { id: number; month: string; salary: number }[];
     roles: RoleOption[];
     branches: BranchOption[];
     isSuperAdmin: boolean;
@@ -217,7 +217,6 @@ export default function UserShow({
                                                     <span>
                                                         يسري من <span dir="ltr">{change.month.split('-').reverse().join('/')}</span>
                                                     </span>
-                                                    <span className="text-muted-foreground text-xs">{change.createdByName ?? ''}</span>
                                                     <span className="font-semibold tabular-nums" dir="ltr">
                                                         {formatCurrency(change.salary)}
                                                     </span>

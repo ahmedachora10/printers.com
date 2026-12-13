@@ -20,7 +20,6 @@ return new class extends Migration
             $table->decimal('salary', 12, 2);
             // أول الشهر دائماً.
             $table->date('effective_from');
-            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->unique(['user_id', 'effective_from']);
         });

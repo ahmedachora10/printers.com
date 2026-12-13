@@ -246,8 +246,7 @@ describe('User Management', function () {
         $this->get(route('users.show', $user))->assertInertia(fn ($page) => $page
             ->where('user.salary', 2000)
             ->has('salaryHistory', 2)
-            ->where('salaryHistory.0.month', now()->addMonth()->format('Y-m'))
-            ->where('salaryHistory.0.createdByName', $this->superAdmin->name));
+            ->where('salaryHistory.0.month', now()->addMonth()->format('Y-m')));
     });
 
     it('keeps the existing password when none is provided on update', function () {
