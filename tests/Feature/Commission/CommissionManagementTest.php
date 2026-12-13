@@ -8,10 +8,19 @@ use App\Models\CommissionPayment;
 use App\Models\EmployeeDeduction;
 use App\Models\IncentivePlan;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
+
+/** تاسك 257: راتبٌ يسري منذ زمن — يكفي اختبارات الشهر الواحد. */
+function salaried(User $user, float $salary): User
+{
+    $user->setSalary($salary, CarbonImmutable::parse('2000-01-01'));
+
+    return $user;
+}
 
 describe('Commission System', function () {
     beforeEach(function () {
@@ -84,8 +93,8 @@ describe('Commission System', function () {
     // ── SALARIES (task 134) ────────────────────────────────────────
 
     it('lists a salaried employee without commission and adds salary to the totals', function () {
-        $this->employee->update(['salary' => 3000]);
-        $noCommission = User::factory()->create(['branch_id' => $this->branch->id, 'salary' => 2500]);
+        salaried($this->employee, 3000);
+        $noCommission = salaried(User::factory()->create(['branch_id' => $this->branch->id]), 2500);
         $noCommission->addRole(Roles::EMPLOYEE->value);
 
         CommissionLedger::factory()->create([
@@ -101,7 +110,8 @@ describe('Commission System', function () {
                 ->where('summary.totalEarned', 200)
                 ->where('summary.totalSalaries', 5500)
                 ->where('summary.totalNet', 5700)
-                ->where('filters.month', now()->format('Y-m')));
+                ->where('filters.monthFrom', now()->format('Y-m'))
+                ->where('filters.monthTo', now()->format('Y-m')));
 
         $rows = collect($this->get(route('commissions.index'))->viewData('page')['props']['employees'])->keyBy('userId');
         expect($rows[$noCommission->id]['totalEarned'])->toEqual(0)
@@ -110,7 +120,7 @@ describe('Commission System', function () {
     });
 
     it('sums only the selected month of commission', function () {
-        $this->employee->update(['salary' => 3000]);
+        salaried($this->employee, 3000);
 
         CommissionLedger::factory()->create([
             'user_id' => $this->employee->id,
@@ -129,7 +139,8 @@ describe('Commission System', function () {
                 ->where('summary.totalEarned', 40)
                 ->where('summary.totalNet', 3040));
 
-        $this->get(route('commissions.index', ['month' => now()->startOfMonth()->subDays(3)->format('Y-m')]))
+        $lastMonth = now()->startOfMonth()->subDays(3)->format('Y-m');
+        $this->get(route('commissions.index', ['month_from' => $lastMonth, 'month_to' => $lastMonth]))
             ->assertInertia(fn ($page) => $page
                 ->where('summary.totalEarned', 100)
                 ->where('employees.0.netTotal', 3100));
@@ -137,8 +148,8 @@ describe('Commission System', function () {
 
     it('leaves out salaried staff of other branches and inactive users', function () {
         $otherBranch = Branch::factory()->create();
-        User::factory()->create(['branch_id' => $otherBranch->id, 'salary' => 9000]);
-        User::factory()->create(['branch_id' => $this->branch->id, 'salary' => 9000, 'is_active' => false]);
+        salaried(User::factory()->create(['branch_id' => $otherBranch->id]), 9000);
+        salaried(User::factory()->create(['branch_id' => $this->branch->id, 'is_active' => false]), 9000);
 
         $this->actingAs($this->branchAdmin)
             ->get(route('commissions.index'))
@@ -147,10 +158,71 @@ describe('Commission System', function () {
                 ->where('summary.totalSalaries', 0));
     });
 
+    // ── MONTH RANGE (task 255) + SALARY HISTORY (task 257) ─────────
+
+    it('sums a month range with each month at the salary it had then', function () {
+        // مثال العميل: 2,000 لشهرين ثم 2,500 ⇒ 6,500 للأشهر الثلاثة.
+        $first = CarbonImmutable::now()->startOfMonth()->subMonths(2);
+        $this->employee->setSalary(2000, $first);
+        $this->employee->setSalary(2500, CarbonImmutable::now());
+
+        foreach ([$first, $first->addMonth(), CarbonImmutable::now()] as $month) {
+            CommissionLedger::factory()->create([
+                'user_id' => $this->employee->id,
+                'branch_id' => $this->branch->id,
+                'amount' => 100,
+                'earned_at' => $month->addDays(3),
+            ]);
+        }
+        IncentivePlan::factory()->create([
+            'user_id' => $this->employee->id,
+            'branch_id' => $this->branch->id,
+            'period_month' => $first->month,
+            'period_year' => $first->year,
+            'target_amount' => 1000,
+            'bonus_type' => IncentiveBonusTypeEnum::Fixed,
+            'bonus_value' => 100,
+            'achieved_amount' => 1500,
+        ]);
+        EmployeeDeduction::factory()->create([
+            'user_id' => $this->employee->id,
+            'branch_id' => $this->branch->id,
+            'amount' => 50,
+            'deducted_at' => $first->subMonth(),
+        ]);
+
+        $range = ['month_from' => $first->format('Y-m'), 'month_to' => now()->format('Y-m')];
+        $this->get(route('commissions.index', $range))
+            ->assertInertia(fn ($page) => $page
+                ->where('employees.0.salary', 6500)
+                ->where('employees.0.totalEarned', 300)
+                ->where('employees.0.incentives', 100)
+                ->where('employees.0.deductions', 0)
+                ->where('summary.totalSalaries', 6500)
+                ->where('summary.totalNet', 6900));
+
+        // المقلوب يُبدَّل، والشهر الأول وحده براتبه القديم.
+        $this->get(route('commissions.index', ['month_from' => now()->format('Y-m'), 'month_to' => $first->format('Y-m')]))
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.monthFrom', $first->format('Y-m'))
+                ->where('filters.monthTo', now()->format('Y-m')));
+        $this->get(route('commissions.index', ['month_from' => $first->format('Y-m'), 'month_to' => $first->format('Y-m')]))
+            ->assertInertia(fn ($page) => $page->where('employees.0.salary', 2000));
+    });
+
+    it('counts no salary for the months before the employee joined', function () {
+        $this->employee->setSalary(3000, CarbonImmutable::now()->startOfMonth()->subMonth());
+
+        $this->get(route('commissions.index', [
+            'month_from' => now()->startOfMonth()->subMonths(2)->format('Y-m'),
+            'month_to' => now()->format('Y-m'),
+        ]))->assertInertia(fn ($page) => $page->where('employees.0.salary', 6000));
+    });
+
     // ── INCENTIVES & DEDUCTIONS (task 216) ─────────────────────────
 
     it('adds the month earned incentive and subtracts its deductions in the final total', function () {
-        $this->employee->update(['salary' => 1000]);
+        salaried($this->employee, 1000);
         CommissionLedger::factory()->create([
             'user_id' => $this->employee->id,
             'branch_id' => $this->branch->id,
@@ -344,7 +416,7 @@ describe('Commission System', function () {
             ->and($ids(['payments_user' => $other->id]))->toBe([$old->id])
             ->and($ids(['payments_from' => now()->subMonth()->toDateString()]))->toBe([$recent->id])
             ->and($ids(['payments_to' => now()->subMonth()->toDateString()]))->toBe([$old->id])
-            ->and($ids(['month' => now()->subYear()->format('Y-m')]))->toHaveCount(2);
+            ->and($ids(['month_from' => now()->subYear()->format('Y-m'), 'month_to' => now()->subYear()->format('Y-m')]))->toHaveCount(2);
 
         $this->actingAs($this->branchAdmin)
             ->get(route('commissions.index'))

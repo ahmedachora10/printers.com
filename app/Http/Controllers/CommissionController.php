@@ -13,9 +13,9 @@ use App\Models\EmployeeDeduction;
 use App\Models\IncentivePlan;
 use App\Models\User;
 use App\Notifications\CommissionPaidNotification;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -31,12 +31,17 @@ class CommissionController extends Controller
         ['isSuper' => $isSuper, 'branchIds' => $branchIds] = $scope->handle($request);
         $inBranches = fn ($q) => $q->when($branchIds, fn ($q) => $q->whereIn('branch_id', $branchIds));
 
-        // Salary is monthly, so the ledger is summed over one month (task 134).
-        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->input('month'))
-            ? $request->input('month')
-            : now()->format('Y-m');
-        $monthStart = Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfDay();
-        $monthEnd = $monthStart->copy()->endOfMonth();
+        // تاسك 255: نطاق أشهر متصل (month_from → month_to)، الافتراضي هذا الشهر؛ المقلوب يُبدَّل.
+        $parseMonth = fn (string $key) => preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->input($key))
+            ? CarbonImmutable::createFromFormat('!Y-m', $request->input($key))
+            : CarbonImmutable::now()->startOfMonth();
+        [$monthStart, $lastMonth] = collect([$parseMonth('month_from'), $parseMonth('month_to')])->sort()->values()->all();
+        $monthEnd = $lastMonth->endOfMonth();
+
+        $months = [];
+        for ($month = $monthStart; $month <= $lastMonth; $month = $month->addMonth()) {
+            $months[] = $month;
+        }
 
         $ledger = CommissionLedger::query()
             ->tap($inBranches)
@@ -54,8 +59,10 @@ class CommissionController extends Controller
         // «المستحق» في تقرير الحوافز؛ من bonusAmount() لا من SQL موازٍ (تاسك 73/105).
         $incentives = IncentivePlan::query()
             ->tap($inBranches)
-            ->where('period_year', $monthStart->year)
-            ->where('period_month', $monthStart->month)
+            ->whereRaw('period_year * 12 + period_month BETWEEN ? AND ?', [
+                $monthStart->year * 12 + $monthStart->month,
+                $lastMonth->year * 12 + $lastMonth->month,
+            ])
             ->get()
             ->groupBy('user_id')
             ->map(fn ($plans) => (float) $plans->filter->isTargetMet()->sum(fn (IncentivePlan $p) => $p->bonusAmount()))
@@ -70,6 +77,8 @@ class CommissionController extends Controller
 
         // Rows come from the salaried staff too, so an employee without commission
         // this month still shows (and counts toward the salaries total).
+        // تاسك 257: الراتب = راتب كل شهرٍ في النطاق من سجلّه، محمَّلاً مرّةً واحدة.
+        $salariesUntil = fn ($q) => $q->where('effective_from', '<=', $monthEnd->toDateString());
         $employees = User::query()
             ->withTrashed()
             ->where(fn ($q) => $q
@@ -77,15 +86,16 @@ class CommissionController extends Controller
                 ->orWhere(fn ($q) => $q
                     ->whereNull('deleted_at')
                     ->where('is_active', true)
-                    ->where('salary', '>', 0)
+                    ->whereHas('salaryChanges', fn ($q) => $q->tap($salariesUntil)->where('salary', '>', 0))
                     ->tap($inBranches)))
+            ->with(['salaryChanges' => $salariesUntil])
             ->orderBy('name')
-            ->get(['id', 'name', 'salary'])
-            ->map(function (User $user) use ($ledger, $incentives, $deductions) {
+            ->get(['id', 'name'])
+            ->map(function (User $user) use ($ledger, $incentives, $deductions, $months) {
                 $row = $ledger->get($user->id);
                 $earned = (float) ($row->total_earned ?? 0);
                 $paid = (float) ($row->total_paid ?? 0);
-                $salary = (float) $user->salary;
+                $salary = round(array_sum(array_map($user->salaryFor(...), $months)), 2);
                 $incentive = (float) $incentives->get($user->id, 0);
                 $deducted = (float) $deductions->get($user->id, 0);
 
@@ -103,7 +113,7 @@ class CommissionController extends Controller
             })
             ->values();
 
-        // The payment log has its own filters (task 183), apart from `month` which drives the table above.
+        // The payment log has its own filters (task 183), apart from the month range which drives the table above.
         $paymentsQuery = CommissionPayment::query()->tap($inBranches);
 
         $paymentEmployees = User::query()
@@ -143,7 +153,8 @@ class CommissionController extends Controller
             'paymentEmployees' => $paymentEmployees,
             'filters' => [
                 'branch' => implode(',', $isSuper ? $branchIds : []),
-                'month' => $month,
+                'monthFrom' => $monthStart->format('Y-m'),
+                'monthTo' => $lastMonth->format('Y-m'),
                 'paymentsUser' => $request->input('payments_user'),
                 'paymentsFrom' => $isoDate('payments_from'),
                 'paymentsTo' => $isoDate('payments_to'),
