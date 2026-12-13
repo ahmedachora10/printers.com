@@ -37,7 +37,7 @@ class CreateUserAction
 
             // تاسك 257: راتب الموظف الجديد يسري من شهر تعيينه، وإلا من هذا الشهر.
             if ((float) $salary > 0) {
-                $user->setSalary($salary, $user->joined_date ?? CarbonImmutable::now(), Auth::id());
+                $user->setSalary($salary, $user->joined_date ?? CarbonImmutable::now());
             }
 
             if ($role) {

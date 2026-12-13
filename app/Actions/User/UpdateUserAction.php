@@ -45,7 +45,7 @@ class UpdateUserAction
 
             if ($salary !== null) {
                 $from = $salaryFrom ? CarbonImmutable::createFromFormat('!Y-m', $salaryFrom) : CarbonImmutable::now();
-                $user->setSalary($salary, $from, Auth::id());
+                $user->setSalary($salary, $from);
             }
 
             if ($role) {

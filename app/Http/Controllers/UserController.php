@@ -82,7 +82,7 @@ class UserController extends Controller
     {
         Gate::authorize('view', $user);
 
-        $user->load(['roles', 'branch', 'salaryChanges.createdBy:id,name']);
+        $user->load(['roles', 'branch', 'salaryChanges']);
 
         $isSuper = Auth::user()->roleName->isSuperAdmin();
 
@@ -93,7 +93,6 @@ class UserController extends Controller
                 'id' => $change->id,
                 'month' => substr($change->effective_from, 0, 7),
                 'salary' => (float) $change->salary,
-                'createdByName' => $change->createdBy?->name,
             ])->values(),
             'commissionSummary' => $this->commissionSummary($user),
             'salesSummary' => $this->salesSummary($user),

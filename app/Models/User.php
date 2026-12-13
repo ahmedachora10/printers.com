@@ -151,7 +151,7 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
      * يسجّل راتباً يسري من أول الشهر المعطى. لا شيء إن كان هو الساري فيه أصلاً؛
      * وتغييرٌ ثانٍ للشهر نفسه يستبدل صفّه (تصحيح).
      */
-    public function setSalary(float|int|string $salary, CarbonImmutable $from, ?int $by = null): void
+    public function setSalary(float|int|string $salary, CarbonImmutable $from): void
     {
         $from = $from->startOfMonth();
 
@@ -161,7 +161,7 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
 
         $this->salaryChanges()->updateOrCreate(
             ['effective_from' => $from->toDateString()],
-            ['salary' => $salary, 'created_by' => $by],
+            ['salary' => $salary],
         );
         $this->unsetRelation('salaryChanges');
     }
