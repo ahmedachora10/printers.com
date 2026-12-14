@@ -60,9 +60,9 @@ class CatalogueImport implements ToCollection, WithHeadingRow
 
     public const ACTIVE = ['نشط', 'active'];
 
-    public const CATEGORY_IMAGE = ['صورة الفئة', 'category_image'];
+    public const CATEGORY_IMAGE = 'صورة الفئة';
 
-    public const SUBCATEGORY_IMAGE = ['صورة الخدمة الفرعية', 'subcategory_image'];
+    public const SUBCATEGORY_IMAGE = 'صورة الخدمة الفرعية';
 
     public readonly ImportReport $report;
 
@@ -74,9 +74,6 @@ class CatalogueImport implements ToCollection, WithHeadingRow
 
     /** @var array<int, array{category?: Drawing, subcategory?: Drawing}> pictures by sheet row */
     private array $images = [];
-
-    /** @var array<string, true> models whose picture this run already handled */
-    private array $imaged = [];
 
     public function __construct(private readonly ?int $branchId = null, bool $dryRun = false, private readonly ?string $path = null)
     {
@@ -196,10 +193,7 @@ class CatalogueImport implements ToCollection, WithHeadingRow
         $sheet = (new Xlsx)->load($this->path)->getSheet(0);
 
         // Columns are found by heading, through the same formatter the rows went through.
-        $roles = [
-            ...array_fill_keys(array_map(self::headingKey(...), self::CATEGORY_IMAGE), 'category'),
-            ...array_fill_keys(array_map(self::headingKey(...), self::SUBCATEGORY_IMAGE), 'subcategory'),
-        ];
+        $roles = [self::headingKey(self::CATEGORY_IMAGE) => 'category', self::headingKey(self::SUBCATEGORY_IMAGE) => 'subcategory'];
         $columns = [];
 
         foreach ($sheet->rangeToArray('A1:'.$sheet->getHighestColumn().'1', null, false, false, true)[1] as $column => $heading) {
@@ -224,11 +218,10 @@ class CatalogueImport implements ToCollection, WithHeadingRow
     /** @param  Model&HasMedia  $model */
     private function attachImage(Model $model, ?Drawing $drawing): void
     {
-        if ($drawing === null || isset($this->imaged[$key = $model::class.'#'.$model->getKey()])) {
+        if ($drawing === null) {
             return;
         }
 
-        $this->imaged[$key] = true;
         $bytes = @file_get_contents($drawing->getPath());
 
         // Only raster pictures: Excel also anchors shapes and vector clip-art there.

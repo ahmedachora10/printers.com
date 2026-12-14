@@ -39,7 +39,7 @@ class CatalogueExport implements FromCollection, ShouldAutoSize, WithColumnWidth
 
     private const SUBCATEGORY_IMAGE_COLUMN = 'I';
 
-    /** @var array<string, Media> picture per cell, filled while the rows are built */
+    /** @var array<string, ?Media> picture per cell (null: none), filled while the rows are built */
     private array $images = [];
 
     public function __construct(private readonly ?int $branchId = null) {}
@@ -74,11 +74,9 @@ class CatalogueExport implements FromCollection, ShouldAutoSize, WithColumnWidth
             ])
             ->get();
 
-        $this->images = [];
-
         foreach ($categories as $category) {
             // The sheet row this push lands on: +1 for the heading, +1 as Excel counts from 1.
-            $this->placeImage($category->getFirstMedia('image'), self::CATEGORY_IMAGE_COLUMN.($rows->count() + 2));
+            $this->images[self::CATEGORY_IMAGE_COLUMN.($rows->count() + 2)] = $category->getFirstMedia('image');
 
             if ($category->subcategories->isEmpty()) {
                 $rows->push([$category->name_ar, '', '', '', '', '', '', '', '']);
@@ -87,7 +85,7 @@ class CatalogueExport implements FromCollection, ShouldAutoSize, WithColumnWidth
             }
 
             foreach ($category->subcategories as $subcategory) {
-                $this->placeImage($subcategory->getFirstMedia('image'), self::SUBCATEGORY_IMAGE_COLUMN.($rows->count() + 2));
+                $this->images[self::SUBCATEGORY_IMAGE_COLUMN.($rows->count() + 2)] = $subcategory->getFirstMedia('image');
 
                 if ($subcategory->prices->isEmpty()) {
                     $rows->push([$category->name_ar, $subcategory->name_ar, '', '', '', '', '', '', '']);
@@ -114,13 +112,6 @@ class CatalogueExport implements FromCollection, ShouldAutoSize, WithColumnWidth
         return $rows;
     }
 
-    private function placeImage(?Media $media, string $cell): void
-    {
-        if ($media !== null) {
-            $this->images[$cell] = $media;
-        }
-    }
-
     /**
      * Called after collection(), which placed the pictures.
      *
@@ -128,15 +119,13 @@ class CatalogueExport implements FromCollection, ShouldAutoSize, WithColumnWidth
      */
     public function drawings(): array
     {
-        return collect($this->images)
+        return collect($this->images)->filter()
             ->map(fn (Media $media, string $cell) => $this->drawing($media)
-                ?->setName($media->name)
-                ->setCoordinates($cell)
+                ?->setCoordinates($cell)
                 ->setOffsetX(4)
                 ->setOffsetY(4)
                 ->setWidthAndHeight(80, 44))
             ->filter()
-            ->values()
             ->all();
     }
 
@@ -190,7 +179,7 @@ class CatalogueExport implements FromCollection, ShouldAutoSize, WithColumnWidth
     /** @return array<int, array<string, mixed>> */
     public function styles(Worksheet $sheet): array
     {
-        foreach (array_keys($this->images) as $cell) {
+        foreach (array_keys(array_filter($this->images)) as $cell) {
             $sheet->getRowDimension((int) substr($cell, 1))->setRowHeight(40);
         }
 

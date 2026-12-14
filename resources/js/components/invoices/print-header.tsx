@@ -67,13 +67,11 @@ export function PrintToolbar({ back }: { back?: { href: string; label: string } 
     }, []);
 
     return (
-        <div className="mb-4 flex items-center justify-between gap-2 print:hidden">
-            {back ? (
-                <Link href={back.href} className="rounded-md border px-3 py-1.5 text-sm">
+        <div className="mb-4 flex items-center justify-end gap-2 print:hidden">
+            {back && (
+                <Link href={back.href} className="me-auto rounded-md border px-3 py-1.5 text-sm">
                     {back.label}
                 </Link>
-            ) : (
-                <span />
             )}
             <button
                 type="button"
