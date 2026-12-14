@@ -3,6 +3,8 @@
 namespace App\Http\Resources\Activity;
 
 use App\Enums\InvoiceStatusEnum;
+use App\Enums\ServicePricingTypeEnum;
+use App\Enums\StockTransferStatusEnum;
 use App\Models\BankAccount;
 use App\Models\Branch;
 use App\Models\BranchService;
@@ -14,12 +16,16 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\PaymentMethod;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\ProductInvoice;
+use App\Models\ProductMaster;
+use App\Models\ProductUnit;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\Refund;
 use App\Models\ServiceInvoice;
 use App\Models\StockReconciliation;
+use App\Models\StockTransfer;
 use App\Models\Supplier;
 use App\Models\User;
 use Carbon\Carbon;
@@ -93,6 +99,8 @@ class ActivityResource extends JsonResource
         DeliveryZone::class => 'نطاق توصيل',
         Product::class => 'منتج',
         BranchService::class => 'خدمة فرع',
+        ProductMaster::class => 'بطاقة رئيسية',
+        StockTransfer::class => 'نقل مخزون',
     ];
 
     /**
@@ -174,6 +182,18 @@ class ActivityResource extends JsonResource
         'shortages' => 'نواقص الخامات',
         'lines' => 'السطور',
         'deducted_at' => 'تاريخ الحسم',
+        'product_id' => 'المنتج',
+        'product' => 'المنتج',
+        'barcode' => 'الباركود',
+        'category_id' => 'الفئة',
+        'unit_id' => 'الوحدة',
+        'purchase_unit_id' => 'وحدة الشراء',
+        'purchase_unit_factor' => 'معامل وحدة الشراء',
+        'pricing_type' => 'طريقة البيع',
+        'min_stock_level' => 'الحد الأدنى للمخزون',
+        'description' => 'الوصف',
+        'product_sale_stopped_at' => 'إيقاف البيع كخدمة',
+        'rejection_reason' => 'سبب الرفض',
     ];
 
     /** ضوضاءٌ لا تُعرض ضمن الفروق. */
@@ -271,6 +291,10 @@ class ActivityResource extends JsonResource
         'approved_by' => [User::class, 'name'],
         'cancelled_by' => [User::class, 'name'],
         'target_id' => [User::class, 'name'],
+        'product_id' => [Product::class, 'name'],
+        'category_id' => [ProductCategory::class, 'name'],
+        'unit_id' => [ProductUnit::class, 'name'],
+        'purchase_unit_id' => [ProductUnit::class, 'name'],
     ];
 
     /**
@@ -316,7 +340,7 @@ class ActivityResource extends JsonResource
             return $this->resource->subject_id ? '#'.$this->resource->subject_id : null;
         }
 
-        foreach (['invoice_number', 'po_number', 'full_name', 'name', 'name_ar'] as $field) {
+        foreach (['invoice_number', 'po_number', 'transfer_number', 'full_name', 'name', 'name_ar'] as $field) {
             if (filled($subject->{$field} ?? null)) {
                 return (string) $subject->{$field};
             }
@@ -442,8 +466,10 @@ class ActivityResource extends JsonResource
         foreach ($properties as $key => $value) {
             $key = (string) $key;
 
-            // ما استهلكته الفروق أصلاً، وما لا معنى له للقارئ.
+            // ما استهلكته الفروق أصلاً، وما لا معنى له للقارئ. ومعرّف المنتج يتكرّر
+            // حين يُكتب اسمه معه (تحويل الخدمة إلى منتج).
             if (in_array($key, ['attributes', 'old', 'new', 'payment_id', 'impersonator_id'], true)
+                || ($key === 'product_id' && isset($properties['product']))
                 || str_starts_with($key, 'from_')
                 || str_starts_with($key, 'to_')) {
                 continue;
@@ -490,7 +516,13 @@ class ActivityResource extends JsonResource
         }
 
         if ($field === 'status' && is_string($value)) {
-            return InvoiceStatusEnum::tryFrom($value)?->label() ?? $value;
+            $enum = $this->resource->subject_type === StockTransfer::class ? StockTransferStatusEnum::class : InvoiceStatusEnum::class;
+
+            return $enum::tryFrom($value)?->label() ?? $value;
+        }
+
+        if ($field === 'pricing_type' && is_string($value)) {
+            return ServicePricingTypeEnum::tryFrom($value)?->label() ?? $value;
         }
 
         if ($field === 'is_active') {

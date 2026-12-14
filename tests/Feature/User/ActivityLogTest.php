@@ -5,6 +5,7 @@ use App\Enums\Roles;
 use App\Models\Branch;
 use App\Models\PaymentMethod;
 use App\Models\ServiceInvoice;
+use App\Models\StockTransfer;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -170,6 +171,39 @@ describe('Activity log', function () {
                 ->where('activities.data.0.changes.0.new', 'gold')
                 ->where('activities.data.0.details.0.label', 'السبب')
                 ->where('activities.data.0.details.0.value', 'عميل مميز'));
+    });
+
+    it('reads a stock transfer status with its own labels', function () {
+        activity('inventory')
+            ->causedBy($this->employee)
+            ->withProperties([
+                'old' => ['status' => 'requested', 'rejection_reason' => null],
+                'attributes' => ['status' => 'rejected', 'rejection_reason' => 'الكمية محجوزة'],
+            ])
+            ->tap(fn (Activity $activity) => $activity->subject_type = StockTransfer::class)
+            ->log('updated');
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('users.activity', $this->employee))
+            ->assertInertia(fn ($page) => $page
+                ->where('activities.data.0.subjectType', 'نقل مخزون')
+                ->where('activities.data.0.changes.0.old', 'بانتظار المرسل')
+                ->where('activities.data.0.changes.0.new', 'مرفوض')
+                ->where('activities.data.0.changes.1.label', 'سبب الرفض'));
+    });
+
+    it('names the product of a service conversion once', function () {
+        activity('services')
+            ->causedBy($this->employee)
+            ->withProperties(['product_id' => 7, 'product' => 'رول أب 85×200'])
+            ->log('تحويل خدمة إلى منتج');
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('users.activity', $this->employee))
+            ->assertInertia(fn ($page) => $page
+                ->has('activities.data.0.details', 1)
+                ->where('activities.data.0.details.0.label', 'المنتج')
+                ->where('activities.data.0.details.0.value', 'رول أب 85×200'));
     });
 
     it('resolves ids in a model diff to names', function () {

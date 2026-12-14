@@ -60,7 +60,7 @@ export function Combobox({
                 triggerClassName,
             )}
         >
-            <span className="truncate">{selected?.label ?? placeholder}</span>
+            <span className="min-w-0 truncate">{selected?.label ?? placeholder}</span>
             <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
         </Button>
     );

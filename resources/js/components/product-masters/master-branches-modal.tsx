@@ -53,11 +53,15 @@ export default function MasterBranchesModal({ master, branches, onClose }: Props
                             {master.branches.map((row) => (
                                 <tr key={row.productId} className="border-t">
                                     <td className="py-1.5">{row.branchName}</td>
-                                    <td dir="ltr" className="text-start tabular-nums">
-                                        {formatCurrency(row.sellingPrice)}
+                                    <td>
+                                        <span dir="ltr" className="tabular-nums">
+                                            {formatCurrency(row.sellingPrice)}
+                                        </span>
                                     </td>
-                                    <td dir="ltr" className="text-start tabular-nums">
-                                        {formatCurrency(row.costPrice)}
+                                    <td>
+                                        <span dir="ltr" className="tabular-nums">
+                                            {formatCurrency(row.costPrice)}
+                                        </span>
                                     </td>
                                     <td>{formatQty(row.minStockLevel)}</td>
                                     <td>{formatQty(row.currentStock)}</td>

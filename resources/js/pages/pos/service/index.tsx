@@ -228,8 +228,8 @@ function ProductStock({ service }: { service: PosService }) {
     return <span className={cn('text-xs', stock > 0 ? 'text-emerald-600' : 'text-destructive')}>متوفر: {formatQty(stock)}</span>;
 }
 
-/** عمولة الموظف كما تُعرض على البطاقة: نسبةٌ أو مبلغٌ ثابت للوحدة. */
-function commissionLabel(s: PosService): string {
+/** عمولة الموظف كما تُعرض على البطاقة والسطر: نسبةٌ أو مبلغٌ ثابت للوحدة. */
+function commissionLabel(s: Pick<PosService, 'commissionFixed' | 'baseCommissionPct'>): string {
     return s.commissionFixed != null ? `${formatCurrency(s.commissionFixed)} للوحدة` : `${s.baseCommissionPct}%`;
 }
 
@@ -2000,7 +2000,7 @@ export default function ServicePos({
                                     <Combobox
                                         options={services.map((s) => ({
                                             value: String(s.id),
-                                            label: `${s.name} — عمولة ${s.baseCommissionPct}%`,
+                                            label: `${s.name} — عمولة ${commissionLabel(s)}`,
                                         }))}
                                         value={line.branchServiceId ? String(line.branchServiceId) : ''}
                                         onChange={(v) => {
@@ -2015,7 +2015,7 @@ export default function ServicePos({
                                     />
                                 )}
                                 renderLineMeta={(line) => {
-                                    const parts = [`عمولة ${line.baseCommissionPct}%`];
+                                    const parts = [`عمولة ${commissionLabel(line)}`];
 
                                     if (isMeasured(line.pricingType)) parts.push(pricingTypeLabel(line.pricingType));
 
