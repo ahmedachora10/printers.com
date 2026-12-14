@@ -323,7 +323,7 @@ function CreateDialog({
                             const picked = sourceProducts.find((p) => String(p.id) === line.product_id);
 
                             return (
-                                <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-start gap-2">
+                                <div key={i} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-start gap-2">
                                     <div>
                                         <Combobox
                                             inline
@@ -335,6 +335,7 @@ function CreateDialog({
                                             onChange={(v) => setLine(i, { product_id: v })}
                                             placeholder="الصنف"
                                             searchPlaceholder="ابحث بالاسم أو الرمز..."
+                                            triggerClassName="w-full"
                                         />
                                         <InputError message={errors[`lines.${i}.product_id`]} />
                                     </div>
