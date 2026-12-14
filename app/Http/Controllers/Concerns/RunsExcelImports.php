@@ -36,7 +36,7 @@ trait RunsExcelImports
     /**
      * Park an upload and describe what importing it would do.
      *
-     * @param  callable(bool): object  $factory  builds the import for a given dry-run flag
+     * @param  callable(bool, UploadedFile): object  $factory  builds the import for a given dry-run flag and file
      */
     protected function previewImport(Request $request, callable $factory): JsonResponse
     {
@@ -52,7 +52,7 @@ trait RunsExcelImports
         $token = Str::uuid()->toString().'.'.($file->getClientOriginalExtension() ?: 'xlsx');
         $file->storeAs($this->uploadDirectory($request), $token, 'local');
 
-        $report = $this->runImport($factory(true), $file, dryRun: true);
+        $report = $this->runImport($factory(true, $file), $file, dryRun: true);
 
         return response()->json([
             'token' => $token,
@@ -66,7 +66,7 @@ trait RunsExcelImports
      * so the endpoint keeps working for a client that has no token — a direct
      * POST, or a test.
      *
-     * @param  callable(bool): object  $factory
+     * @param  callable(bool, UploadedFile): object  $factory
      */
     protected function commitImport(Request $request, callable $factory): JsonResponse
     {
@@ -79,7 +79,7 @@ trait RunsExcelImports
             ? $this->parkedUpload($request, (string) $request->input('token'))
             : $request->file('file');
 
-        $report = $this->runImport($factory(false), $file, dryRun: false);
+        $report = $this->runImport($factory(false, $file), $file, dryRun: false);
 
         if ($request->filled('token')) {
             Storage::disk('local')->delete($this->uploadDirectory($request).'/'.basename((string) $request->input('token')));

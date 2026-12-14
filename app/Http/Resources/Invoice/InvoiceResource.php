@@ -6,6 +6,7 @@ use App\Enums\InvoiceStatusEnum;
 use App\Enums\InvoiceTypeEnum;
 use App\Http\Resources\Expense\ExpenseResource;
 use App\Http\Resources\InvoiceReturnRequest\InvoiceReturnRequestResource;
+use App\Models\Branch;
 use App\Models\Expense;
 use App\Models\InvoicePayment;
 use App\Models\ProductInvoice;
@@ -315,13 +316,7 @@ class InvoiceResource extends JsonResource
                     'paymentMethodName' => $refund->paymentMethod?->name,
                     'createdAt' => $refund->created_at?->toIso8601String(),
                 ])->values()->all()),
-            'branch' => [
-                'name' => $this->branch?->name,
-                'phone' => $this->branch?->phone,
-                'address' => $this->branch?->address,
-                'taxNumber' => $this->branch?->tax_number,
-                'logoUrl' => $this->branch?->logoUrl(),
-            ],
+            'branch' => Branch::printIdentity($this->branch),
         ];
     }
 

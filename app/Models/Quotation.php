@@ -119,6 +119,30 @@ class Quotation extends Model
     }
 
     /**
+     * تاسك 122 — عرض السعر يُطبع على ورقة الفاتورة نفسها (invoices/print): A4
+     * افتراضاً أو حرارياً بـ format=thermal. `$invoice` هو printProps() للفاتورة
+     * المرطَّبة من toInvoice(). ويحمل الرقم الضريبي للفرع ضمن بيانات الشركة كما
+     * طلب العميل — أما رمز ZATCA فلا: العرض ليس فاتورة ضريبية.
+     *
+     * @param  array<string, mixed>  $invoice
+     * @return array<string, mixed>
+     */
+    public function printPage(array $invoice, ?string $format): array
+    {
+        return [
+            'invoice' => [
+                ...$invoice,
+                'type' => $this->type->value,
+                'status' => 'quotation',
+                'statusLabel' => $this->status->label(),
+                'branch' => Branch::printIdentity($this->branch),
+            ],
+            'format' => $format === 'thermal' ? 'thermal' : 'a4',
+            'zatcaQr' => null,
+        ];
+    }
+
+    /**
      * يقفل العرض ويختمه «تم تحويله» داخل معاملة إنشاء الفاتورة. لا يُحوَّل إلا
      * عرضٌ معتمد من النوع والفرع نفسيهما — فلا تحويل مرتين.
      */

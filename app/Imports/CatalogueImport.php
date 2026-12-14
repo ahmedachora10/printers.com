@@ -7,9 +7,15 @@ use App\Models\CatalogCategory;
 use App\Models\CatalogPrice;
 use App\Models\CatalogSubcategory;
 use App\Support\Import\ImportReport;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use Spatie\MediaLibrary\HasMedia;
 
 /**
  * Full catalogue import from the flat sheet produced by CatalogueExport.
@@ -24,6 +30,13 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
  * duplicated, and the branch's own row wins over a general one of the same
  * name — so a branch importing a price under a shared category attaches to
  * that shared category instead of forking a private copy of it.
+ *
+ * تاسك 122 — given the file's path, pictures embedded in the «صورة الفئة» /
+ * «صورة الخدمة الفرعية» columns replace the image of the category or
+ * subcategory named on that row. A picture identical to the current one is
+ * left alone, so re-importing an export changes nothing. A dry run counts
+ * the pictures and writes none: media files live outside the transaction
+ * the preview rolls back.
  *
  * The run always fills an ImportReport. A dry run is the caller's job, not
  * this class's: it runs the very same import inside a transaction it rolls
@@ -47,6 +60,10 @@ class CatalogueImport implements ToCollection, WithHeadingRow
 
     public const ACTIVE = ['نشط', 'active'];
 
+    public const CATEGORY_IMAGE = ['صورة الفئة', 'category_image'];
+
+    public const SUBCATEGORY_IMAGE = ['صورة الخدمة الفرعية', 'subcategory_image'];
+
     public readonly ImportReport $report;
 
     /** @var array<string, CatalogCategory> */
@@ -55,13 +72,20 @@ class CatalogueImport implements ToCollection, WithHeadingRow
     /** @var array<string, CatalogSubcategory> */
     private array $subcategoryCache = [];
 
-    public function __construct(private readonly ?int $branchId = null, bool $dryRun = false)
+    /** @var array<int, array{category?: Drawing, subcategory?: Drawing}> pictures by sheet row */
+    private array $images = [];
+
+    /** @var array<string, true> models whose picture this run already handled */
+    private array $imaged = [];
+
+    public function __construct(private readonly ?int $branchId = null, bool $dryRun = false, private readonly ?string $path = null)
     {
         $this->report = (new ImportReport($dryRun))
             ->declareCounter('categoriesCreated', 'فئات جديدة', 'success')
             ->declareCounter('subcategoriesCreated', 'خدمات فرعية جديدة', 'success')
             ->declareCounter('pricesCreated', 'بنود أسعار جديدة', 'success')
             ->declareCounter('pricesUpdated', 'بنود أسعار محدَّثة', 'info')
+            ->declareCounter('imagesUpdated', 'صور محدَّثة', 'info')
             ->declareCounter('skipped', 'صفوف متجاهَلة', 'warning');
     }
 
@@ -73,6 +97,8 @@ class CatalogueImport implements ToCollection, WithHeadingRow
      */
     public function collection(Collection $rows): void
     {
+        $this->images = $this->embeddedImages();
+
         foreach ($rows as $index => $row) {
             // +2: the heading row, and Excel counting from 1. The number in the
             // report has to be the number the user sees in the sheet.
@@ -96,6 +122,7 @@ class CatalogueImport implements ToCollection, WithHeadingRow
         }
 
         $category = $this->resolveCategory($categoryName);
+        $this->attachImage($category, $this->images[$number]['category'] ?? null);
 
         $subName = $this->cell($row, self::SUBCATEGORY);
 
@@ -108,6 +135,7 @@ class CatalogueImport implements ToCollection, WithHeadingRow
         }
 
         $subcategory = $this->resolveSubcategory($category, $subName);
+        $this->attachImage($subcategory, $this->images[$number]['subcategory'] ?? null);
         $path = $categoryName.' › '.$subName;
 
         $priceName = $this->cell($row, self::PRICE_NAME);
@@ -150,6 +178,77 @@ class CatalogueImport implements ToCollection, WithHeadingRow
 
         $this->report->count($existed ? 'pricesUpdated' : 'pricesCreated');
         $this->report->row($number, $path, $existed ? 'update' : 'create');
+    }
+
+    /**
+     * The pictures anchored in the two image columns, by sheet row. Maatwebsite
+     * reads data only, so the file is opened a second time to see them.
+     * ponytail: xlsx pictures only — an .xls sheet's images arrive as GD resources, add them if anyone imports .xls.
+     *
+     * @return array<int, array{category?: Drawing, subcategory?: Drawing}>
+     */
+    private function embeddedImages(): array
+    {
+        if ($this->path === null || ! IOFactory::createReaderForFile($this->path) instanceof Xlsx) {
+            return [];
+        }
+
+        $sheet = (new Xlsx)->load($this->path)->getSheet(0);
+
+        // Columns are found by heading, through the same formatter the rows went through.
+        $roles = [
+            ...array_fill_keys(array_map(self::headingKey(...), self::CATEGORY_IMAGE), 'category'),
+            ...array_fill_keys(array_map(self::headingKey(...), self::SUBCATEGORY_IMAGE), 'subcategory'),
+        ];
+        $columns = [];
+
+        foreach ($sheet->rangeToArray('A1:'.$sheet->getHighestColumn().'1', null, false, false, true)[1] as $column => $heading) {
+            if (isset($roles[$key = self::headingKey((string) $heading)])) {
+                $columns[$column] = $roles[$key];
+            }
+        }
+
+        $images = [];
+
+        foreach ($sheet->getDrawingCollection() as $drawing) {
+            [$column, $row] = Coordinate::coordinateFromString($drawing->getCoordinates());
+
+            if ($drawing instanceof Drawing && isset($columns[$column])) {
+                $images[(int) $row][$columns[$column]] = $drawing;
+            }
+        }
+
+        return $images;
+    }
+
+    /** @param  Model&HasMedia  $model */
+    private function attachImage(Model $model, ?Drawing $drawing): void
+    {
+        if ($drawing === null || isset($this->imaged[$key = $model::class.'#'.$model->getKey()])) {
+            return;
+        }
+
+        $this->imaged[$key] = true;
+        $bytes = @file_get_contents($drawing->getPath());
+
+        // Only raster pictures: Excel also anchors shapes and vector clip-art there.
+        if ($bytes === false || @getimagesizefromstring($bytes) === false) {
+            return;
+        }
+
+        $current = $model->getFirstMedia('image');
+
+        if ($current !== null && is_file($current->getPath()) && md5_file($current->getPath()) === md5($bytes)) {
+            return;
+        }
+
+        $this->report->count('imagesUpdated');
+
+        if (! $this->report->dryRun) {
+            $model->addMediaFromString($bytes)
+                ->usingFileName('image.'.($drawing->getExtension() ?: 'png'))
+                ->toMediaCollection('image');
+        }
     }
 
     /**

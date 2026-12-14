@@ -112,6 +112,24 @@ class Branch extends Model implements HasMedia
         return app()->make($key);
     }
 
+    /**
+     * ترويسة كل ورقة تُطبع (تاسك 36): بيانات الشركة كما يعرضها BranchIdentity —
+     * وتاسك 122 أضاف السجل التجاري. فرعٌ محذوف يُطبع بلا بيانات لا بخطأ.
+     *
+     * @return array{name: ?string, phone: ?string, address: ?string, commercialRegNo: ?string, taxNumber: ?string, logoUrl: ?string}
+     */
+    public static function printIdentity(?self $branch): array
+    {
+        return [
+            'name' => $branch?->name,
+            'phone' => $branch?->phone,
+            'address' => $branch?->address,
+            'commercialRegNo' => $branch?->commercial_reg_no,
+            'taxNumber' => $branch?->tax_number,
+            'logoUrl' => $branch?->logoUrl(),
+        ];
+    }
+
     /** @return BelongsTo<City, $this> */
     public function city(): BelongsTo
     {

@@ -11,6 +11,8 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Maatwebsite\Excel\Excel as ExcelFormat;
+use Maatwebsite\Excel\Facades\Excel;
 
 uses(RefreshDatabase::class);
 
@@ -34,10 +36,12 @@ function importCsv(string $content, string $name = 'catalogue.csv'): UploadedFil
 /** A sheet built from the export's own headings, so the two cannot drift apart. */
 function exportedCatalogueCsv(array $rows): UploadedFile
 {
-    $lines = [implode(',', (new CatalogueExport)->headings())];
+    $headings = (new CatalogueExport)->headings();
+    $lines = [implode(',', $headings)];
 
+    // Every line as wide as the heading: a ragged CSV no longer sniffs as text/csv.
     foreach ($rows as $row) {
-        $lines[] = implode(',', $row);
+        $lines[] = implode(',', array_pad($row, count($headings), ''));
     }
 
     return importCsv(implode("\n", $lines)."\n");
@@ -258,5 +262,38 @@ describe('destination of the sheet', function () {
             ->assertInertia(fn ($page) => $page
                 ->where('ownBranchName', 'فرع العليا')
                 ->where('branches', null));
+    });
+});
+
+// تاسك 122 — الصور تسافر داخل ملف Excel نفسه: تصديرٌ يضمّنها، واستيرادٌ يقرؤها.
+describe('images in the sheet', function () {
+    it('round-trips category and subcategory pictures through the exported sheet', function () {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $category = CatalogCategory::create(['name_ar' => 'طباعة']);
+        $category->addMedia(UploadedFile::fake()->image('category.png', 60, 60))->toMediaCollection('image');
+        $subcategory = CatalogSubcategory::create(['category_id' => $category->id, 'name_ar' => 'كروت']);
+        $subcategory->addMedia(UploadedFile::fake()->image('sub.jpg', 40, 30))->toMediaCollection('image');
+        CatalogPrice::create(['subcategory_id' => $subcategory->id, 'name' => 'كرت', 'min_price' => 1, 'max_price' => 2, 'base_price' => 1.5]);
+
+        $path = tempnam(sys_get_temp_dir(), 'catalogue').'.xlsx';
+        file_put_contents($path, Excel::raw(new CatalogueExport, ExcelFormat::XLSX));
+        $sheet = fn () => new UploadedFile($path, 'catalogue.xlsx', null, null, true);
+        $images = fn ($response) => collect($response->json('summary'))->firstWhere('key', 'imagesUpdated')['value'];
+
+        // The same pictures coming back are no change at all.
+        expect($images($this->post(route('admin.catalogue.import.preview'), ['file' => $sheet()])->assertOk()))->toBe(0);
+
+        $category->clearMediaCollection('image');
+        $subcategory->clearMediaCollection('image');
+
+        // A preview counts the pictures and writes none.
+        expect($images($this->post(route('admin.catalogue.import.preview'), ['file' => $sheet()])->assertOk()))->toBe(2)
+            ->and($category->fresh()->getFirstMedia('image'))->toBeNull();
+
+        expect($images($this->post(route('admin.catalogue.import'), ['file' => $sheet()])->assertOk()))->toBe(2)
+            ->and($category->fresh()->getFirstMedia('image')?->mime_type)->toBe('image/png')
+            ->and($subcategory->fresh()->getFirstMedia('image')?->mime_type)->toBe('image/jpeg');
     });
 });

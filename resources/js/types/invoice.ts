@@ -38,6 +38,7 @@ export interface InvoiceBranch {
     name: string | null;
     phone: string | null;
     address: string | null;
+    commercialRegNo: string | null;
     taxNumber: string | null;
     logoUrl: string | null;
 }
