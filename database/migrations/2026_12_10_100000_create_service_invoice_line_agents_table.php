@@ -30,7 +30,8 @@ return new class extends Migration
             $table->decimal('commission_amount', 12, 2)->default(0);
             $table->timestamps();
 
-            $table->unique(['service_invoice_line_id', 'agent_id']);
+            // الاسم التلقائي 67 حرفاً يتجاوز حدّ MySQL (64).
+            $table->unique(['service_invoice_line_id', 'agent_id'], 'service_invoice_line_agents_line_agent_unique');
         });
 
         DB::table('service_invoice_line_agents')->insertUsing(
