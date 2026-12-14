@@ -15,9 +15,11 @@ use App\Http\Requests\CatalogCategory\UpdateCatalogCategoryRequest;
 use App\Http\Resources\CatalogCategory\CatalogCategoryResource;
 use App\Imports\CatalogueImport;
 use App\Models\CatalogCategory;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -120,7 +122,7 @@ class CatalogCategoryController extends Controller
     {
         Gate::authorize('create', CatalogCategory::class);
 
-        return $this->previewImport($request, fn (bool $dryRun) => new CatalogueImport($this->catalogueWriteScope($request), $dryRun));
+        return $this->previewImport($request, $this->catalogueImport($request));
     }
 
     /**
@@ -131,7 +133,13 @@ class CatalogCategoryController extends Controller
     {
         Gate::authorize('create', CatalogCategory::class);
 
-        return $this->commitImport($request, fn (bool $dryRun) => new CatalogueImport($this->catalogueWriteScope($request), $dryRun));
+        return $this->commitImport($request, $this->catalogueImport($request));
+    }
+
+    /** The import gets the file's path too: the pictures embedded in it are read from there (تاسك 122). */
+    private function catalogueImport(Request $request): Closure
+    {
+        return fn (bool $dryRun, UploadedFile $file) => new CatalogueImport($this->catalogueWriteScope($request), $dryRun, $file->getRealPath());
     }
 
     /**

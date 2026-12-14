@@ -202,17 +202,14 @@ class ProductInvoiceController extends Controller
     }
 
     /** ورقة عرض السعر — الورقة نفسها، بعنوان «عرض سعر» وبلا رقمٍ ضريبي. */
-    public function quotationPrint(Quotation $quotation): Response
+    public function quotationPrint(Quotation $quotation, Request $request): Response
     {
         abort_unless($quotation->type === InvoiceTypeEnum::PRODUCT, 404);
         Gate::authorize('print', $quotation);
 
         $props = $this->printProps($quotation->load('customer', 'user:id,name', 'branch')->toInvoice());
 
-        return Inertia::render('pos/product/print', [
-            ...$props,
-            'invoice' => [...$props['invoice'], 'status' => 'quotation', 'statusLabel' => $quotation->status->label()],
-        ]);
+        return Inertia::render('invoices/print', $quotation->printPage($props['invoice'], $request->input('format')));
     }
 
     /**
@@ -254,13 +251,9 @@ class ProductInvoiceController extends Controller
                     'subtotal' => (float) $line->subtotal,
                 ])->values(),
             ],
-            'branch' => [
-                'name' => $invoice->branch?->name,
-                'phone' => $invoice->branch?->phone,
-                'address' => $invoice->branch?->address,
-                'taxNumber' => $isQuotation ? null : $invoice->branch?->tax_number,
-                'logoUrl' => $invoice->branch?->logoUrl(),
-            ],
+            'branch' => $isQuotation
+                ? [...Branch::printIdentity($invoice->branch), 'taxNumber' => null]
+                : Branch::printIdentity($invoice->branch),
         ];
     }
 

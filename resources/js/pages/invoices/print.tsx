@@ -3,12 +3,16 @@ import { BranchIdentity, PrintToolbar, ThermalBranchHeader } from '@/components/
 import { ThermalTotals, printTotals } from '@/components/invoices/print-totals';
 import { formatLineSize, formatLineUnitPrice, invoiceDocument } from '@/lib/invoice';
 import { formatCurrency, formatDateTime, formatDateTimeNumeric, formatQty } from '@/lib/utils';
+import quotations from '@/routes/quotations';
 import { type Invoice } from '@/types/invoice';
 import { Head } from '@inertiajs/react';
 import { QRCodeSVG } from 'qrcode.react';
 
+/** الورقة تطبع كذلك عرض السعر المستقل (تاسك 122) — حالته 'quotation'. */
+type PrintInvoice = Omit<Invoice, 'status'> & { status: Invoice['status'] | 'quotation' };
+
 interface Props {
-    invoice: Invoice;
+    invoice: PrintInvoice;
     format: 'a4' | 'thermal';
     zatcaQr: string | null;
 }
@@ -20,7 +24,7 @@ const A4_DISCOUNT_LABELS = ['خصم الفئة', 'خصم الكوبون', 'خص�
  * تاسك 250: فاتورة الخدمة تحمل «رقم الطلب» في الوسط بدل «رقم الفاتورة» — مؤقتاً
  * حتى الربط بالفوترة الإلكترونية، كعنوان «تعميد واتفاقية عمل» (lib/invoice.ts).
  */
-function OrderNumber({ invoice, thermal = false }: { invoice: Invoice; thermal?: boolean }) {
+function OrderNumber({ invoice, thermal = false }: { invoice: PrintInvoice; thermal?: boolean }) {
     return (
         <div className="mt-3">
             <p className={thermal ? 'text-base font-bold' : 'text-xl font-bold'}>
@@ -31,9 +35,12 @@ function OrderNumber({ invoice, thermal = false }: { invoice: Invoice; thermal?:
     );
 }
 
-const isOrder = (invoice: Invoice) => invoice.type === 'service';
+// تاسك 122: عرض السعر (QT) يُطبع هنا أيضاً — رقمه «رقم العرض» لا «رقم الطلب».
+const isQuote = (invoice: PrintInvoice) => invoice.status === 'quotation';
+const isOrder = (invoice: PrintInvoice) => invoice.type === 'service' && !isQuote(invoice);
+const numberLabel = (invoice: PrintInvoice) => (isQuote(invoice) ? 'رقم العرض' : 'رقم الفاتورة');
 
-function ThermalReceipt({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: string | null }) {
+function ThermalReceipt({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: string | null }) {
     const doc = invoiceDocument(invoice);
     const hasPayments = (invoice.payments?.length ?? 0) > 0;
 
@@ -51,7 +58,7 @@ function ThermalReceipt({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: strin
             <div className="space-y-0.5 text-xs">
                 {!isOrder(invoice) && (
                     <div className="flex justify-between">
-                        <span>رقم الفاتورة</span>
+                        <span>{numberLabel(invoice)}</span>
                         <span className="font-semibold" dir="ltr">
                             {invoice.invoiceNumber}
                         </span>
@@ -164,7 +171,7 @@ function ThermalReceipt({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: strin
     );
 }
 
-function A4Invoice({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: string | null }) {
+function A4Invoice({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: string | null }) {
     const totals = printTotals(invoice);
     const doc = invoiceDocument(invoice);
     const hasPayments = (invoice.payments?.length ?? 0) > 0;
@@ -192,7 +199,7 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: Invoice; zatcaQr: string | n
                 <div className="space-y-1">
                     {!isOrder(invoice) && (
                         <div className="flex justify-between">
-                            <span className="text-neutral-500">رقم الفاتورة</span>
+                            <span className="text-neutral-500">{numberLabel(invoice)}</span>
                             <span className="font-semibold" dir="ltr">
                                 {invoice.invoiceNumber}
                             </span>
@@ -345,7 +352,7 @@ export default function InvoicePrint({ invoice, format, zatcaQr }: Props) {
         <div className="bg-white">
             <Head title={`${invoiceDocument(invoice).title} ${invoice.invoiceNumber}`} />
             <div className="mx-auto max-w-3xl px-4 pt-4">
-                <PrintToolbar />
+                <PrintToolbar back={isQuote(invoice) ? { href: quotations.index().url, label: 'عروض الأسعار' } : undefined} />
             </div>
             {format === 'thermal' ? <ThermalReceipt invoice={invoice} zatcaQr={zatcaQr} /> : <A4Invoice invoice={invoice} zatcaQr={zatcaQr} />}
         </div>

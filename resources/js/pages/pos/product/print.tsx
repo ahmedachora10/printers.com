@@ -4,7 +4,6 @@ import { ThermalTotals } from '@/components/invoices/print-totals';
 import { invoiceDocument } from '@/lib/invoice';
 import { formatCurrency, formatDateTime, formatQty } from '@/lib/utils';
 import product from '@/routes/pos/product';
-import quotations from '@/routes/quotations';
 import { type PosBranch, type PosInvoice } from '@/types/pos';
 import { Head, Link } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
@@ -16,13 +15,9 @@ interface Props {
 }
 
 export default function ProductInvoicePrint({ invoice, branch }: Props) {
-    // ورقة عرض سعر لا فاتورة — الرجوع إلى قائمة العروض.
-    const isQuotation = invoice.status === 'quotation';
     const doc = invoiceDocument(invoice);
 
     useEffect(() => {
-        // تاسك 218: «معاينة» عرض السعر تفتح الورقة نفسها بلا طباعة تلقائية.
-        if (new URLSearchParams(window.location.search).has('preview')) return;
         const timer = setTimeout(() => window.print(), 300);
         return () => clearTimeout(timer);
     }, []);
@@ -33,8 +28,8 @@ export default function ProductInvoicePrint({ invoice, branch }: Props) {
 
             {/* Toolbar — hidden when printing */}
             <div className="mb-4 flex items-center justify-between gap-2 print:hidden">
-                <Link href={isQuotation ? quotations.index().url : product.create().url} className="rounded-md border px-3 py-1.5 text-sm">
-                    {isQuotation ? 'عروض الأسعار' : 'فاتورة جديدة'}
+                <Link href={product.create().url} className="rounded-md border px-3 py-1.5 text-sm">
+                    فاتورة جديدة
                 </Link>
                 <button
                     type="button"

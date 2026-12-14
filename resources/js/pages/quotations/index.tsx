@@ -15,7 +15,7 @@ import quotations from '@/routes/quotations';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { type PaginatedQuotations, type QuotationListItem, type QuotationStatus } from '@/types/quotation';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Check, ClipboardList, Eye, FileOutput, MoreHorizontal, Pencil, Plus, Printer, Search, Send, X } from 'lucide-react';
+import { Check, ClipboardList, Eye, FileOutput, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -102,7 +102,7 @@ export default function QuotationsIndex({ quotations: items, filters, statusOpti
                 key: 'customer',
                 header: 'العميل',
                 cell: (q) => (
-                    <div className="text-sm text-right">
+                    <div className="text-right text-sm">
                         {q.customerName ?? 'عميل عابر'}
                         {q.customerPhone && (
                             <span className="text-muted-foreground block text-xs" dir="ltr">
@@ -170,7 +170,8 @@ export default function QuotationsIndex({ quotations: items, filters, statusOpti
                     // زرٌّ واحد ظاهر للخطوة التالية في دورة العرض، والباقي في القائمة.
                     const primary = q.can.convert ? 'convert' : canSend ? 'send' : canAccept ? 'accept' : q.can.print ? 'print' : null;
                     const printInMenu = q.can.print && primary !== 'print';
-                    const hasMenu = printInMenu || q.can.update || canReject;
+                    // تاسك 122: الطباعة A4 افتراضاً، والإيصال الحراري من القائمة.
+                    const hasMenu = q.can.print || q.can.update || canReject;
 
                     return (
                         <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
@@ -207,7 +208,7 @@ export default function QuotationsIndex({ quotations: items, filters, statusOpti
                             {primary === 'print' && (
                                 <Button size="sm" variant="outline" asChild>
                                     <Link href={pos.quotation.print(q.id).url}>
-                                        <Printer className="size-4" /> طباعة
+                                        <Printer className="size-4" /> طباعة A4
                                     </Link>
                                 </Button>
                             )}
@@ -223,7 +224,14 @@ export default function QuotationsIndex({ quotations: items, filters, statusOpti
                                         {printInMenu && (
                                             <DropdownMenuItem asChild>
                                                 <Link href={pos.quotation.print(q.id).url}>
-                                                    <Printer className="size-4" /> طباعة
+                                                    <Printer className="size-4" /> طباعة A4
+                                                </Link>
+                                            </DropdownMenuItem>
+                                        )}
+                                        {q.can.print && (
+                                            <DropdownMenuItem asChild>
+                                                <Link href={pos.quotation.print(q.id, { query: { format: 'thermal' } }).url}>
+                                                    <ReceiptText className="size-4" /> إيصال حراري
                                                 </Link>
                                             </DropdownMenuItem>
                                         )}

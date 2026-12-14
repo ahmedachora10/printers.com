@@ -596,14 +596,8 @@ class ServiceInvoiceController extends Controller
                     'qty' => $line->qty,
                 ])->values(),
             ],
-            'branch' => [
-                'name' => $invoice->branch?->name,
-                'phone' => $invoice->branch?->phone,
-                'address' => $invoice->branch?->address,
-                // بيانٌ داخليّ لا فاتورة ضريبية: لا رقم ضريبي ولا رمز ZATCA.
-                'taxNumber' => null,
-                'logoUrl' => $invoice->branch?->logoUrl(),
-            ],
+            // بيانٌ داخليّ لا فاتورة ضريبية: لا رقم ضريبي ولا رمز ZATCA.
+            'branch' => [...Branch::printIdentity($invoice->branch), 'taxNumber' => null],
         ]);
     }
 
@@ -625,17 +619,14 @@ class ServiceInvoiceController extends Controller
     }
 
     /** ورقة عرض السعر — الورقة نفسها، بعنوان «عرض سعر» وبلا رقمٍ ضريبي. */
-    public function quotationPrint(Quotation $quotation): Response
+    public function quotationPrint(Quotation $quotation, Request $request): Response
     {
         abort_unless($quotation->type === InvoiceTypeEnum::SERVICE, 404);
         Gate::authorize('print', $quotation);
 
         $props = $this->printProps($quotation->load('customer', 'user:id,name', 'branch')->toInvoice());
 
-        return Inertia::render('pos/service/print', [
-            ...$props,
-            'invoice' => [...$props['invoice'], 'status' => 'quotation', 'statusLabel' => $quotation->status->label()],
-        ]);
+        return Inertia::render('invoices/print', $quotation->printPage($props['invoice'], $request->input('format')));
     }
 
     /**
@@ -689,13 +680,9 @@ class ServiceInvoiceController extends Controller
                     'subtotal' => (float) $line->subtotal,
                 ])->values(),
             ],
-            'branch' => [
-                'name' => $invoice->branch?->name,
-                'phone' => $invoice->branch?->phone,
-                'address' => $invoice->branch?->address,
-                'taxNumber' => $isQuotation ? null : $invoice->branch?->tax_number,
-                'logoUrl' => $invoice->branch?->logoUrl(),
-            ],
+            'branch' => $isQuotation
+                ? [...Branch::printIdentity($invoice->branch), 'taxNumber' => null]
+                : Branch::printIdentity($invoice->branch),
         ];
     }
 

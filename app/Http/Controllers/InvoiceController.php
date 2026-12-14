@@ -573,13 +573,7 @@ class InvoiceController extends Controller
                 'reason' => $refund->reason,
                 'paymentMethodName' => $refund->paymentMethod?->name,
                 'userName' => $refund->user?->name,
-                'branch' => [
-                    'name' => $invoice->branch?->name,
-                    'phone' => $invoice->branch?->phone,
-                    'address' => $invoice->branch?->address,
-                    'taxNumber' => $invoice->branch?->tax_number,
-                    'logoUrl' => $invoice->branch?->logoUrl(),
-                ],
+                'branch' => Branch::printIdentity($invoice->branch),
             ],
         ]);
     }

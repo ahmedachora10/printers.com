@@ -2,29 +2,22 @@ import categoryRoutes from '@/actions/App/Http/Controllers/CatalogCategoryContro
 import subcategoryRoutes from '@/actions/App/Http/Controllers/CatalogSubcategoryController';
 import CategoryFormModal from '@/components/catalogue/category-form-modal';
 import CopyBranchDialog from '@/components/catalogue/copy-branch-dialog';
-import ImportDialog from '@/components/import/import-dialog';
 import {
     branchFilterOptions,
     canEditRow,
     catalogueImportScope,
     defaultBranchFor,
     GENERAL,
-    scopeHint,
     ScopeBadge,
+    scopeHint,
     type CatalogueScope,
 } from '@/components/catalogue/scope';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
+import ImportDialog from '@/components/import/import-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { type CatalogCategory, type Paginated } from '@/types/catalogue';
@@ -92,7 +85,7 @@ export default function CatalogCategoriesIndex({ categories, filters, branches, 
                     c.imageUrl ? (
                         <img src={c.imageUrl} alt={c.nameAr} className="size-10 rounded-md border bg-white object-contain p-0.5" />
                     ) : (
-                        <div className="flex size-10 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
+                        <div className="bg-muted/40 text-muted-foreground flex size-10 items-center justify-center rounded-md border">
                             <ImageIcon className="size-4" />
                         </div>
                     ),
@@ -132,8 +125,8 @@ export default function CatalogCategoriesIndex({ categories, filters, branches, 
                                 نشط
                             </Badge>
                         ) : (
-                            <Badge variant="outline" className="gap-1.5 border-border bg-muted/60 text-muted-foreground">
-                                <span className="inline-block size-1.5 rounded-full bg-muted-foreground/50" />
+                            <Badge variant="outline" className="border-border bg-muted/60 text-muted-foreground gap-1.5">
+                                <span className="bg-muted-foreground/50 inline-block size-1.5 rounded-full" />
                                 غير نشط
                             </Badge>
                         )}
@@ -166,7 +159,7 @@ export default function CatalogCategoriesIndex({ categories, filters, branches, 
                                 </Button>
                             </>
                         ) : (
-                            <span className="text-xs text-muted-foreground">عامة</span>
+                            <span className="text-muted-foreground text-xs">عامة</span>
                         )}
                     </div>
                 ),
@@ -204,9 +197,7 @@ export default function CatalogCategoriesIndex({ categories, filters, branches, 
     };
 
     // Export exactly the scope on screen, so the sheet round-trips back into it.
-    const exportUrl = filterValues.branch
-        ? `${categoryRoutes.export.url()}?branch=${filterValues.branch}`
-        : categoryRoutes.export.url();
+    const exportUrl = filterValues.branch ? `${categoryRoutes.export.url()}?branch=${filterValues.branch}` : categoryRoutes.export.url();
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -214,7 +205,7 @@ export default function CatalogCategoriesIndex({ categories, filters, branches, 
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-bold">دليل الخدمات — الفئات</h1>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-muted-foreground text-sm">
                             {scopeHint(
                                 scope,
                                 'الفئات العامة يراها كل فرع، وما تضيفه لفرع بعينه لا يظهر إلا فيه.',
@@ -300,7 +291,7 @@ export default function CatalogCategoriesIndex({ categories, filters, branches, 
                 open={importOpen}
                 onOpenChange={setImportOpen}
                 title="استيراد دليل الخدمات"
-                description="ملف Excel واحد يحمل الفئات وخدماتها الفرعية وبنود أسعارها. الاستيراد يضيف ويحدّث فقط — لا يحذف أي بند قائم."
+                description="ملف Excel واحد يحمل الفئات وخدماتها الفرعية وبنود أسعارها وصورها. لتغيير صورة ضعها داخل خلية عمود «صورة الفئة» أو «صورة الخدمة الفرعية» في صف الفئة أو الخدمة. الاستيراد يضيف ويحدّث فقط — لا يحذف أي بند قائم."
                 previewUrl={categoryRoutes.importPreview.url()}
                 commitUrl={categoryRoutes.import.url()}
                 templateUrl={categoryRoutes.importTemplate.url()}

@@ -137,16 +137,25 @@ it('records the customer reply, with an optional rejection reason', function () 
         ->and((float) $quotation->fresh()->total_amount)->toBe(40.00);
 });
 
-it('prints a quotation at once, without the branch tax number', function () {
-    $this->branch->update(['tax_number' => '300000000000003']);
+// تاسك 122: ورقة الفاتورة نفسها — A4 افتراضاً أو حرارية — وعليها بيانات الشركة كاملةً
+// بالرقم الضريبي، لكن بلا رمز ZATCA: العرض ليس فاتورة ضريبية.
+it('prints a quotation on the invoice sheet, A4 or thermal, with the company data and no ZATCA QR', function () {
+    $this->branch->update(['tax_number' => '300000000000003', 'commercial_reg_no' => '4650000000']);
     $quotation = createServiceQuotation();
 
     $this->get(route('pos.service.quotation.print', $quotation))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('pos/service/print')
+        ->assertInertia(fn ($page) => $page->component('invoices/print')
+            ->where('format', 'a4')
             ->where('invoice.invoiceNumber', $quotation->quotation_number)
             ->where('invoice.status', 'quotation')
-            ->where('branch.taxNumber', null));
+            ->where('invoice.type', 'service')
+            ->where('invoice.branch.taxNumber', '300000000000003')
+            ->where('invoice.branch.commercialRegNo', '4650000000')
+            ->where('zatcaQr', null));
+
+    $this->get(route('pos.service.quotation.print', ['quotation' => $quotation, 'format' => 'thermal']))
+        ->assertInertia(fn ($page) => $page->component('invoices/print')->where('format', 'thermal'));
 });
 
 it('hides other employees quotations', function () {
