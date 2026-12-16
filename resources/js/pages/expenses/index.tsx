@@ -6,9 +6,9 @@ import { CancelSettlementDialog } from '@/components/shipping/settle-dialogs';
 import DateRangeBar from '@/components/reports/date-range-bar';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
-import { Combobox } from '@/components/ui/combobox';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { TableCell, TableRow } from '@/components/ui/table';
@@ -123,12 +123,7 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
             {
                 key: 'category',
                 header: 'الفئة',
-                cell: (item) =>
-                    item.categoryName ? (
-                        <span className="font-medium">{item.categoryName}</span>
-                    ) : (
-                        <span className="text-muted-foreground text-xs">بلا فئة — يحدّدها المحاسب</span>
-                    ),
+                cell: (item) => <span className="font-medium">{item.categoryName ?? 'بلا فئة — يحدّدها المحاسب'}</span>,
             },
             {
                 key: 'supplier',
