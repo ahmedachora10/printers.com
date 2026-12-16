@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ServicePricingTypeEnum;
 use App\Support\ArabicName;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -97,6 +98,14 @@ class ProductMaster extends Model implements HasMedia
     }
 
     /** يكتب الحقول المشتركة على صفوف كل الفروع — بأحداثها، فتتبعها خدمة المنتج المباع كخدمة. */
+    /** صفوف فروع البطاقة كما يراها $user — مدير الفرع لا يرى أسعار الفروع الأخرى ولا أرصدتها. */
+    public static function branchRowsFor(User $user): Closure
+    {
+        return fn ($q) => $q->with('branch:id,name')
+            ->when(! $user->roleName?->isSuperAdmin(), fn ($q) => $q->where('branch_id', $user->branchId))
+            ->orderBy('branch_id');
+    }
+
     public function pushToBranches(): void
     {
         Product::fromMaster(fn () => $this->products()->withTrashed()->get()

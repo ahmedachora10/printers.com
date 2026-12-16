@@ -1,6 +1,7 @@
 import { store, update } from '@/actions/App/Http/Controllers/ProductController';
 import { scopeIds } from '@/components/branch-scope-field';
 import PriceTiersField from '@/components/price-tiers-field';
+import { MasterBranchesPanel } from '@/components/product-masters/master-branches-modal';
 import ProductSharedFields from '@/components/products/product-shared-fields';
 import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { Button } from '@/components/ui/button';
@@ -9,9 +10,9 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { type ServicePricingType } from '@/types/branch-service';
-import { type Option, type Product } from '@/types/product';
+import { type Option, type Product, type ProductMaster } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import InputError from '../input-error';
 
@@ -25,10 +26,18 @@ interface Props {
     branches?: { id: number; name: string }[] | null;
     /** البيانات الأساسية مشتركة بين الفروع يعدّلها مدير النظام وحده — مدير الفرع يعدّل سعر فرعه وحدّه وتفعيله. */
     lockShared?: boolean;
+    /** تاسك 261: فروع بطاقة المنتج المعدَّل — تُحمَّل عند الفتح (?master=). */
+    masterBranches?: ProductMaster | null;
 }
 
-export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches, lockShared = false }: Props) {
+export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches, lockShared = false, masterBranches }: Props) {
     const isEdit = !!product;
+    const master = product && masterBranches?.id === product.productMasterId ? masterBranches : null;
+
+    // مدير النظام وحده: مدير الفرع لا يرى إلا صفّ فرعه، وهو هذا النموذج.
+    useEffect(() => {
+        if (open && branches && product?.productMasterId) router.reload({ data: { master: product.productMasterId }, only: ['masterBranches'] });
+    }, [open, product?.productMasterId]);
     const sharedLocked = isEdit && lockShared;
     const pickBranches = !isEdit && !!branches;
 
@@ -105,7 +114,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-xl">
+            <DialogContent className={master ? 'sm:max-w-3xl' : 'sm:max-w-xl'}>
                 <DialogHeader>
                     <DialogTitle>{isEdit ? 'تعديل منتج' : 'إضافة منتج'}</DialogTitle>
                 </DialogHeader>
@@ -215,6 +224,13 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                         {processing ? 'جاري الحفظ...' : isEdit ? 'حفظ التعديلات' : 'إضافة'}
                     </Button>
                 </DialogFooter>
+
+                {master && branches && (
+                    <div className="space-y-3 border-t pt-4">
+                        <p className="text-sm font-medium">الفروع المرتبطة</p>
+                        <MasterBranchesPanel master={master} branches={branches} lockedProductId={product?.id} />
+                    </div>
+                )}
             </DialogContent>
         </Dialog>
     );
