@@ -39,6 +39,8 @@ export interface PosService {
     productId: number | null;
     /** اسم تصنيف المنتج في المخزون — تُجمَع به بطاقات «المنتجات كخدمة» */
     productCategory: string | null;
+    /** تاسك 281: أول صورة لبطاقة المنتج — تظهر في سطر الفاتورة وتُكبَّر بالضغط */
+    imageUrl: string | null;
     agentCommissionPerSqm: number;
     /** تاسك 153: عمولة المندوب المحدَّدة لهذه الخدمة، بمعرّف المندوب — مقفلة على الموظف */
     agentTerms: Record<number, { type: LineAgentCommissionType; value: number }>;

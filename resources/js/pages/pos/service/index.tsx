@@ -1992,7 +1992,8 @@ export default function ServicePos({
                         <CardContent className="py-4">
                             <PosCartTable
                                 lines={cart}
-                                itemLabel="الخدمة"
+                                itemLabel="الخدمة / المنتج"
+                                getLineImage={(line) => services.find((s) => s.id === line.branchServiceId)?.imageUrl ?? null}
                                 emptyHint="ابحث عن خدمة أو أضف سطر يدوي"
                                 error={cartError}
                                 isLineSelectable={(line) => (line.isManual && !line.branchServiceId) || changingServiceKey === line.key}

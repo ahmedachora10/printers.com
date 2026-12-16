@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -37,6 +38,8 @@ interface PosCartTableProps<T extends PosCartLineBase> {
     renderLineSelect: (line: T) => ReactNode;
     /** sub-text under the name, e.g. commission % or SKU */
     renderLineMeta: (line: T) => ReactNode;
+    /** تاسك 281: صورة مصغّرة قبل الاسم، تُكبَّر بالضغط — null بلا صورة */
+    getLineImage?: (line: T) => string | null;
     /** whether the unit price is editable (otherwise displayed read-only) */
     isPriceEditable: (line: T) => boolean;
     /**
@@ -124,7 +127,7 @@ function QuantityStepper({ qty, onChange }: { qty: number; onChange: (delta: num
                         e.currentTarget.blur();
                     }
                 }}
-                className="h-full w-10 bg-transparent text-center text-sm font-medium tabular-nums outline-none focus:bg-accent/60"
+                className="focus:bg-accent/60 h-full w-10 bg-transparent text-center text-sm font-medium tabular-nums outline-none"
             />
             <Button
                 type="button"
@@ -186,7 +189,11 @@ function EditableTotal({ total, onCommit }: { total: number; onCommit: (total: n
  * يُكتب يبقى نصّاً حتى الخروج من الحقل فلا يرتدّ «0.» أو الفراغ إلى صفر أثناء
  * الكتابة. القيمة تُرسل حيّةً مع كل حرف، والفراغ = 0.
  */
-export function DraftNumberInput({ value, onValueChange, ...props }: Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & { value: number; onValueChange: (value: number) => void }) {
+export function DraftNumberInput({
+    value,
+    onValueChange,
+    ...props
+}: Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & { value: number; onValueChange: (value: number) => void }) {
     const [draft, setDraft] = useState<string | null>(null);
 
     return (
@@ -288,6 +295,7 @@ export function PosCartTable<T extends PosCartLineBase>({
     isLineSelectable,
     renderLineSelect,
     renderLineMeta,
+    getLineImage,
     isPriceEditable,
     getPriceError,
     getPriceHint,
@@ -307,6 +315,7 @@ export function PosCartTable<T extends PosCartLineBase>({
 }: PosCartTableProps<T>) {
     // الجدول ستة أعمدة ثابتة — «صاحب العمولة» انتقل إلى القائمة السفلية (تاسك 56).
     const detailsColSpan = 6;
+    const [zoomed, setZoomed] = useState<{ url: string; name: string } | null>(null);
 
     // Panels stay closed so the cart reads as one list; the caller may ask for a
     // line to open on arrival (a sqm line still missing its dimensions), which is
@@ -338,9 +347,16 @@ export function PosCartTable<T extends PosCartLineBase>({
         isLineSelectable(line) ? (
             renderLineSelect(line)
         ) : (
-            <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{line.name}</p>
-                <p className="text-muted-foreground text-xs">{renderLineMeta(line)}</p>
+            <div className="flex min-w-0 items-center gap-2">
+                {getLineImage?.(line) && (
+                    <button type="button" title="تكبير الصورة" onClick={() => setZoomed({ url: getLineImage(line)!, name: line.name })}>
+                        <img src={getLineImage(line)!} alt="" className="size-9 shrink-0 rounded-full border object-cover" />
+                    </button>
+                )}
+                <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{line.name}</p>
+                    <p className="text-muted-foreground text-xs">{renderLineMeta(line)}</p>
+                </div>
             </div>
         );
 
@@ -543,6 +559,13 @@ export function PosCartTable<T extends PosCartLineBase>({
                     </Button>
                 </>
             )}
+
+            <Dialog open={!!zoomed} onOpenChange={(open) => !open && setZoomed(null)}>
+                <DialogContent className="sm:max-w-2xl">
+                    <DialogTitle>{zoomed?.name}</DialogTitle>
+                    {zoomed && <img src={zoomed.url} alt={zoomed.name} className="max-h-[75vh] w-full rounded-md object-contain" />}
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
