@@ -7,7 +7,6 @@ use Database\Factories\ExpenseCategoryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Collection;
 
 class ExpenseCategory extends Model
 {
@@ -36,29 +35,5 @@ class ExpenseCategory extends Model
     public function usedInBranchIds(): array
     {
         return array_map('intval', $this->expenses()->distinct()->pluck('branch_id')->all());
-    }
-
-    /**
-     * خيارات القوائم في المصروفات وتقريرها. حين يرى المستخدم كل الفروع
-     * (`$branchId === null`) يُلحق أسماء فروع الفئة بها، فلا تلتبس «كهرباء» فرعين،
-     * وتصفّي النافذةُ بالفرع المختار عبر branchIds (فارغة = عامة).
-     *
-     * @return Collection<int, array{id: int, name: string, branchIds: list<int>}>
-     */
-    public static function activeOptionsFor(?int $branchId): Collection
-    {
-        return self::query()
-            ->with('branches:id,name')
-            ->visibleToBranch($branchId)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get()
-            ->map(fn (self $category) => [
-                'id' => $category->id,
-                'name' => $branchId === null && $category->branches->isNotEmpty()
-                    ? "{$category->name} — {$category->branches->pluck('name')->join('، ')}"
-                    : $category->name,
-                'branchIds' => $category->branchIds(),
-            ]);
     }
 }

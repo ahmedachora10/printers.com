@@ -231,3 +231,23 @@ describe('task 261 — the card branches inside «تعديل منتج»', functi
             ->assertInertia(fn ($page) => $page->where('masterBranches', null));
     });
 });
+
+describe('task 262 — the category follows the chosen branches', function () {
+    it('sends the super admin every category with its branches', function () {
+        $this->category->branches()->sync([$this->branch->id]);
+
+        $this->actingAs($this->superAdmin)->get(route('inventory.products.index'))
+            ->assertInertia(fn ($page) => $page->where('categories.0.branchIds', [$this->branch->id]));
+    });
+
+    it('saves a product for two branches with a general category, refuses a one-branch category', function () {
+        $this->actingAs($this->superAdmin)
+            ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->branch->id, $this->otherBranch->id]]))
+            ->assertSessionHasNoErrors();
+
+        $narrow = ProductCategory::factory()->create();
+        $narrow->branches()->sync([$this->branch->id]);
+        $this->post(route('inventory.products.store'), productPayload(['name' => 'دفتر', 'category_id' => $narrow->id, 'branch_ids' => [$this->branch->id, $this->otherBranch->id]]))
+            ->assertSessionHasErrors('category_id');
+    });
+});
