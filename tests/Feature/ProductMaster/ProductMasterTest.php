@@ -226,9 +226,8 @@ describe('task 261 — the card branches inside «تعديل منتج»', functi
             ->assertInertia(fn ($page) => $page->where('masterBranches.id', $this->master->id)->has('masterBranches.branches', 2));
     });
 
-    it('shows a branch admin their own branch row alone', function () {
+    it('gives a branch admin no card branches', function () {
         $this->actingAs($this->admin)->get(route('inventory.products.index', ['master' => $this->master->id]))
-            ->assertInertia(fn ($page) => $page->has('masterBranches.branches', 1)
-                ->where('masterBranches.branches.0.branchId', $this->branch->id));
+            ->assertInertia(fn ($page) => $page->where('masterBranches', null));
     });
 });

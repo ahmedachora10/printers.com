@@ -91,10 +91,8 @@ class ProductController extends Controller
                 : null,
             // تاسك 261: فروع بطاقة المنتج في نافذة «تعديل منتج» — النافذة تضع ?master= في الرابط
             // فتبقى الصفوف محدّثةً بعد كل تعديلٍ أو ربطٍ منها.
-            'masterBranches' => $request->filled('master') && Gate::allows('viewAny', ProductMaster::class)
-                ? fn () => ProductMasterResource::make(ProductMaster::query()
-                    ->with(['products' => ProductMaster::branchRowsFor($request->user())])
-                    ->findOrFail($request->integer('master')))->resolve()
+            'masterBranches' => $this->isSuperAdmin($request) && $request->filled('master')
+                ? fn () => ProductMasterResource::make(ProductMaster::with('products.branch:id,name')->findOrFail($request->integer('master')))->resolve()
                 : null,
             'ownBranchName' => $this->isSuperAdmin($request)
                 ? null
