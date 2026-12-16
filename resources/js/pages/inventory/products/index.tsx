@@ -7,6 +7,7 @@ import BranchServiceEmployeesModal, {
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
 import ImportDialog from '@/components/import/import-dialog';
+import InputError from '@/components/input-error';
 import ProductFormModal from '@/components/products/product-form-modal';
 import ProductUnitsModal from '@/components/products/product-units-modal';
 import SaleSettingsModal from '@/components/products/sale-settings-modal';
@@ -89,6 +90,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Product | null>(null);
     const [deleting, setDeleting] = useState<Product | null>(null);
+    const [deleteError, setDeleteError] = useState<string>();
     const [adjusting, setAdjusting] = useState<Product | null>(null);
     const [importOpen, setImportOpen] = useState(false);
     const [unitsOpen, setUnitsOpen] = useState(false);
@@ -125,10 +127,16 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
         router.patch(inventory.products.toggleStatus(item.id).url, {}, { preserveScroll: true });
     }
 
+    function closeDelete() {
+        setDeleting(null);
+        setDeleteError(undefined);
+    }
+
     function handleDelete() {
         if (!deleting) return;
         router.delete(inventory.products.destroy(deleting.id).url, {
-            onFinish: () => setDeleting(null),
+            onSuccess: closeDelete,
+            onError: (e) => setDeleteError(e.product),
         });
     }
 
@@ -420,14 +428,15 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 />
             </div>
 
-            <Dialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
+            <Dialog open={!!deleting} onOpenChange={(open) => !open && closeDelete()}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>تأكيد الحذف</DialogTitle>
                         <DialogDescription>هل أنت متأكد من حذف المنتج "{deleting?.name}"؟ لا يمكن التراجع عن هذا الإجراء.</DialogDescription>
                     </DialogHeader>
+                    <InputError message={deleteError} />
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setDeleting(null)}>
+                        <Button variant="outline" onClick={closeDelete}>
                             إلغاء
                         </Button>
                         <Button variant="destructive" onClick={handleDelete}>

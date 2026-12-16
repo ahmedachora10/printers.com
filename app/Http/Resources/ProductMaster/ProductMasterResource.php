@@ -44,6 +44,7 @@ class ProductMasterResource extends JsonResource
                 'minStockLevel' => (float) $p->min_stock_level,
                 'currentStock' => (float) $p->current_stock,
                 'isActive' => (bool) $p->is_active,
+                'priceTiers' => $p->price_tiers,
             ])->values()),
             'variants' => self::collection($this->whenLoaded('variants')),
         ];

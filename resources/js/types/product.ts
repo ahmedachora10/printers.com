@@ -59,6 +59,7 @@ export interface ProductMasterBranchRow {
     minStockLevel: number;
     currentStock: number;
     isActive: boolean;
+    priceTiers: PriceTier[] | null;
 }
 
 export interface Option {

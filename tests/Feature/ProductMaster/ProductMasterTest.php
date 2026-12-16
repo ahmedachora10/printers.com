@@ -7,6 +7,9 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderLine;
+use App\Models\StockMovement;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 
@@ -154,4 +157,56 @@ it('keeps the product-sold-as-service name in step with the card', function () {
     $product->master->update(['name' => 'كوب سيراميك']);
 
     expect($product->fresh()->branchService->serviceTemplate->name)->toBe('كوب سيراميك');
+});
+
+describe('task 260 — branch rows in the «فروع المنتج» modal', function () {
+    beforeEach(function () {
+        $this->actingAs($this->superAdmin)
+            ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->branch->id, $this->otherBranch->id]]));
+        $this->master = ProductMaster::sole();
+        $this->row = Product::where('branch_id', $this->branch->id)->sole();
+    });
+
+    it('edits one branch price with the branch fields alone, leaving the other branch', function () {
+        $this->put(route('inventory.products.update', $this->row), ['selling_price' => 20, 'cost_price' => 7, 'min_stock_level' => 3, 'is_active' => false])
+            ->assertSessionHasNoErrors();
+
+        expect((float) $this->row->fresh()->selling_price)->toBe(20.0)
+            ->and($this->row->fresh()->is_active)->toBeFalse()
+            ->and((float) Product::where('branch_id', $this->otherBranch->id)->sole()->selling_price)->toBe(15.0)
+            ->and($this->master->fresh()->name)->toBe('كوب مطبوع');
+    });
+
+    it('refuses to unlink a branch that still holds stock or has an open purchase order', function () {
+        StockMovement::factory()->create(['product_id' => $this->row->id, 'branch_id' => $this->branch->id, 'qty' => 5]);
+        $this->delete(route('inventory.products.destroy', $this->row))->assertSessionHasErrors('product');
+
+        StockMovement::factory()->create(['product_id' => $this->row->id, 'branch_id' => $this->branch->id, 'qty' => -5]);
+        PurchaseOrderLine::factory()->create(['product_id' => $this->row->id, 'po_id' => PurchaseOrder::factory()->sent()->create(['branch_id' => $this->branch->id])]);
+        $this->delete(route('inventory.products.destroy', $this->row))->assertSessionHasErrors('product');
+
+        expect($this->row->fresh()->trashed())->toBeFalse();
+    });
+
+    it('unlinks at zero stock keeping the movements, and relinking restores the same row', function () {
+        $movement = StockMovement::factory()->create(['product_id' => $this->row->id, 'branch_id' => $this->branch->id, 'qty' => 3]);
+        StockMovement::factory()->create(['product_id' => $this->row->id, 'branch_id' => $this->branch->id, 'qty' => -3]);
+
+        $this->delete(route('inventory.products.destroy', $this->row))->assertSessionHasNoErrors();
+        expect($this->row->fresh()->trashed())->toBeTrue()
+            ->and($movement->fresh())->not->toBeNull();
+
+        $this->post(route('inventory.product-masters.link', $this->master), ['branch_ids' => [$this->branch->id], 'cost_price' => 8, 'selling_price' => 25])
+            ->assertSessionHasNoErrors();
+
+        $row = Product::where('branch_id', $this->branch->id)->sole();
+        expect($row->id)->toBe($this->row->id)
+            ->and((float) $row->selling_price)->toBe(25.0);
+    });
+
+    it('stops a branch admin from unlinking another branch', function () {
+        $other = Product::where('branch_id', $this->otherBranch->id)->sole();
+
+        $this->actingAs($this->admin)->delete(route('inventory.products.destroy', $other))->assertForbidden();
+    });
 });

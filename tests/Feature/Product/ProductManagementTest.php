@@ -186,6 +186,7 @@ describe('Product Management', function () {
 
     it('soft-deletes a product not referenced by invoices', function () {
         $product = Product::factory()->create([
+            'current_stock' => 0,
             'branch_id'   => $this->branch->id,
             'category_id' => $this->category->id,
             'unit_id'     => $this->unit->id,
