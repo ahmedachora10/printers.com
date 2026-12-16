@@ -1,5 +1,6 @@
 import { ReceiptField, receiptError } from '@/components/invoices/receipt-field';
 import { LineChip, LineField, LineHint, LineReadout, LineSection, PosCartTable } from '@/components/pos/cart-table';
+import { joinMeta, priceTierMeta } from '@/components/pos/price-tier-meta';
 import { PosStickyTotalBar } from '@/components/pos/sticky-total-bar';
 import { AsyncCombobox, type AsyncOption } from '@/components/ui/async-combobox';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { Toaster } from '@/components/ui/sonner';
 import AppLayout from '@/layouts/app-layout';
-import { invoiceTotals, tierFor, tierRangeLabel } from '@/lib/invoice';
+import { invoiceTotals, tierFor } from '@/lib/invoice';
 import { formatCurrency, formatQty } from '@/lib/utils';
 import product from '@/routes/pos/product';
 import quotations from '@/routes/quotations';
@@ -307,13 +308,6 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
         // سعرٌ يكتبه الكاشير يوقف ملء الشريحة؛ وتغيّر الكمية أو المقاس يعيد حسابها.
         const tierPriced = (l: CartLine) => patch.tierPriced ?? ('unitPrice' in patch ? false : l.tierPriced);
         setCart((prev) => prev.map((l) => (l.key === key ? applyTier({ ...l, ...patch, tierPriced: tierPriced(l) }) : l)));
-    }
-
-    /** «شريحة حتى 10: 8.00 ر.س» تحت اسم المنتج متى كانت له شرائح. */
-    function tierMeta(line: CartLine): string | null {
-        const tiers = products.find((p) => p.id === line.productId)?.priceTiers ?? [];
-        const tier = tierFor(tiers, line.qty);
-        return tier ? `شريحة ${tierRangeLabel(tiers, tiers.indexOf(tier))}: ${formatCurrency(tier.price)}` : null;
     }
 
     function selectLineProduct(line: CartLine, productId: number) {
@@ -913,9 +907,11 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                     </Select>
                                 )}
                                 renderLineMeta={(line) =>
-                                    [line.sku, isMeasured(line) && (isLinear(line) ? 'بالمتر الطولي' : 'بالمتر المربع'), tierMeta(line)]
-                                        .filter(Boolean)
-                                        .join(' • ')
+                                    joinMeta([
+                                        line.sku,
+                                        isMeasured(line) && (isLinear(line) ? 'بالمتر الطولي' : 'بالمتر المربع'),
+                                        priceTierMeta(products.find((p) => p.id === line.productId)?.priceTiers, line.qty),
+                                    ])
                                 }
                                 isPriceEditable={(line) => isEditing || line.isManual}
                                 getMaxDiscount={() => 100}

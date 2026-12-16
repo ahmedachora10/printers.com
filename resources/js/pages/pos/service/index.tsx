@@ -12,6 +12,7 @@ import {
     PosCartTable,
     type PosPriceError,
 } from '@/components/pos/cart-table';
+import { joinMeta, priceTierMeta } from '@/components/pos/price-tier-meta';
 import {
     ShipmentFields,
     newShipment,
@@ -34,7 +35,7 @@ import { Separator } from '@/components/ui/separator';
 import { Toaster } from '@/components/ui/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
-import { invoiceTotals, tierFor, tierRangeLabel } from '@/lib/invoice';
+import { invoiceTotals, tierFor } from '@/lib/invoice';
 import { isMeasured, meterLabel, pricingTypeLabel, unitSuffix } from '@/lib/service-pricing';
 import { cn, formatCurrency, formatDateTimeNumeric, formatQty, todayIso } from '@/lib/utils';
 import serviceInvoice from '@/routes/invoices/service';
@@ -2015,17 +2016,12 @@ export default function ServicePos({
                                     />
                                 )}
                                 renderLineMeta={(line) => {
-                                    const parts = [`عمولة ${commissionLabel(line)}`];
+                                    const parts: React.ReactNode[] = [`عمولة ${commissionLabel(line)}`];
 
                                     if (isMeasured(line.pricingType)) parts.push(pricingTypeLabel(line.pricingType));
 
-                                    // تاسك 241: الشريحة التي بلغتها الكمية وسعرها.
-                                    const tier = tierFor(line.priceTiers, lineUnits(line));
-                                    if (tier) {
-                                        parts.push(
-                                            `شريحة ${tierRangeLabel(line.priceTiers, line.priceTiers.indexOf(tier))}: ${formatCurrency(tier.price)}`,
-                                        );
-                                    }
+                                    // تاسك 241: الشريحة التي بلغتها الكمية وسعرها — وكلها عند التمرير (279).
+                                    parts.push(priceTierMeta(line.priceTiers, lineUnits(line)));
 
                                     // الموظف وحده مقيَّد بالحدَّين، فلا يُعرضان على غيره.
                                     if (isEmployee) {
@@ -2046,7 +2042,7 @@ export default function ServicePos({
 
                                     return (
                                         <>
-                                            {parts.join(' • ')}
+                                            {joinMeta(parts)}
                                             {canChangeService && line.branchServiceId && (
                                                 <button
                                                     type="button"
