@@ -227,6 +227,8 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                     )}
 
                     <div className="grid grid-cols-2 gap-4">
+                        {/* تاسك 259: طلب الموظف بلا فئة — يختارها المحاسب عند القبول. */}
+                        {!isRequest && (
                         <div className="space-y-1">
                             <Label htmlFor="exp-category">الفئة</Label>
                             {/* تاسك 247: قائمة الفئات طويلة — يُبحث فيها بالكتابة. */}
@@ -242,6 +244,7 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                             />
                             <InputError message={errors.expense_category_id} />
                         </div>
+                        )}
 
                         <div className="space-y-1">
                             <Label htmlFor="exp-date">التاريخ</Label>

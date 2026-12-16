@@ -39,7 +39,8 @@ class StoreExpenseRequest extends FormRequest
     {
         return [
             'branch_id' => ['required', 'integer', 'exists:branches,id'],
-            'expense_category_id' => self::categoryRule($this->integer('branch_id')),
+            // تاسك 259: طلب الموظف بلا فئة — يختارها المحاسب عند القبول.
+            'expense_category_id' => $this->routeIs('expenses.request') ? ['exclude'] : self::categoryRule($this->integer('branch_id')),
             'qty' => ['required', 'numeric', 'min:0.01'],
             'unit_price' => ['required', 'numeric', 'min:0'],
             // تاسك 110: إلزاميّ — النقدي وحده يُطرح من «المتبقي من النقد».

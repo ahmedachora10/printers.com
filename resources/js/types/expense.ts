@@ -16,7 +16,8 @@ export interface BankAccountOption {
 export interface Expense {
     id: number;
     branchId: number;
-    expenseCategoryId: number;
+    /** تاسك 259: null على طلب موظفٍ لم يُقبل بعد — يختارها المحاسب عند القبول. */
+    expenseCategoryId: number | null;
     categoryName: string | null;
     qty: number;
     unitPrice: number;
