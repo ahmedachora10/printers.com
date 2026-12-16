@@ -24,7 +24,7 @@ import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
 import { type PaginatedProduct, type Product } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeftRight,
@@ -90,7 +90,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Product | null>(null);
     const [deleting, setDeleting] = useState<Product | null>(null);
-    const [deleteError, setDeleteError] = useState<string>();
+    const deleteError = usePage().props.errors.product;
     const [adjusting, setAdjusting] = useState<Product | null>(null);
     const [importOpen, setImportOpen] = useState(false);
     const [unitsOpen, setUnitsOpen] = useState(false);
@@ -127,16 +127,10 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
         router.patch(inventory.products.toggleStatus(item.id).url, {}, { preserveScroll: true });
     }
 
-    function closeDelete() {
-        setDeleting(null);
-        setDeleteError(undefined);
-    }
-
     function handleDelete() {
         if (!deleting) return;
         router.delete(inventory.products.destroy(deleting.id).url, {
-            onSuccess: closeDelete,
-            onError: (e) => setDeleteError(e.product),
+            onSuccess: () => setDeleting(null),
         });
     }
 
@@ -428,7 +422,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 />
             </div>
 
-            <Dialog open={!!deleting} onOpenChange={(open) => !open && closeDelete()}>
+            <Dialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>تأكيد الحذف</DialogTitle>
@@ -436,7 +430,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                     </DialogHeader>
                     <InputError message={deleteError} />
                     <DialogFooter>
-                        <Button variant="outline" onClick={closeDelete}>
+                        <Button variant="outline" onClick={() => setDeleting(null)}>
                             إلغاء
                         </Button>
                         <Button variant="destructive" onClick={handleDelete}>
