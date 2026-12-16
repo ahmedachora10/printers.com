@@ -47,8 +47,8 @@ describe('Expense requests', function () {
         ]);
         $this->invoice = ($this->invoiceOf)($this->employee);
 
+        // تاسك 259: الموظف لا يرسل فئة — يختارها المحاسب عند القبول.
         $this->payload = fn (ServiceInvoice $invoice) => [
-            'expense_category_id' => $this->category->id,
             'qty' => 1,
             'unit_price' => 40,
             'paid_from' => 'cash_drawer',
@@ -96,7 +96,7 @@ describe('Expense requests', function () {
         $this->actingAs($this->branchAdmin)->get(route('reports.expenses'))
             ->assertInertia(fn ($page) => $page->where('totals.expenseCount', 0));
 
-        $this->actingAs($this->accountant)->post(route('expenses.accept', $expense))->assertRedirect();
+        $this->actingAs($this->accountant)->post(route('expenses.accept', $expense), ['expense_category_id' => $this->category->id])->assertRedirect();
 
         expect($expense->fresh()->accepted_by)->toBe($this->accountant->id);
         Notification::assertSentTo($this->employee, ExpenseRequestNotification::class);
@@ -129,6 +129,36 @@ describe('Expense requests', function () {
             fn ($n) => str_contains($n->toArray($this->employee)['body'], 'لا يوجد إيصال'));
     });
 
+    // تاسك 259: الطلب بلا فئة، والمحاسب يختارها عند القبول إلزامياً.
+    it('stores the request without a category, even if the employee sends one', function () {
+        $this->actingAs($this->employee)
+            ->post(route('expenses.request'), [...($this->payload)($this->invoice), 'expense_category_id' => $this->category->id])
+            ->assertSessionHasNoErrors();
+
+        expect(Expense::latest('id')->first()->expense_category_id)->toBeNull();
+    });
+
+    it('requires a category to accept a request, and saves it with the acceptance', function () {
+        $expense = ($this->submit)();
+        $otherBranchCategory = ExpenseCategory::factory()->create();
+        $otherBranchCategory->branches()->sync([Branch::factory()->create()->id]);
+
+        $this->actingAs($this->accountant)->post(route('expenses.accept', $expense))->assertSessionHasErrors('expense_category_id');
+        $this->actingAs($this->accountant)->post(route('expenses.accept', $expense), ['expense_category_id' => $otherBranchCategory->id])
+            ->assertSessionHasErrors('expense_category_id');
+        expect($expense->fresh()->isPendingRequest())->toBeTrue();
+
+        $this->actingAs($this->accountant)->post(route('expenses.accept', $expense), ['expense_category_id' => $this->category->id])
+            ->assertSessionHasNoErrors();
+        expect($expense->fresh())->expense_category_id->toBe($this->category->id)->accepted_by->toBe($this->accountant->id);
+    });
+
+    it('still requires a category when the accountant records an expense', function () {
+        $this->actingAs($this->accountant)
+            ->post(route('expenses.store'), [...($this->payload)($this->invoice), 'invoices' => []])
+            ->assertSessionHasErrors('expense_category_id');
+    });
+
     it('shows the employee the request form and their pending request on the invoice', function () {
         ($this->submit)();
 
@@ -136,6 +166,7 @@ describe('Expense requests', function () {
             ->get(route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id]))
             ->assertInertia(fn ($page) => $page
                 ->where('expenseForm.isRequest', true)
+                ->where('expenseForm.categories', [])
                 ->has('invoice.linkedExpenses', 1)
                 ->where('invoice.linkedExpenses.0.pendingRequest', true)
                 ->where('invoice.linkedExpenses.0.attachments', []));

@@ -380,8 +380,9 @@ class InvoiceController extends Controller
             // تاسك 157: والموظف صاحبها يفتح النافذة نفسها «طلباً» يقبله المحاسب.
             'expenseForm' => $invoice instanceof ServiceInvoice && (Gate::allows('create', Expense::class) || Gate::allows('request', [Expense::class, $invoice]))
                 ? fn () => [
-                    'isRequest' => ! Gate::allows('create', Expense::class),
-                    'categories' => ExpenseCategory::activeOptionsFor($invoice->branch_id),
+                    'isRequest' => $isRequest = ! Gate::allows('create', Expense::class),
+                    // تاسك 259: الموظف لا يرى الفئات — يختارها المحاسب عند قبول طلبه.
+                    'categories' => $isRequest ? [] : ExpenseCategory::activeOptionsFor($invoice->branch_id),
                     'bankAccounts' => BankAccount::optionsFor($invoice->branch_id),
                     'branches' => Auth::user()->roleName?->isSuperAdmin()
                         ? [['id' => $invoice->branch_id, 'name' => $invoice->branch?->name]]

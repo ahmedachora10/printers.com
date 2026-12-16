@@ -4,7 +4,9 @@ import ExpenseFormModal from '@/components/expenses/expense-form-modal';
 import { FilterBar } from '@/components/filter-bar';
 import { CancelSettlementDialog } from '@/components/shipping/settle-dialogs';
 import DateRangeBar from '@/components/reports/date-range-bar';
+import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
+import { Combobox } from '@/components/ui/combobox';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -89,6 +91,9 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
     // تاسك 157: رفض طلب الموظف بسببٍ يصله في الإشعار.
     const [rejecting, setRejecting] = useState<Expense | null>(null);
     const [rejectReason, setRejectReason] = useState('');
+    const [accepting, setAccepting] = useState<Expense | null>(null);
+    const [acceptCategory, setAcceptCategory] = useState('');
+    const acceptError = usePage().props.errors.expense_category_id;
 
     function openCreate() {
         setEditing(null);
@@ -118,7 +123,12 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
             {
                 key: 'category',
                 header: 'الفئة',
-                cell: (item) => <span className="font-medium">{item.categoryName}</span>,
+                cell: (item) =>
+                    item.categoryName ? (
+                        <span className="font-medium">{item.categoryName}</span>
+                    ) : (
+                        <span className="text-muted-foreground text-xs">بلا فئة — يحدّدها المحاسب</span>
+                    ),
             },
             {
                 key: 'supplier',
@@ -220,7 +230,19 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                     <div className="flex items-center gap-2">
                         {item.canAccept && (
                             <>
-                                <Button variant="outline" size="sm" onClick={() => router.post(accept.url(item), {}, { preserveScroll: true })}>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        // تاسك 259: طلبٌ بلا فئة يُقبل بعد اختيارها.
+                                        if (item.expenseCategoryId === null) {
+                                            setAcceptCategory('');
+                                            setAccepting(item);
+                                        } else {
+                                            router.post(accept.url(item), {}, { preserveScroll: true });
+                                        }
+                                    }}
+                                >
                                     <Check className="h-3.5 w-3.5" /> قبول
                                 </Button>
                                 <Button
@@ -517,6 +539,48 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                         </Button>
                         <Button variant="destructive" onClick={handleDelete}>
                             حذف
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!accepting} onOpenChange={(open) => !open && setAccepting(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>قبول طلب المصروف</DialogTitle>
+                        <DialogDescription>حدّد فئة المصروف قبل قبول طلب {accepting?.requestedByName ?? 'الموظف'}.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-1">
+                        <Combobox
+                            id="accept-category"
+                            inline
+                            options={categories
+                                .filter((c) => c.branchIds.length === 0 || c.branchIds.includes(accepting?.branchId ?? 0))
+                                .map((c) => ({ value: c.id.toString(), label: c.name }))}
+                            value={acceptCategory}
+                            onChange={setAcceptCategory}
+                            placeholder="اختر الفئة"
+                            searchPlaceholder="ابحث باسم الفئة..."
+                            triggerClassName="w-full"
+                        />
+                        <InputError message={acceptError} />
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setAccepting(null)}>
+                            إلغاء
+                        </Button>
+                        <Button
+                            disabled={!acceptCategory}
+                            onClick={() =>
+                                accepting &&
+                                router.post(
+                                    accept.url(accepting),
+                                    { expense_category_id: acceptCategory },
+                                    { preserveScroll: true, onSuccess: () => setAccepting(null) },
+                                )
+                            }
+                        >
+                            <Check className="h-3.5 w-3.5" /> قبول
                         </Button>
                     </DialogFooter>
                 </DialogContent>

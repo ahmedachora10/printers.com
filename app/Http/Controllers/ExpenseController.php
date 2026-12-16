@@ -278,11 +278,17 @@ class ExpenseController extends Controller
     }
 
     /** تاسك 157 — قبول الطلب: يصير مصروفاً عادياً يُحسب ويمرّ بالاعتماد كالمعتاد. */
-    public function accept(Expense $expense): RedirectResponse
+    public function accept(Request $request, Expense $expense): RedirectResponse
     {
         Gate::authorize('accept', $expense);
 
-        $expense->forceFill(['accepted_at' => now(), 'accepted_by' => auth()->id()])->save();
+        // تاسك 259: الطلب يصل بلا فئة، فلا يُقبل — ولا يُعتمد بعده — قبل أن تُختار.
+        $data = $request->validate(
+            ['expense_category_id' => $expense->expense_category_id === null ? StoreExpenseRequest::categoryRule($expense->branch_id) : ['exclude']],
+            ['expense_category_id.required' => 'اختر فئة المصروف قبل قبول الطلب.'],
+        );
+
+        $expense->forceFill([...$data, 'accepted_at' => now(), 'accepted_by' => auth()->id()])->save();
         $expense->requestedBy?->notify(new ExpenseRequestNotification($expense, ExpenseRequestNotification::ACCEPTED));
 
         return back()->with('success', 'تم قبول طلب المصروف');
