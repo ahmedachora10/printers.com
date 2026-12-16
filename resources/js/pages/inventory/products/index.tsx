@@ -119,7 +119,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
 
     // إعادة تحويلٍ بعد إيقاف: النسبة السابقة جاهزة في الخانة.
     function openSellAsService(item: Product) {
-        sellForm.setData('commission_pct', item.serviceCommissionPct != null ? String(item.serviceCommissionPct) : '');
+        sellForm.setData('commission_pct', item.serviceCommissionPct ? String(item.serviceCommissionPct) : '');
         setSellingAsService(item);
     }
 
@@ -482,6 +482,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                             step="0.01"
                             value={sellForm.data.commission_pct}
                             onChange={(e) => sellForm.setData('commission_pct', e.target.value)}
+                            placeholder="فارغ = عمولة كل موظف الأساسية"
                         />
                         {sellForm.errors.commission_pct && <p className="text-destructive text-sm">{sellForm.errors.commission_pct}</p>}
                     </div>

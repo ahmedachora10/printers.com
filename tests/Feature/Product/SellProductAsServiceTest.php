@@ -227,3 +227,41 @@ it('returns the product to stock when an invoice with a deposit is returned', fu
     expect($invoice->refresh()->status->value)->toBe('returned')
         ->and($this->product->refresh()->current_stock)->toEqual(10.0);
 });
+
+describe('task 277 — the employees\' base commission by default', function () {
+    function sellWithoutRate(): BranchService
+    {
+        test()->actingAs(test()->branchAdmin)
+            ->post(route('inventory.products.sell-as-service', test()->product), ['commission_pct' => null])
+            ->assertSessionHasNoErrors();
+
+        return BranchService::where('product_id', test()->product->id)->firstOrFail();
+    }
+
+    it('seeds each employee\'s base rate when no rate is typed, skipping a zero base', function () {
+        $zero = User::factory()->create(['branch_id' => $this->branch->id, 'base_commission_pct' => 0]);
+        $zero->addRole(Roles::EMPLOYEE->value);
+
+        $service = sellWithoutRate();
+
+        expect(UserService::where('branch_service_id', $service->id)->pluck('commission_override_pct', 'user_id')->map(fn ($p) => (float) $p)->all())
+            ->toBe([$this->employee->id => 30.0]);
+    });
+
+    it('keeps the custom rows when switched back on without a rate', function () {
+        $service = sellAsService(10);
+        UserService::where('branch_service_id', $service->id)->update(['commission_override_pct' => 15]);
+        $this->delete(route('inventory.products.stop-selling-as-service', $this->product));
+
+        sellWithoutRate();
+
+        expect((float) UserService::where('branch_service_id', $service->id)->value('commission_override_pct'))->toBe(15.0);
+    });
+
+    it('sends each employee\'s base rate to the commissions modal', function () {
+        sellWithoutRate();
+
+        $this->get(route('inventory.products.index'))
+            ->assertInertia(fn ($page) => $page->where("commissionEditors.branchEmployees.{$this->branch->id}.0.baseCommissionPct", 30));
+    });
+});

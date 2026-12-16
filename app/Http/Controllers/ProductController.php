@@ -135,7 +135,8 @@ class ProductController extends Controller
     {
         Gate::authorize('update', $product);
 
-        $action->handle($product, (float) $request->validated('commission_pct'));
+        $pct = $request->validated('commission_pct');
+        $action->handle($product, $pct === null ? null : (float) $pct);
 
         return back(fallback: route('inventory.products.index'))->with('success', 'أصبح المنتج متاحاً في شاشة بيع الخدمات');
     }
