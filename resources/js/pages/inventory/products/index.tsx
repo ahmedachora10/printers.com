@@ -8,6 +8,7 @@ import { DataTable, TablePagination, type ColumnDef } from '@/components/data-ta
 import { FilterBar } from '@/components/filter-bar';
 import ImportDialog from '@/components/import/import-dialog';
 import InputError from '@/components/input-error';
+import MasterBranchesModal from '@/components/product-masters/master-branches-modal';
 import ProductFormModal from '@/components/products/product-form-modal';
 import ProductUnitsModal from '@/components/products/product-units-modal';
 import SaleSettingsModal from '@/components/products/sale-settings-modal';
@@ -22,7 +23,7 @@ import { isMeasured } from '@/lib/service-pricing';
 import { formatCurrency, formatQty } from '@/lib/utils';
 import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
-import { type PaginatedProduct, type Product } from '@/types/product';
+import { type PaginatedProduct, type Product, type ProductMaster } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
@@ -90,6 +91,15 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Product | null>(null);
     const [deleting, setDeleting] = useState<Product | null>(null);
+    // تاسك 264: أرصدة البطاقة في كل الفروع — prop 261 نفسه (?master=)، لمدير النظام.
+    const [stockOfId, setStockOfId] = useState<number | null>(null);
+    const { masterBranches } = usePage<{ masterBranches?: ProductMaster | null }>().props;
+    const allBranches = !!branches && !filters.branch;
+
+    function openStock(masterId: number) {
+        setStockOfId(masterId);
+        router.reload({ data: { master: masterId }, only: ['masterBranches'] });
+    }
     const deleteError = usePage().props.errors.product;
     const [adjusting, setAdjusting] = useState<Product | null>(null);
     const [importOpen, setImportOpen] = useState(false);
@@ -148,7 +158,18 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 sortable: true,
                 cell: (item) => (
                     <span className="flex items-center gap-1.5">
-                        <span className="font-medium">{item.name}</span>
+                        {branches && item.productMasterId ? (
+                            <button
+                                type="button"
+                                className="font-medium hover:underline"
+                                title="أرصدة الفروع"
+                                onClick={() => openStock(item.productMasterId!)}
+                            >
+                                {item.name}
+                            </button>
+                        ) : (
+                            <span className="font-medium">{item.name}</span>
+                        )}
                         {/* منتج بالمتر (تاسك 51) — كمياته وسعره بالمتر المربع أو الطولي */}
                         {item.pricingType !== 'unit' && (
                             <span className="rounded-full border px-1.5 py-0.5 text-[10px] leading-4 font-medium text-sky-700 dark:text-sky-400">
@@ -163,6 +184,9 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                     </span>
                 ),
             },
+            ...(allBranches
+                ? [{ key: 'branchId', header: 'الفرع', cell: (item: Product) => branches.find((b) => b.id === item.branchId)?.name ?? '—' }]
+                : []),
             {
                 key: 'categoryName',
                 header: 'الفئة',
@@ -270,7 +294,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 ),
             },
         ],
-        [commissionEditors],
+        [commissionEditors, allBranches],
     );
 
     const [search, setSearch] = useState(filters.search ?? '');
@@ -491,6 +515,9 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                 onImported={() => router.reload()}
             />
 
+            {stockOfId && masterBranches?.id === stockOfId && (
+                <MasterBranchesModal master={masterBranches} branches={branches} onClose={() => setStockOfId(null)} />
+            )}
             <ProductFormModal
                 key={editing?.id ?? 'create'}
                 open={formOpen}
