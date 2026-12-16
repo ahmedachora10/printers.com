@@ -16,7 +16,8 @@ class SellProductAsServiceRequest extends FormRequest
     {
         return [
             // نسبة عمولة الموظفين على المنتج — من الربح، وتبقى قابلةً للتعديل لكل موظف.
-            'commission_pct' => ['required', 'numeric', 'min:0', 'max:100'],
+            // فارغة (تاسك 277) = عمولة كل موظف الأساسية، كما عند ربط خدمة.
+            'commission_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ];
     }
 }

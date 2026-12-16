@@ -31,7 +31,8 @@ class SellProductAsServiceAction
         private readonly SeedUserServiceCommissionsAction $seedCommissions,
     ) {}
 
-    public function handle(Product $product, float $commissionPct): BranchService
+    /** @param  float|null  $commissionPct  null = عمولة كل موظف الأساسية (تاسك 277)، ورقمٌ = للجميع. */
+    public function handle(Product $product, ?float $commissionPct): BranchService
     {
         return DB::transaction(function () use ($product, $commissionPct): BranchService {
             $existing = $product->branchService;
@@ -41,14 +42,17 @@ class SellProductAsServiceAction
             }
 
             // إعادة تحويلٍ بعد إيقاف: الخدمة نفسها تعود — لا قالبٌ مكرّر — والنسبة
-            // المُدخلة تسري على الموظفين جميعاً كما في التحويل الأول.
+            // المُدخلة تسري على الموظفين جميعاً كما في التحويل الأول؛ وبلا نسبة
+            // تبقى الصفوف القائمة ويُملأ الناقص بالأساسية.
             if ($existing !== null) {
                 $existing->update([
                     'product_sale_stopped_at' => null,
-                    'base_commission_pct' => $commissionPct,
+                    'base_commission_pct' => $commissionPct ?? 0,
                     ...$this->mirrored($product),
                 ]);
-                UserService::where('branch_service_id', $existing->id)->update(['commission_override_pct' => $commissionPct]);
+                if ($commissionPct !== null) {
+                    UserService::where('branch_service_id', $existing->id)->update(['commission_override_pct' => $commissionPct]);
+                }
                 $this->seedCommissions->handle($existing, $commissionPct);
 
                 return $existing;
@@ -64,9 +68,9 @@ class SellProductAsServiceAction
                 'service_template_id' => $template->id,
                 'branch_id' => $product->branch_id,
                 'product_id' => $product->id,
-                'base_commission_pct' => $commissionPct,
+                'base_commission_pct' => $commissionPct ?? 0,
                 'max_discount_pct' => 0,
-                // صفوف عمولة الموظفين بالنسبة المُدخلة، لا بعمولة كلٍّ منهم الأساسية.
+                // صفوف عمولة الموظفين بالنسبة المُدخلة، أو بعمولة كلٍّ الأساسية إن لم تُدخل.
                 'seed_commission_pct' => $commissionPct,
                 ...$this->mirrored($product),
             ]);

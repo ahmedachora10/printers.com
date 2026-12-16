@@ -20,7 +20,7 @@ class BuildServiceCommissionEditorsAction
     /**
      * @param  iterable<int>  $branchIds
      * @param  iterable<int>  $serviceIds  branch_services.id في الصفحة
-     * @return array{branchEmployees: Collection<int, Collection<int, array{id: int, name: string}>>, employeeCommissions: Collection<int, Collection<int, array{userId: int, commissionPct: float, commissionAmount: float|null}>>, branchAgents: Collection<int, Collection<int, array{id: int, name: string}>>, agentCommissions: mixed}
+     * @return array{branchEmployees: Collection<int, Collection<int, array{id: int, name: string, baseCommissionPct: float}>>, employeeCommissions: Collection<int, Collection<int, array{userId: int, commissionPct: float, commissionAmount: float|null}>>, branchAgents: Collection<int, Collection<int, array{id: int, name: string}>>, agentCommissions: mixed}
      */
     public function handle(iterable $branchIds, iterable $serviceIds): array
     {
@@ -32,9 +32,10 @@ class BuildServiceCommissionEditorsAction
             ->where('is_active', true)
             ->whereHas('roles', fn ($q) => $q->where('name', Roles::EMPLOYEE->value))
             ->orderBy('name')
-            ->get(['id', 'name', 'branch_id'])
+            ->get(['id', 'name', 'branch_id', 'base_commission_pct'])
             ->groupBy('branch_id')
-            ->map(fn ($rows) => $rows->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values());
+            // تاسك 277: العمولة الأساسية لزرّ «جلب العمولات الأساسية» في النافذة.
+            ->map(fn ($rows) => $rows->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'baseCommissionPct' => (float) $u->base_commission_pct])->values());
 
         $employeeCommissions = UserService::query()
             ->whereIn('branch_service_id', $serviceIds)
