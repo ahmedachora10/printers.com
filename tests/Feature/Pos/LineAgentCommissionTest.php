@@ -430,6 +430,34 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
             ->and($invoice->invoiceAgents->pluck('agent_id')->all())->toBe([$this->agent->id]);
     });
 
+    // تاسك 258: نقطة البيع ترسل FormData فتصل المعرّفات نصوصاً — كان map('intval') يقلب الثاني صفراً.
+    it('accepts several line agents sent as strings, as the POS form data sends them', function () {
+        $second = Agent::factory()->create(['branch_id' => $this->branch->id]);
+        setAgentBranchTerms($second, $this->branch->id, ['discount_mode' => 'rebate', 'rate' => 0]);
+        $third = Agent::factory()->create(['branch_id' => $this->branch->id]);
+        setAgentBranchTerms($third, $this->branch->id, ['discount_mode' => 'rebate', 'rate' => 0]);
+
+        $line = fn (array $agents) => [
+            'branch_service_id' => (string) $this->service->id,
+            'qty' => '1',
+            'unit_price' => '115',
+            'discount_pct' => '0',
+            'agents' => $agents,
+        ];
+        $entry = fn (Agent $agent) => ['agent_id' => (string) $agent->id, 'commission_type' => 'percentage', 'commission_value' => '10'];
+
+        $this->post(route('pos.service.store'), [
+            'status' => 'due',
+            'payment_method_id' => (string) paymentMethodId(),
+            'lines' => [$line([$entry($this->agent), $entry($second)]), $line([$entry($third)])],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $lines = ServiceInvoice::firstOrFail()->lines;
+        expect($lines[0]->lineAgents->pluck('agent_id')->all())->toBe([$this->agent->id, $second->id])
+            ->and($lines[1]->lineAgents->pluck('agent_id')->all())->toBe([$third->id])
+            ->and($lines[0]->lineAgents->pluck('commission_amount')->map(fn ($a) => (float) $a)->all())->toBe([10.0, 10.0]);
+    });
+
     it('rejects the same agent twice on one line', function () {
         $this->post(route('pos.service.store'), lineWithAgent([
             'agents' => [
