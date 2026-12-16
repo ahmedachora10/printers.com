@@ -11,7 +11,7 @@ import { formatCurrency, formatQty } from '@/lib/utils';
 import productMasters from '@/routes/inventory/product-masters';
 import products from '@/routes/inventory/products';
 import { type ProductMaster, type ProductMasterBranchRow } from '@/types/product';
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 
@@ -43,13 +43,12 @@ export default function MasterBranchesModal({ master, branches, onClose }: Props
     form.transform((d) => ({
         ...d,
         branch_ids: branches ? (d.branch_ids ? d.branch_ids.split(',') : []) : undefined,
-        price_tiers: d.price_tiers.length ? d.price_tiers : undefined,
     }));
 
     const rowForm = useForm({ selling_price: '', cost_price: '', min_stock_level: '', is_active: true as boolean });
     const [editingId, setEditingId] = useState<number | null>(null);
     const [unlinkingId, setUnlinkingId] = useState<number | null>(null);
-    const [unlinkError, setUnlinkError] = useState<string>();
+    const unlinkError = usePage().props.errors.product;
 
     const prices = (row: ProductMasterBranchRow) => ({
         selling_price: String(row.sellingPrice),
@@ -67,7 +66,6 @@ export default function MasterBranchesModal({ master, branches, onClose }: Props
         router.delete(products.destroy(row.productId).url, {
             preserveScroll: true,
             onSuccess: () => setUnlinkingId(null),
-            onError: (e) => setUnlinkError(e.product),
         });
     }
 
@@ -181,7 +179,7 @@ export default function MasterBranchesModal({ master, branches, onClose }: Props
                                                         size="sm"
                                                         variant="ghost"
                                                         title="إلغاء الربط بالفرع"
-                                                        onClick={() => (setUnlinkError(undefined), setUnlinkingId(row.productId))}
+                                                        onClick={() => setUnlinkingId(row.productId)}
                                                     >
                                                         <Trash2 className="text-destructive h-3.5 w-3.5" />
                                                     </Button>
