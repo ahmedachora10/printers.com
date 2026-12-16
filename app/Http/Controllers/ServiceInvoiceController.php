@@ -783,8 +783,10 @@ class ServiceInvoiceController extends Controller
                 'materials.product.unit:id,name',
                 'agentCommissions',
                 // تصنيف المنتج المبيع كخدمة — يجمع بطاقاته في تبويب «المنتجات كخدمة».
-                'product:id,category_id',
+                'product:id,category_id,product_master_id',
                 'product.category:id,name',
+                // تاسك 281: صورة بطاقة المنتج في سطر الفاتورة.
+                'product.master.media',
             ])
             // تاسك 82: ترتيب البائع هو ترتيب القالب — ضمٌّ صريح لأن الترتيب
             // على جدول القوالب لا على خدمات الفرع. ترتيبٌ لا يراه البائع لا قيمة له.
@@ -809,6 +811,7 @@ class ServiceInvoiceController extends Controller
                 'priceTiers' => $service->price_tiers ?? [],
                 'productId' => $service->product_id,
                 'productCategory' => $service->product?->category?->name,
+                'imageUrl' => $service->product?->master?->getFirstMediaUrl('images') ?: null,
                 'agentCommissionPerSqm' => (float) $service->agent_commission_per_sqm,
                 // تاسك 153: عمولة كل مندوب المحدَّدة لهذه الخدمة — تُعبَّأ وتُقفل على الموظف.
                 'agentTerms' => $service->agentCommissions->mapWithKeys(fn (AgentService $t) => [

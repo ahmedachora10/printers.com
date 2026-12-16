@@ -17,6 +17,8 @@ use App\Models\User;
 use App\Models\UserService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -264,4 +266,17 @@ describe('task 277 — the employees\' base commission by default', function () 
         $this->get(route('inventory.products.index'))
             ->assertInertia(fn ($page) => $page->where("commissionEditors.branchEmployees.{$this->branch->id}.0.baseCommissionPct", 30));
     });
+});
+
+it('sends the product card picture to the POS line, null without one (task 281)', function () {
+    sellAsService();
+
+    $this->actingAs($this->employee)->get(route('pos.service.create'))
+        ->assertInertia(fn ($page) => $page->where('services.0.imageUrl', null));
+
+    Storage::fake(config('media-library.disk_name'));
+    $this->product->master->addMedia(UploadedFile::fake()->image('cup.png'))->toMediaCollection('images');
+
+    $this->get(route('pos.service.create'))
+        ->assertInertia(fn ($page) => $page->where('services.0.imageUrl', fn ($url) => str_contains((string) $url, 'cup.png')));
 });
