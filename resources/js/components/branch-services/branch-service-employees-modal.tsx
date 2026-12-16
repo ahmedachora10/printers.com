@@ -53,15 +53,14 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
         }
     }, [open, branchServiceId, employees, current]);
 
-    const setFor = (ids: number[], rate: (e: BranchEmployee) => RateValue | undefined) =>
-        setRates((prev) => ({ ...prev, ...Object.fromEntries(employees.filter((e) => ids.includes(e.id) && rate(e)).map((e) => [e.id, rate(e)])) }));
-
     // الفارغ وحده يأخذ الأساسية — ما كُتب يدوياً لا يُمسّ.
     const fillBase = () =>
-        setFor(
-            employees.map((e) => e.id),
-            (e) => (rates[e.id]?.value.trim() || !e.baseCommissionPct ? undefined : rateFrom(e.baseCommissionPct, null)),
-        );
+        setRates((p) => ({
+            ...p,
+            ...Object.fromEntries(
+                employees.filter((e) => !p[e.id]?.value.trim() && e.baseCommissionPct).map((e) => [e.id, rateFrom(e.baseCommissionPct, null)]),
+            ),
+        }));
 
     function handleSave() {
         if (branchServiceId === null) return;
@@ -98,7 +97,7 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
                             size="sm"
                             variant="secondary"
                             disabled={!selected.length || !bulk.value.trim()}
-                            onClick={() => setFor(selected, () => bulk)}
+                            onClick={() => setRates((p) => ({ ...p, ...Object.fromEntries(selected.map((id) => [id, bulk])) }))}
                         >
                             تطبيق على المحدَّدين ({selected.length})
                         </Button>
