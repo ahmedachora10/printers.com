@@ -33,8 +33,7 @@ class ProductMasterController extends Controller
 
         $user = $request->user();
         $superAdmin = (bool) $user->roleName?->isSuperAdmin();
-        // مدير الفرع لا يرى أسعار الفروع الأخرى ولا أرصدتها.
-        $branchRows = fn ($q) => $q->with('branch:id,name')->when(! $superAdmin, fn ($q) => $q->where('branch_id', $user->branchId))->orderBy('branch_id');
+        $branchRows = ProductMaster::branchRowsFor($user);
 
         $masters = ProductMaster::query()
             ->whereNull('variant_of_id')

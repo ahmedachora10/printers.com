@@ -210,3 +210,25 @@ describe('task 260 — branch rows in the «فروع المنتج» modal', func
         $this->actingAs($this->admin)->delete(route('inventory.products.destroy', $other))->assertForbidden();
     });
 });
+
+describe('task 261 — the card branches inside «تعديل منتج»', function () {
+    beforeEach(function () {
+        $this->actingAs($this->superAdmin)
+            ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->branch->id, $this->otherBranch->id]]));
+        $this->master = ProductMaster::sole();
+    });
+
+    it('loads the card branch rows on the products screen only when asked with ?master=', function () {
+        $this->get(route('inventory.products.index'))
+            ->assertInertia(fn ($page) => $page->where('masterBranches', null));
+
+        $this->get(route('inventory.products.index', ['master' => $this->master->id]))
+            ->assertInertia(fn ($page) => $page->where('masterBranches.id', $this->master->id)->has('masterBranches.branches', 2));
+    });
+
+    it('shows a branch admin their own branch row alone', function () {
+        $this->actingAs($this->admin)->get(route('inventory.products.index', ['master' => $this->master->id]))
+            ->assertInertia(fn ($page) => $page->has('masterBranches.branches', 1)
+                ->where('masterBranches.branches.0.branchId', $this->branch->id));
+    });
+});

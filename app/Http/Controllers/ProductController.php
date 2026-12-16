@@ -14,10 +14,12 @@ use App\Http\Requests\Product\SellProductAsServiceRequest;
 use App\Http\Requests\Product\StoreProductRequest;
 use App\Http\Requests\Product\UpdateProductRequest;
 use App\Http\Resources\Product\ProductResource;
+use App\Http\Resources\ProductMaster\ProductMasterResource;
 use App\Imports\ProductsImport;
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductMaster;
 use App\Models\ProductUnit;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -86,6 +88,13 @@ class ProductController extends Controller
             // ومدير الفرع يُقال له اسم فرعه بدل أن يُخيَّر فيما لا خيار فيه.
             'branches' => $this->isSuperAdmin($request)
                 ? Branch::query()->active()->orderBy('name')->get(['id', 'name'])
+                : null,
+            // تاسك 261: فروع بطاقة المنتج في نافذة «تعديل منتج» — النافذة تضع ?master= في الرابط
+            // فتبقى الصفوف محدّثةً بعد كل تعديلٍ أو ربطٍ منها.
+            'masterBranches' => $request->filled('master') && Gate::allows('viewAny', ProductMaster::class)
+                ? fn () => ProductMasterResource::make(ProductMaster::query()
+                    ->with(['products' => ProductMaster::branchRowsFor($request->user())])
+                    ->findOrFail($request->integer('master')))->resolve()
                 : null,
             'ownBranchName' => $this->isSuperAdmin($request)
                 ? null

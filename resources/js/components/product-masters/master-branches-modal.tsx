@@ -15,20 +15,36 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 
-interface Props {
+interface PanelProps {
     master: ProductMaster;
     /** مدير النظام: الفروع ليختار منها. null لمدير الفرع — يُربط فرعه وحده. */
     branches: { id: number; name: string }[] | null;
-    onClose: () => void;
+    onLinked?: () => void;
+    /** صفّ المنتج المفتوح في «تعديل منتج» — يُعدَّل من نموذجه، لا من هنا. */
+    lockedProductId?: number;
 }
 
 const numberInput = { type: 'number', min: '0', step: '0.01', dir: 'ltr', className: 'h-8' } as const;
 
+export default function MasterBranchesModal({ master, branches, onClose }: Pick<PanelProps, 'master' | 'branches'> & { onClose: () => void }) {
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>فروع «{master.name}»</DialogTitle>
+                </DialogHeader>
+                <MasterBranchesPanel master={master} branches={branches} onLinked={onClose} />
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 /**
  * فروع البطاقة: صفّ كل فرعٍ مربوط يُعدَّل سعره وتكلفته وحدّه وتفعيله أو يُلغى ربطه
- * (تاسك 260)، وربط فروعٍ جديدة — بأسعار فرعٍ مربوط إن شاء.
+ * (تاسك 260)، وربط فروعٍ جديدة — بأسعار فرعٍ مربوط إن شاء. نافذة البطاقات ونافذة
+ * «تعديل منتج» (تاسك 261) تعرضانه معاً.
  */
-export default function MasterBranchesModal({ master, branches, onClose }: Props) {
+export function MasterBranchesPanel({ master, branches, onLinked, lockedProductId }: PanelProps) {
     const unlinked = branches?.filter((b) => !master.branches.some((row) => row.branchId === b.id)) ?? [];
     const canLink = branches ? unlinked.length > 0 : master.branches.length === 0;
 
@@ -76,201 +92,193 @@ export default function MasterBranchesModal({ master, branches, onClose }: Props
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        form.post(productMasters.link(master.id).url, { preserveScroll: true, onSuccess: onClose });
+        form.post(productMasters.link(master.id).url, { preserveScroll: true, onSuccess: () => (form.reset(), onLinked?.()) });
     }
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-3xl">
-                <DialogHeader>
-                    <DialogTitle>فروع «{master.name}»</DialogTitle>
-                </DialogHeader>
-
-                {master.branches.length > 0 ? (
-                    <table className="w-full text-sm">
-                        <thead className="text-muted-foreground text-xs">
-                            <tr>
-                                <th className="py-1 text-start">الفرع</th>
-                                <th className="text-start">سعر البيع</th>
-                                <th className="text-start">التكلفة</th>
-                                <th className="text-start">الحد الأدنى</th>
-                                <th className="text-start">الرصيد</th>
-                                <th className="text-start">الحالة</th>
-                                <th />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {master.branches.map((row) =>
-                                editingId === row.productId ? (
-                                    <tr key={row.productId} className="border-t align-top">
-                                        <td className="py-1.5">{row.branchName}</td>
-                                        {(['selling_price', 'cost_price', 'min_stock_level'] as const).map((field) => (
-                                            <td key={field} className="py-1 pe-2">
-                                                <Input
-                                                    {...numberInput}
-                                                    value={rowForm.data[field]}
-                                                    onChange={(e) => rowForm.setData(field, e.target.value)}
-                                                />
-                                                <InputError message={rowForm.errors[field]} />
-                                            </td>
-                                        ))}
-                                        <td className="py-1">{formatQty(row.currentStock)}</td>
-                                        <td className="py-1">
-                                            <label className="flex items-center gap-1.5">
-                                                <Checkbox
-                                                    checked={rowForm.data.is_active}
-                                                    onCheckedChange={(c) => rowForm.setData('is_active', c === true)}
-                                                />{' '}
-                                                نشط
-                                            </label>
+        <>
+            {master.branches.length > 0 ? (
+                <table className="w-full text-sm">
+                    <thead className="text-muted-foreground text-xs">
+                        <tr>
+                            <th className="py-1 text-start">الفرع</th>
+                            <th className="text-start">سعر البيع</th>
+                            <th className="text-start">التكلفة</th>
+                            <th className="text-start">الحد الأدنى</th>
+                            <th className="text-start">الرصيد</th>
+                            <th className="text-start">الحالة</th>
+                            <th />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {master.branches.map((row) =>
+                            editingId === row.productId ? (
+                                <tr key={row.productId} className="border-t align-top">
+                                    <td className="py-1.5">{row.branchName}</td>
+                                    {(['selling_price', 'cost_price', 'min_stock_level'] as const).map((field) => (
+                                        <td key={field} className="py-1 pe-2">
+                                            <Input
+                                                {...numberInput}
+                                                value={rowForm.data[field]}
+                                                onChange={(e) => rowForm.setData(field, e.target.value)}
+                                            />
+                                            <InputError message={rowForm.errors[field]} />
                                         </td>
-                                        <td className="py-1 text-end whitespace-nowrap">
-                                            <Button
-                                                size="sm"
-                                                variant="ghost"
-                                                title="حفظ"
-                                                disabled={rowForm.processing}
-                                                onClick={() =>
-                                                    rowForm.put(products.update(row.productId).url, {
-                                                        preserveScroll: true,
-                                                        onSuccess: () => setEditingId(null),
-                                                    })
-                                                }
-                                            >
-                                                <Check className="h-3.5 w-3.5" />
-                                            </Button>
-                                            <Button size="sm" variant="ghost" title="تراجع" onClick={() => setEditingId(null)}>
-                                                <X className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    <tr key={row.productId} className="border-t">
-                                        <td className="py-1.5">{row.branchName}</td>
-                                        <td>
-                                            <span dir="ltr" className="tabular-nums">
-                                                {formatCurrency(row.sellingPrice)}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <span dir="ltr" className="tabular-nums">
-                                                {formatCurrency(row.costPrice)}
-                                            </span>
-                                        </td>
-                                        <td>{formatQty(row.minStockLevel)}</td>
-                                        <td>{formatQty(row.currentStock)}</td>
-                                        <td>{row.isActive ? 'نشط' : 'موقوف'}</td>
-                                        <td className="text-end whitespace-nowrap">
-                                            {unlinkingId === row.productId ? (
-                                                <>
-                                                    <Button size="sm" variant="destructive" className="h-7" onClick={() => unlink(row)}>
-                                                        إلغاء الربط
-                                                    </Button>
-                                                    <Button size="sm" variant="ghost" className="h-7" onClick={() => setUnlinkingId(null)}>
-                                                        تراجع
-                                                    </Button>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Button size="sm" variant="ghost" title="تعديل" onClick={() => edit(row)}>
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        title="إلغاء الربط بالفرع"
-                                                        onClick={() => setUnlinkingId(row.productId)}
-                                                    >
-                                                        <Trash2 className="text-destructive h-3.5 w-3.5" />
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ),
-                            )}
-                        </tbody>
-                    </table>
-                ) : (
-                    <p className="text-muted-foreground text-sm">غير مربوط بأي فرع بعد.</p>
-                )}
-                <InputError message={unlinkError} />
-                <p className="text-muted-foreground text-xs">
-                    شرائح السعر تُعدَّل من «إعدادات البيع» في شاشة المنتجات. إلغاء الربط يُبقي حركات الفرع وفواتيره، ويُرفض ما دام له رصيد أو نقلٌ أو
-                    أمر شراء مفتوح.
-                </p>
-
-                {canLink && (
-                    <form onSubmit={submit} className="space-y-3 rounded-lg border p-3">
-                        <div className="flex items-center justify-between gap-3">
-                            <p className="text-sm font-medium">{branches ? 'ربط بفروع أخرى' : 'ربط بفرعي'}</p>
-                            {master.branches.length > 0 && (
-                                <Select onValueChange={copyFrom}>
-                                    <SelectTrigger className="h-8 w-56">
-                                        <SelectValue placeholder="نسخ الأسعار من فرع…" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {master.branches.map((row) => (
-                                            <SelectItem key={row.productId} value={String(row.productId)}>
-                                                {row.branchName}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                        </div>
-                        {branches && (
-                            <div className="space-y-1">
-                                <FilterMultiSelect
-                                    label="الفروع"
-                                    value={form.data.branch_ids}
-                                    onChange={(v) => form.setData('branch_ids', v)}
-                                    options={unlinked.map((b) => ({ value: String(b.id), label: b.name }))}
-                                    allLabel="اختر فرعاً أو أكثر"
-                                />
-                                <InputError message={form.errors.branch_ids} />
-                            </div>
+                                    ))}
+                                    <td className="py-1">{formatQty(row.currentStock)}</td>
+                                    <td className="py-1">
+                                        <label className="flex items-center gap-1.5">
+                                            <Checkbox
+                                                checked={rowForm.data.is_active}
+                                                onCheckedChange={(c) => rowForm.setData('is_active', c === true)}
+                                            />{' '}
+                                            نشط
+                                        </label>
+                                    </td>
+                                    <td className="py-1 text-end whitespace-nowrap">
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            title="حفظ"
+                                            disabled={rowForm.processing}
+                                            onClick={() =>
+                                                rowForm.put(products.update(row.productId).url, {
+                                                    preserveScroll: true,
+                                                    onSuccess: () => setEditingId(null),
+                                                })
+                                            }
+                                        >
+                                            <Check className="h-3.5 w-3.5" />
+                                        </Button>
+                                        <Button size="sm" variant="ghost" title="تراجع" onClick={() => setEditingId(null)}>
+                                            <X className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </td>
+                                </tr>
+                            ) : (
+                                <tr key={row.productId} className="border-t">
+                                    <td className="py-1.5">{row.branchName}</td>
+                                    <td>
+                                        <span dir="ltr" className="tabular-nums">
+                                            {formatCurrency(row.sellingPrice)}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span dir="ltr" className="tabular-nums">
+                                            {formatCurrency(row.costPrice)}
+                                        </span>
+                                    </td>
+                                    <td>{formatQty(row.minStockLevel)}</td>
+                                    <td>{formatQty(row.currentStock)}</td>
+                                    <td>{row.isActive ? 'نشط' : 'موقوف'}</td>
+                                    <td className="text-end whitespace-nowrap">
+                                        {row.productId === lockedProductId ? (
+                                            <span className="text-muted-foreground text-xs">يُعدَّل أعلاه</span>
+                                        ) : unlinkingId === row.productId ? (
+                                            <>
+                                                <Button size="sm" variant="destructive" className="h-7" onClick={() => unlink(row)}>
+                                                    إلغاء الربط
+                                                </Button>
+                                                <Button size="sm" variant="ghost" className="h-7" onClick={() => setUnlinkingId(null)}>
+                                                    تراجع
+                                                </Button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Button size="sm" variant="ghost" title="تعديل" onClick={() => edit(row)}>
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    title="إلغاء الربط بالفرع"
+                                                    onClick={() => setUnlinkingId(row.productId)}
+                                                >
+                                                    <Trash2 className="text-destructive h-3.5 w-3.5" />
+                                                </Button>
+                                            </>
+                                        )}
+                                    </td>
+                                </tr>
+                            ),
                         )}
-                        <div className="grid grid-cols-3 gap-3">
-                            <div className="space-y-1">
-                                <Label>سعر البيع</Label>
-                                <Input
-                                    {...numberInput}
-                                    value={form.data.selling_price}
-                                    onChange={(e) => form.setData('selling_price', e.target.value)}
-                                />
-                                <InputError message={form.errors.selling_price} />
-                            </div>
-                            <div className="space-y-1">
-                                <Label>التكلفة</Label>
-                                <Input {...numberInput} value={form.data.cost_price} onChange={(e) => form.setData('cost_price', e.target.value)} />
-                                <InputError message={form.errors.cost_price} />
-                            </div>
-                            <div className="space-y-1">
-                                <Label>الحد الأدنى</Label>
-                                <Input
-                                    {...numberInput}
-                                    value={form.data.min_stock_level}
-                                    onChange={(e) => form.setData('min_stock_level', e.target.value)}
-                                />
-                            </div>
-                        </div>
-                        {form.data.price_tiers.length > 0 && (
-                            <p className="text-muted-foreground text-xs">+ {form.data.price_tiers.length} شرائح سعر من الفرع المنسوخ.</p>
+                    </tbody>
+                </table>
+            ) : (
+                <p className="text-muted-foreground text-sm">غير مربوط بأي فرع بعد.</p>
+            )}
+            <InputError message={unlinkError} />
+            <p className="text-muted-foreground text-xs">
+                شرائح السعر تُعدَّل من «إعدادات البيع» في شاشة المنتجات. إلغاء الربط يُبقي حركات الفرع وفواتيره، ويُرفض ما دام له رصيد أو نقلٌ أو أمر
+                شراء مفتوح.
+            </p>
+
+            {canLink && (
+                <form onSubmit={submit} className="space-y-3 rounded-lg border p-3">
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium">{branches ? 'ربط بفروع أخرى' : 'ربط بفرعي'}</p>
+                        {master.branches.length > 0 && (
+                            <Select onValueChange={copyFrom}>
+                                <SelectTrigger className="h-8 w-56">
+                                    <SelectValue placeholder="نسخ الأسعار من فرع…" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {master.branches.map((row) => (
+                                        <SelectItem key={row.productId} value={String(row.productId)}>
+                                            {row.branchName}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         )}
-                        <div className="flex items-center justify-between">
-                            <label className="flex items-center gap-2 text-sm">
-                                <Checkbox checked={form.data.is_active} onCheckedChange={(c) => form.setData('is_active', c === true)} /> نشط
-                            </label>
-                            <Button type="submit" size="sm" disabled={form.processing}>
-                                ربط
-                            </Button>
+                    </div>
+                    {branches && (
+                        <div className="space-y-1">
+                            <FilterMultiSelect
+                                label="الفروع"
+                                value={form.data.branch_ids}
+                                onChange={(v) => form.setData('branch_ids', v)}
+                                options={unlinked.map((b) => ({ value: String(b.id), label: b.name }))}
+                                allLabel="اختر فرعاً أو أكثر"
+                            />
+                            <InputError message={form.errors.branch_ids} />
                         </div>
-                        {/* «موجودٌ في هذا الفرع» يأتي على مفتاح name من Product::creating. */}
-                        <InputError message={(form.errors as Record<string, string>).name} />
-                    </form>
-                )}
-            </DialogContent>
-        </Dialog>
+                    )}
+                    <div className="grid grid-cols-3 gap-3">
+                        <div className="space-y-1">
+                            <Label>سعر البيع</Label>
+                            <Input {...numberInput} value={form.data.selling_price} onChange={(e) => form.setData('selling_price', e.target.value)} />
+                            <InputError message={form.errors.selling_price} />
+                        </div>
+                        <div className="space-y-1">
+                            <Label>التكلفة</Label>
+                            <Input {...numberInput} value={form.data.cost_price} onChange={(e) => form.setData('cost_price', e.target.value)} />
+                            <InputError message={form.errors.cost_price} />
+                        </div>
+                        <div className="space-y-1">
+                            <Label>الحد الأدنى</Label>
+                            <Input
+                                {...numberInput}
+                                value={form.data.min_stock_level}
+                                onChange={(e) => form.setData('min_stock_level', e.target.value)}
+                            />
+                        </div>
+                    </div>
+                    {form.data.price_tiers.length > 0 && (
+                        <p className="text-muted-foreground text-xs">+ {form.data.price_tiers.length} شرائح سعر من الفرع المنسوخ.</p>
+                    )}
+                    <div className="flex items-center justify-between">
+                        <label className="flex items-center gap-2 text-sm">
+                            <Checkbox checked={form.data.is_active} onCheckedChange={(c) => form.setData('is_active', c === true)} /> نشط
+                        </label>
+                        <Button type="submit" size="sm" disabled={form.processing}>
+                            ربط
+                        </Button>
+                    </div>
+                    {/* «موجودٌ في هذا الفرع» يأتي على مفتاح name من Product::creating. */}
+                    <InputError message={(form.errors as Record<string, string>).name} />
+                </form>
+            )}
+        </>
     );
 }
