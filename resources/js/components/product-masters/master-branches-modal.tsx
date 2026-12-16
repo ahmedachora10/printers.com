@@ -203,6 +203,18 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                             ),
                         )}
                     </tbody>
+                    {/* تاسك 264: رصيد الشركة كلها — مجموع أرصدة الفروع المعروضة. */}
+                    {master.branches.length > 1 && (
+                        <tfoot className="border-t font-medium">
+                            <tr>
+                                <td className="py-1.5" colSpan={4}>
+                                    الإجمالي
+                                </td>
+                                <td>{formatQty(master.branches.reduce((sum, row) => sum + row.currentStock, 0))}</td>
+                                <td colSpan={2} />
+                            </tr>
+                        </tfoot>
+                    )}
                 </table>
             ) : (
                 <p className="text-muted-foreground text-sm">غير مربوط بأي فرع بعد.</p>
