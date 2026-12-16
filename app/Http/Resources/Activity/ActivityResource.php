@@ -79,6 +79,8 @@ class ActivityResource extends JsonResource
         'deleted invoice message' => 'حذف رسالةً من',
         'payment method changed' => 'غيّر طريقة الدفع على',
         'receipt deleted' => 'حذف إيصالاً من',
+        'refund updated' => 'عدّل مرتجعاً على',
+        'refund undone' => 'تراجع عن مرتجع على',
     ];
 
     /** نوع السجلّ المتأثّر بالعربية. */
@@ -194,6 +196,7 @@ class ActivityResource extends JsonResource
         'description' => 'الوصف',
         'product_sale_stopped_at' => 'إيقاف البيع كخدمة',
         'rejection_reason' => 'سبب الرفض',
+        'notice_number' => 'رقم إشعار المرتجع',
     ];
 
     /** ضوضاءٌ لا تُعرض ضمن الفروق. */
@@ -306,7 +309,9 @@ class ActivityResource extends JsonResource
         $properties = $this->properties();
         $to = $properties['attributes']['status'] ?? null;
 
-        if ($this->isInvoice() && $to !== ($properties['old']['status'] ?? null)) {
+        // فروق النموذج وحدها: السجلّ اليدويّ يسمّي فعله بوصفه (تعديل مرتجع يعيد
+        // الفاتورة «مدفوعة» ليس اعتماداً).
+        if ($this->isInvoice() && $this->resource->description === 'updated' && $to !== ($properties['old']['status'] ?? null)) {
             $verb = match (InvoiceStatusEnum::tryFrom((string) $to)) {
                 InvoiceStatusEnum::PAID => 'اعتمد',
                 InvoiceStatusEnum::CANCELLED => 'ألغى',

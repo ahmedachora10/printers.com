@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Refund\CreateRefundAction;
+use App\Actions\Refund\ReviseRefundAction;
 use App\Enums\InvoiceStatusEnum;
 use App\Enums\InvoiceTypeEnum;
 use App\Enums\StockMovementTypeEnum;
+use App\Http\Requests\Refund\ReviseRefundRequest;
 use App\Http\Requests\Refund\StoreRefundRequest;
 use App\Http\Resources\Refund\RefundResource;
 use App\Models\ProductInvoice;
@@ -68,6 +70,26 @@ class RefundController extends Controller
         );
 
         return back(fallback: route('refunds.index'))->with('success', 'تم تسجيل المرتجع بنجاح');
+    }
+
+    /** عاجل: تعديل مبلغ المرتجع وطريقة ردّه — لمدير النظام ومدير الفرع. */
+    public function update(ReviseRefundRequest $request, Refund $refund, ReviseRefundAction $action): RedirectResponse
+    {
+        Gate::authorize('revise', $refund);
+
+        $action->update($refund, $request->validated(), $request->user());
+
+        return back(fallback: route('refunds.index'))->with('success', 'تم تعديل المرتجع وإعادة احتساب الفاتورة.');
+    }
+
+    /** عاجل: التراجع عن المرتجع وإعادة الفاتورة إلى حالتها السابقة. */
+    public function destroy(ReviseRefundRequest $request, Refund $refund, ReviseRefundAction $action): RedirectResponse
+    {
+        Gate::authorize('revise', $refund);
+
+        $action->undo($refund, $request->validated('reason'), $request->user());
+
+        return back(fallback: route('refunds.index'))->with('success', 'تم التراجع عن المرتجع وإعادة الفاتورة إلى حالتها السابقة.');
     }
 
     /** تاسك 213: إيصال تحويل المرتجع — من القرص الخاص، لمن يرى المرتجع. */

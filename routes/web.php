@@ -331,6 +331,9 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('refunds/lookup', [RefundController::class, 'lookup'])->name('refunds.lookup');
         Route::post('refunds', [RefundController::class, 'store'])->name('refunds.store');
+        // عاجل — تعديل مرتجع أو التراجع عنه (RefundPolicy::revise: مدير النظام ومدير الفرع).
+        Route::patch('refunds/{refund}', [RefundController::class, 'update'])->whereNumber('refund')->name('refunds.update');
+        Route::delete('refunds/{refund}', [RefundController::class, 'destroy'])->whereNumber('refund')->name('refunds.destroy');
         Route::post('refunds/requests/{returnRequest}/approve', [InvoiceReturnRequestController::class, 'approve'])->name('refunds.requests.approve');
         Route::post('refunds/requests/{returnRequest}/reject', [InvoiceReturnRequestController::class, 'reject'])->name('refunds.requests.reject');
 

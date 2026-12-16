@@ -315,6 +315,10 @@ class InvoiceResource extends JsonResource
                     // تاسك 140: طريقة ردّ المبلغ — null للمرتجعات السابقة لتاسك 131.
                     'paymentMethodName' => $refund->paymentMethod?->name,
                     'createdAt' => $refund->created_at?->toIso8601String(),
+                    // عاجل: تعديله أو التراجع عنه — مدير النظام ومدير الفرع.
+                    'canRevise' => (bool) $user?->can('revise', $refund),
+                    'paymentMethodId' => $refund->payment_method_id,
+                    'hasReceipt' => $refund->receipt() !== null,
                 ])->values()->all()),
             'branch' => Branch::printIdentity($this->branch),
         ];
