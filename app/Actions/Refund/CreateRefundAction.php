@@ -229,10 +229,16 @@ class CreateRefundAction
     }
 
     /**
-     * Return each linked product line's quantity to inventory.
+     * Return each linked product line's quantity to inventory — or, undoing the
+     * refund (ReviseRefundAction), draw it out again with SALE_OUT.
      */
-    private function reverseStock(ProductInvoice $invoice, Refund $refund, User $actor): void
-    {
+    public function reverseStock(
+        ProductInvoice $invoice,
+        Refund $refund,
+        User $actor,
+        StockMovementTypeEnum $type = StockMovementTypeEnum::RETURN_IN,
+        string $note = 'إرجاع فاتورة',
+    ): void {
         $invoice->loadMissing('lines.product');
 
         foreach ($invoice->lines as $line) {
@@ -242,14 +248,14 @@ class CreateRefundAction
 
             $this->recordStockMovement->handle(
                 $line->product,
-                StockMovementTypeEnum::RETURN_IN,
+                $type,
                 (float) $line->qty,
                 [
                     'unit_cost' => $line->product->cost_price,
                     'reference_id' => $refund->id,
                     'reference_type' => Refund::class,
                     'created_by' => $actor->id,
-                    'notes' => "إرجاع فاتورة {$invoice->invoice_number}",
+                    'notes' => "{$note} {$invoice->invoice_number}",
                 ],
             );
         }

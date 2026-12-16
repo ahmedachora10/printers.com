@@ -77,7 +77,7 @@ class RefundController extends Controller
     {
         Gate::authorize('revise', $refund);
 
-        $action->update($refund, $request->validated(), $request->user());
+        $action->handle($refund, $request->validated(), $request->validated('reason'), $request->user());
 
         return back(fallback: route('refunds.index'))->with('success', 'تم تعديل المرتجع وإعادة احتساب الفاتورة.');
     }
@@ -87,7 +87,7 @@ class RefundController extends Controller
     {
         Gate::authorize('revise', $refund);
 
-        $action->undo($refund, $request->validated('reason'), $request->user());
+        $action->handle($refund, null, $request->validated('reason'), $request->user());
 
         return back(fallback: route('refunds.index'))->with('success', 'تم التراجع عن المرتجع وإعادة الفاتورة إلى حالتها السابقة.');
     }

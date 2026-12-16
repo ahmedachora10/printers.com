@@ -93,6 +93,31 @@ beforeEach(function () {
 
         return Refund::latest('id')->firstOrFail();
     };
+
+    // فاتورة خدمات ينشئها الموظف آجلة ثم يعتمدها مدير الفرع، فتُكتب عمولتها ونقاطها.
+    $this->approvedServiceInvoice = function (?int $customerId): ServiceInvoice {
+        $template = ServiceTemplate::factory()->create();
+        BranchService::create([
+            'branch_id' => $this->branch->id,
+            'service_template_id' => $template->id,
+            'base_commission_pct' => 10,
+            'max_discount_pct' => 20,
+            'is_active' => true,
+        ]);
+        $service = BranchService::where('service_template_id', $template->id)->firstOrFail();
+        UserService::create(['user_id' => $this->employee->id, 'branch_service_id' => $service->id, 'commission_override_pct' => 10]);
+
+        $this->actingAs($this->employee)->post(route('pos.service.store'), [
+            'status' => 'due',
+            'payment_method_id' => $this->cash,
+            'customer_id' => $customerId,
+            'lines' => [['branch_service_id' => $service->id, 'qty' => 10, 'unit_price' => 11.5, 'discount_pct' => 0]],
+        ])->assertRedirect();
+        $invoice = ServiceInvoice::sole();
+        $this->actingAs($this->admin)->patch(route('invoices.service.pay', payable($invoice)))->assertRedirect();
+
+        return $invoice;
+    };
 });
 
 it('undoes a full refund: invoice paid again, stock re-drawn, points and spend back, one log row with the reason', function () {
@@ -189,24 +214,7 @@ it('is for the super admin and the branch admin only', function () {
 });
 
 it('brings the employee commission back with the refund', function () {
-    $template = ServiceTemplate::factory()->create();
-    BranchService::create([
-        'branch_id' => $this->branch->id,
-        'service_template_id' => $template->id,
-        'base_commission_pct' => 10,
-        'max_discount_pct' => 20,
-        'is_active' => true,
-    ]);
-    $service = BranchService::where('service_template_id', $template->id)->firstOrFail();
-    UserService::create(['user_id' => $this->employee->id, 'branch_service_id' => $service->id, 'commission_override_pct' => 10]);
-
-    $this->actingAs($this->employee)->post(route('pos.service.store'), [
-        'status' => 'due',
-        'payment_method_id' => $this->cash,
-        'lines' => [['branch_service_id' => $service->id, 'qty' => 10, 'unit_price' => 11.5, 'discount_pct' => 0]],
-    ])->assertRedirect();
-    $invoice = ServiceInvoice::sole();
-    $this->actingAs($this->admin)->patch(route('invoices.service.pay', payable($invoice)))->assertRedirect();
+    $invoice = ($this->approvedServiceInvoice)(null);
 
     $full = round((float) CommissionLedger::sum('amount'), 2);
     expect($full)->toBeGreaterThan(0.0);
@@ -227,25 +235,7 @@ it('brings the employee commission back with the refund', function () {
 });
 
 it('undoes an approved employee return of a service invoice', function () {
-    $template = ServiceTemplate::factory()->create();
-    BranchService::create([
-        'branch_id' => $this->branch->id,
-        'service_template_id' => $template->id,
-        'base_commission_pct' => 10,
-        'max_discount_pct' => 20,
-        'is_active' => true,
-    ]);
-    $service = BranchService::where('service_template_id', $template->id)->firstOrFail();
-    UserService::create(['user_id' => $this->employee->id, 'branch_service_id' => $service->id, 'commission_override_pct' => 10]);
-
-    $this->actingAs($this->employee)->post(route('pos.service.store'), [
-        'status' => 'due',
-        'payment_method_id' => $this->cash,
-        'customer_id' => $this->customer->id,
-        'lines' => [['branch_service_id' => $service->id, 'qty' => 10, 'unit_price' => 11.5, 'discount_pct' => 0]],
-    ])->assertRedirect();
-    $invoice = ServiceInvoice::sole();
-    $this->actingAs($this->admin)->patch(route('invoices.service.pay', payable($invoice)))->assertRedirect();
+    $invoice = ($this->approvedServiceInvoice)($this->customer->id);
     $full = round((float) CommissionLedger::sum('amount'), 2);
     $points = account($this->customer)->points_balance;
 
