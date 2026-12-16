@@ -8,12 +8,9 @@ use App\Actions\Incentive\RecalculateIncentivePlanAction;
 use App\Actions\Loyalty\ReverseLoyaltyForRefundAction;
 use App\Actions\ServiceInvoice\Concerns\WritesServiceInvoiceLines;
 use App\Actions\ServiceInvoice\ConsumeServiceMaterialsAction;
-use App\Actions\StockMovement\RecordStockMovementAction;
 use App\Enums\InvoiceStatusEnum;
-use App\Enums\LoyaltyTransactionTypeEnum;
 use App\Enums\StockMovementTypeEnum;
 use App\Models\Coupon;
-use App\Models\LoyaltyTransaction;
 use App\Models\ProductInvoice;
 use App\Models\Refund;
 use App\Models\ServiceInvoice;
@@ -46,38 +43,23 @@ class ReviseRefundAction
 {
     use WritesServiceInvoiceLines;
 
-    public const UPDATED = 'refund updated';
-
-    public const UNDONE = 'refund undone';
-
     public function __construct(
         private readonly ReverseLoyaltyForRefundAction $reverseLoyalty,
         private readonly ConsumeServiceMaterialsAction $consumeMaterials,
-        private readonly RecordStockMovementAction $recordStockMovement,
+        private readonly CreateRefundAction $createRefund,
         private readonly RecalculateIncentivePlanAction $recalculateIncentive,
         private readonly SyncAgentCommissionAction $syncAgentCommission,
     ) {}
 
     /**
-     * @param  array{amount: float|string, payment_method_id: int|string, reason: string, receipts?: array<int, UploadedFile>}  $data
+     * @param  array{amount: float|string, payment_method_id: int|string, receipts?: array<int, UploadedFile>}|null  $data  null = تراجعٌ عن المرتجع كلّه
      */
-    public function update(Refund $refund, array $data, User $actor): void
+    public function handle(Refund $refund, ?array $data, string $reason, User $actor): void
     {
-        $this->revise($refund, round((float) $data['amount'], 2), (int) $data['payment_method_id'], $data['reason'], $actor, $data['receipts'] ?? []);
-    }
+        $amount = $data === null ? null : round((float) $data['amount'], 2);
+        $methodId = $data === null ? null : (int) $data['payment_method_id'];
 
-    public function undo(Refund $refund, string $reason, User $actor): void
-    {
-        $this->revise($refund, null, null, $reason, $actor);
-    }
-
-    /**
-     * @param  float|null  $amount  null = تراجعٌ عن المرتجع كلّه
-     * @param  array<int, UploadedFile>  $receipts
-     */
-    private function revise(Refund $refund, ?float $amount, ?int $methodId, string $reason, User $actor, array $receipts = []): void
-    {
-        DB::transaction(function () use ($refund, $amount, $methodId, $reason, $actor, $receipts) {
+        DB::transaction(function () use ($refund, $amount, $methodId, $data, $reason, $actor) {
             /** @var ProductInvoice|ServiceInvoice $invoice */
             $invoice = $refund->invoice_type::query()->lockForUpdate()->findOrFail($refund->invoice_id);
             $refund = Refund::query()->lockForUpdate()->findOrFail($refund->id);
@@ -112,7 +94,7 @@ class ReviseRefundAction
                 }
             } else {
                 $refund->update(['amount' => $amount, 'payment_method_id' => $methodId, 'shipping_refunded' => $newShipping]);
-                $refund->addReceipts($receipts);
+                $refund->addReceipts($data['receipts'] ?? []);
             }
 
             $delta = round(($amount ?? 0.0) - $old['amount'], 2);
@@ -145,7 +127,7 @@ class ReviseRefundAction
                     'notice_number' => $refund->notice_number,
                     'reason' => $reason,
                 ])
-                ->log($amount === null ? self::UNDONE : self::UPDATED);
+                ->log($amount === null ? 'refund undone' : 'refund updated');
         });
     }
 
@@ -169,9 +151,8 @@ class ReviseRefundAction
             // مسار الاسترجاع يرفع الختم حين يردّ النقاط المستبدلة، والتراجع يعيد
             // خصمها (ReverseLoyaltyForRefundAction) — فيعود الختم معه، وإلا ردّها
             // تعديلٌ أو إرجاعٌ لاحق مرّة ثانية.
-            $redeemed = $invoice->points_redeemed_at === null && $invoice->points_redeemed > 0
-                && LoyaltyTransaction::query()->where('invoice_type', $invoice->getMorphClass())->where('invoice_id', $invoice->id)
-                    ->where('type', LoyaltyTransactionTypeEnum::Redeem)->exists();
+            // النقاط لا تُخصم إلا عند الاعتماد، فالمدفوعة جزئياً لم يُختم لها شيء.
+            $redeemed = $prior === InvoiceStatusEnum::PAID && $invoice->points_redeemed_at === null && $invoice->points_redeemed > 0;
 
             $invoice->update([
                 'status' => $prior,
@@ -196,20 +177,6 @@ class ReviseRefundAction
             return;
         }
 
-        $invoice->loadMissing('lines.product');
-
-        foreach ($invoice->lines as $line) {
-            if ($line->product === null) {
-                continue;
-            }
-
-            $this->recordStockMovement->handle($line->product, StockMovementTypeEnum::SALE_OUT, (float) $line->qty, [
-                'unit_cost' => $line->product->cost_price,
-                'reference_id' => $refund->id,
-                'reference_type' => Refund::class,
-                'created_by' => $actor->id,
-                'notes' => "تراجع عن مرتجع الفاتورة {$invoice->invoice_number}",
-            ]);
-        }
+        $this->createRefund->reverseStock($invoice, $refund, $actor, StockMovementTypeEnum::SALE_OUT, 'تراجع عن مرتجع الفاتورة');
     }
 }
