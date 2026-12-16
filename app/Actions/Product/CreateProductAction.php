@@ -25,6 +25,14 @@ class CreateProductAction
             $masterId = $data['product_master_id'] ?? null;
 
             return collect($branchIds)->map(function (int $branchId) use ($data, &$masterId) {
+                // تاسك 260: فرعٌ أُلغي ربطه يُسترجع صفّه بحركاته — UNIQUE(sku, branch_id) يشمل المحذوف.
+                $trashed = $masterId ? Product::onlyTrashed()->where('product_master_id', $masterId)->where('branch_id', $branchId)->first() : null;
+                if ($trashed) {
+                    $trashed->fill($data)->restore();
+
+                    return $trashed;
+                }
+
                 $product = Product::create([...$data, 'product_master_id' => $masterId, 'branch_id' => $branchId]);
                 $masterId = $product->product_master_id;
 

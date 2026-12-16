@@ -39,7 +39,9 @@ interface Props {
 export default function ProductMastersIndex({ masters, categories, units, branches, myBranchId, canEdit, filters }: Props) {
     const [creating, setCreating] = useState(false);
     const [editing, setEditing] = useState<ProductMaster | null>(null);
-    const [linking, setLinking] = useState<ProductMaster | null>(null);
+    // بالمعرّف لا بالكائن: تعديل صفّ فرع أو إلغاء ربطه يعيد البطاقة من الخادم والنافذة مفتوحة.
+    const [linkingId, setLinkingId] = useState<number | null>(null);
+    const linking = masters.data.flatMap((m) => [m, ...(m.variants ?? [])]).find((m) => m.id === linkingId);
     const [variantsOf, setVariantsOf] = useState<ProductMaster | null>(null);
     const [search, setSearch] = useState(filters.search ?? '');
     const timer = useRef<ReturnType<typeof setTimeout>>(null);
@@ -85,7 +87,7 @@ export default function ProductMastersIndex({ masters, categories, units, branch
             <TableCell>{branchesCell(master)}</TableCell>
             <TableCell>
                 <div className="flex justify-end gap-2">
-                    <Button variant="outline" size="sm" title="الفروع" onClick={() => setLinking(master)}>
+                    <Button variant="outline" size="sm" title="الفروع" onClick={() => setLinkingId(master.id)}>
                         <Building2 className="h-3.5 w-3.5" />
                     </Button>
                     {canEdit && !isVariant && (
@@ -160,7 +162,7 @@ export default function ProductMastersIndex({ masters, categories, units, branch
 
             <ProductFormModal open={creating} onOpenChange={setCreating} categories={categories} units={units} branches={branches} />
             {editing && <MasterEditModal master={editing} categories={categories} units={units} onClose={() => setEditing(null)} />}
-            {linking && <MasterBranchesModal master={linking} branches={branches} onClose={() => setLinking(null)} />}
+            {linking && <MasterBranchesModal master={linking} branches={branches} onClose={() => setLinkingId(null)} />}
             {variantsOf && <MasterVariantsModal master={variantsOf} onClose={() => setVariantsOf(null)} />}
         </AppLayout>
     );

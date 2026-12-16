@@ -27,10 +27,11 @@ class UpdateProductRequest extends FormRequest
 
         $rules = [
             'sku' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'sku')->ignore($masterId)->withoutTrashed()],
-            'name' => ['required', 'string', 'max:255', StoreProductRequest::uniqueMasterName($masterId)],
+            // sometimes: نافذة «فروع المنتج» (تاسك 260) ترسل حقول الفرع وحدها.
+            'name' => ['sometimes', 'required', 'string', 'max:255', StoreProductRequest::uniqueMasterName($masterId)],
             // تاسك 237: فئةٌ يراها فرع المنتج (عامة أو تشمله).
-            'category_id' => ['required', 'integer', new VisibleToBranch(ProductCategory::class, $this->route('product')?->branch_id)],
-            'unit_id' => ['required', 'integer', 'exists:product_units,id'],
+            'category_id' => ['sometimes', 'required', 'integer', new VisibleToBranch(ProductCategory::class, $this->route('product')?->branch_id)],
+            'unit_id' => ['sometimes', 'required', 'integer', 'exists:product_units,id'],
             // تاسك 51: منتج بالمتر المربع أو الطولي — سعره سعرُ المتر، ونقطة البيع
             // تطلب مقاسه لتشتقّ الكمية التي تُخصم من المخزون.
             'pricing_type' => ['sometimes', Rule::enum(ServicePricingTypeEnum::class)],
