@@ -60,12 +60,9 @@ class ProductController extends Controller
             ->where('is_active', true)
             ->count();
 
-        // تاسك 237: فئات فرع المستخدم (العامة + ما يشمله)؛ السوبر أدمن يرى الكل.
-        $categories = ProductCategory::query()
-            ->visibleToBranch($request->user()->roleName->isSuperAdmin() ? null : $request->user()->branchId)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        // تاسك 237: فئات فرع المستخدم (العامة + ما يشمله)؛ السوبر أدمن يرى الكل
+        // بفروعها، فيصفّيها نموذج المنتج بالفروع المختارة (تاسك 262).
+        $categories = ProductCategory::activeOptionsFor($request->user()->roleName->isSuperAdmin() ? null : $request->user()->branchId);
 
         $units = ProductUnit::query()
             ->orderBy('name')

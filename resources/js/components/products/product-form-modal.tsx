@@ -20,7 +20,8 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     product?: Product;
-    categories: Option[];
+    /** branchIds: فروع الفئة، فارغة = عامة — يرسلها activeOptionsFor للسوبر أدمن (تاسك 262). */
+    categories: (Option & { branchIds?: number[] })[];
     units: ProductUnit[];
     /** السوبر أدمن وحده: يُنشأ المنتج في كل فرعٍ مختار. null لمدير الفرع. */
     branches?: { id: number; name: string }[] | null;
@@ -88,6 +89,13 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
         purchase_unit_factor: d.purchase_unit_id ? d.purchase_unit_factor : null,
     }));
 
+    // تاسك 262: فئةٌ يراها كل فرعٍ مختار (عامة أو تشملها كلها) — كما يتحقق StoreProductRequest.
+    const chosen = pickBranches ? data.branch_ids.split(',').filter(Boolean).map(Number) : [];
+    const categoryOptions = categories.filter((c) => !c.branchIds?.length || chosen.every((id) => c.branchIds!.includes(id)));
+    useEffect(() => {
+        if (data.category_id && !categoryOptions.some((c) => String(c.id) === data.category_id)) setData('category_id', '');
+    }, [data.branch_ids]);
+
     const meterShort = data.pricing_type === 'linear' ? 'م' : 'م²';
 
     function handleSubmit(e: React.FormEvent) {
@@ -144,7 +152,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                         data={data}
                         setData={setData}
                         errors={errors}
-                        categories={categories}
+                        categories={categoryOptions}
                         units={units}
                         disabled={sharedLocked}
                     />

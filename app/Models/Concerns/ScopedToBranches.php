@@ -5,6 +5,7 @@ namespace App\Models\Concerns;
 use App\Models\Branch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Collection;
 
 /**
  * تاسك 238 — بيانات يحدّد السوبر أدمن فروعها: فرعٌ أو عدّة فروع، وبلا فروع = عامة
@@ -71,6 +72,30 @@ trait ScopedToBranches
     public function isOwnedBy(?int $branchId): bool
     {
         return $branchId !== null && $this->branchIds() === [$branchId];
+    }
+
+    /**
+     * خيارات القوائم النشطة: فئات المصروفات وتقريرها، وفئات المنتجات (تاسك 262).
+     * حين يرى المستخدم كل الفروع (`$branchId === null`) يُلحق أسماء فروع الفئة بها، فلا تلتبس «كهرباء» فرعين،
+     * وتصفّي النافذةُ بالفرع المختار عبر branchIds (فارغة = عامة).
+     *
+     * @return Collection<int, array{id: int, name: string, branchIds: list<int>}>
+     */
+    public static function activeOptionsFor(?int $branchId): Collection
+    {
+        return static::query()
+            ->with('branches:id,name')
+            ->visibleToBranch($branchId)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(fn (self $category) => [
+                'id' => $category->id,
+                'name' => $branchId === null && $category->branches->isNotEmpty()
+                    ? "{$category->name} — {$category->branches->pluck('name')->join('، ')}"
+                    : $category->name,
+                'branchIds' => $category->branchIds(),
+            ]);
     }
 
     /** @return list<int> */

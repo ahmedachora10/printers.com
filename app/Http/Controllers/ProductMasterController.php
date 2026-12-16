@@ -50,9 +50,7 @@ class ProductMasterController extends Controller
 
         return Inertia::render('inventory/product-masters/index', [
             'masters' => ProductMasterResource::collection($masters),
-            'categories' => ProductCategory::query()
-                ->visibleToBranch($superAdmin ? null : $user->branchId)
-                ->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'categories' => ProductCategory::activeOptionsFor($superAdmin ? null : $user->branchId),
             'units' => ProductUnit::query()->orderBy('name')->get(['id', 'name']),
             'branches' => $superAdmin ? Branch::query()->active()->orderBy('name')->get(['id', 'name']) : null,
             'myBranchId' => $superAdmin ? null : $user->branchId,
