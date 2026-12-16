@@ -612,7 +612,9 @@ class CalculateServiceInvoiceAction
     private function resolveLineAgents(array $data, int $branchId): Collection
     {
         $ids = collect((array) $data['lines'])
-            ->pluck('agents')->collapse()->pluck('agent_id')->map('intval')
+            // تاسك 258: لا تُمرَّر intval اسماً إلى map — المجموعة تمرّر المفتاح أساساً لها، ونقطة البيع
+            // ترسل FormData فالمعرّف نصّ: intval("58", 1) = 0 فيسقط كل مندوبٍ بعد الأول.
+            ->pluck('agents')->collapse()->pluck('agent_id')->map(fn ($id) => (int) $id)
             ->filter()
             ->unique()
             ->values();
