@@ -8,6 +8,9 @@ enum LoyaltyTransactionTypeEnum: string
     case Redeem = 'redeem';
     case ManualAdjust = 'manual_adjust';
     case Expire = 'expire';
+    // تعديل مرتجع أو التراجع عنه: نقاطٌ مسحوبة تعود (موجب) أو مستردّة تُعاد خصماً (سالب).
+    // نوعٌ مستقل لأن «التعديل اليدوي» يفرز السحب من الاسترداد بإشارته.
+    case RefundReversal = 'refund_reversal';
 
     public function label(): string
     {
@@ -16,6 +19,7 @@ enum LoyaltyTransactionTypeEnum: string
             self::Redeem => 'استبدال',
             self::ManualAdjust => 'تعديل يدوي',
             self::Expire => 'انتهاء صلاحية',
+            self::RefundReversal => 'تراجع عن مرتجع',
         };
     }
 

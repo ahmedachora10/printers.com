@@ -11,6 +11,7 @@ import RecordPaymentModal, { type PaymentMethodOption } from '@/components/invoi
 import ExpenseFormModal from '@/components/expenses/expense-form-modal';
 import { PendingShipments, ShipmentRequestDialog, type ShipmentRequestForm } from '@/components/invoices/shipment-requests';
 import RefundFormModal from '@/components/refunds/refund-form-modal';
+import RefundReviseDialog, { type RefundRevision } from '@/components/refunds/refund-revise-dialog';
 import { CancelSettlementDialog, SettleDeliveryDialog, type SettleTarget } from '@/components/shipping/settle-dialogs';
 import ReturnRequestDialogs from '@/components/refunds/return-request-dialogs';
 import { Badge, badgeVariants } from '@/components/ui/badge';
@@ -141,6 +142,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
     // تاسك 125: مراجع الحسابات يطّلع على الشاشة ولا يطبع — ومسارات الطباعة خارج مجموعته.
     const canPrint = props.auth.role !== 'auditor';
     const [refundOpen, setRefundOpen] = useState(false);
+    const [refundRevision, setRefundRevision] = useState<RefundRevision | null>(null);
     const [expenseOpen, setExpenseOpen] = useState(false);
     const [shipmentOpen, setShipmentOpen] = useState(false);
     const [paymentMode, setPaymentMode] = useState<'payment' | 'discount' | null>(null);
@@ -750,6 +752,28 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                                     {refundPrintLink(refund.id, 'a4', <Printer className="size-4" />)}
                                                 </>
                                             )}
+                                            {refund.canRevise && (
+                                                <>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="size-7"
+                                                        title="تعديل المرتجع"
+                                                        onClick={() => setRefundRevision({ refund, mode: 'edit' })}
+                                                    >
+                                                        <Pencil className="size-4" />
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="text-destructive size-7"
+                                                        title="التراجع عن المرتجع"
+                                                        onClick={() => setRefundRevision({ refund, mode: 'undo' })}
+                                                    >
+                                                        <Undo2 className="size-4" />
+                                                    </Button>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
                                 ))}
@@ -1090,6 +1114,14 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                     onClose={() => setReturnDecision(null)}
                 />
             )}
+
+            <RefundReviseDialog
+                key={refundRevision ? `${refundRevision.mode}-${refundRevision.refund.id}` : 'closed'}
+                revision={refundRevision}
+                maxAmount={Math.round(((refundRevision?.refund.amount ?? 0) + invoice.refundableRemaining) * 100) / 100}
+                paymentMethods={paymentMethodOptions}
+                onClose={() => setRefundRevision(null)}
+            />
 
             {invoice.canRefund && (
                 <RefundFormModal

@@ -107,9 +107,10 @@ trait ReversesServiceInvoiceAccruals
             ->where('invoice_id', $invoice->id)
             ->where('invoice_type', $invoice->getMorphClass())
             // صافي المكتسب: ما سُحب قبلُ (مرتجعٌ جزئي، أو تعديلٌ سابق لفاتورة
-            // منتجات) لا يُسحب مرة ثانية.
+            // منتجات) لا يُسحب مرة ثانية، وما أعاده التراجعُ عن مرتجع يُسحب.
             ->where(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::Earn)
-                ->orWhere(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::ManualAdjust)->where('points', '<', 0)))
+                ->orWhere(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::ManualAdjust)->where('points', '<', 0))
+                ->orWhere(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::RefundReversal)->where('points', '>', 0)))
             ->sum('points');
 
         if ($earned <= 0) {

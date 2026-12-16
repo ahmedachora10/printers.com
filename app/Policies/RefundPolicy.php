@@ -55,4 +55,14 @@ class RefundPolicy
 
         return ! in_array($invoice->status, [InvoiceStatusEnum::PAID, InvoiceStatusEnum::PARTIALLY_PAID], true);
     }
+
+    /**
+     * عاجل (16/12/2026): تعديل مرتجعٍ مسجَّل أو التراجع عنه — لمدير النظام، ولمدير
+     * الفرع في فرعه. لا المحاسب ولا المراجع.
+     */
+    public function revise(User $user, Refund $refund): bool
+    {
+        return $user->roleName->isSuperAdmin()
+            || ($user->roleName->isBranchAdmin() && $user->branchId === $refund->branch_id);
+    }
 }

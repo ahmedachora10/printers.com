@@ -51,6 +51,10 @@ export interface InvoiceRefund {
     paymentMethodName: string | null;
     userName: string | null;
     createdAt: string | null;
+    /** تعديله أو التراجع عنه — مدير النظام ومدير الفرع */
+    canRevise: boolean;
+    paymentMethodId: number | null;
+    hasReceipt: boolean;
 }
 
 /** دفعة واحدة على الفاتورة — عربون أو دفعة لاحقة. */
