@@ -22,7 +22,7 @@ import { isMeasured } from '@/lib/service-pricing';
 import { formatCurrency, formatQty } from '@/lib/utils';
 import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
-import { type PaginatedProduct, type Product, type ProductMaster } from '@/types/product';
+import { type PaginatedProduct, type Product } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
@@ -68,7 +68,6 @@ interface Props {
     /** تاسك 72: فروع السوبر أدمن ليختار نطاق التصدير/الاستيراد — null لمن ثُبِّت فرعه. */
     branches: Branch[] | null;
     ownBranchName?: string | null;
-    masterBranches?: ProductMaster | null;
     /** عمولات المنتج المربوط بخدمة — null لمن لا يدير الخدمات */
     commissionEditors: {
         branchEmployees: Record<number, BranchEmployee[]>;
@@ -84,17 +83,7 @@ interface Props {
     };
 }
 
-export default function ProductsIndex({
-    items,
-    lowStockCount,
-    categories,
-    units,
-    branches,
-    ownBranchName,
-    masterBranches,
-    commissionEditors,
-    filters,
-}: Props) {
+export default function ProductsIndex({ items, lowStockCount, categories, units, branches, ownBranchName, commissionEditors, filters }: Props) {
     const [employeesOf, setEmployeesOf] = useState<Product | null>(null);
     const [agentsOf, setAgentsOf] = useState<Product | null>(null);
     const [settingsOf, setSettingsOf] = useState<Product | null>(null);
@@ -510,7 +499,6 @@ export default function ProductsIndex({
                 categories={categories}
                 units={units}
                 branches={branches}
-                masterBranches={masterBranches}
                 lockShared={!branches}
             />
 

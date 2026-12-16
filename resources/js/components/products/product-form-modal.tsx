@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { type ServicePricingType } from '@/types/branch-service';
 import { type Option, type Product, type ProductMaster } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 import InputError from '../input-error';
 
@@ -26,12 +26,12 @@ interface Props {
     branches?: { id: number; name: string }[] | null;
     /** البيانات الأساسية مشتركة بين الفروع يعدّلها مدير النظام وحده — مدير الفرع يعدّل سعر فرعه وحدّه وتفعيله. */
     lockShared?: boolean;
-    /** تاسك 261: فروع بطاقة المنتج المعدَّل — تُحمَّل عند الفتح (?master=). */
-    masterBranches?: ProductMaster | null;
 }
 
-export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches, lockShared = false, masterBranches }: Props) {
+export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches, lockShared = false }: Props) {
     const isEdit = !!product;
+    // تاسك 261: فروع بطاقة المنتج المعدَّل — تُحمَّل عند الفتح (?master=).
+    const { masterBranches } = usePage<{ masterBranches?: ProductMaster | null }>().props;
     const master = product && masterBranches?.id === product.productMasterId ? masterBranches : null;
 
     // مدير النظام وحده: مدير الفرع لا يرى إلا صفّ فرعه، وهو هذا النموذج.
