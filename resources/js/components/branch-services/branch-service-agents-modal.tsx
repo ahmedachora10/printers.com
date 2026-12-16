@@ -1,5 +1,5 @@
+import { SelectAllCheckbox, SelectableName } from '@/components/bulk-select';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import agentCommissions from '@/routes/branch-services/agent-commissions';
@@ -54,6 +54,35 @@ export function AgentCommissionTypeSelect({
             <option value="fixed">مبلغ ثابت</option>
             {(measured || value === 'per_sqm') && <option value="per_sqm">لكل وحدة قياس</option>}
         </select>
+    );
+}
+
+/** قيمة العمولة — معطّلة ما لم يُختر نوع. */
+function AgentCommissionValueInput({
+    type,
+    value,
+    onChange,
+    label,
+}: {
+    type: LineAgentCommissionType | '';
+    value: string;
+    onChange: (v: string) => void;
+    label?: string;
+}) {
+    return (
+        <Input
+            type="number"
+            min="0"
+            max={type === 'percentage' ? 100 : undefined}
+            step="0.01"
+            className="h-8 w-24 text-sm"
+            value={value}
+            disabled={!type}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="0"
+            dir="ltr"
+            aria-label={label}
+        />
     );
 }
 
@@ -121,25 +150,13 @@ export default function BranchServiceAgentsModal({ open, onOpenChange, branchSer
 
                 {agents.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2">
-                        <label className="flex items-center gap-1.5 text-sm">
-                            <Checkbox
-                                checked={selected.length === agents.length}
-                                onCheckedChange={(c) => setSelected(c === true ? agents.map((a) => a.id) : [])}
-                            />
-                            الكل
-                        </label>
+                        <SelectAllCheckbox ids={agents.map((a) => a.id)} selected={selected} setSelected={setSelected} />
                         <AgentCommissionTypeSelect value={bulk.type} measured={measured} onChange={(type) => setBulk((b) => ({ ...b, type }))} />
-                        <Input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            className="h-8 w-24 text-sm"
+                        <AgentCommissionValueInput
+                            type={bulk.type}
                             value={bulk.value}
-                            disabled={!bulk.type}
-                            onChange={(e) => setBulk((b) => ({ ...b, value: e.target.value }))}
-                            placeholder="0"
-                            dir="ltr"
-                            aria-label="القيمة للمحدَّدين"
+                            onChange={(value) => setBulk((b) => ({ ...b, value }))}
+                            label="القيمة للمحدَّدين"
                         />
                         <Button
                             size="sm"
@@ -160,29 +177,10 @@ export default function BranchServiceAgentsModal({ open, onOpenChange, branchSer
                             const t = terms[a.id] ?? { type: '', value: '' };
                             return (
                                 <div key={a.id} className="bg-card flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                                    <label className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                                        <Checkbox
-                                            checked={selected.includes(a.id)}
-                                            onCheckedChange={(c) =>
-                                                setSelected((prev) => (c === true ? [...prev, a.id] : prev.filter((id) => id !== a.id)))
-                                            }
-                                        />
-                                        <span className="truncate">{a.name}</span>
-                                    </label>
+                                    <SelectableName id={a.id} name={a.name} selected={selected} setSelected={setSelected} />
                                     <div className="flex items-center gap-1.5">
                                         <AgentCommissionTypeSelect value={t.type} measured={measured} onChange={(type) => setTerm(a.id, { type })} />
-                                        <Input
-                                            type="number"
-                                            min="0"
-                                            max={t.type === 'percentage' ? 100 : undefined}
-                                            step="0.01"
-                                            className="h-8 w-24 text-sm"
-                                            value={t.value}
-                                            disabled={!t.type}
-                                            onChange={(e) => setTerm(a.id, { value: e.target.value })}
-                                            placeholder="0"
-                                            dir="ltr"
-                                        />
+                                        <AgentCommissionValueInput type={t.type} value={t.value} onChange={(value) => setTerm(a.id, { value })} />
                                     </div>
                                 </div>
                             );

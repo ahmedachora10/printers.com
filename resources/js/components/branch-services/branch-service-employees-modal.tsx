@@ -1,6 +1,6 @@
+import { SelectAllCheckbox, SelectableName } from '@/components/bulk-select';
 import CommissionRateInput, { rateFrom, ratePayload, type RateValue } from '@/components/commission-rate-input';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import employeeCommissions from '@/routes/branch-services/employee-commissions';
 import { useForm } from '@inertiajs/react';
@@ -85,13 +85,7 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
 
                 {employees.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2">
-                        <label className="flex items-center gap-1.5 text-sm">
-                            <Checkbox
-                                checked={selected.length === employees.length}
-                                onCheckedChange={(c) => setSelected(c === true ? employees.map((e) => e.id) : [])}
-                            />
-                            الكل
-                        </label>
+                        <SelectAllCheckbox ids={employees.map((e) => e.id)} selected={selected} setSelected={setSelected} />
                         <CommissionRateInput rate={bulk} onChange={setBulk} label="القيمة للمحدَّدين" />
                         <Button
                             size="sm"
@@ -113,15 +107,7 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
                     ) : (
                         employees.map((e) => (
                             <div key={e.id} className="bg-card flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
-                                <label className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                                    <Checkbox
-                                        checked={selected.includes(e.id)}
-                                        onCheckedChange={(c) =>
-                                            setSelected((prev) => (c === true ? [...prev, e.id] : prev.filter((id) => id !== e.id)))
-                                        }
-                                    />
-                                    <span className="truncate">{e.name}</span>
-                                </label>
+                                <SelectableName id={e.id} name={e.name} selected={selected} setSelected={setSelected} />
                                 <CommissionRateInput
                                     rate={rates[e.id] ?? rateFrom(null, null)}
                                     onChange={(next) => setRates((prev) => ({ ...prev, [e.id]: next }))}
