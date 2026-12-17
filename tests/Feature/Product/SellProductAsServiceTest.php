@@ -280,3 +280,27 @@ it('sends the product card picture to the POS line, null without one (task 281)'
     $this->get(route('pos.service.create'))
         ->assertInertia(fn ($page) => $page->where('services.0.imageUrl', fn ($url) => str_contains((string) $url, 'cup.png')));
 });
+
+it('names the invoice in the list from its lines: products, mixed, services (task 280)', function () {
+    $service = sellAsService();
+    $template = ServiceTemplate::factory()->create();
+    BranchService::create(['branch_id' => $this->branch->id, 'service_template_id' => $template->id, 'base_commission_pct' => 0, 'max_discount_pct' => 0, 'is_tahazir' => false, 'is_active' => true]);
+    $ordinary = BranchService::where('service_template_id', $template->id)->firstOrFail();
+    UserService::create(['user_id' => $this->employee->id, 'branch_service_id' => $ordinary->id]);
+
+    $products = productInvoice($service, 1);
+    $mixed = productInvoice($service, 1, $ordinary);
+    $this->actingAs($this->employee)->post(route('pos.service.store'), [
+        'payment_method_id' => $this->cash->id, 'status' => 'due',
+        'lines' => [['branch_service_id' => $ordinary->id, 'qty' => 1, 'unit_price' => 100, 'discount_pct' => 0]],
+    ])->assertSessionHasNoErrors();
+    $services = ServiceInvoice::latest('id')->firstOrFail();
+
+    $items = collect($this->actingAs($this->branchAdmin)->get(route('invoices.index'))->viewData('page')['props']['items']['data']);
+    $labels = $items->pluck('typeLabel', 'id');
+
+    expect($labels[$products->id])->toBe('فاتورة منتجات')
+        ->and($labels[$mixed->id])->toBe('فاتورة خدمات ومنتجات')
+        ->and($labels[$services->id])->toBe('فاتورة خدمات')
+        ->and($items->pluck('type')->unique()->all())->toBe(['service']);
+});

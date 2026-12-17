@@ -1938,7 +1938,7 @@ export default function ServicePos({
                                     <Tabs defaultValue="services">
                                         <TabsList>
                                             <TabsTrigger value="services">الخدمات</TabsTrigger>
-                                            <TabsTrigger value="products">المنتجات كخدمة</TabsTrigger>
+                                            <TabsTrigger value="products">المنتجات</TabsTrigger>
                                         </TabsList>
                                         <TabsContent value="services">{renderTiles(otherServices)}</TabsContent>
                                         <TabsContent value="products">
