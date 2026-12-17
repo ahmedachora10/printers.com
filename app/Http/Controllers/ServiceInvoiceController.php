@@ -33,6 +33,7 @@ use App\Models\DeliveryProvider;
 use App\Models\DeliveryZone;
 use App\Models\LoyaltyConfig;
 use App\Models\PaymentMethod;
+use App\Models\Product;
 use App\Models\Quotation;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceLine;
@@ -772,7 +773,7 @@ class ServiceInvoiceController extends Controller
                 ->pluck('branch_service_id')
                 ->flip();
 
-        return BranchService::query()
+        $services = BranchService::query()
             ->where('branch_services.branch_id', $branchId)
             // تاسك 116: صفُّ الفرع نشط وقالبه نشط — تعطيل مدير النظام يُخفيها من كل فرع.
             ->sellable()
@@ -794,7 +795,21 @@ class ServiceInvoiceController extends Controller
             ->orderBy('service_templates.sort_order')
             ->orderBy('service_templates.name')
             ->select('branch_services.*')
-            ->get()
+            ->get();
+
+        // تاسك 282: كميات بطاقة المنتج في الفروع الأخرى — كميات فقط، فالأسعار لمدير النظام
+        // (أجوبة العميل 17/12). استعلامٌ واحد لكل البطاقات.
+        $otherBranchesStock = Product::query()
+            ->join('branches', 'branches.id', '=', 'products.branch_id')
+            ->whereNull('branches.deleted_at')
+            ->whereIn('products.product_master_id', $services->pluck('product.product_master_id')->filter())
+            ->where('products.branch_id', '!=', $branchId)
+            ->where('products.is_active', true)
+            ->orderBy('branches.name')
+            ->get(['products.product_master_id', 'products.current_stock', 'branches.name as branch_name'])
+            ->groupBy('product_master_id');
+
+        return $services
             ->map(fn (BranchService $service) => [
                 'id' => $service->id,
                 'name' => $service->serviceTemplate?->name,
@@ -812,6 +827,10 @@ class ServiceInvoiceController extends Controller
                 'productId' => $service->product_id,
                 'productCategory' => $service->product?->category?->name,
                 'imageUrl' => $service->product?->master?->getFirstMediaUrl('images') ?: null,
+                'otherBranchesStock' => $otherBranchesStock->get($service->product?->product_master_id, collect())
+                    ->map(fn (Product $p) => ['branchName' => $p->branch_name, 'stock' => (float) $p->current_stock])
+                    ->values()
+                    ->all(),
                 'agentCommissionPerSqm' => (float) $service->agent_commission_per_sqm,
                 // تاسك 153: عمولة كل مندوب المحدَّدة لهذه الخدمة — تُعبَّأ وتُقفل على الموظف.
                 'agentTerms' => $service->agentCommissions->mapWithKeys(fn (AgentService $t) => [

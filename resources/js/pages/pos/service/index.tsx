@@ -226,7 +226,20 @@ function ProductStock({ service }: { service: PosService }) {
     const stock = service.productId ? service.materials?.find((m) => m.productId === service.productId)?.availableStock : undefined;
     if (stock === undefined) return null;
 
-    return <span className={cn('text-xs', stock > 0 ? 'text-emerald-600' : 'text-destructive')}>متوفر: {formatQty(stock)}</span>;
+    // تاسك 282: كميات الفروع الأخرى عند تمرير الماوس (title المتصفح، كشرائح تاسك 279).
+    const others = service.otherBranchesStock;
+    const title = others.length
+        ? [
+              ...others.map((o) => `${o.branchName}: ${formatQty(o.stock)}`),
+              `الإجمالي: ${formatQty(others.reduce((sum, o) => sum + o.stock, stock))}`,
+          ].join('\n')
+        : undefined;
+
+    return (
+        <span title={title} className={cn('text-xs', stock > 0 ? 'text-emerald-600' : 'text-destructive')}>
+            متوفر: {formatQty(stock)}
+        </span>
+    );
 }
 
 /** عمولة الموظف كما تُعرض على البطاقة والسطر: نسبةٌ أو مبلغٌ ثابت للوحدة. */
