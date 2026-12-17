@@ -304,3 +304,23 @@ it('names the invoice in the list from its lines: products, mixed, services (tas
         ->and($labels[$services->id])->toBe('فاتورة خدمات')
         ->and($items->pluck('type')->unique()->all())->toBe(['service']);
 });
+
+it('sends the other linked branches\' quantities to the POS card, active rows only (task 282)', function () {
+    sellAsService();
+    $stockIn = function (Branch $branch, float $qty, bool $active = true) {
+        $row = Product::factory()->create(['branch_id' => $branch->id, 'product_master_id' => $this->product->product_master_id, 'is_active' => $active]);
+        StockMovement::factory()->create([
+            'product_id' => $row->id, 'branch_id' => $branch->id,
+            'type' => StockMovementTypeEnum::OPENING_STOCK, 'qty' => $qty, 'created_by' => $this->branchAdmin->id,
+        ]);
+    };
+    $stockIn(Branch::factory()->create(['name' => 'الجوف']), 30);
+    $stockIn(Branch::factory()->create(['name' => 'الذهبية']), 15);
+    $stockIn(Branch::factory()->create(['name' => 'موقوف']), 99, false);
+
+    $this->actingAs($this->employee)->get(route('pos.service.create'))
+        ->assertInertia(fn ($page) => $page->where('services.0.otherBranchesStock', [
+            ['branchName' => 'الجوف', 'stock' => 30],
+            ['branchName' => 'الذهبية', 'stock' => 15],
+        ]));
+});

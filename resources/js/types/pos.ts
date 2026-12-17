@@ -41,6 +41,8 @@ export interface PosService {
     productCategory: string | null;
     /** تاسك 281: أول صورة لبطاقة المنتج — تظهر في سطر الفاتورة وتُكبَّر بالضغط */
     imageUrl: string | null;
+    /** تاسك 282: رصيد بطاقة المنتج في الفروع الأخرى المرتبطة — كميات فقط */
+    otherBranchesStock: { branchName: string; stock: number }[];
     agentCommissionPerSqm: number;
     /** تاسك 153: عمولة المندوب المحدَّدة لهذه الخدمة، بمعرّف المندوب — مقفلة على الموظف */
     agentTerms: Record<number, { type: LineAgentCommissionType; value: number }>;
