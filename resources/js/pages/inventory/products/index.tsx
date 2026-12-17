@@ -177,8 +177,11 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                             </span>
                         )}
                         {item.soldAsService && (
-                            <span className="rounded-full border px-1.5 py-0.5 text-[10px] leading-4 font-medium text-emerald-700 dark:text-emerald-400">
-                                يُباع كخدمة
+                            <span
+                                title="يُباع في نقطة البيع"
+                                className="rounded-full border px-1.5 py-0.5 text-[10px] leading-4 font-medium text-emerald-700 dark:text-emerald-400"
+                            >
+                                منتج
                             </span>
                         )}
                     </span>
@@ -271,13 +274,13 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                             <Button
                                 variant="outline"
                                 size="sm"
-                                title="إيقاف البيع كخدمة"
+                                title="إيقاف البيع في نقطة البيع"
                                 onClick={() => router.delete(productRoutes.stopSellingAsService.url(item.id), { preserveScroll: true })}
                             >
                                 <Undo2 className="h-3.5 w-3.5" />
                             </Button>
                         ) : (
-                            <Button variant="outline" size="sm" title="بيع كخدمة" onClick={() => openSellAsService(item)}>
+                            <Button variant="outline" size="sm" title="تفعيل البيع في نقطة البيع" onClick={() => openSellAsService(item)}>
                                 <Store className="h-3.5 w-3.5" />
                             </Button>
                         )}
@@ -467,7 +470,7 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
             <Dialog open={!!sellingAsService} onOpenChange={(open) => !open && setSellingAsService(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>بيع "{sellingAsService?.name}" كخدمة</DialogTitle>
+                        <DialogTitle>تفعيل البيع في نقطة البيع: "{sellingAsService?.name}"</DialogTitle>
                         <DialogDescription>
                             يظهر المنتج في شاشة بيع الخدمات بسعر بيعه، ويُسحب من مخزونه مع أول دفعة. العمولة من الربح بعد طرح سعر التكلفة.
                         </DialogDescription>

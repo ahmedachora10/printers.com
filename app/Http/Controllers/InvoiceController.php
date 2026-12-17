@@ -72,7 +72,7 @@ class InvoiceController extends Controller
 
         if (empty($subQueries)) {
             $union = DB::table('product_invoices')->whereRaw('1 = 0')
-                ->selectRaw('null as id, null as invoice_number, null as total_amount, null as status, null as created_at, null as type, null as customer_id, null as customer_name, null as customer_phone, null as customer_tax_number, null as employee_name, null as service_name, null as user_id, null as branch_name, null as cancellation_reason, null as delivery_at, null as delivered_at, null as payment_method_id, null as payment_method_name, null as payment_requires_attachment, null as paid_amount, null as refunded_amount, null as receipt_count, null as pending_return_requests, null as materials_total');
+                ->selectRaw('null as id, null as invoice_number, null as total_amount, null as status, null as created_at, null as type, null as customer_id, null as customer_name, null as customer_phone, null as customer_tax_number, null as employee_name, null as service_name, null as line_mix, null as user_id, null as branch_name, null as cancellation_reason, null as delivery_at, null as delivered_at, null as payment_method_id, null as payment_method_name, null as payment_requires_attachment, null as paid_amount, null as refunded_amount, null as receipt_count, null as pending_return_requests, null as materials_total');
         } else {
             $union = array_shift($subQueries);
             foreach ($subQueries as $sub) {
@@ -625,6 +625,11 @@ class InvoiceController extends Controller
             ? DB::raw("(select group_concat(distinct service_name) from service_invoice_lines where service_invoice_lines.invoice_id = {$table}.id) as service_name")
             : DB::raw('null as service_name');
 
+        // تاسك 280: سطور المنتجات المبيعة كخدمة ⇐ 'all' (كلّها) أو 'some' (مختلطة)، وإلا null.
+        $lineMixSelect = $type === InvoiceTypeEnum::SERVICE
+            ? DB::raw("(select case when min(bs.product_id is not null) = 1 then 'all' when max(bs.product_id is not null) = 1 then 'some' end from service_invoice_lines l left join branch_services bs on bs.id = l.branch_service_id where l.invoice_id = {$table}.id) as line_mix")
+            : DB::raw('null as line_mix');
+
         // Only service invoices can be cancelled by a reviewer, so the column
         // exists on that table alone; the product branch of the union pads it.
         $cancellationSelect = $type === InvoiceTypeEnum::SERVICE
@@ -808,6 +813,7 @@ class InvoiceController extends Controller
                 'customers.tax_number as customer_tax_number',
                 'users.name as employee_name',
                 $serviceNameSelect,
+                $lineMixSelect,
                 "{$table}.user_id",
                 'branches.name as branch_name',
                 $cancellationSelect,

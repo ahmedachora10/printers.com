@@ -137,7 +137,7 @@ class ProductController extends Controller
 
         $action->handle($product, $request->filled('commission_pct') ? $request->float('commission_pct') : null);
 
-        return back(fallback: route('inventory.products.index'))->with('success', 'أصبح المنتج متاحاً في شاشة بيع الخدمات');
+        return back(fallback: route('inventory.products.index'))->with('success', 'أصبح المنتج متاحاً في نقطة البيع');
     }
 
     /** العكس: يعود منتجاً فقط ويختفي من شاشة الموظف — الفواتير المفتوحة تكمل. */
@@ -147,7 +147,7 @@ class ProductController extends Controller
 
         $action->stop($product);
 
-        return back(fallback: route('inventory.products.index'))->with('success', 'لم يعد المنتج يُباع كخدمة');
+        return back(fallback: route('inventory.products.index'))->with('success', 'أُوقف بيع المنتج في نقطة البيع');
     }
 
     public function toggleStatus(Product $product, UpdateProductAction $action): RedirectResponse

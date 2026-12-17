@@ -25,6 +25,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * @property string|null $customer_tax_number
  * @property string|null $employee_name
  * @property string|null $service_name
+ * @property string|null $line_mix
  * @property string|null $created_at
  * @property int|null $user_id
  * @property string|null $branch_name
@@ -90,7 +91,11 @@ class InvoiceListResource extends JsonResource
         return [
             'id' => (int) $this->id,
             'type' => $type->value,
-            'typeLabel' => $type->label(),
+            'typeLabel' => match ($this->line_mix) {
+                'all' => 'فاتورة منتجات',
+                'some' => 'فاتورة خدمات ومنتجات',
+                default => $type->label(),
+            },
             'serviceNames' => $this->service_name !== null && $this->service_name !== ''
                 ? array_values(array_filter(array_map('trim', explode(',', $this->service_name))))
                 : [],
