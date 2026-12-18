@@ -66,7 +66,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
     const [unlinkingId, setUnlinkingId] = useState<number | null>(null);
     const unlinkError = usePage().props.errors.product;
     // تاسك 266: نسبة التنبيه — ترسلها شاشتا المنتجات والبطاقات.
-    const { stockWarningPct = 50 } = usePage<{ stockWarningPct?: number }>().props;
+    const { stockWarningPct } = usePage<{ stockWarningPct: number }>().props;
     const stockCell = (row: ProductMasterBranchRow) => (
         <span className={cn('font-semibold', stockTone(row.currentStock, row.minStockLevel, stockWarningPct))}>{formatQty(row.currentStock)}</span>
     );
