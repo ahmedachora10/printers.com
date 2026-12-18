@@ -1,18 +1,20 @@
 import { TablePagination } from '@/components/data-table';
+import InputError from '@/components/input-error';
 import MasterBranchesModal from '@/components/product-masters/master-branches-modal';
 import MasterEditModal from '@/components/product-masters/master-edit-modal';
 import MasterVariantsModal from '@/components/product-masters/master-variants-modal';
 import ProductFormModal from '@/components/products/product-form-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
 import { type Option, type ProductMaster } from '@/types/product';
-import { router } from '@inertiajs/react';
-import { Building2, Layers, Pencil, Plus } from 'lucide-react';
+import { router, usePage } from '@inertiajs/react';
+import { Building2, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -44,6 +46,10 @@ export default function ProductMastersIndex({ masters, categories, units, branch
     const linking = masters.data.flatMap((m) => [m, ...(m.variants ?? [])]).find((m) => m.id === linkingId);
     const [variantsOf, setVariantsOf] = useState<ProductMaster | null>(null);
     const [search, setSearch] = useState(filters.search ?? '');
+    // تاسك 263: الحذف يُرفض لبطاقةٍ بيعت أو اشتُريت — فتعرض النافذة السبب و«إيقاف في كل الفروع».
+    const [deleting, setDeleting] = useState<ProductMaster | null>(null);
+    const deleteError = usePage().props.errors.productMaster;
+    const closeDeleting = { onSuccess: () => setDeleting(null), preserveScroll: true };
     const timer = useRef<ReturnType<typeof setTimeout>>(null);
 
     function onSearch(value: string) {
@@ -98,6 +104,11 @@ export default function ProductMastersIndex({ masters, categories, units, branch
                     {canEdit && (
                         <Button variant="outline" size="sm" title="تعديل البطاقة" onClick={() => setEditing(master)}>
                             <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                    )}
+                    {canEdit && (
+                        <Button variant="outline" size="sm" title="حذف البطاقة" onClick={() => setDeleting(master)}>
+                            <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                     )}
                 </div>
@@ -164,6 +175,35 @@ export default function ProductMastersIndex({ masters, categories, units, branch
             {editing && <MasterEditModal master={editing} categories={categories} units={units} onClose={() => setEditing(null)} />}
             {linking && <MasterBranchesModal master={linking} branches={branches} onClose={() => setLinkingId(null)} />}
             {variantsOf && <MasterVariantsModal master={variantsOf} onClose={() => setVariantsOf(null)} />}
+
+            <Dialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>حذف البطاقة</DialogTitle>
+                        <DialogDescription>
+                            حذف "{deleting?.name}" مع متغيّراتها وصفوفها في كل الفروع، ويصبح رمزها متاحاً لمنتجٍ جديد.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <InputError message={deleteError} />
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setDeleting(null)}>
+                            إلغاء
+                        </Button>
+                        {deleteError ? (
+                            <Button onClick={() => deleting && router.patch(inventory.productMasters.deactivate(deleting.id).url, {}, closeDeleting)}>
+                                إيقاف في كل الفروع
+                            </Button>
+                        ) : (
+                            <Button
+                                variant="destructive"
+                                onClick={() => deleting && router.delete(inventory.productMasters.destroy(deleting.id).url, closeDeleting)}
+                            >
+                                حذف
+                            </Button>
+                        )}
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }

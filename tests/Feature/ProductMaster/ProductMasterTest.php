@@ -251,3 +251,42 @@ describe('task 262 — the category follows the chosen branches', function () {
             ->assertSessionHasErrors('category_id');
     });
 });
+
+describe('task 263 — deleting a master card', function () {
+    beforeEach(function () {
+        $this->actingAs($this->superAdmin)->post(route('inventory.products.store'), productPayload([
+            'name' => 'أكواب سحرية', 'sku' => 'MUG', 'branch_ids' => [$this->branch->id, $this->otherBranch->id],
+        ]))->assertSessionHasNoErrors();
+        $this->master = ProductMaster::sole();
+        $this->post(route('inventory.product-masters.variants.store', $this->master), ['variants' => [['color' => 'أحمر']]])->assertSessionHasNoErrors();
+        $this->row = $this->master->products()->where('branch_id', $this->branch->id)->sole();
+    });
+
+    it('deletes an unsold card with its variant and branch rows, freeing the SKU, despite opening stock', function () {
+        StockMovement::factory()->create(['product_id' => $this->row->id, 'branch_id' => $this->branch->id, 'type' => 'opening_stock', 'qty' => 5, 'created_by' => $this->superAdmin->id]);
+
+        $this->delete(route('inventory.product-masters.destroy', $this->master))->assertSessionHasNoErrors();
+
+        expect(ProductMaster::count())->toBe(0)->and(Product::count())->toBe(0)
+            ->and(StockMovement::count())->toBe(1);
+
+        $this->post(route('inventory.products.store'), productPayload(['name' => 'أكواب جديدة', 'sku' => 'MUG', 'branch_ids' => [$this->branch->id]]))
+            ->assertSessionHasNoErrors();
+        expect(ProductMaster::sole()->sku)->toBe('MUG');
+    });
+
+    it('refuses a sold card, and «إيقاف في كل الفروع» deactivates every row instead', function () {
+        StockMovement::factory()->create(['product_id' => $this->row->id, 'branch_id' => $this->branch->id, 'type' => 'sale_out', 'qty' => -1, 'created_by' => $this->superAdmin->id]);
+
+        $this->delete(route('inventory.product-masters.destroy', $this->master))->assertSessionHasErrors('productMaster');
+        expect(ProductMaster::count())->toBe(2);
+
+        $this->patch(route('inventory.product-masters.deactivate', $this->master))->assertSessionHasNoErrors();
+        expect(Product::where('is_active', true)->count())->toBe(0)->and(Product::count())->toBe(4);
+    });
+
+    it('is the super admin\'s alone', function () {
+        $this->actingAs($this->admin)->delete(route('inventory.product-masters.destroy', $this->master))->assertForbidden();
+        $this->actingAs($this->admin)->patch(route('inventory.product-masters.deactivate', $this->master))->assertForbidden();
+    });
+});
