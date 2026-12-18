@@ -13,6 +13,8 @@ enum StockMovementTypeEnum: string
     // النقل بين الفروع: يخرج من المرسل عند التسليم، ويدخل المستلم عند الاستلام.
     case TRANSFER_OUT = 'transfer_out';
     case TRANSFER_IN = 'transfer_in';
+    // تاسك 276: نقصٌ بالتلف أو الهدر — يُختار من نافذة تعديل المخزون ويُجمع في «الكمية التالفة».
+    case DAMAGE_OUT = 'damage_out';
 
     public function label(): string
     {
@@ -25,6 +27,7 @@ enum StockMovementTypeEnum: string
             self::OPENING_STOCK => 'رصيد افتتاحي',
             self::TRANSFER_OUT => 'نقل إلى فرع',
             self::TRANSFER_IN => 'نقل من فرع',
+            self::DAMAGE_OUT => 'تالف / هدر',
         };
     }
 

@@ -26,6 +26,7 @@ class StoreStockMovementRequest extends FormRequest
                 StockMovementTypeEnum::OPENING_STOCK,
                 StockMovementTypeEnum::ADJUSTMENT_IN,
                 StockMovementTypeEnum::ADJUSTMENT_OUT,
+                StockMovementTypeEnum::DAMAGE_OUT,
             ])],
             // عشرية منذ تاسك 51: رصيدٌ افتتاحي أو تسوية بالمتر المربع.
             'qty' => ['required', 'numeric', 'min:0.01'],
@@ -40,7 +41,7 @@ class StoreStockMovementRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            if ($this->input('type') !== StockMovementTypeEnum::ADJUSTMENT_OUT->value) {
+            if (StockMovementTypeEnum::tryFrom((string) $this->input('type'))?->isInbound() !== false) {
                 return;
             }
 

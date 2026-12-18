@@ -33,6 +33,10 @@ export interface Product {
     inTransit: number;
     /** تاسك 269: صافي المباع في المدّة — مع فلتر «الأكثر/الأقل مبيعاً» وحده */
     soldQty: number | null;
+    /** تاسك 276: محجوز لفواتير خدمات غير مسدّدة، والمطلوب من الموردين، والتالف */
+    reserved: number;
+    onOrder: number;
+    damaged: number;
     /** البطاقة الرئيسية المشتركة بين الفروع */
     productMasterId: number | null;
     barcode: string | null;

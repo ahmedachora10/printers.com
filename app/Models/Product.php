@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Actions\Product\SellProductAsServiceAction;
+use App\Enums\PurchaseOrderStatusEnum;
 use App\Enums\ServicePricingTypeEnum;
 use App\Enums\StockMovementTypeEnum;
 use App\Enums\StockTransferStatusEnum;
@@ -218,6 +219,29 @@ class Product extends Model
             ->whereColumn('stock_transfers.to_branch_id', 'products.branch_id')
             ->whereColumn('stock_transfer_lines.product_master_id', 'products.product_master_id')
             ->selectRaw('COALESCE(SUM(stock_transfer_lines.shipped_qty), 0)')]);
+    }
+
+    /**
+     * تاسك 276: أجزاء الرصيد بجانبه — قيد النقل، والمطلوب من الموردين (المتبقي من أوامر
+     * الشراء المرسلة بوحدة المخزون)، والتالف (مجموع حركات «تالف / هدر»). «المحجوز» يُحسب
+     * في PHP بصيغة الصرف نفسها: ResolveReservedStockAction.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeWithStockParts(Builder $query): void
+    {
+        $query->withInTransit()->addSelect([
+            'on_order' => PurchaseOrderLine::query()
+                ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_lines.po_id')
+                ->whereNull('purchase_orders.deleted_at')
+                ->whereIn('purchase_orders.status', [PurchaseOrderStatusEnum::SENT, PurchaseOrderStatusEnum::PARTIAL])
+                ->whereColumn('purchase_order_lines.product_id', 'products.id')
+                ->selectRaw('COALESCE(SUM(CASE WHEN ordered_qty > received_qty THEN (ordered_qty - received_qty) * unit_factor ELSE 0 END), 0)'),
+            'damaged' => StockMovement::query()
+                ->whereColumn('stock_movements.product_id', 'products.id')
+                ->where('type', StockMovementTypeEnum::DAMAGE_OUT)
+                ->selectRaw('COALESCE(-SUM(qty), 0)'),
+        ]);
     }
 
     /**

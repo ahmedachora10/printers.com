@@ -7,6 +7,8 @@ export interface PosProduct {
     /** تاسك 241: شرائح السعر حسب الكمية */
     priceTiers: PriceTier[];
     currentStock: number;
+    /** تاسك 276: محجوز لفواتير خدمات الفرع غير المسدّدة — تنبيهٌ لا منع */
+    reservedStock: number;
     unitName: string | null;
     /** منتج يُباع ويُخصم من المخزون بالقطعة أو بالمتر المربع (تاسك 51) أو بالمتر الطولي */
     pricingType: ServicePricingType;
@@ -68,6 +70,8 @@ export interface ServiceMaterialOption {
     wastePct: number;
     /** لقطةُ رصيدٍ وقتَ فتح الشاشة — إرشادية، والفحص الحقيقي عند الاعتماد */
     availableStock: number;
+    /** تاسك 276: ما تحجزه فواتير الفرع غير المسدّدة من الرصيد أعلاه */
+    reservedStock: number;
 }
 
 export interface ServiceCartLine {
