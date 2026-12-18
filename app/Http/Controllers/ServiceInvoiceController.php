@@ -829,7 +829,6 @@ class ServiceInvoiceController extends Controller
                 'imageUrl' => $service->product?->master?->getFirstMediaUrl('images') ?: null,
                 'otherBranchesStock' => $otherBranchesStock->get($service->product?->product_master_id, collect())
                     ->map(fn (Product $p) => ['branchName' => $p->branch_name, 'stock' => (float) $p->current_stock])
-                    ->values()
                     ->all(),
                 'agentCommissionPerSqm' => (float) $service->agent_commission_per_sqm,
                 // تاسك 153: عمولة كل مندوب المحدَّدة لهذه الخدمة — تُعبَّأ وتُقفل على الموظف.
