@@ -7,6 +7,7 @@ use App\Actions\Product\CreateProductAction;
 use App\Actions\Product\DeleteProductAction;
 use App\Actions\Product\SellProductAsServiceAction;
 use App\Actions\Product\UpdateProductAction;
+use App\Enums\StockTransferStatusEnum;
 use App\Exports\ImportTemplateExport;
 use App\Exports\ProductsExport;
 use App\Http\Controllers\Concerns\BuildsPagedProps;
@@ -23,10 +24,12 @@ use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
 use App\Models\Setting;
+use App\Models\StockTransfer;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -59,12 +62,6 @@ class ProductController extends Controller
             ->orderBy('name')
             ->paginate(12);
 
-        $lowStockCount = Product::query()
-            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            ->whereColumn('current_stock', '<=', 'min_stock_level')
-            ->where('is_active', true)
-            ->count();
-
         // تاسك 237: فئات فرع المستخدم (العامة + ما يشمله)؛ السوبر أدمن يرى الكل
         // بفروعها، فيصفّيها نموذج المنتج بالفروع المختارة (تاسك 262).
         $categories = ProductCategory::productFormOptionsFor($request->user()->roleName->isSuperAdmin() ? null : $request->user()->branchId);
@@ -83,7 +80,7 @@ class ProductController extends Controller
         return Inertia::render('inventory/products/index', [
             'items' => ProductResource::collection($items),
             'commissionEditors' => $commissionEditors,
-            'lowStockCount' => $lowStockCount,
+            'stats' => $this->stats($branchId, $request->input('days')),
             'categories' => $categories,
             'units' => $units,
             // تاسك 72: نطاق التصدير/الاستيراد. السوبر أدمن وحده يختار الفرع،
@@ -143,6 +140,43 @@ class ProductController extends Controller
                 'stocks' => $stocks[$row->product_master_id]->mapWithKeys(fn (Product $p) => [$p->branch_id => ['stock' => (float) $p->current_stock, 'min' => (float) $p->min_stock_level]]),
                 'total' => (float) $stocks[$row->product_master_id]->sum('current_stock'),
             ]),
+        ];
+    }
+
+    /**
+     * تاسك 270: بطاقات أعلى الشاشة على نطاق الفروع وحده (لا البحث ولا الفئة). البيع شاملٌ للضريبة
+     * (تاسك 37) فيُقوَّم صافياً بضريبة كل فرع، والربح المتوقع = البيع الصافي − التكلفة. النافدة
+     * وتحت الحدّ والراكد بتعريفات فلتر 269 نفسها، فرقم البطاقة = عدد صفوف الفلتر.
+     *
+     * @return array<string, float|int>
+     */
+    private function stats(?int $branchId, mixed $days): array
+    {
+        $scope = fn () => Product::query()->when($branchId, fn ($q) => $q->where('products.branch_id', $branchId));
+
+        $value = $scope()
+            ->join('branches', 'branches.id', '=', 'products.branch_id')
+            ->where('products.current_stock', '>', 0)
+            ->selectRaw('COALESCE(SUM(current_stock * cost_price), 0) as cost')
+            ->selectRaw('COALESCE(SUM(current_stock * selling_price / (1 + branches.vat_rate_override / 100.0)), 0) as sale')
+            ->toBase()
+            ->first();
+
+        return [
+            // البطاقة الرئيسية = منتجٌ واحد في كل فروعه؛ صفٌّ بلا بطاقة يُعدّ وحده.
+            'products' => (int) $scope()->toBase()
+                ->selectRaw('COUNT(DISTINCT product_master_id) + SUM(CASE WHEN product_master_id IS NULL THEN 1 ELSE 0 END) as n')
+                ->value('n'),
+            'costValue' => round((float) $value->cost, 2),
+            'saleValue' => round((float) $value->sale, 2),
+            'profit' => round((float) $value->sale - (float) $value->cost, 2),
+            'outCount' => $scope()->filteredBy(['stock' => 'out'])->count(),
+            'lowCount' => $scope()->filteredBy(['stock' => 'low'])->count(),
+            'stagnantValue' => round((float) $scope()->filteredBy(['stock' => 'stagnant', 'days' => $days])->sum(DB::raw('current_stock * cost_price')), 2),
+            'pendingTransfers' => StockTransfer::query()
+                ->whereIn('status', [StockTransferStatusEnum::REQUESTED, StockTransferStatusEnum::IN_TRANSIT])
+                ->when($branchId, fn ($q) => $q->where(fn ($q) => $q->where('from_branch_id', $branchId)->orWhere('to_branch_id', $branchId)))
+                ->count(),
         ];
     }
 

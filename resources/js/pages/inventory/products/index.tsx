@@ -8,6 +8,7 @@ import { DataTable, TablePagination, type ColumnDef } from '@/components/data-ta
 import { FilterBar } from '@/components/filter-bar';
 import ImportDialog from '@/components/import/import-dialog';
 import InputError from '@/components/input-error';
+import { KpiCard } from '@/components/kpi-card';
 import MasterBranchesModal from '@/components/product-masters/master-branches-modal';
 import ProductFormModal from '@/components/products/product-form-modal';
 import ProductUnitsModal from '@/components/products/product-units-modal';
@@ -29,15 +30,21 @@ import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeftRight,
+    Banknote,
+    Coins,
     Download,
     History,
+    Hourglass,
     Layers,
+    Package,
+    PackageX,
     Pencil,
     Plus,
     Ruler,
     SlidersHorizontal,
     Store,
     Trash2,
+    TrendingUp,
     Truck,
     Undo2,
     Upload,
@@ -75,7 +82,17 @@ interface Props {
     /** تاسك 266: نسبة التنبيه (الأصفر) من الإعدادات */
     stockWarningPct: number;
     unified: { branches: Branch[]; rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
-    lowStockCount: number;
+    /** تاسك 270: بطاقات أعلى الشاشة على نطاق فلتر الفروع — ProductController::stats() */
+    stats: {
+        products: number;
+        costValue: number;
+        saleValue: number;
+        profit: number;
+        outCount: number;
+        lowCount: number;
+        stagnantValue: number;
+        pendingTransfers: number;
+    };
     categories: Category[];
     units: ProductUnit[];
     /** تاسك 72: فروع السوبر أدمن ليختار نطاق التصدير/الاستيراد — null لمن ثُبِّت فرعه. */
@@ -118,7 +135,7 @@ export default function ProductsIndex({
     items,
     unified,
     stockWarningPct,
-    lowStockCount,
+    stats,
     categories,
     units,
     branches,
@@ -442,12 +459,35 @@ export default function ProductsIndex({
                     </div>
                 </div>
 
-                {lowStockCount > 0 && (
-                    <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
-                        <AlertTriangle className="size-4 shrink-0" />
-                        <span className="text-sm font-medium">⚠️ {lowStockCount} منتجات وصلت للحد الأدنى</span>
-                    </div>
-                )}
+                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <KpiCard icon={<Package className="size-4" />} label="المنتجات" value={stats.products.toLocaleString('ar')} />
+                    <KpiCard icon={<Coins className="size-4" />} label="قيمة المخزون بالتكلفة" value={formatCurrency(stats.costValue)} />
+                    <KpiCard icon={<Banknote className="size-4" />} label="قيمته بسعر البيع (قبل الضريبة)" value={formatCurrency(stats.saleValue)} />
+                    <KpiCard
+                        icon={<TrendingUp className="size-4" />}
+                        label="الربح المتوقع (قبل المصروفات)"
+                        value={formatCurrency(stats.profit)}
+                        valueClass={stats.profit < 0 ? 'text-red-600' : 'text-green-600'}
+                    />
+                    <KpiCard
+                        icon={<PackageX className="size-4" />}
+                        label="نافدة"
+                        value={stats.outCount.toLocaleString('ar')}
+                        valueClass={stats.outCount > 0 ? 'text-red-600' : undefined}
+                    />
+                    <KpiCard
+                        icon={<AlertTriangle className="size-4" />}
+                        label="تحت الحد الأدنى"
+                        value={stats.lowCount.toLocaleString('ar')}
+                        valueClass={stats.lowCount > 0 ? 'text-orange-600' : undefined}
+                    />
+                    <KpiCard
+                        icon={<Hourglass className="size-4" />}
+                        label={`قيمة الراكد (${filters.days === '365' ? 'سنة' : `${filters.days ?? 30} يوماً`})`}
+                        value={formatCurrency(stats.stagnantValue)}
+                    />
+                    <KpiCard icon={<Truck className="size-4" />} label="طلبات نقل معلّقة" value={stats.pendingTransfers.toLocaleString('ar')} />
+                </div>
 
                 <div className="mb-6">
                     <FilterBar

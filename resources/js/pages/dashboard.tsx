@@ -1,5 +1,6 @@
 import { ChartCard, PaymentMethodsChart, RevenueTrendChart, SalesByTypeChart, TopServicesChart } from '@/components/dashboard/charts';
 import { DataTable, type ColumnDef } from '@/components/data-table';
+import { KpiCard } from '@/components/kpi-card';
 import { ActiveFilterChips, namesOf } from '@/components/reports/active-filter-chips';
 import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { FilterModal } from '@/components/reports/filter-modal';
@@ -176,21 +177,6 @@ export default function Dashboard({ kpis, revenueTrend, salesByType, paymentMeth
                 </Card>
             </div>
         </AppLayout>
-    );
-}
-
-function KpiCard({ icon, label, value, valueClass }: { icon: React.ReactNode; label: string; value: string; valueClass?: string }) {
-    return (
-        <Card>
-            <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                    {icon} {label}
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className={`text-2xl font-bold ${valueClass ?? ''}`}>{value}</p>
-            </CardContent>
-        </Card>
     );
 }
 

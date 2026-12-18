@@ -11,6 +11,7 @@ use App\Models\ProductUnit;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderLine;
 use App\Models\StockMovement;
+use App\Models\StockTransfer;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 
@@ -425,4 +426,39 @@ it('filters the products screen by stock state, on screen and in the export (tas
     $this->get(route('inventory.products.index', ['view' => 'unified', 'stock' => 'top']))
         ->assertInertia(fn ($page) => $page->count('unified.rows.data', 1));
     expect((new ProductsExport($this->branch->id, ['stock' => 'below_cost']))->collection())->toHaveCount(1);
+});
+
+it('sums the stats cards over the branch filter, net of VAT, with the 269 definitions (task 270)', function () {
+    $this->actingAs($this->superAdmin);
+    $both = [$this->branch->id, $this->otherBranch->id];
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'ورق', 'branch_ids' => $both]));
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'حبر', 'branch_ids' => [$this->branch->id], 'min_stock_level' => 30]));
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'كوب', 'branch_ids' => $both]));
+
+    $move = fn (string $name, string $type, float $qty, ?Branch $branch = null) => StockMovement::factory()->create([
+        'product_id' => Product::where('name', $name)->where('branch_id', ($branch ?? $this->branch)->id)->value('id'),
+        'branch_id' => ($branch ?? $this->branch)->id, 'type' => $type, 'qty' => $qty, 'created_by' => $this->superAdmin->id,
+    ]);
+    $move('ورق', 'opening_stock', 100);
+    $move('ورق', 'sale_out', -10);
+    $move('ورق', 'opening_stock', 10, $this->otherBranch);
+    $this->travelTo(now()->subDays(40), fn () => $move('حبر', 'opening_stock', 20)); // راكدٌ تحت حدّه
+
+    foreach (['requested', 'in_transit', 'received'] as $i => $status) {
+        StockTransfer::create([
+            'transfer_number' => 'TR-'.$i, 'from_branch_id' => $this->otherBranch->id, 'to_branch_id' => $this->branch->id,
+            'status' => $status, 'requested_by' => $this->superAdmin->id,
+        ]);
+    }
+
+    // الفرع: تكلفة (90 + 20) × 5 = 550؛ البيع (90 + 20) × 15 ÷ 1.15 = 1434.78
+    $this->get(route('inventory.products.index', ['branch' => $this->branch->id]))
+        ->assertInertia(fn ($page) => $page->where('stats', [
+            'products' => 3, 'costValue' => 550, 'saleValue' => 1434.78, 'profit' => 884.78,
+            'outCount' => 1, 'lowCount' => 1, 'stagnantValue' => 100, 'pendingTransfers' => 2,
+        ]));
+
+    // كل الفروع: البطاقة تُعدّ مرةً واحدة، ورصيد الفرع الآخر يدخل القيمة.
+    $this->get(route('inventory.products.index'))
+        ->assertInertia(fn ($page) => $page->where('stats.products', 3)->where('stats.costValue', 600)->where('stats.outCount', 2));
 });
