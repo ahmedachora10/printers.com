@@ -25,6 +25,11 @@ export interface StockMovement {
     type: StockMovementType;
     typeLabel: string;
     qty: number;
+    /** تاسك 271: رصيد المنتج قبل الحركة وبعدها */
+    balanceBefore: number;
+    balanceAfter: number;
+    /** المستند الذي كتبها ورابطه إن كان له صفحة */
+    document: { label: string; url: string | null } | null;
     unitCost: number | null;
     notes: string | null;
     createdByName: string | null;

@@ -22,14 +22,22 @@ class StockMovementController extends Controller
 
         $branchId = auth()->user()->branchId ?? null;
 
-        $items = StockMovement::query()
+        // تاسك 271: رصيد المنتج بعد كل حركة — مجموعٌ جارٍ على سجلٍّ لا يُعدَّل، يُحسب قبل فلترَي
+        // النوع والتاريخ كي لا يغيّر إخفاءُ حركةٍ رصيدَ ما بعدها. الفرع والمنتج يُبقيان كل حركات المنتج.
+        $ledger = StockMovement::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            ->with(['product:id,name,sku', 'creator:id,name'])
             ->when($request->filled('product_id'), fn ($q) => $q->where('product_id', (int) $request->input('product_id')))
+            ->select('*')
+            ->selectRaw('ROUND(SUM(qty) OVER (PARTITION BY product_id ORDER BY created_at, id), 2) as balance_after');
+
+        $items = StockMovement::query()
+            ->fromSub($ledger, 'stock_movements')
+            ->with(['product:id,name,sku', 'creator:id,name', 'reference'])
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->input('type')))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->input('from')))
             ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->input('to')))
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 

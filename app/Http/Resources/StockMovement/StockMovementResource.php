@@ -2,7 +2,15 @@
 
 namespace App\Http\Resources\StockMovement;
 
+use App\Enums\InvoiceTypeEnum;
+use App\Models\ProductInvoice;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\Refund;
+use App\Models\ServiceInvoice;
 use App\Models\StockMovement;
+use App\Models\StockReconciliation;
+use App\Models\StockTransfer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,10 +30,35 @@ class StockMovementResource extends JsonResource
             'type' => $this->type->value,
             'typeLabel' => $this->type->label(),
             'qty' => $this->qty,
+            // تاسك 271: الرصيد قبل الحركة وبعدها — مجموعٌ جارٍ من StockMovementController::index.
+            'balanceAfter' => (float) $this->balance_after,
+            'balanceBefore' => round((float) $this->balance_after - $this->qty, 2),
+            'document' => $this->document(),
             'unitCost' => $this->unit_cost !== null ? (float) $this->unit_cost : null,
             'notes' => $this->notes,
             'createdByName' => $this->creator?->name,
             'createdAt' => $this->created_at->format('d/m/Y H:i'),
         ];
+    }
+
+    /**
+     * رقم المستند ورابطه إن كان له صفحة. المستند المحذوف (ناعماً) لا يُحمَّل فيبقى بلا رقم.
+     *
+     * @return array{label: string, url: string|null}|null
+     */
+    private function document(): ?array
+    {
+        $ref = $this->reference;
+
+        return match (true) {
+            $ref instanceof ProductInvoice => ['label' => $ref->invoice_number, 'url' => route('invoices.show', ['type' => InvoiceTypeEnum::PRODUCT->value, 'id' => $ref->id])],
+            $ref instanceof ServiceInvoice => ['label' => $ref->invoice_number, 'url' => route('invoices.show', ['type' => InvoiceTypeEnum::SERVICE->value, 'id' => $ref->id])],
+            $ref instanceof PurchaseOrder => ['label' => $ref->po_number, 'url' => route('inventory.purchase-orders.show', $ref)],
+            $ref instanceof StockReconciliation => ['label' => 'جرد #'.$ref->id, 'url' => route('inventory.stock-reconciliations.show', $ref)],
+            $ref instanceof StockTransfer => ['label' => $ref->transfer_number, 'url' => null],
+            $ref instanceof Refund => ['label' => $ref->notice_number, 'url' => null],
+            $ref instanceof PurchaseRequest => ['label' => 'طلب شراء #'.$ref->id, 'url' => null],
+            default => null,
+        };
     }
 }
