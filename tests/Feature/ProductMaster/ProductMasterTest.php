@@ -290,3 +290,56 @@ describe('task 263 — deleting a master card', function () {
         $this->actingAs($this->admin)->patch(route('inventory.product-masters.deactivate', $this->master))->assertForbidden();
     });
 });
+
+describe('task 262(b) — category merge and per-branch stop', function () {
+    it('moves products and cards to the main category, widens its scope and deletes the duplicates', function () {
+        $main = ProductCategory::factory()->create(['name' => 'دعاية وإعلان']);
+        $main->branches()->sync([$this->branch->id]);
+        $dup = ProductCategory::factory()->create(['name' => 'دعايه واعلان']);
+        $dup->branches()->sync([$this->otherBranch->id]);
+
+        $this->actingAs($this->superAdmin)->post(route('inventory.products.store'), productPayload([
+            'category_id' => $dup->id, 'branch_ids' => [$this->otherBranch->id],
+        ]))->assertSessionHasNoErrors();
+        Product::sole()->delete(); // صفٌّ أُلغي ربطه ينتقل أيضاً
+
+        $this->actingAs($this->admin)->post(route('product-categories.merge'), ['target_id' => $main->id, 'source_ids' => [$dup->id]])->assertForbidden();
+        $this->actingAs($this->superAdmin)->post(route('product-categories.merge'), ['target_id' => $main->id, 'source_ids' => [$dup->id]])
+            ->assertSessionHasNoErrors();
+
+        expect(ProductCategory::find($dup->id))->toBeNull()
+            ->and(Product::withTrashed()->sole()->category_id)->toBe($main->id)
+            ->and(ProductMaster::sole()->category_id)->toBe($main->id)
+            ->and($main->fresh()->branchIds())->toEqualCanonicalizing([$this->branch->id, $this->otherBranch->id]);
+    });
+
+    it('makes the main category general when a duplicate is general', function () {
+        $main = ProductCategory::factory()->create();
+        $main->branches()->sync([$this->branch->id]);
+        $general = ProductCategory::factory()->create();
+
+        $this->actingAs($this->superAdmin)->post(route('product-categories.merge'), ['target_id' => $main->id, 'source_ids' => [$general->id]])
+            ->assertSessionHasNoErrors();
+
+        expect($main->fresh()->branchIds())->toBe([]);
+    });
+
+    it('hides a category stopped in a branch from new products there, keeping old ones', function () {
+        $this->admin->update(['branch_id' => $this->branch->id]);
+        $this->actingAs($this->superAdmin)->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->branch->id]]))
+            ->assertSessionHasNoErrors();
+
+        $this->put(route('product-categories.update', $this->category), ['name' => $this->category->name, 'is_active' => true, 'branch_ids' => [], 'stopped_branch_ids' => [$this->branch->id]])
+            ->assertSessionHasNoErrors();
+
+        $this->post(route('inventory.products.store'), productPayload(['name' => 'جديد', 'branch_ids' => [$this->branch->id, $this->otherBranch->id]]))
+            ->assertSessionHasErrors('category_id');
+        $this->post(route('inventory.products.store'), productPayload(['name' => 'جديد', 'branch_ids' => [$this->otherBranch->id]]))
+            ->assertSessionHasNoErrors();
+
+        expect(Product::where('branch_id', $this->branch->id)->sole()->category_id)->toBe($this->category->id);
+
+        $this->actingAs($this->admin)->get(route('inventory.products.index'))
+            ->assertInertia(fn ($page) => $page->where('categories.0.stoppedBranchIds', [$this->branch->id]));
+    });
+});

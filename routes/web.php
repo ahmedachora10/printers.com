@@ -693,6 +693,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('product-categories/import/template', 'importTemplate')->name('product-categories.import.template');
             Route::post('product-categories/import/preview', 'importPreview')->name('product-categories.import.preview');
             Route::post('product-categories/import', 'import')->name('product-categories.import');
+            Route::post('product-categories/merge', 'merge')->name('product-categories.merge');
         });
 
         Route::patch('product-categories/{productCategory}/toggle-status', [ProductCategoryController::class, 'toggleStatus'])

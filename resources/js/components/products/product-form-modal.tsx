@@ -21,7 +21,7 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     product?: Product;
     /** branchIds: فروع الفئة، فارغة = عامة — يرسلها activeOptionsFor للسوبر أدمن (تاسك 262). */
-    categories: (Option & { branchIds?: number[] })[];
+    categories: (Option & { branchIds?: number[]; stoppedBranchIds?: number[] })[];
     units: ProductUnit[];
     /** السوبر أدمن وحده: يُنشأ المنتج في كل فرعٍ مختار. null لمدير الفرع. */
     branches?: { id: number; name: string }[] | null;
@@ -91,7 +91,12 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
 
     // تاسك 262: فئةٌ يراها كل فرعٍ مختار (عامة أو تشملها كلها) — كما يتحقق StoreProductRequest.
     const chosen = pickBranches ? data.branch_ids.split(',').filter(Boolean).map(Number) : [];
-    const categoryOptions = categories.filter((c) => !c.branchIds?.length || chosen.every((id) => c.branchIds!.includes(id)));
+    // تاسك 262(ب): وفي الإضافة لا الموقوفة في فرعٍ مختار (مدير الفرع: الخادم يرسل إيقاف فرعه وحده).
+    const categoryOptions = categories.filter(
+        (c) =>
+            (!c.branchIds?.length || chosen.every((id) => c.branchIds!.includes(id))) &&
+            (isEdit || !c.stoppedBranchIds?.some((id) => !pickBranches || chosen.includes(id))),
+    );
     useEffect(() => {
         if (data.category_id && !categoryOptions.some((c) => String(c.id) === data.category_id)) setData('category_id', '');
     }, [data.branch_ids]);

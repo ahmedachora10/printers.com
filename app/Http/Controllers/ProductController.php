@@ -62,7 +62,7 @@ class ProductController extends Controller
 
         // تاسك 237: فئات فرع المستخدم (العامة + ما يشمله)؛ السوبر أدمن يرى الكل
         // بفروعها، فيصفّيها نموذج المنتج بالفروع المختارة (تاسك 262).
-        $categories = ProductCategory::activeOptionsFor($request->user()->roleName->isSuperAdmin() ? null : $request->user()->branchId);
+        $categories = ProductCategory::productFormOptionsFor($request->user()->roleName->isSuperAdmin() ? null : $request->user()->branchId);
 
         $units = ProductUnit::query()
             ->orderBy('name')

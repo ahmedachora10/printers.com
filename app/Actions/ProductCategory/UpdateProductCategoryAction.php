@@ -12,11 +12,15 @@ class UpdateProductCategoryAction
     public function handle(ProductCategory $productCategory, array $data): ProductCategory
     {
         DB::transaction(function () use ($productCategory, $data) {
-            $productCategory->update(array_filter(Arr::except($data, 'branch_ids'), fn ($value) => $value !== null));
+            $productCategory->update(array_filter(Arr::except($data, ['branch_ids', 'stopped_branch_ids']), fn ($value) => $value !== null));
 
             // تاسك 237: [] = عامة؛ تبديل الحالة لا يرسل branch_ids فلا يمسّها.
             if (array_key_exists('branch_ids', $data)) {
                 $productCategory->branches()->sync($data['branch_ids']);
+            }
+
+            if (array_key_exists('stopped_branch_ids', $data)) {
+                $productCategory->stoppedBranches()->sync($data['stopped_branch_ids']);
             }
         });
 

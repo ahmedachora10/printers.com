@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Actions\ProductCategory\CreateProductCategoryAction;
 use App\Actions\ProductCategory\DeleteProductCategoryAction;
+use App\Actions\ProductCategory\MergeProductCategoriesAction;
 use App\Actions\ProductCategory\UpdateProductCategoryAction;
 use App\Exports\ImportTemplateExport;
 use App\Exports\ProductCategoriesExport;
 use App\Http\Controllers\Concerns\RunsExcelImports;
+use App\Http\Requests\ProductCategory\MergeProductCategoriesRequest;
 use App\Http\Requests\ProductCategory\StoreProductCategoryRequest;
 use App\Http\Resources\ProductCategory\ProductCategoryResource;
 use App\Imports\ProductCategoriesImport;
@@ -35,7 +37,7 @@ class ProductCategoryController extends Controller
         // تاسك 237: كل فرع يرى العامة النشطة + ما يشمله (ومعطّلات فرعه — تاسك 240).
         // السوبر أدمن يرى الكل ويضيّق بالفرع («global» = العامة وحدها).
         $items = ProductCategory::query()
-            ->with('branches:id,name')
+            ->with(['branches:id,name', 'stoppedBranches:id'])
             ->when(! $isSuper, fn ($q) => $q->managedListFor((int) $request->user()->branchId))
             ->when($isSuper, fn ($q) => $q->inBranchFilter($request->input('branch_id')))
             ->filteredBy($request->only(['search', 'status']))
@@ -79,6 +81,16 @@ class ProductCategoryController extends Controller
         $action->handle($productCategory);
 
         return back(fallback: route('product-categories.index'))->with('success', 'تم حذف فئة المنتج بنجاح');
+    }
+
+    /** تاسك 262(ب): دمج المكرّرات في فئةٍ رئيسية. */
+    public function merge(MergeProductCategoriesRequest $request, MergeProductCategoriesAction $action): RedirectResponse
+    {
+        Gate::authorize('merge', ProductCategory::class);
+
+        $action->handle(ProductCategory::findOrFail($request->integer('target_id')), $request->validated('source_ids'));
+
+        return back(fallback: route('product-categories.index'))->with('success', 'تم دمج الفئات');
     }
 
     public function toggleStatus(ProductCategory $productCategory, UpdateProductCategoryAction $action): RedirectResponse
