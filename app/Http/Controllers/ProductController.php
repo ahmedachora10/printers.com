@@ -102,6 +102,8 @@ class ProductController extends Controller
             // موظفو الفروع المرتبطة (أجوبة 17/12).
             // تاسك 266: نسبة التنبيه (الأصفر) من الإعدادات العامة.
             'stockWarningPct' => (float) Setting::get('stock_warning_pct', null, 50),
+            // تاسك 267: «طلب نقل إلى فرعي» من خلية الرصيد — لمن يملك طلب النقل.
+            'canRequestTransfer' => Gate::allows('create', StockTransfer::class),
             'unified' => $request->input('view') === 'unified' ? $this->unifiedStock($request, $branchId) : null,
             'ownBranchName' => $this->isSuperAdmin($request)
                 ? null

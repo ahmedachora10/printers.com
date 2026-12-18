@@ -13,6 +13,7 @@ use App\Http\Requests\StockTransfer\StoreStockTransferRequest;
 use App\Http\Resources\StockTransfer\StockTransferResource;
 use App\Models\Branch;
 use App\Models\Product;
+use App\Models\ProductMaster;
 use App\Models\StockTransfer;
 use App\Notifications\StockTransferNotification;
 use App\Support\BranchNotifiables;
@@ -39,7 +40,11 @@ class StockTransferController extends Controller
 
         $transfers = StockTransfer::query()
             ->visibleTo($user)
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))
+            // تاسك 267: «المعلّقة» = مطلوبة أو قيد النقل، و`master` = نقولات صنفٍ بعينه (من خلية الرصيد).
+            ->when($request->filled('status'), fn ($q) => $request->input('status') === 'open'
+                ? $q->whereIn('status', [StockTransferStatusEnum::REQUESTED, StockTransferStatusEnum::IN_TRANSIT])
+                : $q->where('status', $request->input('status')))
+            ->when($request->filled('master'), fn ($q) => $q->whereHas('lines', fn ($q) => $q->where('product_master_id', $request->integer('master'))))
             ->when($superAdmin && $request->filled('branch'), fn ($q) => $q->where(fn ($q) => $q
                 ->where('from_branch_id', $request->integer('branch'))->orWhere('to_branch_id', $request->integer('branch'))))
             ->with(['fromBranch:id,name', 'toBranch:id,name', 'requestedBy:id,name', 'shippedBy:id,name', 'rejectedBy:id,name', 'receivedBy:id,name', 'lines.master:id,name,sku', 'lines.fromProduct:id,current_stock'])
@@ -52,16 +57,19 @@ class StockTransferController extends Controller
             'branches' => Branch::query()->active()->orderBy('name')->get(['id', 'name']),
             'myBranchId' => $superAdmin ? null : $user->branchId,
             'canCreate' => Gate::allows('create', StockTransfer::class),
-            'statuses' => collect(StockTransferStatusEnum::cases())->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()]),
+            'statuses' => collect(StockTransferStatusEnum::cases())->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()])
+                ->prepend(['value' => 'open', 'label' => 'المعلّقة']),
+            'masterName' => $request->filled('master') ? ProductMaster::query()->whereKey($request->integer('master'))->value('name') : null,
             // أصناف الفرع المرسل ومتوفرها — تُحمَّل حين يختاره الطالب.
             'sourceProducts' => Inertia::optional(fn () => $fromBranch === null ? [] : Product::query()
                 ->where('branch_id', $fromBranch)
                 ->where('is_active', true)
                 ->whereNotNull('product_master_id')
                 ->orderBy('name')
-                ->get(['id', 'name', 'sku', 'current_stock'])
-                ->map(fn (Product $p) => ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'available' => (float) $p->current_stock])),
-            'filters' => $request->only(['status', 'branch']),
+                ->get(['id', 'name', 'sku', 'current_stock', 'product_master_id'])
+                ->map(fn (Product $p) => ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'masterId' => $p->product_master_id, 'available' => (float) $p->current_stock])),
+            // `request_master` (تاسك 267): يفتح «طلب نقل» بصنفٍ مختار مسبقاً.
+            'filters' => $request->only(['status', 'branch', 'master', 'request_master']),
         ]);
     }
 
