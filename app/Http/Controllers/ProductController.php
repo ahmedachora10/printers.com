@@ -39,7 +39,7 @@ class ProductController extends Controller
     use BuildsPagedProps, RunsExcelImports;
 
     /** فلاتر الشاشة التي يتبعها التصدير أيضاً — انظر Product::scopeFilteredBy(). */
-    private const LIST_FILTERS = ['search', 'category_id', 'status'];
+    private const LIST_FILTERS = ['search', 'category_id', 'status', 'stock', 'days'];
 
     public function index(Request $request, BuildServiceCommissionEditorsAction $editors): Response
     {
@@ -53,6 +53,9 @@ class ProductController extends Controller
             ->withInTransit()
             ->with(['category', 'unit', 'purchaseUnit', 'branchService'])
             ->filteredBy($request->only(self::LIST_FILTERS))
+            // تاسك 269: كمية المرتَّب بها حين يُختار «الأكثر/الأقل مبيعاً».
+            ->when(in_array($request->input('stock'), ['top', 'least'], true), fn ($q) => $q
+                ->addSelect(['sold_qty' => Product::soldSince(Product::filterSince($request->only(self::LIST_FILTERS)))]))
             ->orderBy('name')
             ->paginate(12);
 
@@ -105,6 +108,8 @@ class ProductController extends Controller
                 'search' => $request->input('search'),
                 'category_id' => $request->input('category_id'),
                 'status' => $request->input('status'),
+                'stock' => $request->input('stock'),
+                'days' => $request->input('days'),
                 'branch' => $request->input('branch'),
                 'view' => $request->input('view'),
             ],
@@ -124,6 +129,7 @@ class ProductController extends Controller
             ->whereNotNull('product_master_id')
             ->groupBy('product_master_id')
             ->selectRaw('product_master_id, min(name) as name, min(sku) as sku')
+            ->reorder() // ترتيب «الأكثر/الأقل مبيعاً» لكل صفّ لا يصحّ على البطاقة المجمَّعة.
             ->orderBy('name')
             ->paginate(12);
 

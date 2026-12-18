@@ -92,10 +92,27 @@ interface Props {
         search?: string;
         category_id?: string;
         status?: string;
+        stock?: string;
+        days?: string;
         branch?: string;
         view?: string;
     };
 }
+
+/** تاسك 269: فلتر «حالة المخزون» — Product::applyStockFilter(). */
+const STOCK_FILTERS = [
+    { value: 'out', label: 'نافدة' },
+    { value: 'low', label: 'تحت الحد الأدنى' },
+    { value: 'stagnant', label: 'راكدة' },
+    { value: 'top', label: 'الأكثر مبيعاً' },
+    { value: 'least', label: 'الأقل مبيعاً' },
+    { value: 'partial', label: 'غير مرتبطة بكل الفروع' },
+    { value: 'price_diff', label: 'أسعارها مختلفة بين الفروع' },
+    { value: 'below_cost', label: 'تُباع بأقل من التكلفة' },
+    { value: 'no_movement', label: 'بلا أي حركة' },
+];
+/** المدّة تخصّ ما يقيس البيع وحده. */
+const PERIOD_STOCK_FILTERS = ['stagnant', 'top', 'least'];
 
 export default function ProductsIndex({
     items,
@@ -233,6 +250,9 @@ export default function ProductsIndex({
                     </span>
                 ),
             },
+            ...(filters.stock === 'top' || filters.stock === 'least'
+                ? [{ key: 'soldQty', header: `المباع (${filters.days ?? 30} يوماً)`, cell: (item: Product) => formatQty(item.soldQty ?? 0) }]
+                : []),
             {
                 key: 'minStockLevel',
                 header: 'الحد الأدنى',
@@ -321,13 +341,15 @@ export default function ProductsIndex({
                 ),
             },
         ],
-        [commissionEditors, allBranches, stockWarningPct],
+        [commissionEditors, allBranches, stockWarningPct, filters.stock, filters.days],
     );
 
     const [search, setSearch] = useState(filters.search ?? '');
     const [filterValues, setFilterValues] = useState<Record<string, string>>({
         category_id: filters.category_id ?? '',
         status: filters.status ?? '',
+        stock: filters.stock ?? '',
+        days: filters.days ?? '',
         branch: filters.branch ?? '',
         view: filters.view ?? '',
     });
@@ -338,6 +360,8 @@ export default function ProductsIndex({
         ...(term && { search: term }),
         ...(values.category_id && { category_id: values.category_id }),
         ...(values.status && { status: values.status }),
+        ...(values.stock && { stock: values.stock }),
+        ...(values.stock && PERIOD_STOCK_FILTERS.includes(values.stock) && values.days && { days: values.days }),
         ...(values.branch && { branch: values.branch }),
         ...(values.view && { view: values.view }),
     });
@@ -364,7 +388,7 @@ export default function ProductsIndex({
 
     const handleClearAll = () => {
         setSearch('');
-        setFilterValues({ category_id: '', status: '', branch: '', view: filterValues.view });
+        setFilterValues({ category_id: '', status: '', stock: '', days: '', branch: '', view: filterValues.view });
         if (searchTimeout.current) clearTimeout(searchTimeout.current);
         router.get(inventory.products.index().url, buildQuery({ view: filterValues.view }, ''), { preserveState: true, replace: true });
     };
@@ -445,6 +469,19 @@ export default function ProductsIndex({
                                     { value: '0', label: 'غير نشط' },
                                 ],
                             },
+                            { key: 'stock', placeholder: 'حالة المخزون', options: STOCK_FILTERS },
+                            ...(PERIOD_STOCK_FILTERS.includes(filterValues.stock)
+                                ? [
+                                      {
+                                          key: 'days',
+                                          placeholder: 'خلال 30 يوماً',
+                                          options: [60, 90, 180, 365].map((d) => ({
+                                              value: d.toString(),
+                                              label: d === 365 ? 'خلال سنة' : `خلال ${d} يوماً`,
+                                          })),
+                                      },
+                                  ]
+                                : []),
                             // فلتر الفرع للسوبر أدمن وحده — من ثُبّت فرعه لا يرى إلا فرعه أصلاً.
                             ...(branches
                                 ? [
