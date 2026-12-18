@@ -153,7 +153,7 @@ class PurchaseOrderController extends Controller
             'purchaseUnitName' => $product->purchaseFactor() !== 1.0 ? $product->purchaseUnit?->name : null,
             'purchaseFactor' => $product->purchaseFactor(),
             'masterId' => $product->product_master_id,
-            'surplus' => $surplus[$product->id] ?? [],
+            'surplus' => $surplus[$product->id],
         ]);
     }
 

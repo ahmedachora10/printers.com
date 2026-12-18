@@ -160,7 +160,7 @@ it('suggests a transfer from a branch with surplus before purchasing (task 268)'
     app(RecordStockMovementAction::class)->handle($this->source, StockMovementTypeEnum::ADJUSTMENT_IN, 80, ['created_by' => $this->senderAccountant->id]);
     $this->source->update(['min_stock_level' => 30]);
     $mine = Product::factory()->create(['branch_id' => $this->receiver->id, 'product_master_id' => $this->source->product_master_id, 'current_stock' => 0]);
-    $expected = [['branch' => $this->sender->name, 'qty' => 70]];
+    $expected = [['master' => $mine->product_master_id, 'branchId' => $this->sender->id, 'branch' => $this->sender->name, 'qty' => 70]];
 
     $this->actingAs($this->receiverAdmin)->get(route('purchase-requests.index'))
         ->assertInertia(fn ($page) => $page

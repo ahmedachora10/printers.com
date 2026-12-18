@@ -13,7 +13,7 @@ class ResolveTransferSurplusAction
 {
     /**
      * @param  Collection<int, Product>  $products  صفوف الفروع (id، branch_id، product_master_id)
-     * @return Collection<int, list<array{branch: string, qty: float}>> productId ⇒ الفروع ذات الفائض، الأكبر أولاً
+     * @return Collection<int, list<array{branch: string, qty: float}>> productId ⇒ الفروع ذات الفائض (فارغة إن لا فائض)، الأكبر أولاً
      */
     public function handle(Collection $products): Collection
     {
@@ -41,9 +41,7 @@ class ResolveTransferSurplusAction
         return $products
             ->mapWithKeys(fn (Product $p) => [$p->id => ($surplus[$p->product_master_id] ?? collect())
                 ->where('branchId', '!=', $p->branch_id)
-                ->map(fn (array $row) => ['branch' => $row['branch'], 'qty' => $row['qty']])
                 ->values()
-                ->all()])
-            ->filter();
+                ->all()]);
     }
 }
