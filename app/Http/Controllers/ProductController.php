@@ -9,6 +9,7 @@ use App\Actions\Product\SellProductAsServiceAction;
 use App\Actions\Product\UpdateProductAction;
 use App\Exports\ImportTemplateExport;
 use App\Exports\ProductsExport;
+use App\Http\Controllers\Concerns\BuildsPagedProps;
 use App\Http\Controllers\Concerns\RunsExcelImports;
 use App\Http\Requests\Product\SellProductAsServiceRequest;
 use App\Http\Requests\Product\StoreProductRequest;
@@ -34,7 +35,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProductController extends Controller
 {
-    use RunsExcelImports;
+    use BuildsPagedProps, RunsExcelImports;
 
     /** فلاتر الشاشة التي يتبعها التصدير أيضاً — انظر Product::scopeFilteredBy(). */
     private const LIST_FILTERS = ['search', 'category_id', 'status'];
@@ -91,6 +92,9 @@ class ProductController extends Controller
             'masterBranches' => $this->isSuperAdmin($request) && $request->filled('master')
                 ? fn () => ProductMasterResource::make(ProductMaster::with('products.branch:id,name')->findOrFail($request->integer('master')))->resolve()
                 : null,
+            // تاسك 265: «العرض الموحّد» — صفٌّ لكل بطاقة وعمودٌ لرصيد كل فرع؛ كمياتٌ فقط يراها
+            // موظفو الفروع المرتبطة (أجوبة 17/12).
+            'unified' => $request->input('view') === 'unified' ? $this->unifiedStock($request, $branchId) : null,
             'ownBranchName' => $this->isSuperAdmin($request)
                 ? null
                 : $request->user()?->workBranch()?->name,
@@ -99,8 +103,42 @@ class ProductController extends Controller
                 'category_id' => $request->input('category_id'),
                 'status' => $request->input('status'),
                 'branch' => $request->input('branch'),
+                'view' => $request->input('view'),
             ],
         ]);
+    }
+
+    /**
+     * البطاقات التي يراها النطاق (فرع المدير أو فلتر السوبر أدمن) بالفلاتر نفسها، ورصيدها في كل فروعها.
+     *
+     * @return array{branches: mixed, rows: array{data: list<mixed>, meta: array<string, int|null>}}
+     */
+    private function unifiedStock(Request $request, ?int $branchId): array
+    {
+        $page = Product::query()
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->filteredBy($request->only(self::LIST_FILTERS))
+            ->whereNotNull('product_master_id')
+            ->groupBy('product_master_id')
+            ->selectRaw('product_master_id, min(name) as name, min(sku) as sku')
+            ->orderBy('name')
+            ->paginate(12);
+
+        $stocks = Product::query()
+            ->whereIn('product_master_id', collect($page->items())->pluck('product_master_id'))
+            ->get(['product_master_id', 'branch_id', 'current_stock'])
+            ->groupBy('product_master_id');
+
+        return [
+            'branches' => Branch::query()->active()->orderBy('name')->get(['id', 'name']),
+            'rows' => $this->pagedProp($page, fn (Product $row) => [
+                'masterId' => $row->product_master_id,
+                'name' => $row->name,
+                'sku' => $row->sku,
+                'stocks' => $stocks[$row->product_master_id]->mapWithKeys(fn (Product $p) => [$p->branch_id => (float) $p->current_stock]),
+                'total' => (float) $stocks[$row->product_master_id]->sum('current_stock'),
+            ]),
+        ];
     }
 
     public function store(StoreProductRequest $request, CreateProductAction $action): RedirectResponse
