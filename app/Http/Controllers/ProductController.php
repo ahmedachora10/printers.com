@@ -8,7 +8,6 @@ use App\Actions\Product\DeleteProductAction;
 use App\Actions\Product\ResolveReservedStockAction;
 use App\Actions\Product\SellProductAsServiceAction;
 use App\Actions\Product\UpdateProductAction;
-use App\Enums\Roles;
 use App\Enums\StockTransferStatusEnum;
 use App\Exports\ImportTemplateExport;
 use App\Exports\ProductsExport;
@@ -29,13 +28,11 @@ use App\Models\Setting;
 use App\Models\StockTransfer;
 use App\Models\User;
 use App\Notifications\StockTransferNotification;
-use App\Support\BranchNotifiables;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -263,13 +260,11 @@ class ProductController extends Controller
         Gate::authorize('view', $product);
         abort_if($product->product_master_id === null || $branch->id === $product->branch_id, 422);
 
-        Notification::send(
-            BranchNotifiables::forBranch($branch->id, [Roles::BRANCH_ADMIN->value, Roles::ACCOUNTANT->value]),
-            new StockTransferNotification(
-                'اقتراح نقل منتج راكد',
-                "لدى {$product->branch->name} {$product->current_stock} من «{$product->name}» بلا بيع — اطلبوا نقله إليكم.",
-                route('inventory.stock-transfers.index', ['request_master' => $product->product_master_id]),
-            ),
+        StockTransferNotification::toBranch(
+            $branch->id,
+            'اقتراح نقل منتج راكد',
+            "لدى {$product->branch->name} {$product->current_stock} من «{$product->name}» بلا بيع — اطلبوا نقله إليكم.",
+            route('inventory.stock-transfers.index', ['request_master' => $product->product_master_id]),
         );
 
         return back()->with('success', "أُرسل الاقتراح إلى {$branch->name}");
