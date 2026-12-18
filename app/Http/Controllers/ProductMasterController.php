@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Product\CreateProductAction;
 use App\Actions\ProductMaster\CreateProductVariantsAction;
+use App\Actions\ProductMaster\DeleteProductMasterAction;
 use App\Http\Requests\ProductMaster\LinkProductMasterRequest;
 use App\Http\Requests\ProductMaster\StoreProductMasterImagesRequest;
 use App\Http\Requests\ProductMaster\StoreProductVariantsRequest;
@@ -96,6 +97,26 @@ class ProductMasterController extends Controller
         }
 
         return back()->with('success', 'تم رفع الصور');
+    }
+
+    /** تاسك 263: حذفٌ مع المتغيّرات وصفوف الفروع — يُرفض إن بيعت أو اشتُريت أو نُقلت. */
+    public function destroy(ProductMaster $productMaster, DeleteProductMasterAction $action): RedirectResponse
+    {
+        Gate::authorize('update', $productMaster);
+
+        $action->handle($productMaster);
+
+        return back()->with('success', 'تم حذف البطاقة');
+    }
+
+    /** البديل حين يُرفض الحذف: «إيقاف في كل الفروع». */
+    public function deactivate(ProductMaster $productMaster, DeleteProductMasterAction $action): RedirectResponse
+    {
+        Gate::authorize('update', $productMaster);
+
+        $action->deactivate($productMaster);
+
+        return back()->with('success', 'أُوقف المنتج في كل الفروع');
     }
 
     public function destroyImage(ProductMaster $productMaster, Media $media): RedirectResponse

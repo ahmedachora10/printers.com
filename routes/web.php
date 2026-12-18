@@ -781,6 +781,8 @@ Route::middleware(['auth'])->group(function () {
             Route::controller(ProductMasterController::class)->prefix('product-masters')->name('product-masters.')->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::put('{productMaster}', 'update')->name('update');
+                Route::delete('{productMaster}', 'destroy')->name('destroy');
+                Route::patch('{productMaster}/deactivate', 'deactivate')->name('deactivate');
                 Route::post('{productMaster}/branches', 'link')->name('link');
                 Route::post('{productMaster}/variants', 'storeVariants')->name('variants.store');
                 Route::post('{productMaster}/images', 'storeImages')->name('images.store');
