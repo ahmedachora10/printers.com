@@ -16,7 +16,7 @@ class MergeProductCategoriesRequest extends FormRequest
     {
         return [
             'target_id' => ['required', 'integer', 'exists:product_categories,id'],
-            'source_ids' => ['required', 'array', 'min:1'],
+            'source_ids' => ['required', 'array'],
             'source_ids.*' => ['integer', 'distinct', 'different:target_id', 'exists:product_categories,id'],
         ];
     }
