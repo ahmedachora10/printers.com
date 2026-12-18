@@ -47,7 +47,6 @@ class DeleteProductMasterAction
     {
         DB::transaction(fn () => Product::query()
             ->whereIn('product_master_id', $master->variants()->pluck('id')->push($master->id))
-            ->where('is_active', true)
             ->get()
             ->each->update(['is_active' => false]));
     }
