@@ -14,7 +14,7 @@ import stockTransfers from '@/routes/inventory/stock-transfers';
 import { type BreadcrumbItem } from '@/types';
 import { router, useForm } from '@inertiajs/react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'المستودع', href: inventory.products.index().url },
@@ -294,18 +294,17 @@ function CreateDialog({
     });
     const errors = form.errors as Record<string, string>;
 
-    // تاسك 267: صنف خلية الرصيد يُختار تلقائياً حين تصل أصناف الفرع المرسل.
-    useEffect(() => {
-        const match = masterId && sourceProducts.find((p) => p.masterId === masterId);
-        if (match && form.data.lines.length === 1 && !form.data.lines[0].product_id) {
-            form.setData('lines', [{ product_id: String(match.id), qty: '' }]);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sourceProducts]);
-
     function pickBranch(id: string) {
         form.setData({ ...form.data, from_branch_id: id, lines: [{ product_id: '', qty: '' }] });
-        router.reload({ only: ['sourceProducts'], data: { from_branch: id } });
+        router.reload({
+            only: ['sourceProducts'],
+            data: { from_branch: id },
+            // تاسك 267: صنف خلية الرصيد يُختار تلقائياً حين تصل أصناف الفرع المرسل.
+            onSuccess: (page) => {
+                const match = masterId && (page.props.sourceProducts as SourceProduct[]).find((p) => p.masterId === masterId);
+                if (match) form.setData('lines', [{ product_id: String(match.id), qty: '' }]);
+            },
+        });
     }
 
     const setLine = (i: number, patch: Partial<{ product_id: string; qty: string }>) =>
