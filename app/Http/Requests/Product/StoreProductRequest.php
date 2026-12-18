@@ -52,7 +52,12 @@ class StoreProductRequest extends FormRequest
             'category_id' => ['required', 'integer', ...array_map(
                 fn (?int $id) => new VisibleToBranch(ProductCategory::class, $id),
                 $branchIds ?: [null],
-            )],
+            ), function (string $attribute, mixed $value, \Closure $fail) use ($branchIds): void {
+                // تاسك 262(ب): الموقوفة في فرعٍ لا يُضاف عليها منتجٌ جديد فيه.
+                if (ProductCategory::query()->whereKey((int) $value)->whereHas('stoppedBranches', fn ($q) => $q->whereKey($branchIds))->exists()) {
+                    $fail('الفئة موقوفة في أحد الفروع المختارة.');
+                }
+            }],
             'unit_id' => ['required', 'integer', 'exists:product_units,id'],
             // تاسك 51: منتج بالمتر المربع أو الطولي — سعره سعرُ المتر، ونقطة البيع
             // تطلب مقاسه لتشتقّ الكمية التي تُخصم من المخزون.

@@ -5,6 +5,8 @@ export interface ProductCategory extends BranchScoped {
     id: number;
     name: string;
     isActive: boolean;
+    /** تاسك 262(ب): الفروع التي أُوقفت فيها — لا تُعرض عند إضافة منتج جديد فيها */
+    stoppedBranchIds?: number[];
     canEdit: boolean;
 }
 

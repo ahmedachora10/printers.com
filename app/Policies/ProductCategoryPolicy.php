@@ -41,6 +41,12 @@ class ProductCategoryPolicy
         return $this->owns($user, $productCategory);
     }
 
+    /** تاسك 262(ب): الدمج وإيقاف الفئة لكل فرع — مدير النظام. */
+    public function merge(User $user): bool
+    {
+        return $user->roleName->isSuperAdmin();
+    }
+
     public function restore(User $user, ProductCategory $productCategory): bool
     {
         return $user->roleName->isSuperAdmin();

@@ -1,5 +1,6 @@
 import categoryRoutes, { destroy, index, toggleStatus } from '@/actions/App/Http/Controllers/ProductCategoryController';
 import { scopeLabel } from '@/components/branch-scope-field';
+import { SelectableName } from '@/components/bulk-select';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
 import ImportDialog from '@/components/import/import-dialog';
@@ -7,11 +8,12 @@ import ProductCategoryFormModal from '@/components/product-categories/product-ca
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { type PaginatedProductCategory, type ProductCategory } from '@/types/product-category';
 import { router } from '@inertiajs/react';
-import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Combine, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'فئات المنتجات', href: '/product-categories' }];
@@ -32,6 +34,18 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
     const [editing, setEditing] = useState<ProductCategory | null>(null);
     const [deleting, setDeleting] = useState<ProductCategory | null>(null);
     const [importOpen, setImportOpen] = useState(false);
+    // تاسك 262(ب): تحديد المكرّرات في الصفحة (البحث يجمعها) ثم «دمج» في رئيسيةٍ منها.
+    const [selected, setSelected] = useState<number[]>([]);
+    const [mergeTarget, setMergeTarget] = useState<string | null>(null);
+    const merging = items.data.filter((c) => selected.includes(c.id));
+
+    function handleMerge() {
+        router.post(
+            categoryRoutes.merge.url(),
+            { target_id: mergeTarget, source_ids: merging.map((c) => c.id).filter((id) => String(id) !== mergeTarget) },
+            { preserveScroll: true, onSuccess: () => (setSelected([]), setMergeTarget(null)) },
+        );
+    }
 
     function openCreate() {
         setEditing(null);
@@ -60,19 +74,40 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                 key: 'name',
                 header: 'اسم الفئة',
                 sortable: true,
-                cell: (item) => (
-                    <span className="flex items-center gap-2 font-medium">
-                        {item.name}
-                        {/* مدير الفرع يرى العامة والمشتركة ولا يملكها. */}
-                        {!branches && !item.canEdit && (
-                            <Badge variant="outline" className="text-muted-foreground font-normal">
-                                {item.branches?.length ? 'مشتركة' : 'عامة'}
-                            </Badge>
-                        )}
-                    </span>
-                ),
+                cell: (item) =>
+                    branches ? (
+                        <SelectableName id={item.id} name={item.name} selected={selected} setSelected={setSelected} />
+                    ) : (
+                        <span className="flex items-center gap-2 font-medium">
+                            {item.name}
+                            {/* مدير الفرع يرى العامة والمشتركة ولا يملكها. */}
+                            {!branches && !item.canEdit && (
+                                <Badge variant="outline" className="text-muted-foreground font-normal">
+                                    {item.branches?.length ? 'مشتركة' : 'عامة'}
+                                </Badge>
+                            )}
+                        </span>
+                    ),
             },
-            ...(branches ? [{ key: 'branches', header: 'النطاق', cell: (item: ProductCategory) => scopeLabel(item) }] : []),
+            ...(branches
+                ? [
+                      {
+                          key: 'branches',
+                          header: 'النطاق',
+                          cell: (item: ProductCategory) => {
+                              const stopped = branches.filter((b) => item.stoppedBranchIds?.includes(b.id)).map((b) => b.name);
+                              return (
+                                  <span>
+                                      {scopeLabel(item)}
+                                      {stopped.length > 0 && (
+                                          <span className="text-muted-foreground block text-xs">موقوفة في: {stopped.join('، ')}</span>
+                                      )}
+                                  </span>
+                              );
+                          },
+                      },
+                  ]
+                : []),
             {
                 key: 'isActive',
                 header: 'الحالة',
@@ -115,7 +150,7 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                     ),
             },
         ],
-        [branches],
+        [branches, selected],
     );
 
     const [search, setSearch] = useState(filters.search ?? '');
@@ -161,6 +196,11 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                                 <Download className="size-4" /> تصدير الكل
                             </a>
                         </Button>
+                        {branches && (
+                            <Button variant="outline" size="sm" disabled={merging.length < 2} onClick={() => setMergeTarget(String(merging[0].id))}>
+                                <Combine className="size-4" /> دمج المحدَّدة
+                            </Button>
+                        )}
                         <Button size="sm" onClick={openCreate}>
                             <Plus className="size-4" /> إضافة فئة
                         </Button>
@@ -228,6 +268,36 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                         <Button variant="destructive" onClick={handleDelete}>
                             حذف
                         </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={mergeTarget !== null} onOpenChange={(open) => !open && setMergeTarget(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>دمج الفئات</DialogTitle>
+                        <DialogDescription>
+                            تنتقل منتجات الفئات الأخرى إلى الفئة الرئيسية وتُحذف المكرّرة، بلا أثر على المخزون والحركات. نطاق الرئيسية يتّسع ليشمل
+                            فروعها.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Select value={mergeTarget ?? ''} onValueChange={setMergeTarget}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="الفئة الرئيسية" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {merging.map((c) => (
+                                <SelectItem key={c.id} value={String(c.id)}>
+                                    {c.name} — {scopeLabel(c)}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setMergeTarget(null)}>
+                            إلغاء
+                        </Button>
+                        <Button onClick={handleMerge}>دمج في الرئيسية</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

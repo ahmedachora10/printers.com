@@ -1,5 +1,6 @@
 import { store, update } from '@/actions/App/Http/Controllers/ProductCategoryController';
 import { BranchScopeField, scopeIds, scopeValue } from '@/components/branch-scope-field';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -25,9 +26,16 @@ export default function ProductCategoryFormModal({ open, onOpenChange, productCa
         name: productCategory?.name ?? '',
         is_active: productCategory?.isActive ?? true,
         branch_ids: scopeValue(productCategory),
+        stopped_branch_ids: productCategory?.stoppedBranchIds?.join(',') ?? '',
     });
 
-    transform((d) => ({ ...d, branch_ids: scopeIds(d.branch_ids, branches) }));
+    // تاسك 262(ب): الإيقاف لكل فرع في التعديل وحده، ولمدير النظام (branches) وحده.
+    const stopsField = isEdit && !!branches;
+    transform((d) => ({
+        ...d,
+        branch_ids: scopeIds(d.branch_ids, branches),
+        stopped_branch_ids: stopsField ? scopeIds(d.stopped_branch_ids, branches) : undefined,
+    }));
 
     useEffect(() => {
         if (productCategory) {
@@ -35,6 +43,7 @@ export default function ProductCategoryFormModal({ open, onOpenChange, productCa
                 name: productCategory.name ?? '',
                 is_active: productCategory.isActive ?? true,
                 branch_ids: scopeValue(productCategory),
+                stopped_branch_ids: productCategory.stoppedBranchIds?.join(',') ?? '',
             });
         } else {
             reset();
@@ -91,6 +100,25 @@ export default function ProductCategoryFormModal({ open, onOpenChange, productCa
                         />
                         <InputError message={errors.name} />
                     </div>
+
+                    {stopsField && (
+                        <div className="space-y-1">
+                            <FilterMultiSelect
+                                label="موقوفة في الفروع"
+                                value={data.stopped_branch_ids}
+                                onChange={(val) => setData('stopped_branch_ids', val)}
+                                options={branches
+                                    .filter((b) => !data.branch_ids || data.branch_ids.split(',').includes(String(b.id)))
+                                    .map((b) => ({ value: b.id.toString(), label: b.name }))}
+                                allLabel="لا شيء — نشطة في كل فروعها"
+                                searchPlaceholder="ابحث عن فرع..."
+                            />
+                            <p className="text-muted-foreground text-xs">
+                                لا تظهر عند إضافة منتج جديد في الفرع الموقوفة فيه، والمنتجات القديمة تبقى عليها.
+                            </p>
+                            <InputError message={errors.stopped_branch_ids} />
+                        </div>
+                    )}
 
                     <div className="flex items-center gap-2">
                         <Checkbox id="pc-is-active" checked={data.is_active} onCheckedChange={(checked) => setData('is_active', checked === true)} />
