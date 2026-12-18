@@ -17,6 +17,7 @@ import StockAdjustmentModal from '@/components/products/stock-adjustment-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
@@ -81,6 +82,8 @@ interface Props {
     items: PaginatedProduct;
     /** تاسك 266: نسبة التنبيه (الأصفر) من الإعدادات */
     stockWarningPct: number;
+    /** تاسك 267: يملك «طلب نقل إلى فرعي» */
+    canRequestTransfer: boolean;
     unified: { branches: Branch[]; rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
     /** تاسك 270: بطاقات أعلى الشاشة على نطاق فلتر الفروع — ProductController::stats() */
     stats: {
@@ -134,6 +137,7 @@ export default function ProductsIndex({
     items,
     unified,
     stockWarningPct,
+    canRequestTransfer,
     stats,
     categories,
     units,
@@ -257,7 +261,40 @@ export default function ProductsIndex({
                 header: 'المخزون الحالي',
                 cell: (item) => (
                     <span className={cn('font-semibold', stockTone(item.currentStock, item.minStockLevel, stockWarningPct))}>
-                        {formatQty(item.currentStock)}
+                        {/* تاسك 267: الضغط على الرصيد — الحركة، أرصدة الفروع، طلب نقل، النقولات المعلّقة. */}
+                        <DropdownMenu dir="rtl">
+                            <DropdownMenuTrigger className="cursor-pointer underline decoration-dotted underline-offset-4">
+                                {formatQty(item.currentStock)}
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                                <DropdownMenuItem asChild>
+                                    <Link href={inventory.stockMovements.index({ query: { product_id: item.id } }).url}>حركة المنتج</Link>
+                                </DropdownMenuItem>
+                                {item.productMasterId && (
+                                    <>
+                                        <DropdownMenuItem asChild>
+                                            <Link href={inventory.products.index({ query: { view: 'unified', search: item.sku } }).url}>
+                                                أرصدة الفروع
+                                            </Link>
+                                        </DropdownMenuItem>
+                                        {canRequestTransfer && (
+                                            <DropdownMenuItem asChild>
+                                                <Link href={inventory.stockTransfers.index({ query: { request_master: item.productMasterId } }).url}>
+                                                    طلب نقل إلى فرعي
+                                                </Link>
+                                            </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuItem asChild>
+                                            <Link
+                                                href={inventory.stockTransfers.index({ query: { master: item.productMasterId, status: 'open' } }).url}
+                                            >
+                                                طلبات النقل المعلّقة
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                         {item.pricingType !== 'unit' && (
                             <span className="text-muted-foreground text-xs"> {item.pricingType === 'linear' ? 'م' : 'م²'}</span>
                         )}
@@ -354,12 +391,6 @@ export default function ProductsIndex({
                                 <Store className="h-3.5 w-3.5" />
                             </Button>
                         )}
-                        {/* تاسك 271: كل حركات المنتج برصيده قبل كل حركة وبعدها. */}
-                        <Button variant="outline" size="sm" title="حركة المنتج" asChild>
-                            <Link href={inventory.stockMovements.index({ query: { product_id: item.id } }).url}>
-                                <History className="h-3.5 w-3.5" />
-                            </Link>
-                        </Button>
                         <Button variant="outline" size="sm" title="تسوية المخزون" onClick={() => setAdjusting(item)}>
                             <ArrowLeftRight className="h-3.5 w-3.5" />
                         </Button>
@@ -373,7 +404,7 @@ export default function ProductsIndex({
                 ),
             },
         ],
-        [commissionEditors, allBranches, stockWarningPct, filters.stock, filters.days],
+        [commissionEditors, allBranches, stockWarningPct, canRequestTransfer, filters.stock, filters.days],
     );
 
     const [search, setSearch] = useState(filters.search ?? '');

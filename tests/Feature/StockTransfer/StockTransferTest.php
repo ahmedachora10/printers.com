@@ -127,3 +127,30 @@ it('lets the super admin see every transfer', function () {
 
     expect(ProductMaster::count())->toBe(1);
 });
+
+it('filters transfers by product and «open», and preselects the product of a quick request (task 267)', function () {
+    $open = requestTransfer(5);
+    $done = requestTransfer(3);
+    $done->update(['status' => StockTransferStatusEnum::CANCELLED]);
+    $other = Product::factory()->create(['branch_id' => $this->sender->id]);
+    $this->post(route('inventory.stock-transfers.store'), ['from_branch_id' => $this->sender->id, 'lines' => [['product_id' => $other->id, 'qty' => 1]]]);
+    $master = $this->source->product_master_id;
+
+    $this->get(route('inventory.stock-transfers.index', ['master' => $master, 'status' => 'open']))
+        ->assertInertia(fn ($page) => $page->count('transfers.data', 1)
+            ->where('transfers.data.0.id', $open->id)
+            ->where('masterName', ProductMaster::find($master)->name));
+    $this->get(route('inventory.stock-transfers.index', ['master' => $master]))
+        ->assertInertia(fn ($page) => $page->count('transfers.data', 2));
+
+    // «طلب نقل إلى فرعي»: أصناف المرسل تحمل بطاقتها فتختار الواجهة صنف الخلية.
+    $this->get(route('inventory.stock-transfers.index', ['request_master' => $master, 'from_branch' => $this->sender->id]))
+        ->assertInertia(fn ($page) => $page->where('filters.request_master', (string) $master)
+            ->reloadOnly('sourceProducts', fn ($reload) => $reload->where('sourceProducts.0.masterId', $master)));
+
+    // طلب النقل لموظفي الفرع وحدهم (StockTransferPolicy::create)، فلا يظهر الخيار للسوبر أدمن.
+    $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('canRequestTransfer', true));
+    $superAdmin = User::factory()->create();
+    $superAdmin->addRole(Roles::SUPER_ADMIN->value);
+    $this->actingAs($superAdmin)->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('canRequestTransfer', false));
+});

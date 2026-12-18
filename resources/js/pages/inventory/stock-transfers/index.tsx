@@ -13,8 +13,8 @@ import inventory from '@/routes/inventory';
 import stockTransfers from '@/routes/inventory/stock-transfers';
 import { type BreadcrumbItem } from '@/types';
 import { router, useForm } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'المستودع', href: inventory.products.index().url },
@@ -61,6 +61,7 @@ interface SourceProduct {
     id: number;
     name: string;
     sku: string;
+    masterId: number;
     available: number;
 }
 
@@ -71,7 +72,9 @@ interface Props {
     canCreate: boolean;
     statuses: { value: string; label: string }[];
     sourceProducts?: SourceProduct[];
-    filters: { status?: string; branch?: string };
+    /** تاسك 267: اسم الصنف حين تُرشَّح النقولات به (من خلية الرصيد) */
+    masterName: string | null;
+    filters: { status?: string; branch?: string; master?: string; request_master?: string };
 }
 
 const STATUS_STYLE: Record<Transfer['status'], string> = {
@@ -86,8 +89,9 @@ const STATUS_STYLE: Record<Transfer['status'], string> = {
  * النقل بين الفروع (أجوبة 10 ديسمبر): المستلم يطلب ← المرسل يعتمد ويسلّم (قيد
  * النقل) ← المستلم يعتمد ما وصل. مدير النظام يطّلع على الكل وسجلّ كل خطوة.
  */
-export default function StockTransfersIndex({ transfers, branches, myBranchId, canCreate, statuses, sourceProducts, filters }: Props) {
-    const [creating, setCreating] = useState(false);
+export default function StockTransfersIndex({ transfers, branches, myBranchId, canCreate, statuses, sourceProducts, masterName, filters }: Props) {
+    // تاسك 267: «طلب نقل إلى فرعي» من خلية الرصيد يفتح الطلب بصنفه.
+    const [creating, setCreating] = useState(canCreate && !!filters.request_master);
     const [shipping, setShipping] = useState<Transfer | null>(null);
     const [rejecting, setRejecting] = useState<Transfer | null>(null);
     const [receiving, setReceiving] = useState<Transfer | null>(null);
@@ -140,6 +144,15 @@ export default function StockTransfersIndex({ transfers, branches, myBranchId, c
                         )}
                     </div>
                 </div>
+
+                {masterName && (
+                    <Badge variant="outline" className="gap-1.5 py-1">
+                        الصنف: {masterName}
+                        <button type="button" onClick={() => filter('master', 'all')} aria-label="إلغاء تصفية الصنف">
+                            <X className="size-3" />
+                        </button>
+                    </Badge>
+                )}
 
                 {transfers.data.length === 0 && <p className="text-muted-foreground py-10 text-center">لا توجد عمليات نقل</p>}
 
@@ -252,6 +265,7 @@ export default function StockTransfersIndex({ transfers, branches, myBranchId, c
                 <CreateDialog
                     branches={branches.filter((b) => b.id !== myBranchId)}
                     sourceProducts={sourceProducts ?? []}
+                    masterId={Number(filters.request_master) || null}
                     onClose={() => setCreating(false)}
                 />
             )}
@@ -265,10 +279,12 @@ export default function StockTransfersIndex({ transfers, branches, myBranchId, c
 function CreateDialog({
     branches,
     sourceProducts,
+    masterId,
     onClose,
 }: {
     branches: { id: number; name: string }[];
     sourceProducts: SourceProduct[];
+    masterId: number | null;
     onClose: () => void;
 }) {
     const form = useForm<{ from_branch_id: string; notes: string; lines: { product_id: string; qty: string }[] }>({
@@ -277,6 +293,15 @@ function CreateDialog({
         lines: [{ product_id: '', qty: '' }],
     });
     const errors = form.errors as Record<string, string>;
+
+    // تاسك 267: صنف خلية الرصيد يُختار تلقائياً حين تصل أصناف الفرع المرسل.
+    useEffect(() => {
+        const match = masterId && sourceProducts.find((p) => p.masterId === masterId);
+        if (match && form.data.lines.length === 1 && !form.data.lines[0].product_id) {
+            form.setData('lines', [{ product_id: String(match.id), qty: '' }]);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sourceProducts]);
 
     function pickBranch(id: string) {
         form.setData({ ...form.data, from_branch_id: id, lines: [{ product_id: '', qty: '' }] });
