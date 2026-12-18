@@ -25,8 +25,7 @@ export interface StockMovement {
     type: StockMovementType;
     typeLabel: string;
     qty: number;
-    /** تاسك 271: رصيد المنتج قبل الحركة وبعدها */
-    balanceBefore: number;
+    /** تاسك 271: رصيد المنتج بعد الحركة — وقبلها = بعدها − الكمية */
     balanceAfter: number;
     /** المستند الذي كتبها ورابطه إن كان له صفحة */
     document: { label: string; url: string | null } | null;
