@@ -454,7 +454,7 @@ it('sums the stats cards over the branch filter, net of VAT, with the 269 defini
     // الفرع: تكلفة (90 + 20) × 5 = 550؛ البيع (90 + 20) × 15 ÷ 1.15 = 1434.78
     $this->get(route('inventory.products.index', ['branch' => $this->branch->id]))
         ->assertInertia(fn ($page) => $page->where('stats', [
-            'products' => 3, 'costValue' => 550, 'saleValue' => 1434.78, 'profit' => 884.78,
+            'products' => 3, 'costValue' => 550, 'saleValue' => 1434.78,
             'outCount' => 1, 'lowCount' => 1, 'stagnantValue' => 100, 'pendingTransfers' => 2,
         ]));
 

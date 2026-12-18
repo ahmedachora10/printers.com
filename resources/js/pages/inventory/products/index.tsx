@@ -87,7 +87,6 @@ interface Props {
         products: number;
         costValue: number;
         saleValue: number;
-        profit: number;
         outCount: number;
         lowCount: number;
         stagnantValue: number;
@@ -466,8 +465,8 @@ export default function ProductsIndex({
                     <KpiCard
                         icon={<TrendingUp className="size-4" />}
                         label="الربح المتوقع (قبل المصروفات)"
-                        value={formatCurrency(stats.profit)}
-                        valueClass={stats.profit < 0 ? 'text-red-600' : 'text-green-600'}
+                        value={formatCurrency(stats.saleValue - stats.costValue)}
+                        valueClass={stats.saleValue < stats.costValue ? 'text-red-600' : 'text-green-600'}
                     />
                     <KpiCard
                         icon={<PackageX className="size-4" />}

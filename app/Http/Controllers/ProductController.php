@@ -145,7 +145,7 @@ class ProductController extends Controller
 
     /**
      * تاسك 270: بطاقات أعلى الشاشة على نطاق الفروع وحده (لا البحث ولا الفئة). البيع شاملٌ للضريبة
-     * (تاسك 37) فيُقوَّم صافياً بضريبة كل فرع، والربح المتوقع = البيع الصافي − التكلفة. النافدة
+     * (تاسك 37) فيُقوَّم صافياً بضريبة كل فرع، والربح المتوقع (في الصفحة) = البيع الصافي − التكلفة. النافدة
      * وتحت الحدّ والراكد بتعريفات فلتر 269 نفسها، فرقم البطاقة = عدد صفوف الفلتر.
      *
      * @return array<string, float|int>
@@ -169,7 +169,6 @@ class ProductController extends Controller
                 ->value('n'),
             'costValue' => round((float) $value->cost, 2),
             'saleValue' => round((float) $value->sale, 2),
-            'profit' => round((float) $value->sale - (float) $value->cost, 2),
             'outCount' => $scope()->filteredBy(['stock' => 'out'])->count(),
             'lowCount' => $scope()->filteredBy(['stock' => 'low'])->count(),
             'stagnantValue' => round((float) $scope()->filteredBy(['stock' => 'stagnant', 'days' => $days])->sum(DB::raw('current_stock * cost_price')), 2),
