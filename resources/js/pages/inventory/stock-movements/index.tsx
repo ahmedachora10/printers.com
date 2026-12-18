@@ -7,7 +7,7 @@ import { formatCurrency, formatQty } from '@/lib/utils';
 import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
 import { type PaginatedStockMovement, type StockMovement } from '@/types/stock-movement';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -127,6 +127,27 @@ export default function StockMovementsIndex({ items, products, types, filters }:
                         {item.qty > 0 ? `+${formatQty(item.qty)}` : formatQty(item.qty)}
                     </span>
                 ),
+            },
+            {
+                key: 'balance',
+                header: 'الرصيد قبل ← بعد',
+                cell: (item) => (
+                    <span dir="ltr" className="text-sm tabular-nums">
+                        {formatQty(item.balanceBefore)} → <span className="font-semibold">{formatQty(item.balanceAfter)}</span>
+                    </span>
+                ),
+            },
+            {
+                key: 'document',
+                header: 'المستند',
+                cell: (item) =>
+                    item.document?.url ? (
+                        <Link href={item.document.url} className="text-primary font-mono text-xs hover:underline">
+                            {item.document.label}
+                        </Link>
+                    ) : (
+                        <span className="font-mono text-xs">{item.document?.label ?? '—'}</span>
+                    ),
             },
             {
                 key: 'unitCost',

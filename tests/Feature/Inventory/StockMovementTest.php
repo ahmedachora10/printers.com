@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductUnit;
+use App\Models\PurchaseOrder;
 use App\Models\StockMovement;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -269,5 +270,29 @@ describe('Stock Movement Controller', function () {
             'type' => 'adjustment_in',
             'qty' => 1,
         ])->assertForbidden();
+    });
+
+    it('shows each movement with the balance before and after it and its document, unaffected by the type filter (task 271)', function () {
+        $this->withoutVite();
+        $action = app(RecordStockMovementAction::class);
+        $po = PurchaseOrder::factory()->create(['branch_id' => $this->branch->id]);
+
+        $action->handle($this->product, StockMovementTypeEnum::OPENING_STOCK, 100);
+        $action->handle($this->product, StockMovementTypeEnum::PURCHASE_IN, 20, ['reference_type' => PurchaseOrder::class, 'reference_id' => $po->id]);
+        $action->handle($this->product, StockMovementTypeEnum::DAMAGE_OUT, 5);
+        $other = Product::factory()->create(['branch_id' => $this->branch->id, 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'current_stock' => 0]);
+        $action->handle($other, StockMovementTypeEnum::OPENING_STOCK, 7); // منتجٌ آخر لا يدخل رصيد الأول
+
+        $this->get(route('inventory.stock-movements.index', ['product_id' => $this->product->id]))
+            ->assertInertia(fn ($page) => $page->count('items.data', 3)
+                ->where('items.data.0.typeLabel', 'تالف / هدر')
+                ->where('items.data.0.balanceBefore', 120)
+                ->where('items.data.0.balanceAfter', 115)
+                ->where('items.data.1.balanceAfter', 120)
+                ->where('items.data.1.document', ['label' => $po->po_number, 'url' => route('inventory.purchase-orders.show', $po)])
+                ->where('items.data.2.document', null));
+
+        $this->get(route('inventory.stock-movements.index', ['type' => 'purchase_in']))
+            ->assertInertia(fn ($page) => $page->count('items.data', 1)->where('items.data.0.balanceBefore', 100)->where('items.data.0.balanceAfter', 120));
     });
 });

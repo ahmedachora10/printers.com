@@ -354,6 +354,12 @@ export default function ProductsIndex({
                                 <Store className="h-3.5 w-3.5" />
                             </Button>
                         )}
+                        {/* تاسك 271: كل حركات المنتج برصيده قبل كل حركة وبعدها. */}
+                        <Button variant="outline" size="sm" title="حركة المنتج" asChild>
+                            <Link href={inventory.stockMovements.index({ query: { product_id: item.id } }).url}>
+                                <History className="h-3.5 w-3.5" />
+                            </Link>
+                        </Button>
                         <Button variant="outline" size="sm" title="تسوية المخزون" onClick={() => setAdjusting(item)}>
                             <ArrowLeftRight className="h-3.5 w-3.5" />
                         </Button>

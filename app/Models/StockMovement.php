@@ -7,6 +7,7 @@ use Database\Factories\StockMovementFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use RuntimeException;
 
 /**
@@ -81,5 +82,11 @@ class StockMovement extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** تاسك 271: المستند الذي كتب الحركة — فاتورة، أمر شراء، نقل، جرد، مرتجع، طلب شراء. */
+    public function reference(): MorphTo
+    {
+        return $this->morphTo();
     }
 }
