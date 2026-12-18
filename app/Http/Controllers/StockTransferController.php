@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Actions\StockTransfer\CreateStockTransferAction;
 use App\Actions\StockTransfer\ReceiveStockTransferAction;
 use App\Actions\StockTransfer\ShipStockTransferAction;
-use App\Enums\Roles;
 use App\Enums\StockTransferStatusEnum;
 use App\Http\Requests\StockTransfer\ReceiveStockTransferRequest;
 use App\Http\Requests\StockTransfer\ShipStockTransferRequest;
@@ -16,11 +15,9 @@ use App\Models\Product;
 use App\Models\ProductMaster;
 use App\Models\StockTransfer;
 use App\Notifications\StockTransferNotification;
-use App\Support\BranchNotifiables;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -80,7 +77,7 @@ class StockTransferController extends Controller
         $user = $request->user();
         $transfer = $action->handle([...$request->validated(), 'to_branch_id' => (int) $user->branchId], $user->id);
 
-        $this->notify($transfer->from_branch_id, 'طلب نقل جديد', "طلب {$user->name} النقل {$transfer->transfer_number} من فرعكم.");
+        StockTransferNotification::toBranch($transfer->from_branch_id, 'طلب نقل جديد', "طلب {$user->name} النقل {$transfer->transfer_number} من فرعكم.");
 
         return back()->with('success', 'تم إرسال طلب النقل');
     }
@@ -91,7 +88,7 @@ class StockTransferController extends Controller
 
         $action->handle($stockTransfer, $request->shippedById(), $request->user()->id);
 
-        $this->notify($stockTransfer->to_branch_id, 'نقل في الطريق إليكم', "سُلِّم النقل {$stockTransfer->transfer_number} — اعتمدوا استلامه عند وصوله.");
+        StockTransferNotification::toBranch($stockTransfer->to_branch_id, 'نقل في الطريق إليكم', "سُلِّم النقل {$stockTransfer->transfer_number} — اعتمدوا استلامه عند وصوله.");
 
         return back()->with('success', 'تم التسليم — الأصناف قيد النقل');
     }
@@ -108,7 +105,7 @@ class StockTransferController extends Controller
             'rejected_at' => now(),
         ]);
 
-        $this->notify($stockTransfer->to_branch_id, 'رُفض طلب نقل', "رُفض النقل {$stockTransfer->transfer_number}: {$reason}");
+        StockTransferNotification::toBranch($stockTransfer->to_branch_id, 'رُفض طلب نقل', "رُفض النقل {$stockTransfer->transfer_number}: {$reason}");
 
         return back()->with('success', 'تم رفض الطلب');
     }
@@ -119,7 +116,7 @@ class StockTransferController extends Controller
 
         $action->handle($stockTransfer, $request->receivedById(), $request->user()->id);
 
-        $this->notify($stockTransfer->from_branch_id, 'اكتمل نقل', "اعتُمد استلام النقل {$stockTransfer->transfer_number}.");
+        StockTransferNotification::toBranch($stockTransfer->from_branch_id, 'اكتمل نقل', "اعتُمد استلام النقل {$stockTransfer->transfer_number}.");
 
         return back()->with('success', 'تم اعتماد الاستلام وإضافة الكميات للمخزون');
     }
@@ -131,13 +128,5 @@ class StockTransferController extends Controller
         $stockTransfer->update(['status' => StockTransferStatusEnum::CANCELLED, 'cancelled_at' => now()]);
 
         return back()->with('success', 'تم إلغاء الطلب');
-    }
-
-    private function notify(int $branchId, string $title, string $body): void
-    {
-        Notification::send(
-            BranchNotifiables::forBranch($branchId, [Roles::BRANCH_ADMIN->value, Roles::ACCOUNTANT->value]),
-            new StockTransferNotification($title, $body),
-        );
     }
 }

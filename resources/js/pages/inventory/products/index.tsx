@@ -331,20 +331,15 @@ export default function ProductsIndex({
                               item.topConsumer ? (
                                   <span className="flex items-center gap-2">
                                       {item.topConsumer.branch} ({formatQty(item.topConsumer.qty)})
-                                      <Button
-                                          variant="link"
-                                          size="sm"
-                                          className="h-auto p-0"
-                                          onClick={() =>
-                                              router.post(
-                                                  inventory.products.suggestTransfer({ product: item.id, branch: item.topConsumer!.branchId }).url,
-                                                  {},
-                                                  { preserveScroll: true },
-                                              )
-                                          }
+                                      <Link
+                                          method="post"
+                                          as="button"
+                                          preserveScroll
+                                          className="text-primary text-sm underline"
+                                          href={inventory.products.suggestTransfer({ product: item.id, branch: item.topConsumer.branchId }).url}
                                       >
                                           اقترح النقل
-                                      </Button>
+                                      </Link>
                                   </span>
                               ) : (
                                   '—'
