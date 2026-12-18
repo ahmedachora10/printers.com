@@ -40,6 +40,7 @@ class ProductResource extends JsonResource
             'damaged' => (float) ($this->damaged ?? 0),
             // تاسك 269: صافي المباع في المدّة — مع فلتر «الأكثر/الأقل مبيعاً» وحده.
             'soldQty' => isset($this->sold_qty) ? (float) $this->sold_qty : null,
+            'topConsumer' => $this->top_consumer,
             'productMasterId' => $this->product_master_id,
             'barcode' => $this->barcode,
             'isActive' => $this->is_active,

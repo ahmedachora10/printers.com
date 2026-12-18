@@ -771,6 +771,8 @@ Route::middleware(['auth'])->group(function () {
 
             Route::patch('products/{product}/toggle-status', [ProductController::class, 'toggleStatus'])
                 ->name('products.toggle-status');
+            Route::post('products/{product}/suggest-transfer/{branch}', [ProductController::class, 'suggestTransfer'])
+                ->name('products.suggest-transfer');
             Route::post('products/{product}/sell-as-service', [ProductController::class, 'sellAsService'])
                 ->name('products.sell-as-service');
             Route::delete('products/{product}/sell-as-service', [ProductController::class, 'stopSellingAsService'])

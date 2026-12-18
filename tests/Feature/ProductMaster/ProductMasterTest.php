@@ -428,6 +428,29 @@ it('filters the products screen by stock state, on screen and in the export (tas
     expect((new ProductsExport($this->branch->id, ['stock' => 'below_cost']))->collection())->toHaveCount(1);
 });
 
+it('shows the stagnant value and the top consuming branch, and suggests the transfer to it (task 272)', function () {
+    $this->actingAs($this->superAdmin);
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'ورق', 'branch_ids' => [$this->branch->id, $this->otherBranch->id]]));
+    [$idle, $busy] = [Product::where('branch_id', $this->branch->id)->sole(), Product::where('branch_id', $this->otherBranch->id)->sole()];
+    $move = fn (Product $p, string $type, float $qty) => StockMovement::factory()->create([
+        'product_id' => $p->id, 'branch_id' => $p->branch_id, 'type' => $type, 'qty' => $qty, 'created_by' => $this->superAdmin->id,
+    ]);
+    $move($idle, 'opening_stock', 50);
+    $move($busy, 'opening_stock', 100);
+    $move($busy, 'sale_out', -40);
+
+    $this->get(route('inventory.products.index', ['branch' => $this->branch->id, 'stock' => 'stagnant']))
+        ->assertInertia(fn ($page) => $page->where('items.data.0.topConsumer', ['branchId' => $this->otherBranch->id, 'branch' => $this->otherBranch->name, 'qty' => 40]));
+
+    $otherAdmin = User::factory()->create();
+    $otherAdmin->addRole(Roles::BRANCH_ADMIN->value);
+    $this->otherBranch->update(['owner_id' => $otherAdmin->id]);
+
+    $this->post(route('inventory.products.suggest-transfer', [$idle, $this->otherBranch]))->assertSessionHas('success');
+    expect($otherAdmin->notifications()->sole()->data['url'])->toContain('request_master='.$idle->product_master_id);
+    $this->post(route('inventory.products.suggest-transfer', [$idle, $this->branch]))->assertStatus(422);
+});
+
 it('sums the stats cards over the branch filter, net of VAT, with the 269 definitions (task 270)', function () {
     $this->actingAs($this->superAdmin);
     $both = [$this->branch->id, $this->otherBranch->id];

@@ -316,6 +316,42 @@ export default function ProductsIndex({
             ...(filters.stock === 'top' || filters.stock === 'least'
                 ? [{ key: 'soldQty', header: `المباع (${filters.days ?? 30} يوماً)`, cell: (item: Product) => formatQty(item.soldQty ?? 0) }]
                 : []),
+            // تاسك 272: قيمة الراكد بالتكلفة، والفرع الأكثر استهلاكاً له — يُنبَّه ليطلب نقله.
+            ...(filters.stock === 'stagnant'
+                ? [
+                      {
+                          key: 'stagnantValue',
+                          header: 'القيمة بالتكلفة',
+                          cell: (item: Product) => formatCurrency(item.currentStock * item.costPrice),
+                      },
+                      {
+                          key: 'topConsumer',
+                          header: `الأكثر استهلاكاً (${filters.days ?? 30} يوماً)`,
+                          cell: (item: Product) =>
+                              item.topConsumer ? (
+                                  <span className="flex items-center gap-2">
+                                      {item.topConsumer.branch} ({formatQty(item.topConsumer.qty)})
+                                      <Button
+                                          variant="link"
+                                          size="sm"
+                                          className="h-auto p-0"
+                                          onClick={() =>
+                                              router.post(
+                                                  inventory.products.suggestTransfer({ product: item.id, branch: item.topConsumer!.branchId }).url,
+                                                  {},
+                                                  { preserveScroll: true },
+                                              )
+                                          }
+                                      >
+                                          اقترح النقل
+                                      </Button>
+                                  </span>
+                              ) : (
+                                  '—'
+                              ),
+                      },
+                  ]
+                : []),
             {
                 key: 'minStockLevel',
                 header: 'الحد الأدنى',
