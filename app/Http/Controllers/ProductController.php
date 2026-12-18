@@ -105,11 +105,7 @@ class ProductController extends Controller
                 ? null
                 : $request->user()?->workBranch()?->name,
             'filters' => [
-                'search' => $request->input('search'),
-                'category_id' => $request->input('category_id'),
-                'status' => $request->input('status'),
-                'stock' => $request->input('stock'),
-                'days' => $request->input('days'),
+                ...$request->only(self::LIST_FILTERS),
                 'branch' => $request->input('branch'),
                 'view' => $request->input('view'),
             ],
