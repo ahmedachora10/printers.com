@@ -1,5 +1,6 @@
 import { store } from '@/actions/App/Http/Controllers/PurchaseOrderController';
 import InputError from '@/components/input-error';
+import TransferSurplusHint, { type TransferSurplus } from '@/components/transfer-surplus-hint';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -23,6 +24,8 @@ export interface PoProductOption {
     /** «كرتون» حين يُشترى بوحدة غير وحدة المنتج، ومعاملها */
     purchaseUnitName: string | null;
     purchaseFactor: number;
+    masterId: number | null;
+    surplus: TransferSurplus[];
 }
 
 interface LineInput {
@@ -161,6 +164,7 @@ export default function PoFormModal({ open, onOpenChange, suppliers, products }:
                                             </SelectContent>
                                         </Select>
                                         <InputError message={errors[`lines.${index}.product_id` as keyof typeof errors]} />
+                                        <TransferSurplusHint {...products.find((p) => p.id.toString() === line.product_id)} />
                                     </div>
 
                                     <div className="col-span-2 space-y-1">

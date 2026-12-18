@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Product\ResolveTransferSurplusAction;
 use App\Actions\PurchaseRequest\ApprovePurchaseRequestAction;
 use App\Actions\PurchaseRequest\ConvertToPurchaseOrderAction;
 use App\Actions\PurchaseRequest\CreatePurchaseRequestAction;
@@ -16,6 +17,7 @@ use App\Http\Resources\PurchaseRequest\PurchaseRequestResource;
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\PurchaseRequest;
+use App\Models\StockTransfer;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\PurchaseRequestDecidedNotification;
@@ -73,6 +75,7 @@ class PurchaseRequestController extends Controller
             'products' => $this->productOptions(),
             'suppliers' => $this->supplierOptions(),
             'branches' => $this->branchOptions(),
+            'canRequestTransfer' => Gate::allows('create', StockTransfer::class),
             'statuses' => $this->statusOptions(),
             // مقدّمو الطلبات المرئية وحدها. الموظف يرى طلباته فقط، فالقائمة له
             // بلا معنى.
@@ -171,21 +174,25 @@ class PurchaseRequestController extends Controller
     {
         $branchId = Auth::user()->branchId;
 
-        return Product::query()
+        $products = Product::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'branch_id', 'name', 'sku', 'cost_price', 'pricing_type'])
-            ->map(fn (Product $product) => [
-                'id' => $product->id,
-                'branchId' => $product->branch_id,
-                'name' => $product->name,
-                'sku' => $product->sku,
-                'costPrice' => (float) $product->cost_price,
-                // تاسك 67: the form switches the quantity unit (piece / m²)
-                // the moment an item is picked.
-                'isSqm' => (bool) $product->is_sqm,
-            ]);
+            ->get(['id', 'branch_id', 'product_master_id', 'name', 'sku', 'cost_price', 'pricing_type']);
+        $surplus = app(ResolveTransferSurplusAction::class)->handle($products);
+
+        return $products->map(fn (Product $product) => [
+            'id' => $product->id,
+            'branchId' => $product->branch_id,
+            'name' => $product->name,
+            'sku' => $product->sku,
+            'costPrice' => (float) $product->cost_price,
+            // تاسك 67: the form switches the quantity unit (piece / m²)
+            // the moment an item is picked.
+            'isSqm' => (bool) $product->is_sqm,
+            'masterId' => $product->product_master_id,
+            'surplus' => $surplus[$product->id] ?? [],
+        ]);
     }
 
     /** @return Collection<int, array<string, mixed>> */

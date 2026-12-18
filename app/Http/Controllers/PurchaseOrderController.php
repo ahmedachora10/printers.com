@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Product\ResolveTransferSurplusAction;
 use App\Actions\PurchaseOrder\CancelPurchaseOrderAction;
 use App\Actions\PurchaseOrder\CreatePurchaseOrderAction;
 use App\Actions\PurchaseOrder\DeletePurchaseOrderAction;
@@ -15,6 +16,7 @@ use App\Http\Requests\PurchaseOrder\UpdatePurchaseOrderRequest;
 use App\Http\Resources\PurchaseOrder\PurchaseOrderResource;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
+use App\Models\StockTransfer;
 use App\Models\Supplier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,6 +49,7 @@ class PurchaseOrderController extends Controller
             'suppliers' => $this->branchSuppliers($branchId),
             'products' => $this->branchProducts($branchId),
             'statuses' => $this->statusOptions(),
+            'canRequestTransfer' => Gate::allows('create', StockTransfer::class),
             'filters' => [
                 'search' => $request->input('search'),
                 'status' => $request->input('status'),
@@ -133,21 +136,25 @@ class PurchaseOrderController extends Controller
     /** @return Collection<int, array<string, mixed>> */
     private function branchProducts(?int $branchId)
     {
-        return Product::query()
+        $products = Product::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->where('is_active', true)
             ->orderBy('name')
             ->with('purchaseUnit:id,name')
-            ->get(['id', 'name', 'sku', 'cost_price', 'purchase_unit_id', 'purchase_unit_factor'])
-            ->map(fn (Product $product) => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'sku' => $product->sku,
-                // تكلفة وحدة الشراء (الكرتون) — الأمر يُكتب بها.
-                'costPrice' => round((float) $product->cost_price * $product->purchaseFactor(), 2),
-                'purchaseUnitName' => $product->purchaseFactor() !== 1.0 ? $product->purchaseUnit?->name : null,
-                'purchaseFactor' => $product->purchaseFactor(),
-            ]);
+            ->get(['id', 'branch_id', 'product_master_id', 'name', 'sku', 'cost_price', 'purchase_unit_id', 'purchase_unit_factor']);
+        $surplus = app(ResolveTransferSurplusAction::class)->handle($products);
+
+        return $products->map(fn (Product $product) => [
+            'id' => $product->id,
+            'name' => $product->name,
+            'sku' => $product->sku,
+            // تكلفة وحدة الشراء (الكرتون) — الأمر يُكتب بها.
+            'costPrice' => round((float) $product->cost_price * $product->purchaseFactor(), 2),
+            'purchaseUnitName' => $product->purchaseFactor() !== 1.0 ? $product->purchaseUnit?->name : null,
+            'purchaseFactor' => $product->purchaseFactor(),
+            'masterId' => $product->product_master_id,
+            'surplus' => $surplus[$product->id] ?? [],
+        ]);
     }
 
     /** @return array<int, array{value: string, label: string}> */

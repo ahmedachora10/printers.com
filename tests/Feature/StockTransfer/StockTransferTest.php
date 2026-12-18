@@ -146,11 +146,28 @@ it('filters transfers by product and «open», and preselects the product of a q
     // «طلب نقل إلى فرعي»: أصناف المرسل تحمل بطاقتها فتختار الواجهة صنف الخلية.
     $this->get(route('inventory.stock-transfers.index', ['request_master' => $master, 'from_branch' => $this->sender->id]))
         ->assertInertia(fn ($page) => $page->where('filters.request_master', (string) $master)
-            ->reloadOnly('sourceProducts', fn ($reload) => $reload->where('sourceProducts.0.masterId', $master)));
+            ->reloadOnly('sourceProducts', fn ($reload) => $reload->where('sourceProducts', fn ($products) => collect($products)->contains('masterId', $master))));
 
     // طلب النقل لموظفي الفرع وحدهم (StockTransferPolicy::create)، فلا يظهر الخيار للسوبر أدمن.
     $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('canRequestTransfer', true));
     $superAdmin = User::factory()->create();
     $superAdmin->addRole(Roles::SUPER_ADMIN->value);
     $this->actingAs($superAdmin)->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('canRequestTransfer', false));
+});
+
+it('suggests a transfer from a branch with surplus before purchasing (task 268)', function () {
+    // الناسخ 100 وحدّه 30، والذهبية صفر ⇒ فائض 70 يُقترح نقله.
+    app(RecordStockMovementAction::class)->handle($this->source, StockMovementTypeEnum::ADJUSTMENT_IN, 80, ['created_by' => $this->senderAccountant->id]);
+    $this->source->update(['min_stock_level' => 30]);
+    $mine = Product::factory()->create(['branch_id' => $this->receiver->id, 'product_master_id' => $this->source->product_master_id, 'current_stock' => 0]);
+    $expected = [['branch' => $this->sender->name, 'qty' => 70]];
+
+    $this->actingAs($this->receiverAdmin)->get(route('purchase-requests.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('canRequestTransfer', true)
+            ->where('products', fn ($products) => collect($products)->firstWhere('id', $mine->id)['surplus'] == $expected));
+
+    $this->get(route('inventory.purchase-orders.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('products', fn ($products) => collect($products)->firstWhere('id', $mine->id)['surplus'] == $expected));
 });
