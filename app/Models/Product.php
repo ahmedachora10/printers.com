@@ -236,7 +236,7 @@ class Product extends Model
                 ->whereNull('purchase_orders.deleted_at')
                 ->whereIn('purchase_orders.status', [PurchaseOrderStatusEnum::SENT, PurchaseOrderStatusEnum::PARTIAL])
                 ->whereColumn('purchase_order_lines.product_id', 'products.id')
-                ->selectRaw('COALESCE(SUM(CASE WHEN ordered_qty > received_qty THEN (ordered_qty - received_qty) * unit_factor ELSE 0 END), 0)'),
+                ->selectRaw('COALESCE(SUM((ordered_qty - received_qty) * unit_factor), 0)'),
             'damaged' => StockMovement::query()
                 ->whereColumn('stock_movements.product_id', 'products.id')
                 ->where('type', StockMovementTypeEnum::DAMAGE_OUT)

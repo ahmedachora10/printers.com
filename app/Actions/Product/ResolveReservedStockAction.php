@@ -26,12 +26,7 @@ class ResolveReservedStockAction
      */
     public function handle(iterable $productIds): Collection
     {
-        $ids = collect($productIds)->filter()->unique()->values();
-
-        if ($ids->isEmpty()) {
-            return collect();
-        }
-
+        $ids = collect($productIds);
         $ofProducts = fn ($q) => $q->whereIn('product_id', $ids);
 
         $lines = ServiceInvoiceLine::query()
