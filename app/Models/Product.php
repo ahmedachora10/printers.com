@@ -239,15 +239,16 @@ class Product extends Model
             ->when(filled($filters['stock'] ?? null), fn ($q) => $this->applyStockFilter($q, $filters['stock'], self::filterSince($filters)));
     }
 
-    /** تاسك 269/272: مُدد «الراكد» و«الأكثر/الأقل مبيعاً» بالأيام (أجوبة 17/12). */
-    public const FILTER_DAYS = [30, 60, 90, 180, 365];
-
-    /** @param  array<string, mixed>  $filters */
+    /**
+     * تاسك 269/272: بداية مدّة «الراكد» و«الأكثر/الأقل مبيعاً» — 30/60/90/180/365 يوماً (أجوبة 17/12).
+     *
+     * @param  array<string, mixed>  $filters
+     */
     public static function filterSince(array $filters): CarbonInterface
     {
         $days = (int) ($filters['days'] ?? 0);
 
-        return now()->subDays(in_array($days, self::FILTER_DAYS, true) ? $days : 30);
+        return now()->subDays(in_array($days, [60, 90, 180, 365], true) ? $days : 30);
     }
 
     /** صافي ما خرج من الصفّ بيعاً أو استهلاكاً في خدمة منذ $since (المرتجع يُطرح). */
@@ -272,13 +273,14 @@ class Product extends Model
             ->whereColumn('p2.product_master_id', 'products.product_master_id')
             ->whereNull('p2.deleted_at')
             ->whereIn('p2.branch_id', Branch::query()->active()->select('id'));
+        $sold = self::soldSince($since);
 
         match ($state) {
             'out' => $query->where('current_stock', '<=', 0),
             'low' => $query->where('current_stock', '>', 0)->whereColumn('current_stock', '<=', 'min_stock_level'),
             'stagnant' => $query->where('current_stock', '>', 0)->whereDoesntHave('stockMovements', fn ($q) => $q
                 ->where('type', StockMovementTypeEnum::SALE_OUT)->where('created_at', '>=', $since)),
-            'top', 'least' => $query->where(self::soldSince($since), '>', 0)->orderBy(self::soldSince($since), $state === 'top' ? 'desc' : 'asc'),
+            'top', 'least' => $query->where($sold, '>', 0)->orderBy($sold, $state === 'top' ? 'desc' : 'asc'),
             'partial' => $query->where($siblings()->selectRaw('count(*)'), '<', Branch::query()->active()->count()),
             'price_diff' => $query->where($siblings()->selectRaw('count(distinct p2.selling_price)'), '>', 1),
             'below_cost' => $query->whereRaw('products.selling_price < products.cost_price * (1 + (select vat_rate_override from branches where branches.id = products.branch_id) / 100.0)'),
