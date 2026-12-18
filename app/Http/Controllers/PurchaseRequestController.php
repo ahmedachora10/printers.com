@@ -191,7 +191,7 @@ class PurchaseRequestController extends Controller
             // the moment an item is picked.
             'isSqm' => (bool) $product->is_sqm,
             'masterId' => $product->product_master_id,
-            'surplus' => $surplus[$product->id] ?? [],
+            'surplus' => $surplus[$product->id],
         ]);
     }
 
