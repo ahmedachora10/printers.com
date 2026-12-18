@@ -30,9 +30,8 @@ class StockMovementResource extends JsonResource
             'type' => $this->type->value,
             'typeLabel' => $this->type->label(),
             'qty' => $this->qty,
-            // تاسك 271: الرصيد قبل الحركة وبعدها — مجموعٌ جارٍ من StockMovementController::index.
+            // تاسك 271: الرصيد بعد الحركة — مجموعٌ جارٍ من StockMovementController::index (وقبلها = بعدها − الكمية).
             'balanceAfter' => (float) $this->balance_after,
-            'balanceBefore' => round((float) $this->balance_after - $this->qty, 2),
             'document' => $this->document(),
             'unitCost' => $this->unit_cost !== null ? (float) $this->unit_cost : null,
             'notes' => $this->notes,

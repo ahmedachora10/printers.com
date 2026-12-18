@@ -286,13 +286,12 @@ describe('Stock Movement Controller', function () {
         $this->get(route('inventory.stock-movements.index', ['product_id' => $this->product->id]))
             ->assertInertia(fn ($page) => $page->count('items.data', 3)
                 ->where('items.data.0.typeLabel', 'تالف / هدر')
-                ->where('items.data.0.balanceBefore', 120)
                 ->where('items.data.0.balanceAfter', 115)
                 ->where('items.data.1.balanceAfter', 120)
                 ->where('items.data.1.document', ['label' => $po->po_number, 'url' => route('inventory.purchase-orders.show', $po)])
                 ->where('items.data.2.document', null));
 
         $this->get(route('inventory.stock-movements.index', ['type' => 'purchase_in']))
-            ->assertInertia(fn ($page) => $page->count('items.data', 1)->where('items.data.0.balanceBefore', 100)->where('items.data.0.balanceAfter', 120));
+            ->assertInertia(fn ($page) => $page->count('items.data', 1)->where('items.data.0.balanceAfter', 120));
     });
 });

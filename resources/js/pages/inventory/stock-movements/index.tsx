@@ -133,7 +133,7 @@ export default function StockMovementsIndex({ items, products, types, filters }:
                 header: 'الرصيد قبل ← بعد',
                 cell: (item) => (
                     <span dir="ltr" className="text-sm tabular-nums">
-                        {formatQty(item.balanceBefore)} → <span className="font-semibold">{formatQty(item.balanceAfter)}</span>
+                        {formatQty(item.balanceAfter - item.qty)} → <span className="font-semibold">{formatQty(item.balanceAfter)}</span>
                     </span>
                 ),
             },
