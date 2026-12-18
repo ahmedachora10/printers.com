@@ -6,6 +6,7 @@ use App\Actions\Agent\ListBranchAgentsAction;
 use App\Actions\Customer\UpdateCustomerAction;
 use App\Actions\InvoiceReturnRequest\CreateInvoiceReturnRequestAction;
 use App\Actions\Loyalty\ResolveAvailablePointsAction;
+use App\Actions\Product\ResolveReservedStockAction;
 use App\Actions\ServiceInvoice\AttachServiceInvoiceCustomerAction;
 use App\Actions\ServiceInvoice\CalculateServiceInvoiceAction;
 use App\Actions\ServiceInvoice\CancelServiceInvoiceAction;
@@ -809,6 +810,9 @@ class ServiceInvoiceController extends Controller
             ->get(['products.product_master_id', 'products.current_stock', 'branches.name as branch_name'])
             ->groupBy('product_master_id');
 
+        // تاسك 276: ما تحجزه فواتير الفرع غير المسدّدة من كل خامة — تنبيهٌ لا منع.
+        $reserved = app(ResolveReservedStockAction::class)->handle($services->flatMap->materials->pluck('product_id'));
+
         return $services
             ->map(fn (BranchService $service) => [
                 'id' => $service->id,
@@ -858,6 +862,7 @@ class ServiceInvoiceController extends Controller
                         'qtyPerUnit' => (float) $m->qty_per_unit,
                         'wastePct' => (float) $m->waste_pct,
                         'availableStock' => (float) $m->product->current_stock,
+                        'reservedStock' => $reserved->get($m->product_id, 0.0),
                     ])
                     ->values()
                     ->all(),

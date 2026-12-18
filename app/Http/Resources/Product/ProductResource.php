@@ -34,6 +34,10 @@ class ProductResource extends JsonResource
             'currentStock' => (float) $this->current_stock,
             // النقل بين الفروع: في الطريق إلى هذا الفرع، خارج رصيده حتى يُستلم.
             'inTransit' => (float) ($this->in_transit ?? 0),
+            // تاسك 276: أجزاء الرصيد — حين تحمّلها الشاشة (withStockParts + المحجوز).
+            'reserved' => (float) ($this->reserved_qty ?? 0),
+            'onOrder' => (float) ($this->on_order ?? 0),
+            'damaged' => (float) ($this->damaged ?? 0),
             // تاسك 269: صافي المباع في المدّة — مع فلتر «الأكثر/الأقل مبيعاً» وحده.
             'soldQty' => isset($this->sold_qty) ? (float) $this->sold_qty : null,
             'productMasterId' => $this->product_master_id,

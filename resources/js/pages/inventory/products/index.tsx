@@ -263,6 +263,16 @@ export default function ProductsIndex({
                         )}
                         {/* النقل بين الفروع: في الطريق إلى الفرع، خارج رصيده حتى يُستلم. */}
                         {item.inTransit > 0 && <span className="block text-xs font-normal text-sky-700">+{formatQty(item.inTransit)} قيد النقل</span>}
+                        {/* تاسك 276: أجزاء الرصيد — المحجوز ينقص المتاح للبيع ولا ينقص الرصيد حتى يُسحب. */}
+                        {item.reserved > 0 && (
+                            <span className="block text-xs font-normal text-amber-700">
+                                محجوز {formatQty(item.reserved)} · متاح {formatQty(item.currentStock - item.reserved)}
+                            </span>
+                        )}
+                        {item.onOrder > 0 && (
+                            <span className="text-muted-foreground block text-xs font-normal">+{formatQty(item.onOrder)} من الموردين</span>
+                        )}
+                        {item.damaged > 0 && <span className="block text-xs font-normal text-red-700">تالف {formatQty(item.damaged)}</span>}
                     </span>
                 ),
             },

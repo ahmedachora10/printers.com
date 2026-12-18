@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Agent\ListBranchAgentsAction;
 use App\Actions\Loyalty\ResolveAvailablePointsAction;
+use App\Actions\Product\ResolveReservedStockAction;
 use App\Actions\ProductInvoice\CreateProductInvoiceAction;
 use App\Actions\ProductInvoice\UpdateProductInvoiceAction;
 use App\Enums\InvoiceStatusEnum;
@@ -272,7 +273,12 @@ class ProductInvoiceController extends Controller
             ->where('branch_id', $branchId)
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'selling_price', 'price_tiers', 'current_stock', 'unit_id', 'pricing_type'])
+            ->get(['id', 'name', 'sku', 'selling_price', 'price_tiers', 'current_stock', 'unit_id', 'pricing_type']);
+
+        // تاسك 276: ما تحجزه فواتير خدمات الفرع غير المسدّدة — تنبيهٌ لا منع (أجوبة 17/12).
+        $reserved = app(ResolveReservedStockAction::class)->handle($products->modelKeys());
+
+        $products = $products
             ->map(fn (Product $product) => [
                 'id' => $product->id,
                 'name' => $product->name,
@@ -281,6 +287,7 @@ class ProductInvoiceController extends Controller
                 // تاسك 241: شرائح السعر حسب الكمية.
                 'priceTiers' => $product->price_tiers ?? [],
                 'currentStock' => round((float) $product->current_stock + ($heldQty[$product->id] ?? 0), 2),
+                'reservedStock' => $reserved->get($product->id, 0.0),
                 'unitName' => $product->unit?->name,
                 // منتج بالمتر المربع أو الطولي: السعر أعلاه سعرُ المتر، والكاشير يُدخل المقاس.
                 'pricingType' => $product->pricing_type->value,

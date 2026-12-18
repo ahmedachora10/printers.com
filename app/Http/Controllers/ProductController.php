@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\BranchService\BuildServiceCommissionEditorsAction;
 use App\Actions\Product\CreateProductAction;
 use App\Actions\Product\DeleteProductAction;
+use App\Actions\Product\ResolveReservedStockAction;
 use App\Actions\Product\SellProductAsServiceAction;
 use App\Actions\Product\UpdateProductAction;
 use App\Enums\StockTransferStatusEnum;
@@ -44,7 +45,7 @@ class ProductController extends Controller
     /** فلاتر الشاشة التي يتبعها التصدير أيضاً — انظر Product::scopeFilteredBy(). */
     private const LIST_FILTERS = ['search', 'category_id', 'status', 'stock', 'days'];
 
-    public function index(Request $request, BuildServiceCommissionEditorsAction $editors): Response
+    public function index(Request $request, BuildServiceCommissionEditorsAction $editors, ResolveReservedStockAction $reserveStock): Response
     {
         Gate::authorize('viewAny', Product::class);
 
@@ -53,7 +54,7 @@ class ProductController extends Controller
         $items = Product::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->select('products.*')
-            ->withInTransit()
+            ->withStockParts()
             ->with(['category', 'unit', 'purchaseUnit', 'branchService'])
             ->filteredBy($request->only(self::LIST_FILTERS))
             // تاسك 269: كمية المرتَّب بها حين يُختار «الأكثر/الأقل مبيعاً».
@@ -61,6 +62,10 @@ class ProductController extends Controller
                 ->addSelect(['sold_qty' => Product::soldSince(Product::filterSince($request->only(self::LIST_FILTERS)))]))
             ->orderBy('name')
             ->paginate(12);
+
+        // تاسك 276: المحجوز لفواتير الخدمات غير المسدّدة — لصفوف الصفحة وحدها.
+        $reserved = $reserveStock->handle($items->getCollection()->modelKeys());
+        $items->getCollection()->each(fn (Product $p) => $p->setAttribute('reserved_qty', $reserved->get($p->id, 0.0)));
 
         // تاسك 237: فئات فرع المستخدم (العامة + ما يشمله)؛ السوبر أدمن يرى الكل
         // بفروعها، فيصفّيها نموذج المنتج بالفروع المختارة (تاسك 262).

@@ -160,6 +160,17 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
     }, [products, search]);
 
     const subtotal = useMemo(() => round2(cart.reduce((sum, l) => sum + lineTotal(l), 0)), [cart]);
+    // تاسك 276: سطورٌ تمسّ ما تحجزه فواتير خدمات الفرع غير المسدّدة — تنبيهٌ لا منع (أجوبة 17/12).
+    const reservedHits = useMemo(
+        () =>
+            quoting
+                ? []
+                : cart.flatMap((l) => {
+                      const p = products.find((x) => x.id === l.productId);
+                      return p && p.reservedStock > 0 && derivedQty(l) > p.currentStock - p.reservedStock ? [p] : [];
+                  }),
+        [cart, products, quoting],
+    );
     const selectedAgent = useMemo(() => (agentId === 'none' ? null : (agents.find((a) => String(a.id) === agentId) ?? null)), [agentId, agents]);
     const selectedPaymentMethod = useMemo(() => paymentMethods.find((m) => m.id === paymentMethodId) ?? null, [paymentMethods, paymentMethodId]);
     const requiresReceipt = selectedPaymentMethod?.requiresAttachment ?? false;
@@ -732,6 +743,20 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                             )}
                         </CardContent>
                     </Card>
+
+                    {reservedHits.length > 0 && (
+                        <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
+                            <Info className="mt-0.5 size-4 shrink-0" />
+                            <div className="space-y-0.5">
+                                {reservedHits.map((p) => (
+                                    <p key={p.id}>
+                                        «{p.name}»: محجوز لدى الفرع {formatQty(p.reservedStock)} لفواتير خدمات غير مسدّدة — المتاح للبيع{' '}
+                                        {formatQty(p.currentStock - p.reservedStock)}
+                                    </p>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Invoice-level note — printed under the whole lines table. */}
                     <Card>

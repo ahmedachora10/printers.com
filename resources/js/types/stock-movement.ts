@@ -6,13 +6,15 @@ export type StockMovementType =
     | 'adjustment_out'
     | 'opening_stock'
     | 'transfer_out'
-    | 'transfer_in';
+    | 'transfer_in'
+    | 'damage_out';
 
 /** Manual types staff may record from the adjustment modal. */
 export const MANUAL_MOVEMENT_TYPES: { value: StockMovementType; label: string }[] = [
     { value: 'opening_stock', label: 'رصيد افتتاحي' },
     { value: 'adjustment_in', label: 'تسوية إضافة' },
     { value: 'adjustment_out', label: 'تسوية خصم' },
+    { value: 'damage_out', label: 'تالف / هدر' },
 ];
 
 export interface StockMovement {

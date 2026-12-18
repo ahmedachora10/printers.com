@@ -223,8 +223,9 @@ const isLineUnderPriceFloor = (line: ServiceCartLine, vatPct: number): boolean =
  * فرصيده لقطةُ فتح الشاشة من خاماتها. إرشاديٌّ — الخصم عند أول دفعة.
  */
 function ProductStock({ service }: { service: PosService }) {
-    const stock = service.productId ? service.materials?.find((m) => m.productId === service.productId)?.availableStock : undefined;
-    if (stock === undefined) return null;
+    const material = service.productId ? service.materials?.find((m) => m.productId === service.productId) : undefined;
+    if (material === undefined) return null;
+    const stock = material.availableStock;
 
     // تاسك 282: كميات الفروع الأخرى عند تمرير الماوس (title المتصفح، كشرائح تاسك 279).
     const others = service.otherBranchesStock;
@@ -238,6 +239,7 @@ function ProductStock({ service }: { service: PosService }) {
     return (
         <span title={title} className={cn('text-xs', stock > 0 ? 'text-emerald-600' : 'text-destructive')}>
             متوفر: {formatQty(stock)}
+            {material.reservedStock > 0 && <span className="text-amber-600"> · محجوز {formatQty(material.reservedStock)}</span>}
         </span>
     );
 }
@@ -568,7 +570,7 @@ export default function ServicePos({
     // تستهلكها خدمتان في الفاتورة نفسها لا يُكشف عجزها إلا بعد جمعهما. إرشاديٌّ
     // محض — الرصيد لقطةٌ وقتَ فتح الشاشة، والفحص المُلزِم عند الاعتماد على الخادم.
     const materialsShortfall = useMemo(() => {
-        const demand = new Map<number, { name: string; unitName: string | null; required: number; available: number }>();
+        const demand = new Map<number, { name: string; unitName: string | null; required: number; available: number; reserved: number }>();
 
         for (const line of cart) {
             const units = lineUnits(line);
@@ -579,7 +581,9 @@ export default function ServicePos({
                     name: material.name,
                     unitName: material.unitName,
                     required: 0,
-                    available: material.availableStock,
+                    // تاسك 276: المحجوز لفواتير غير مسدّدة خارج المتاح — تنبيهٌ لا منع.
+                    available: round2(material.availableStock - material.reservedStock),
+                    reserved: material.reservedStock,
                 };
                 row.required = round2(row.required + round2(material.qtyPerUnit * units * (1 + material.wastePct / 100)));
                 demand.set(material.productId, row);
@@ -1582,6 +1586,7 @@ export default function ServicePos({
                                 {materialsShortfall.map((row) => (
                                     <p key={row.name}>
                                         {row.name}: مطلوب {formatQty(row.required)} — المتاح {formatQty(row.available)} {row.unitName ?? ''}
+                                        {row.reserved > 0 && ` (محجوز لدى الفرع ${formatQty(row.reserved)} لفواتير غير مسدّدة)`}
                                     </p>
                                 ))}
                             </div>

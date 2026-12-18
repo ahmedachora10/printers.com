@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Product\ResolveReservedStockAction;
 use App\Enums\Roles;
 use App\Enums\ServicePricingTypeEnum;
 use App\Enums\StockMovementTypeEnum;
@@ -9,6 +10,8 @@ use App\Models\BranchServiceMaterial;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductUnit;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderLine;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceTemplate;
 use App\Models\StockMovement;
@@ -501,5 +504,50 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         // حركة الإرجاع تحمل النسبة نفسها، فيتوازن التقرير على مستوى الخدمة.
         expect(StockMovement::where('type', StockMovementTypeEnum::RETURN_IN)->firstOrFail()->service_invoice_line_id)
             ->toBe($lineId);
+    });
+
+    // ---- تاسك 276: فصل الأرصدة -----------------------------------------------
+
+    it('reserves what an unpaid invoice will draw, shows it on both POS screens and releases it on approval (task 276)', function () {
+        $service = stockService();
+        $product = stockProduct(100);
+        linkMaterial($service, $product, 2, 10);
+
+        $this->post(route('pos.service.store'), stockPayload($service, ['qty' => 3]))->assertRedirect();
+
+        // 2 × 3 × 1.10 = 6.6 — صيغة الصرف نفسها.
+        expect(app(ResolveReservedStockAction::class)->handle([$product->id])->all())->toBe([$product->id => 6.6]);
+
+        $this->get(route('pos.service.create'))
+            ->assertInertia(fn ($page) => $page->where('services.0.materials.0.reservedStock', 6.6));
+        $this->actingAs($this->branchAdmin)->get(route('pos.product.create'))
+            ->assertInertia(fn ($page) => $page->where('products.0.reservedStock', 6.6));
+        $this->get(route('inventory.products.index'))
+            ->assertInertia(fn ($page) => $page->where('items.data.0.reserved', 6.6)->where('items.data.0.currentStock', 100));
+
+        approveStockInvoice(ServiceInvoice::firstOrFail());
+
+        expect(app(ResolveReservedStockAction::class)->handle([$product->id])->all())->toBe([]);
+    });
+
+    it('records damage as its own outbound type and sums it next to stock and what is on order (task 276)', function () {
+        $product = stockProduct(100);
+        $this->actingAs($this->branchAdmin);
+
+        $this->post(route('inventory.stock-movements.store'), ['product_id' => $product->id, 'type' => 'damage_out', 'qty' => 150])
+            ->assertSessionHasErrors('qty');
+        $this->post(route('inventory.stock-movements.store'), ['product_id' => $product->id, 'type' => 'damage_out', 'qty' => 5])
+            ->assertSessionHasNoErrors();
+
+        // مرسلٌ ومتبقٍّ 6 كراتين × 12 = 72؛ المسودّة لا تُحسب.
+        $sent = PurchaseOrder::factory()->sent()->create(['branch_id' => $this->branch->id]);
+        PurchaseOrderLine::factory()->create(['po_id' => $sent->id, 'product_id' => $product->id, 'ordered_qty' => 10, 'received_qty' => 4, 'unit_factor' => 12]);
+        $draft = PurchaseOrder::factory()->create(['branch_id' => $this->branch->id]);
+        PurchaseOrderLine::factory()->create(['po_id' => $draft->id, 'product_id' => $product->id, 'ordered_qty' => 50]);
+
+        $this->get(route('inventory.products.index'))
+            ->assertInertia(fn ($page) => $page->where('items.data.0.currentStock', 95)
+                ->where('items.data.0.damaged', 5)
+                ->where('items.data.0.onOrder', 72));
     });
 });
