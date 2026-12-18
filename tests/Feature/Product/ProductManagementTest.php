@@ -228,7 +228,7 @@ describe('Product Management', function () {
 
     // ── LOW-STOCK BANNER ───────────────────────────────────────────
 
-    it('returns correct low stock count in index props', function () {
+    it('returns correct low stock count in index stats', function () {
         Product::factory()->create([
             'branch_id'       => $this->branch->id,
             'category_id'     => $this->category->id,
@@ -240,7 +240,7 @@ describe('Product Management', function () {
 
         $this->get(route('inventory.products.index'))
             ->assertInertia(fn ($page) => $page
-                ->where('lowStockCount', 1)
+                ->where('stats.lowCount', 1)
             );
     });
 });
