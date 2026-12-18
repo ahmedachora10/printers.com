@@ -1,3 +1,5 @@
+import { type TransferSurplus } from '@/components/transfer-surplus-hint';
+
 export type PurchaseRequestStatus = 'pending' | 'approved' | 'rejected' | 'converted';
 
 export interface PurchaseRequestLine {
@@ -77,6 +79,8 @@ export interface PrProductOption {
     sku: string | null;
     costPrice: number;
     isSqm: boolean;
+    masterId: number | null;
+    surplus: TransferSurplus[];
 }
 
 export interface PrSupplierOption {

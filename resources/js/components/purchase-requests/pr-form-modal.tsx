@@ -1,5 +1,6 @@
 import { store } from '@/actions/App/Http/Controllers/PurchaseRequestController';
 import InputError from '@/components/input-error';
+import TransferSurplusHint from '@/components/transfer-surplus-hint';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -169,6 +170,7 @@ export default function PrFormModal({ open, onOpenChange, products, branches }: 
                                                     </SelectContent>
                                                 </Select>
                                                 <InputError message={errors[`lines.${index}.product_id` as keyof typeof errors]} />
+                                                <TransferSurplusHint {...branchProducts.find((p) => p.id.toString() === line.product_id)} />
                                             </div>
 
                                             <div className="col-span-6 space-y-1 sm:col-span-3">
