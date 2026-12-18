@@ -81,7 +81,7 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                         <span className="flex items-center gap-2 font-medium">
                             {item.name}
                             {/* مدير الفرع يرى العامة والمشتركة ولا يملكها. */}
-                            {!branches && !item.canEdit && (
+                            {!item.canEdit && (
                                 <Badge variant="outline" className="text-muted-foreground font-normal">
                                     {item.branches?.length ? 'مشتركة' : 'عامة'}
                                 </Badge>
