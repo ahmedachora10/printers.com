@@ -33,6 +33,8 @@ export interface Product {
     inTransit: number;
     /** تاسك 269: صافي المباع في المدّة — مع فلتر «الأكثر/الأقل مبيعاً» وحده */
     soldQty: number | null;
+    /** تاسك 272: مع فلتر «راكدة» — الفرع الأكثر استهلاكاً للبطاقة في المدّة */
+    topConsumer?: { branchId: number; branch: string; qty: number } | null;
     /** تاسك 276: محجوز لفواتير خدمات غير مسدّدة، والمطلوب من الموردين، والتالف */
     reserved: number;
     onOrder: number;

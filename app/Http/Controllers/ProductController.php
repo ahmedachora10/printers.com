@@ -8,6 +8,7 @@ use App\Actions\Product\DeleteProductAction;
 use App\Actions\Product\ResolveReservedStockAction;
 use App\Actions\Product\SellProductAsServiceAction;
 use App\Actions\Product\UpdateProductAction;
+use App\Enums\Roles;
 use App\Enums\StockTransferStatusEnum;
 use App\Exports\ImportTemplateExport;
 use App\Exports\ProductsExport;
@@ -27,11 +28,14 @@ use App\Models\ProductUnit;
 use App\Models\Setting;
 use App\Models\StockTransfer;
 use App\Models\User;
+use App\Notifications\StockTransferNotification;
+use App\Support\BranchNotifiables;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -66,6 +70,23 @@ class ProductController extends Controller
         // تاسك 276: المحجوز لفواتير الخدمات غير المسدّدة — لصفوف الصفحة وحدها.
         $reserved = $reserveStock->handle($items->getCollection()->modelKeys());
         $items->getCollection()->each(fn (Product $p) => $p->setAttribute('reserved_qty', $reserved->get($p->id, 0.0)));
+
+        // تاسك 272: للراكد، الفرع الأكثر استهلاكاً للبطاقة في المدّة نفسها — يُقترح نقله إليه.
+        if ($request->input('stock') === 'stagnant') {
+            $consumers = Product::query()
+                ->join('branches', 'branches.id', '=', 'products.branch_id')
+                ->whereIn('product_master_id', $items->pluck('product_master_id')->filter())
+                ->where($sold = Product::soldSince(Product::filterSince($request->only(self::LIST_FILTERS))), '>', 0)
+                ->select('products.product_master_id', 'products.branch_id as branchId', 'branches.name as branch')
+                ->selectSub($sold, 'qty')
+                ->orderByDesc('qty')
+                ->get()
+                ->groupBy('product_master_id');
+            $items->getCollection()->each(function (Product $p) use ($consumers) {
+                $top = $consumers->get($p->product_master_id)?->first(fn ($c) => (int) $c->branchId !== $p->branch_id);
+                $p->setAttribute('top_consumer', $top ? ['branchId' => (int) $top->branchId, 'branch' => $top->branch, 'qty' => round((float) $top->qty, 2)] : null);
+            });
+        }
 
         // تاسك 237: فئات فرع المستخدم (العامة + ما يشمله)؛ السوبر أدمن يرى الكل
         // بفروعها، فيصفّيها نموذج المنتج بالفروع المختارة (تاسك 262).
@@ -231,6 +252,27 @@ class ProductController extends Controller
         $action->stop($product);
 
         return back(fallback: route('inventory.products.index'))->with('success', 'أُوقف بيع المنتج في نقطة البيع');
+    }
+
+    /**
+     * تاسك 272: النقل يطلبه المستلم (StockTransferPolicy)، فاقتراح نقل الراكد تنبيهٌ لفرعٍ آخر
+     * يفتح له «طلب نقل» بالبطاقة، والاعتماد والتسليم كما هما.
+     */
+    public function suggestTransfer(Product $product, Branch $branch): RedirectResponse
+    {
+        Gate::authorize('view', $product);
+        abort_if($product->product_master_id === null || $branch->id === $product->branch_id, 422);
+
+        Notification::send(
+            BranchNotifiables::forBranch($branch->id, [Roles::BRANCH_ADMIN->value, Roles::ACCOUNTANT->value]),
+            new StockTransferNotification(
+                'اقتراح نقل منتج راكد',
+                "لدى {$product->branch->name} {$product->current_stock} من «{$product->name}» بلا بيع — اطلبوا نقله إليكم.",
+                route('inventory.stock-transfers.index', ['request_master' => $product->product_master_id]),
+            ),
+        );
+
+        return back()->with('success', "أُرسل الاقتراح إلى {$branch->name}");
     }
 
     public function toggleStatus(Product $product, UpdateProductAction $action): RedirectResponse
