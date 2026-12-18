@@ -2,6 +2,7 @@
 
 use App\Actions\Product\SellProductAsServiceAction;
 use App\Enums\Roles;
+use App\Exports\ProductsExport;
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -381,4 +382,47 @@ it('saves the global stock warning ratio for the super admin only and sends it t
         ->assertSessionHasNoErrors();
 
     $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('stockWarningPct', 30));
+});
+
+it('filters the products screen by stock state, on screen and in the export (task 269)', function () {
+    $this->actingAs($this->superAdmin);
+    $both = [$this->branch->id, $this->otherBranch->id];
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'ورق', 'branch_ids' => $both, 'min_stock_level' => 30]));
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'حبر', 'branch_ids' => [$this->branch->id], 'min_stock_level' => 30]));
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'كوب', 'branch_ids' => $both]));
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'قلم', 'branch_ids' => [$this->branch->id], 'cost_price' => 14]));
+    Product::where('name', 'كوب')->where('branch_id', $this->otherBranch->id)->update(['selling_price' => 20]);
+
+    $move = fn (string $name, string $type, float $qty) => StockMovement::factory()->create([
+        'product_id' => Product::where('name', $name)->where('branch_id', $this->branch->id)->value('id'),
+        'branch_id' => $this->branch->id, 'type' => $type, 'qty' => $qty, 'created_by' => $this->superAdmin->id,
+    ]);
+    $move('ورق', 'opening_stock', 100);
+    $move('ورق', 'sale_out', -10);
+    $move('قلم', 'opening_stock', 5);
+    $this->travelTo(now()->subDays(40), function () use ($move) {
+        $move('حبر', 'opening_stock', 50);
+        $move('حبر', 'sale_out', -30); // رصيده 20 تحت حدّه 30، وآخر بيعه قبل 40 يوماً
+    });
+
+    $names = fn (array $query) => collect($this->get(route('inventory.products.index', ['branch' => $this->branch->id, ...$query]))
+        ->inertiaProps('items.data'))->pluck('name')->all();
+
+    expect($names(['stock' => 'out']))->toBe(['كوب'])
+        ->and($names(['stock' => 'low']))->toBe(['حبر'])
+        ->and($names(['stock' => 'stagnant']))->toEqualCanonicalizing(['حبر', 'قلم'])
+        ->and($names(['stock' => 'stagnant', 'days' => 60]))->toBe(['قلم'])
+        ->and($names(['stock' => 'top']))->toBe(['ورق'])
+        ->and($names(['stock' => 'top', 'days' => 60]))->toBe(['حبر', 'ورق'])
+        ->and($names(['stock' => 'least', 'days' => 60]))->toBe(['ورق', 'حبر'])
+        ->and($names(['stock' => 'partial']))->toEqualCanonicalizing(['حبر', 'قلم'])
+        ->and($names(['stock' => 'price_diff']))->toBe(['كوب'])
+        ->and($names(['stock' => 'below_cost']))->toBe(['قلم']) // 15 شاملةً < 14 × 1.15
+        ->and($names(['stock' => 'no_movement']))->toBe(['كوب']);
+
+    $this->get(route('inventory.products.index', ['stock' => 'top', 'days' => 60, 'branch' => $this->branch->id]))
+        ->assertInertia(fn ($page) => $page->where('items.data.0.soldQty', 30)->where('filters.days', '60'));
+    $this->get(route('inventory.products.index', ['view' => 'unified', 'stock' => 'top']))
+        ->assertInertia(fn ($page) => $page->count('unified.rows.data', 1));
+    expect((new ProductsExport($this->branch->id, ['stock' => 'below_cost']))->collection())->toHaveCount(1);
 });

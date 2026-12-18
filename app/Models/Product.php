@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Actions\Product\SellProductAsServiceAction;
 use App\Enums\ServicePricingTypeEnum;
+use App\Enums\StockMovementTypeEnum;
 use App\Enums\StockTransferStatusEnum;
+use Carbon\CarbonInterface;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -232,6 +235,55 @@ class Product extends Model
                 ->where('name', 'like', '%'.$search.'%')
                 ->orWhere('sku', 'like', '%'.$search.'%')))
             ->when(filled($filters['category_id'] ?? null), fn ($q) => $q->where('category_id', (int) $filters['category_id']))
-            ->when(filled($filters['status'] ?? null), fn ($q) => $q->where('is_active', (bool) $filters['status']));
+            ->when(filled($filters['status'] ?? null), fn ($q) => $q->where('is_active', (bool) $filters['status']))
+            ->when(filled($filters['stock'] ?? null), fn ($q) => $this->applyStockFilter($q, $filters['stock'], self::filterSince($filters)));
+    }
+
+    /** تاسك 269/272: مُدد «الراكد» و«الأكثر/الأقل مبيعاً» بالأيام (أجوبة 17/12). */
+    public const FILTER_DAYS = [30, 60, 90, 180, 365];
+
+    /** @param  array<string, mixed>  $filters */
+    public static function filterSince(array $filters): CarbonInterface
+    {
+        $days = (int) ($filters['days'] ?? 0);
+
+        return now()->subDays(in_array($days, self::FILTER_DAYS, true) ? $days : 30);
+    }
+
+    /** صافي ما خرج من الصفّ بيعاً أو استهلاكاً في خدمة منذ $since (المرتجع يُطرح). */
+    public static function soldSince(CarbonInterface $since): Builder
+    {
+        return StockMovement::query()
+            ->whereColumn('stock_movements.product_id', 'products.id')
+            ->whereIn('type', [StockMovementTypeEnum::SALE_OUT, StockMovementTypeEnum::RETURN_IN])
+            ->where('created_at', '>=', $since)
+            ->selectRaw('COALESCE(-SUM(qty), 0)');
+    }
+
+    /**
+     * تاسك 269: فلتر «حالة المخزون». البطاقة تُقاس بصفوفها في الفروع النشطة؛ سعر البيع شاملٌ
+     * للضريبة (تاسك 37) فيُقارن بالتكلفة مضافاً إليها ضريبة الفرع.
+     *
+     * @param  Builder<$this>  $query
+     */
+    private function applyStockFilter(Builder $query, string $state, CarbonInterface $since): void
+    {
+        $siblings = fn () => DB::table('products as p2')
+            ->whereColumn('p2.product_master_id', 'products.product_master_id')
+            ->whereNull('p2.deleted_at')
+            ->whereIn('p2.branch_id', Branch::query()->active()->select('id'));
+
+        match ($state) {
+            'out' => $query->where('current_stock', '<=', 0),
+            'low' => $query->where('current_stock', '>', 0)->whereColumn('current_stock', '<=', 'min_stock_level'),
+            'stagnant' => $query->where('current_stock', '>', 0)->whereDoesntHave('stockMovements', fn ($q) => $q
+                ->where('type', StockMovementTypeEnum::SALE_OUT)->where('created_at', '>=', $since)),
+            'top', 'least' => $query->where(self::soldSince($since), '>', 0)->orderBy(self::soldSince($since), $state === 'top' ? 'desc' : 'asc'),
+            'partial' => $query->where($siblings()->selectRaw('count(*)'), '<', Branch::query()->active()->count()),
+            'price_diff' => $query->where($siblings()->selectRaw('count(distinct p2.selling_price)'), '>', 1),
+            'below_cost' => $query->whereRaw('products.selling_price < products.cost_price * (1 + (select vat_rate_override from branches where branches.id = products.branch_id) / 100.0)'),
+            'no_movement' => $query->whereDoesntHave('stockMovements'),
+            default => null,
+        };
     }
 }

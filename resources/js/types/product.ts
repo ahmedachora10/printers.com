@@ -31,6 +31,8 @@ export interface Product {
     currentStock: number;
     /** النقل بين الفروع: ما سُلِّم إلى هذا الفرع ولم يُستلم — خارج الرصيد */
     inTransit: number;
+    /** تاسك 269: صافي المباع في المدّة — مع فلتر «الأكثر/الأقل مبيعاً» وحده */
+    soldQty: number | null;
     /** البطاقة الرئيسية المشتركة بين الفروع */
     productMasterId: number | null;
     barcode: string | null;
