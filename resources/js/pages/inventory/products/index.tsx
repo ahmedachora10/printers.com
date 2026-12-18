@@ -61,8 +61,18 @@ interface Branch {
     name: string;
 }
 
+/** تاسك 265: صفّ «العرض الموحّد» — بطاقةٌ ورصيدها في كل فرعٍ مربوط (بمعرّف الفرع). */
+interface UnifiedRow {
+    masterId: number;
+    name: string;
+    sku: string;
+    stocks: Record<number, number>;
+    total: number;
+}
+
 interface Props {
     items: PaginatedProduct;
+    unified: { branches: Branch[]; rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
     lowStockCount: number;
     categories: Category[];
     units: ProductUnit[];
@@ -81,10 +91,21 @@ interface Props {
         category_id?: string;
         status?: string;
         branch?: string;
+        view?: string;
     };
 }
 
-export default function ProductsIndex({ items, lowStockCount, categories, units, branches, ownBranchName, commissionEditors, filters }: Props) {
+export default function ProductsIndex({
+    items,
+    unified,
+    lowStockCount,
+    categories,
+    units,
+    branches,
+    ownBranchName,
+    commissionEditors,
+    filters,
+}: Props) {
     const [employeesOf, setEmployeesOf] = useState<Product | null>(null);
     const [agentsOf, setAgentsOf] = useState<Product | null>(null);
     const [settingsOf, setSettingsOf] = useState<Product | null>(null);
@@ -305,14 +326,17 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
         category_id: filters.category_id ?? '',
         status: filters.status ?? '',
         branch: filters.branch ?? '',
+        view: filters.view ?? '',
     });
     const searchTimeout = useRef<ReturnType<typeof setTimeout>>(null);
+    const pageMeta = (unified?.rows ?? items).meta;
 
     const buildQuery = (values: Record<string, string>, term: string) => ({
         ...(term && { search: term }),
         ...(values.category_id && { category_id: values.category_id }),
         ...(values.status && { status: values.status }),
         ...(values.branch && { branch: values.branch }),
+        ...(values.view && { view: values.view }),
     });
 
     const handleSearchChange = (value: string) => {
@@ -337,9 +361,9 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
 
     const handleClearAll = () => {
         setSearch('');
-        setFilterValues({ category_id: '', status: '', branch: '' });
+        setFilterValues({ category_id: '', status: '', branch: '', view: filterValues.view });
         if (searchTimeout.current) clearTimeout(searchTimeout.current);
-        router.get(inventory.products.index().url, {}, { preserveState: true, replace: true });
+        router.get(inventory.products.index().url, buildQuery({ view: filterValues.view }, ''), { preserveState: true, replace: true });
     };
 
     // تاسك 72: الاستيراد يهبط على فرعٍ واحد. السوبر أدمن يسمّيه في النافذة —
@@ -435,14 +459,46 @@ export default function ProductsIndex({ items, lowStockCount, categories, units,
                     />
                 </div>
 
-                <DataTable rowOffset={Number(items.meta.from ?? 1) - 1} columns={columns} data={items.data} keyExtractor={(item) => item.id} />
+                {/* تاسك 265: التبديل بين التفصيلي (صفٌّ لكل فرع) والموحّد (صفٌّ لكل بطاقة). */}
+                <div className="mb-3 flex gap-1">
+                    <Button size="sm" variant={unified ? 'outline' : 'default'} onClick={() => handleFilterChange('view', '')}>
+                        تفصيلي
+                    </Button>
+                    <Button size="sm" variant={unified ? 'default' : 'outline'} onClick={() => handleFilterChange('view', 'unified')}>
+                        موحّد
+                    </Button>
+                </div>
+
+                {unified ? (
+                    <DataTable
+                        rowOffset={Number(unified.rows.meta.from ?? 1) - 1}
+                        columns={[
+                            { key: 'name', header: 'المنتج', cell: (row: UnifiedRow) => <span className="font-medium">{row.name}</span> },
+                            { key: 'sku', header: 'SKU', cell: (row: UnifiedRow) => <span className="font-mono text-xs">{row.sku}</span> },
+                            ...unified.branches.map((b) => ({
+                                key: `b${b.id}`,
+                                header: b.name,
+                                cell: (row: UnifiedRow) => (b.id in row.stocks ? formatQty(row.stocks[b.id]) : '—'),
+                            })),
+                            {
+                                key: 'total',
+                                header: 'الإجمالي',
+                                cell: (row: UnifiedRow) => <span className="font-semibold">{formatQty(row.total)}</span>,
+                            },
+                        ]}
+                        data={unified.rows.data}
+                        keyExtractor={(row) => row.masterId}
+                    />
+                ) : (
+                    <DataTable rowOffset={Number(items.meta.from ?? 1) - 1} columns={columns} data={items.data} keyExtractor={(item) => item.id} />
+                )}
 
                 <TablePagination
-                    currentPage={items.meta.current_page as number}
-                    totalPages={items.meta.last_page as number}
-                    totalItems={items.meta.total as number}
-                    from={items.meta.from as number}
-                    to={items.meta.to as number}
+                    currentPage={pageMeta.current_page as number}
+                    totalPages={pageMeta.last_page as number}
+                    totalItems={pageMeta.total as number}
+                    from={pageMeta.from as number}
+                    to={pageMeta.to as number}
                     onPageChange={(page) => {
                         router.reload({ data: { page } });
                     }}

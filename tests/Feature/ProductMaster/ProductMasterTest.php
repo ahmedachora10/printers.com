@@ -343,3 +343,31 @@ describe('task 262(b) — category merge and per-branch stop', function () {
             ->assertInertia(fn ($page) => $page->where('categories.0.stoppedBranchIds', [$this->branch->id]));
     });
 });
+
+it('shows one row per card with each branch stock and the total in the unified view (task 265)', function () {
+    $third = Branch::factory()->create();
+    $this->actingAs($this->superAdmin)->post(route('inventory.products.store'), productPayload([
+        'name' => 'ورق تصوير', 'branch_ids' => [$this->branch->id, $this->otherBranch->id, $third->id],
+    ]))->assertSessionHasNoErrors();
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'حبر', 'branch_ids' => [$this->otherBranch->id]]))
+        ->assertSessionHasNoErrors();
+    foreach ([[$this->branch, 50], [$this->otherBranch, 30], [$third, 20]] as [$branch, $qty]) {
+        StockMovement::factory()->create([
+            'product_id' => Product::where('name', 'ورق تصوير')->where('branch_id', $branch->id)->value('id'),
+            'branch_id' => $branch->id, 'type' => 'opening_stock', 'qty' => $qty, 'created_by' => $this->superAdmin->id,
+        ]);
+    }
+    $paper = ProductMaster::where('name', 'ورق تصوير')->value('id');
+
+    $this->get(route('inventory.products.index', ['view' => 'unified']))
+        ->assertInertia(fn ($page) => $page->count('unified.rows.data', 2)
+            ->where('unified.rows.data.1.masterId', $paper)
+            ->where('unified.rows.data.1.stocks', [$this->branch->id => 50, $this->otherBranch->id => 30, $third->id => 20])
+            ->where('unified.rows.data.1.total', 100));
+
+    // مدير الفرع: بطاقات فرعه وحدها، بأرصدة كل فروعها.
+    $this->admin->update(['branch_id' => $this->branch->id]);
+    $this->actingAs($this->admin)->get(route('inventory.products.index', ['view' => 'unified']))
+        ->assertInertia(fn ($page) => $page->count('unified.rows.data', 1)->where('unified.rows.data.0.total', 100));
+    $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('unified', null));
+});
