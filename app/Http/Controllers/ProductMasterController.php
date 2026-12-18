@@ -14,6 +14,7 @@ use App\Models\Branch;
 use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
+use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,7 @@ class ProductMasterController extends Controller
             'branches' => $superAdmin ? Branch::query()->active()->orderBy('name')->get(['id', 'name']) : null,
             'myBranchId' => $superAdmin ? null : $user->branchId,
             'canEdit' => $superAdmin,
+            'stockWarningPct' => (float) Setting::get('stock_warning_pct', null, 50),
             'filters' => $request->only(['search', 'category_id']),
         ]);
     }

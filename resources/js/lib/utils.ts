@@ -84,4 +84,19 @@ export const shiftDay = (date: string, days: number): string => {
 };
 
 /** تاسك 228: لون الأيام المتبقية من اشتراك الفرع — أحمر ≤ 7، كهرماني ≤ 30. */
+/**
+ * تاسك 266: لون الرصيد — رمادي لفرعٍ غير مربوط (null)، أحمر نافد، برتقالي عند الحدّ الأدنى فأقل،
+ * أصفر حتى الحدّ + نسبة التنبيه من الإعدادات (50% افتراضاً: حدّ 30 ⇒ أصفر حتى 45)، وإلا أخضر.
+ */
+export const stockTone = (stock: number | null, min: number, warnPct: number): string =>
+    stock === null
+        ? 'text-muted-foreground'
+        : stock <= 0
+          ? 'text-red-600'
+          : stock <= min
+            ? 'text-orange-600'
+            : stock <= min * (1 + warnPct / 100)
+              ? 'text-amber-500'
+              : 'text-emerald-600';
+
 export const subscriptionTone = (days: number): string | undefined => (days <= 7 ? 'text-red-600' : days <= 30 ? 'text-amber-600' : undefined);

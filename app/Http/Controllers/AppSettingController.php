@@ -82,6 +82,8 @@ class AppSettingController extends Controller
             ),
             'inventoryAlerts' => [
                 'minStockAlertThreshold' => Setting::get('min_stock_alert_threshold', $branchId, '10'),
+                // تاسك 266: نسبة التنبيه العامة لتلوين الأرصدة — مدير النظام.
+                'stockWarningPct' => Setting::get('stock_warning_pct', null, '50'),
             ],
             'paymentMethods' => PaymentMethodResource::collection($paymentMethods),
             'enabledPaymentMethodIds' => $enabledPaymentMethodIds,

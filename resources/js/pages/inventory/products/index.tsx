@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { isMeasured } from '@/lib/service-pricing';
-import { formatCurrency, formatQty } from '@/lib/utils';
+import { cn, formatCurrency, formatQty, stockTone } from '@/lib/utils';
 import inventory from '@/routes/inventory';
 import { type BreadcrumbItem } from '@/types';
 import { type PaginatedProduct, type Product, type ProductMaster } from '@/types/product';
@@ -66,12 +66,14 @@ interface UnifiedRow {
     masterId: number;
     name: string;
     sku: string;
-    stocks: Record<number, number>;
+    stocks: Record<number, { stock: number; min: number }>;
     total: number;
 }
 
 interface Props {
     items: PaginatedProduct;
+    /** تاسك 266: نسبة التنبيه (الأصفر) من الإعدادات */
+    stockWarningPct: number;
     unified: { branches: Branch[]; rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
     lowStockCount: number;
     categories: Category[];
@@ -98,6 +100,7 @@ interface Props {
 export default function ProductsIndex({
     items,
     unified,
+    stockWarningPct,
     lowStockCount,
     categories,
     units,
@@ -220,7 +223,7 @@ export default function ProductsIndex({
                 key: 'currentStock',
                 header: 'المخزون الحالي',
                 cell: (item) => (
-                    <span className={item.currentStock <= item.minStockLevel ? 'font-semibold text-red-600' : 'text-foreground'}>
+                    <span className={cn('font-semibold', stockTone(item.currentStock, item.minStockLevel, stockWarningPct))}>
                         {formatQty(item.currentStock)}
                         {item.pricingType !== 'unit' && (
                             <span className="text-muted-foreground text-xs"> {item.pricingType === 'linear' ? 'م' : 'م²'}</span>
@@ -318,7 +321,7 @@ export default function ProductsIndex({
                 ),
             },
         ],
-        [commissionEditors, allBranches],
+        [commissionEditors, allBranches, stockWarningPct],
     );
 
     const [search, setSearch] = useState(filters.search ?? '');
@@ -478,7 +481,16 @@ export default function ProductsIndex({
                             ...unified.branches.map((b) => ({
                                 key: `b${b.id}`,
                                 header: b.name,
-                                cell: (row: UnifiedRow) => (b.id in row.stocks ? formatQty(row.stocks[b.id]) : '—'),
+                                cell: (row: UnifiedRow) => (
+                                    <span
+                                        className={cn(
+                                            'font-semibold',
+                                            stockTone(row.stocks[b.id]?.stock ?? null, row.stocks[b.id]?.min ?? 0, stockWarningPct),
+                                        )}
+                                    >
+                                        {b.id in row.stocks ? formatQty(row.stocks[b.id].stock) : '—'}
+                                    </span>
+                                ),
                             })),
                             {
                                 key: 'total',

@@ -362,7 +362,8 @@ it('shows one row per card with each branch stock and the total in the unified v
     $this->get(route('inventory.products.index', ['view' => 'unified']))
         ->assertInertia(fn ($page) => $page->count('unified.rows.data', 2)
             ->where('unified.rows.data.1.masterId', $paper)
-            ->where('unified.rows.data.1.stocks', [$this->branch->id => 50, $this->otherBranch->id => 30, $third->id => 20])
+            ->where('unified.rows.data.1.stocks.'.$this->otherBranch->id, ['stock' => 30, 'min' => 0])
+            ->count('unified.rows.data.1.stocks', 3)
             ->where('unified.rows.data.1.total', 100));
 
     // مدير الفرع: بطاقات فرعه وحدها، بأرصدة كل فروعها.
@@ -370,4 +371,14 @@ it('shows one row per card with each branch stock and the total in the unified v
     $this->actingAs($this->admin)->get(route('inventory.products.index', ['view' => 'unified']))
         ->assertInertia(fn ($page) => $page->count('unified.rows.data', 1)->where('unified.rows.data.0.total', 100));
     $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('unified', null));
+});
+
+it('saves the global stock warning ratio for the super admin only and sends it to the products screen (task 266)', function () {
+    $this->actingAs($this->superAdmin)->put(route('app-settings.update-inventory-alerts'), ['min_stock_alert_threshold' => 10, 'stock_warning_pct' => 30])
+        ->assertSessionHasNoErrors();
+    $this->admin->update(['branch_id' => $this->branch->id]);
+    $this->actingAs($this->admin)->put(route('app-settings.update-inventory-alerts'), ['min_stock_alert_threshold' => 10, 'stock_warning_pct' => 90])
+        ->assertSessionHasNoErrors();
+
+    $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('stockWarningPct', 30));
 });

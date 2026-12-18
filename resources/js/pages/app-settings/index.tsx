@@ -1,28 +1,15 @@
-import {
-    destroy,
-    toggleStatus,
-} from '@/actions/App/Http/Controllers/PaymentMethodController';
-import {
-    updateGeneral,
-    updateInventoryAlerts,
-    updatePaymentMethods,
-} from '@/actions/App/Http/Controllers/AppSettingController';
+import { updateGeneral, updateInventoryAlerts, updatePaymentMethods } from '@/actions/App/Http/Controllers/AppSettingController';
+import { destroy, toggleStatus } from '@/actions/App/Http/Controllers/PaymentMethodController';
 import BankAccountsTab, { type BankAccount } from '@/components/app-settings/bank-accounts-tab';
 import BranchProfileTab from '@/components/app-settings/branch-profile-tab';
 import LoyaltyTab from '@/components/app-settings/loyalty-tab';
 import NetworkDevicesTab, { type CardType, type NetworkDevice } from '@/components/app-settings/network-devices-tab';
 import PaymentMethodFormModal from '@/components/app-settings/payment-method-form-modal';
 import { scopeLabel } from '@/components/branch-scope-field';
+import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -31,16 +18,10 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { type Branch } from '@/types/branch';
 import { type City } from '@/types/city';
-import {
-    type AppSettingsGeneralData,
-    type AppSettingsInventoryData,
-    type AppSettingsLoyaltyData,
-    type PaymentMethod,
-} from '@/types/payment-method';
+import { type AppSettingsGeneralData, type AppSettingsInventoryData, type AppSettingsLoyaltyData, type PaymentMethod } from '@/types/payment-method';
 import { router, useForm } from '@inertiajs/react';
 import { Banknote, CreditCard, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import InputError from '@/components/input-error';
 
 const VALID_TABS = ['general', 'branch-profile', 'payment-methods', 'network-devices', 'bank-accounts', 'loyalty', 'inventory-alerts'] as const;
 type TabValue = (typeof VALID_TABS)[number];
@@ -48,11 +29,7 @@ type TabValue = (typeof VALID_TABS)[number];
 function getInitialTab(isSuperAdmin: boolean, hasBranchProfile: boolean): TabValue {
     // `general` holds global-only settings and `branch-profile` needs an owned
     // branch, so neither is a safe landing tab for every role.
-    const fallback: TabValue = isSuperAdmin
-        ? 'general'
-        : hasBranchProfile
-          ? 'branch-profile'
-          : 'payment-methods';
+    const fallback: TabValue = isSuperAdmin ? 'general' : hasBranchProfile ? 'branch-profile' : 'payment-methods';
 
     if (typeof window !== 'undefined') {
         const param = new URLSearchParams(window.location.search).get('tab') as TabValue;
@@ -64,9 +41,7 @@ function getInitialTab(isSuperAdmin: boolean, hasBranchProfile: boolean): TabVal
     return fallback;
 }
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'الإعدادات', href: '/app-settings' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'الإعدادات', href: '/app-settings' }];
 
 interface Props {
     generalSettings: AppSettingsGeneralData;
@@ -120,9 +95,8 @@ export default function AppSettingsIndex({
     const [editing, setEditing] = useState<PaymentMethod | null>(null);
     const [deleting, setDeleting] = useState<PaymentMethod | null>(null);
 
-    const defaultEnabledIds = enabledPaymentMethodIds.length > 0
-        ? enabledPaymentMethodIds
-        : paymentMethods.filter((pm) => pm.isActive).map((pm) => pm.id);
+    const defaultEnabledIds =
+        enabledPaymentMethodIds.length > 0 ? enabledPaymentMethodIds : paymentMethods.filter((pm) => pm.isActive).map((pm) => pm.id);
 
     const [branchEnabledIds, setBranchEnabledIds] = useState<number[]>(defaultEnabledIds);
 
@@ -133,6 +107,7 @@ export default function AppSettingsIndex({
 
     const inventoryForm = useForm({
         min_stock_alert_threshold: inventoryAlerts.minStockAlertThreshold ?? '10',
+        stock_warning_pct: inventoryAlerts.stockWarningPct ?? '50',
     });
 
     function openCreate() {
@@ -158,9 +133,7 @@ export default function AppSettingsIndex({
     }
 
     function handleBranchToggle(pmId: number, enabled: boolean) {
-        const next = enabled
-            ? [...branchEnabledIds, pmId]
-            : branchEnabledIds.filter((id) => id !== pmId);
+        const next = enabled ? [...branchEnabledIds, pmId] : branchEnabledIds.filter((id) => id !== pmId);
         setBranchEnabledIds(next);
         router.put(updatePaymentMethods.url(), { enabled_ids: next }, { preserveScroll: true });
     }
@@ -227,9 +200,7 @@ export default function AppSettingsIndex({
                                             value={generalForm.data.default_vat_pct}
                                             onChange={(e) => generalForm.setData('default_vat_pct', e.target.value)}
                                         />
-                                        <p className="text-muted-foreground text-xs">
-                                            التغييرات لا تُطبَّق بأثر رجعي على الفواتير السابقة.
-                                        </p>
+                                        <p className="text-muted-foreground text-xs">التغييرات لا تُطبَّق بأثر رجعي على الفواتير السابقة.</p>
                                         <InputError message={generalForm.errors.default_vat_pct} />
                                     </div>
 
@@ -405,11 +376,26 @@ export default function AppSettingsIndex({
                                         value={inventoryForm.data.min_stock_alert_threshold}
                                         onChange={(e) => inventoryForm.setData('min_stock_alert_threshold', e.target.value)}
                                     />
-                                    <p className="text-muted-foreground text-xs">
-                                        يظهر تنبيه عندما يصل المخزون إلى هذه الكمية أو أقل.
-                                    </p>
+                                    <p className="text-muted-foreground text-xs">يظهر تنبيه عندما يصل المخزون إلى هذه الكمية أو أقل.</p>
                                     <InputError message={inventoryForm.errors.min_stock_alert_threshold} />
                                 </div>
+
+                                {isSuperAdmin && (
+                                    <div className="space-y-1">
+                                        <Label htmlFor="stock-warning-pct">نسبة التنبيه فوق الحد الأدنى (%)</Label>
+                                        <Input
+                                            id="stock-warning-pct"
+                                            type="number"
+                                            min="0"
+                                            value={inventoryForm.data.stock_warning_pct}
+                                            onChange={(e) => inventoryForm.setData('stock_warning_pct', e.target.value)}
+                                        />
+                                        <p className="text-muted-foreground text-xs">
+                                            يصير الرصيد أصفر حين يقترب من الحد الأدنى: حدٌّ 30 ونسبة 50% ⇒ أصفر من 31 إلى 45، وبرتقالي عند 30 فأقل.
+                                        </p>
+                                        <InputError message={inventoryForm.errors.stock_warning_pct} />
+                                    </div>
+                                )}
 
                                 <Button type="submit" disabled={inventoryForm.processing}>
                                     {inventoryForm.processing ? 'جاري الحفظ...' : 'حفظ الإعدادات'}

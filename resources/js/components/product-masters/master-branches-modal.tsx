@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type PriceTier } from '@/lib/invoice';
-import { formatCurrency, formatQty } from '@/lib/utils';
+import { cn, formatCurrency, formatQty, stockTone } from '@/lib/utils';
 import productMasters from '@/routes/inventory/product-masters';
 import products from '@/routes/inventory/products';
 import { type ProductMaster, type ProductMasterBranchRow } from '@/types/product';
@@ -65,6 +65,11 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
     const [editingId, setEditingId] = useState<number | null>(null);
     const [unlinkingId, setUnlinkingId] = useState<number | null>(null);
     const unlinkError = usePage().props.errors.product;
+    // تاسك 266: نسبة التنبيه — ترسلها شاشتا المنتجات والبطاقات.
+    const { stockWarningPct = 50 } = usePage<{ stockWarningPct?: number }>().props;
+    const stockCell = (row: ProductMasterBranchRow) => (
+        <span className={cn('font-semibold', stockTone(row.currentStock, row.minStockLevel, stockWarningPct))}>{formatQty(row.currentStock)}</span>
+    );
 
     const prices = (row: ProductMasterBranchRow) => ({
         selling_price: String(row.sellingPrice),
@@ -125,7 +130,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                                             <InputError message={rowForm.errors[field]} />
                                         </td>
                                     ))}
-                                    <td className="py-1">{formatQty(row.currentStock)}</td>
+                                    <td className="py-1">{stockCell(row)}</td>
                                     <td className="py-1">
                                         <label className="flex items-center gap-1.5">
                                             <Checkbox
@@ -169,7 +174,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                                         </span>
                                     </td>
                                     <td>{formatQty(row.minStockLevel)}</td>
-                                    <td>{formatQty(row.currentStock)}</td>
+                                    <td>{stockCell(row)}</td>
                                     <td>{row.isActive ? 'نشط' : 'موقوف'}</td>
                                     <td className="text-end whitespace-nowrap">
                                         {row.productId === lockedProductId ? (
