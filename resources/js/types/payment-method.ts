@@ -21,6 +21,8 @@ export interface AppSettingsGeneralData {
 
 export interface AppSettingsInventoryData {
     minStockAlertThreshold: string | null;
+    /** تاسك 266: نسبة التنبيه العامة (الأصفر فوق الحدّ الأدنى) */
+    stockWarningPct: string | null;
 }
 
 export interface AppSettingsLoyaltyData {

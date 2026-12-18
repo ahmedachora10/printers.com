@@ -14,6 +14,11 @@ class UpdateInventoryAlertsAction
             if (array_key_exists('min_stock_alert_threshold', $data)) {
                 Setting::set('min_stock_alert_threshold', $data['min_stock_alert_threshold'], $branchId);
             }
+
+            // تاسك 266: عامة لكل الفروع.
+            if (array_key_exists('stock_warning_pct', $data)) {
+                Setting::set('stock_warning_pct', $data['stock_warning_pct']);
+            }
         });
     }
 }

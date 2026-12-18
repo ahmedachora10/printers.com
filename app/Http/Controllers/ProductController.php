@@ -22,6 +22,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -94,6 +95,8 @@ class ProductController extends Controller
                 : null,
             // تاسك 265: «العرض الموحّد» — صفٌّ لكل بطاقة وعمودٌ لرصيد كل فرع؛ كمياتٌ فقط يراها
             // موظفو الفروع المرتبطة (أجوبة 17/12).
+            // تاسك 266: نسبة التنبيه (الأصفر) من الإعدادات العامة.
+            'stockWarningPct' => (float) Setting::get('stock_warning_pct', null, 50),
             'unified' => $request->input('view') === 'unified' ? $this->unifiedStock($request, $branchId) : null,
             'ownBranchName' => $this->isSuperAdmin($request)
                 ? null
@@ -126,7 +129,7 @@ class ProductController extends Controller
 
         $stocks = Product::query()
             ->whereIn('product_master_id', collect($page->items())->pluck('product_master_id'))
-            ->get(['product_master_id', 'branch_id', 'current_stock'])
+            ->get(['product_master_id', 'branch_id', 'current_stock', 'min_stock_level'])
             ->groupBy('product_master_id');
 
         return [
@@ -135,7 +138,7 @@ class ProductController extends Controller
                 'masterId' => $row->product_master_id,
                 'name' => $row->name,
                 'sku' => $row->sku,
-                'stocks' => $stocks[$row->product_master_id]->mapWithKeys(fn (Product $p) => [$p->branch_id => (float) $p->current_stock]),
+                'stocks' => $stocks[$row->product_master_id]->mapWithKeys(fn (Product $p) => [$p->branch_id => ['stock' => (float) $p->current_stock, 'min' => (float) $p->min_stock_level]]),
                 'total' => (float) $stocks[$row->product_master_id]->sum('current_stock'),
             ]),
         ];

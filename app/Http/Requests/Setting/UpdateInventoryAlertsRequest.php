@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Setting;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateInventoryAlertsRequest extends FormRequest
 {
@@ -16,6 +17,7 @@ class UpdateInventoryAlertsRequest extends FormRequest
     {
         return [
             'min_stock_alert_threshold' => ['required', 'integer', 'min:0'],
+            'stock_warning_pct' => [Rule::excludeIf(! $this->user()->roleName->isSuperAdmin()), 'required', 'numeric', 'min:0', 'max:1000'],
         ];
     }
 }
