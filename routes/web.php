@@ -73,6 +73,7 @@ use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\StockReconciliationController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\TableColumnsController;
 use App\Http\Controllers\UserAttachmentController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureDeployUiEnabled;
@@ -109,6 +110,9 @@ Route::get('catalogue', [CatalogueController::class, 'index'])->name('catalogue.
 
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // تاسك 275: إعداد أعمدة الجداول للمستخدم نفسه.
+    Route::post('table-columns', TableColumnsController::class)->name('table-columns.save');
 
     // In-app notifications (available to every authenticated role).
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
