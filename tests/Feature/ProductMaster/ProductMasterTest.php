@@ -553,3 +553,13 @@ it('prints barcodes of the selected rows and saves label templates (task 273)', 
     $this->put(route('inventory.products.barcode-templates'), ['templates' => [[...$template, 'paper' => 'roll']]])->assertSessionHasErrors('templates.0.paper');
     $this->get(route('inventory.products.barcodes'))->assertInertia(fn ($page) => $page->where('templates', [$template]));
 });
+
+it('saves each user own column order and hidden columns for the products table (task 275)', function () {
+    $prefs = ['order' => ['name', 'sku', 'currentStock'], 'hidden' => ['costPrice']];
+
+    $this->actingAs($this->admin)->post(route('table-columns.save'), ['table' => 'products', ...$prefs])->assertNoContent();
+    $this->post(route('table-columns.save'), ['table' => 'users', ...$prefs])->assertSessionHasErrors('table');
+
+    $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('columnPrefs', $prefs));
+    $this->actingAs($this->superAdmin)->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('columnPrefs', null));
+});

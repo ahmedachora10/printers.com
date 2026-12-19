@@ -105,6 +105,7 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
             'password' => 'hashed',
             'is_active' => 'boolean',
             'notes' => SanitizedHtml::class,
+            'table_columns' => 'array',
         ];
     }
 

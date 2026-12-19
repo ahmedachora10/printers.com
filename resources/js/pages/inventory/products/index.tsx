@@ -4,6 +4,7 @@ import BranchServiceEmployeesModal, {
     type BranchEmployee,
     type EmployeeCommission,
 } from '@/components/branch-services/branch-service-employees-modal';
+import ColumnsMenu, { arrangeColumns, type ColumnPrefs } from '@/components/columns-menu';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
 import ImportDialog from '@/components/import/import-dialog';
@@ -23,8 +24,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { isMeasured } from '@/lib/service-pricing';
+import { postJson } from '@/lib/upload';
 import { cn, formatCurrency, formatQty, stockTone } from '@/lib/utils';
 import inventory from '@/routes/inventory';
+import tableColumns from '@/routes/table-columns';
 import { type BreadcrumbItem } from '@/types';
 import { type PaginatedProduct, type Product, type ProductMaster } from '@/types/product';
 import { type ProductUnit } from '@/types/product-unit';
@@ -55,6 +58,7 @@ import {
     Users,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'المستودع', href: inventory.products.index().url },
@@ -88,6 +92,8 @@ interface Props {
     canRequestTransfer: boolean;
     /** تاسك 273: التحديد والتعديل الجماعي */
     canBulkEdit: boolean;
+    /** تاسك 275: أعمدة الجدول كما حفظها المستخدم */
+    columnPrefs: ColumnPrefs | null;
     unified: { branches: Branch[]; rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
     /** تاسك 270: بطاقات أعلى الشاشة على نطاق فلتر الفروع — ProductController::stats() */
     stats: {
@@ -143,6 +149,7 @@ export default function ProductsIndex({
     stockWarningPct,
     canRequestTransfer,
     canBulkEdit,
+    columnPrefs,
     stats,
     categories,
     units,
@@ -165,6 +172,11 @@ export default function ProductsIndex({
     const [selected, setSelected] = useState<number[]>([]);
     const [bulkOpen, setBulkOpen] = useState(false);
     const [tableKey, setTableKey] = useState(0);
+    const [colPrefs, setColPrefs] = useState<ColumnPrefs>(columnPrefs ?? { order: [], hidden: [] });
+    function saveColPrefs(prefs: ColumnPrefs) {
+        setColPrefs(prefs);
+        postJson(tableColumns.save.url(), { table: 'products', ...prefs }).catch(() => toast.error('تعذّر حفظ إعداد الأعمدة'));
+    }
 
     function openStock(masterId: number) {
         setStockOfId(masterId);
@@ -633,6 +645,11 @@ export default function ProductsIndex({
                     <Button size="sm" variant={unified ? 'default' : 'outline'} onClick={() => handleFilterChange('view', 'unified')}>
                         موحّد
                     </Button>
+                    {!unified && (
+                        <div className="ms-auto">
+                            <ColumnsMenu columns={columns} prefs={colPrefs} onChange={saveColPrefs} />
+                        </div>
+                    )}
                 </div>
 
                 {unified ? (
@@ -687,7 +704,7 @@ export default function ProductsIndex({
                         <DataTable
                             key={tableKey}
                             rowOffset={Number(items.meta.from ?? 1) - 1}
-                            columns={columns}
+                            columns={arrangeColumns(columns, colPrefs).filter((c) => !colPrefs.hidden.includes(c.key))}
                             data={items.data}
                             keyExtractor={(item) => item.id}
                             selectable={canBulkEdit}

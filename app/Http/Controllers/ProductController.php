@@ -126,6 +126,8 @@ class ProductController extends Controller
             // تاسك 267: «طلب نقل إلى فرعي» من خلية الرصيد — لمن يملك طلب النقل.
             'canRequestTransfer' => Gate::allows('create', StockTransfer::class),
             // تاسك 273: التحديد والتعديل الجماعي لمن يعدّل المنتجات (ProductPolicy::update).
+            // تاسك 275: أعمدة الجدول كما رتّبها المستخدم وأخفاها.
+            'columnPrefs' => $request->user()->table_columns['products'] ?? null,
             'canBulkEdit' => $request->user()->roleName->isSuperAdmin() || $request->user()->roleName->isBranchAdmin(),
             'unified' => $request->input('view') === 'unified' ? $this->unifiedStock($request, $branchId) : null,
             'ownBranchName' => $this->isSuperAdmin($request)
