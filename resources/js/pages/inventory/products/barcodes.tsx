@@ -38,6 +38,7 @@ function Barcode({ value, height }: { value: string; height: number }) {
 export default function ProductBarcodes({ products, templates }: Props) {
     const [t, setT] = useState<Template>(PRESETS[0]);
     const [copies, setCopies] = useState(1);
+    const all = [...PRESETS, ...templates];
     const labels = products.flatMap((p) => Array.from({ length: copies }, () => p));
     const saveTemplates = (list: Template[]) => router.put(productRoutes.saveBarcodeTemplates.url(), { templates: list }, { preserveScroll: true });
     const field = 'rounded border px-2 py-1';
@@ -50,12 +51,8 @@ export default function ProductBarcodes({ products, templates }: Props) {
             <div className="mb-4 flex flex-wrap items-end gap-3 text-sm print:hidden">
                 <label className="space-y-1">
                     <span className="block text-xs text-neutral-500">القالب</span>
-                    <select
-                        className={field}
-                        value={t.name}
-                        onChange={(e) => setT([...PRESETS, ...templates].find((x) => x.name === e.target.value) ?? PRESETS[0])}
-                    >
-                        {[...PRESETS, ...templates].map((x) => (
+                    <select className={field} value={t.name} onChange={(e) => setT(all.find((x) => x.name === e.target.value) ?? PRESETS[0])}>
+                        {all.map((x) => (
                             <option key={x.name}>{x.name}</option>
                         ))}
                     </select>

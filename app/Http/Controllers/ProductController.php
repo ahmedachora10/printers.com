@@ -295,7 +295,7 @@ class ProductController extends Controller
 
         return Inertia::render('inventory/products/barcodes', [
             'products' => Product::query()
-                ->whereIn('id', array_map('intval', (array) $request->input('ids')))
+                ->whereIn('id', (array) $request->input('ids'))
                 ->when(! $this->isSuperAdmin($request), fn ($q) => $q->where('branch_id', $request->user()->branchId))
                 ->orderBy('name')
                 ->get(['id', 'name', 'sku', 'barcode', 'selling_price'])

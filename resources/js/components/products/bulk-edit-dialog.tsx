@@ -43,16 +43,19 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
         branch_ids: [] as number[],
     });
     const [rows, setRows] = useState<PreviewRow[] | null>(null);
-    const [errors, setErrors] = useState<Record<string, string>>({});
     const set = (key: keyof typeof form.data, value: string | number[]) => (setRows(null), form.setData(key, value as never));
 
     async function preview() {
         try {
-            setErrors({});
+            form.clearErrors();
             setRows((await postJson<{ rows: PreviewRow[] }>(productRoutes.bulk.url(), { ...form.data, ids, preview: true })).rows);
         } catch (e) {
             if (!(e instanceof UploadError)) throw e;
-            setErrors(Object.keys(e.errors).length ? Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, v[0]])) : { action: e.message });
+            // 422: أول رسالة لكل حقل؛ وغيرها (403…) تحت «الإجراء».
+            const errors = Object.keys(e.errors).length
+                ? Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, v[0]]))
+                : { action: e.message };
+            form.setError(errors as Record<keyof typeof form.data, string>);
         }
     }
 
@@ -60,8 +63,6 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
         form.transform((data) => ({ ...data, ids }));
         form.post(productRoutes.bulk.url(), { preserveScroll: true, onSuccess: onDone });
     }
-
-    const err = (key: string) => errors[key] ?? form.errors[key as keyof typeof form.errors];
 
     return (
         <Dialog open onOpenChange={onOpenChange}>
@@ -86,7 +87,7 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
                                 {branches && <SelectItem value="branches">ربط بفروع إضافية</SelectItem>}
                             </SelectContent>
                         </Select>
-                        <InputError message={err('action') ?? err('ids')} />
+                        <InputError message={form.errors.action} />
                     </div>
 
                     {form.data.action === 'price' && (
@@ -112,7 +113,7 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
                             <div className="space-y-1 sm:col-span-2">
                                 <Label>الزيادة (سالبةٌ للتخفيض)</Label>
                                 <Input type="number" step="0.01" value={form.data.amount} onChange={(e) => set('amount', e.target.value)} />
-                                <InputError message={err('amount')} />
+                                <InputError message={form.errors.amount} />
                             </div>
                         </>
                     )}
@@ -127,7 +128,7 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
                                 value={form.data.min_stock_level}
                                 onChange={(e) => set('min_stock_level', e.target.value)}
                             />
-                            <InputError message={err('min_stock_level')} />
+                            <InputError message={form.errors.min_stock_level} />
                         </div>
                     )}
 
@@ -146,7 +147,7 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <InputError message={err('category_id')} />
+                            <InputError message={form.errors.category_id} />
                         </div>
                     )}
 
@@ -169,7 +170,7 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
                                     </label>
                                 ))}
                             </div>
-                            <InputError message={err('branch_ids')} />
+                            <InputError message={form.errors.branch_ids} />
                         </div>
                     )}
                 </div>
