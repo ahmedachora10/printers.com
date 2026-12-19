@@ -451,6 +451,22 @@ it('shows the stagnant value and the top consuming branch, and suggests the tran
     $this->post(route('inventory.products.suggest-transfer', [$idle, $this->branch]))->assertStatus(422);
 });
 
+it('compares each branch net price and margin over cost (task 274)', function () {
+    // مثال العميل: التكلفة 70 والبيع قبل الضريبة 100 / 90 / 95 ⇒ 30% / 22.22% / 26.32%.
+    $third = Branch::factory()->create();
+    $this->actingAs($this->superAdmin)->post(route('inventory.products.store'), productPayload([
+        'branch_ids' => [$this->branch->id, $this->otherBranch->id, $third->id], 'cost_price' => 70,
+    ]));
+    foreach ([[$this->branch, 115], [$this->otherBranch, 103.5], [$third, 109.25]] as [$branch, $price]) {
+        $branch->update(['vat_rate_override' => 15]);
+        Product::where('branch_id', $branch->id)->update(['selling_price' => $price]);
+    }
+
+    $this->get(route('inventory.products.index', ['master' => ProductMaster::sole()->id]))
+        ->assertInertia(fn ($page) => $page->where('masterBranches.branches', fn ($rows) => collect($rows)->sortBy('branchId')
+            ->map(fn ($row) => [$row['netPrice'], $row['margin']])->values()->all() == [[100, 30], [90, 22.22], [95, 26.32]]));
+});
+
 it('sums the stats cards over the branch filter, net of VAT, with the 269 definitions (task 270)', function () {
     $this->actingAs($this->superAdmin);
     $both = [$this->branch->id, $this->otherBranch->id];
