@@ -538,3 +538,18 @@ it('previews then applies bulk edits, links cards to more branches and keeps sha
     $bulk(['action' => 'category', 'category_id' => $this->category->id])->assertForbidden();
     $this->post(route('inventory.products.bulk'), ['ids' => Product::where('branch_id', $this->otherBranch->id)->pluck('id')->all(), 'action' => 'activate'])->assertForbidden();
 });
+
+it('prints barcodes of the selected rows and saves label templates (task 273)', function () {
+    $this->actingAs($this->superAdmin);
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'ورق', 'sku' => 'PAP-1', 'branch_ids' => [$this->branch->id, $this->otherBranch->id]]));
+    $mine = Product::where('branch_id', $this->branch->id)->sole();
+
+    $this->actingAs($this->admin)->get(route('inventory.products.barcodes', ['ids' => Product::pluck('id')->all()]))
+        ->assertInertia(fn ($page) => $page->component('inventory/products/barcodes')
+            ->has('products', 1)->where('products.0.id', $mine->id)->where('products.0.code', 'PAP-1'));
+
+    $template = ['name' => 'رفّ', 'width' => 60, 'height' => 40, 'paper' => 'a4'];
+    $this->put(route('inventory.products.barcode-templates'), ['templates' => [$template]])->assertSessionHas('success');
+    $this->put(route('inventory.products.barcode-templates'), ['templates' => [[...$template, 'paper' => 'roll']]])->assertSessionHasErrors('templates.0.paper');
+    $this->get(route('inventory.products.barcodes'))->assertInertia(fn ($page) => $page->where('templates', [$template]));
+});

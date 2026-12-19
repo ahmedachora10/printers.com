@@ -15,6 +15,7 @@ use App\Exports\ProductsExport;
 use App\Http\Controllers\Concerns\BuildsPagedProps;
 use App\Http\Controllers\Concerns\RunsExcelImports;
 use App\Http\Requests\Product\BulkProductsRequest;
+use App\Http\Requests\Product\SaveBarcodeTemplatesRequest;
 use App\Http\Requests\Product\SellProductAsServiceRequest;
 use App\Http\Requests\Product\StoreProductRequest;
 use App\Http\Requests\Product\UpdateProductRequest;
@@ -285,6 +286,29 @@ class ProductController extends Controller
         return $request->boolean('preview')
             ? response()->json(['rows' => $rows])
             : back()->with('success', 'تم تطبيق التعديل على '.count($rows).' صفّاً');
+    }
+
+    /** تاسك 273: ملصقات باركود المحدَّد — الباركود، أو الرمز حين لا باركود. */
+    public function barcodes(Request $request): Response
+    {
+        Gate::authorize('viewAny', Product::class);
+
+        return Inertia::render('inventory/products/barcodes', [
+            'products' => Product::query()
+                ->whereIn('id', array_map('intval', (array) $request->input('ids')))
+                ->when(! $this->isSuperAdmin($request), fn ($q) => $q->where('branch_id', $request->user()->branchId))
+                ->orderBy('name')
+                ->get(['id', 'name', 'sku', 'barcode', 'selling_price'])
+                ->map(fn (Product $p) => ['id' => $p->id, 'name' => $p->name, 'code' => $p->barcode ?: $p->sku, 'price' => (float) $p->selling_price]),
+            'templates' => json_decode((string) Setting::get('barcode_templates'), true) ?? [],
+        ]);
+    }
+
+    public function saveBarcodeTemplates(SaveBarcodeTemplatesRequest $request): RedirectResponse
+    {
+        Setting::set('barcode_templates', json_encode($request->validated('templates'), JSON_UNESCAPED_UNICODE));
+
+        return back()->with('success', 'تم حفظ القوالب');
     }
 
     public function toggleStatus(Product $product, UpdateProductAction $action): RedirectResponse

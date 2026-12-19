@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Http\Requests\Product;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/** تاسك 273: قوالب ملصقات الباركود المحفوظة (أجوبة 17/12) — القائمة كاملةً في كل حفظ. */
+class SaveBarcodeTemplatesRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()->roleName->isSuperAdmin() || $this->user()->roleName->isBranchAdmin();
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return [
+            'templates' => ['present', 'array', 'max:30'],
+            'templates.*.name' => ['required', 'string', 'max:50'],
+            'templates.*.width' => ['required', 'numeric', 'between:10,210'],
+            'templates.*.height' => ['required', 'numeric', 'between:10,297'],
+            'templates.*.paper' => ['required', Rule::in(['label', 'a4'])],
+        ];
+    }
+}

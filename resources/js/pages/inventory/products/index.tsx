@@ -33,6 +33,7 @@ import {
     AlertTriangle,
     ArrowLeftRight,
     Banknote,
+    Barcode,
     Coins,
     Download,
     History,
@@ -674,6 +675,11 @@ export default function ProductsIndex({
                                 <Button size="sm" variant="outline" asChild>
                                     <a href={productRoutes.export.url({ query: { ids: selected } })}>
                                         <Download className="size-4" /> تصدير المحدَّد
+                                    </a>
+                                </Button>
+                                <Button size="sm" variant="outline" asChild>
+                                    <a href={productRoutes.barcodes.url({ query: { ids: selected } })} target="_blank" rel="noreferrer">
+                                        <Barcode className="size-4" /> طباعة الباركود
                                     </a>
                                 </Button>
                             </div>
