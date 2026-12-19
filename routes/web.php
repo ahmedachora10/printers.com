@@ -767,6 +767,9 @@ Route::middleware(['auth'])->group(function () {
                 Route::get('products/import/template', 'importTemplate')->name('products.import.template');
                 Route::post('products/import/preview', 'importPreview')->name('products.import.preview');
                 Route::post('products/import', 'import')->name('products.import');
+                Route::post('products/bulk', 'bulk')->name('products.bulk');
+                Route::get('products/barcodes', 'barcodes')->name('products.barcodes');
+                Route::put('products/barcode-templates', 'saveBarcodeTemplates')->name('products.barcode-templates');
             });
 
             Route::patch('products/{product}/toggle-status', [ProductController::class, 'toggleStatus'])

@@ -10,6 +10,7 @@ import ImportDialog from '@/components/import/import-dialog';
 import InputError from '@/components/input-error';
 import { KpiCard } from '@/components/kpi-card';
 import MasterBranchesModal from '@/components/product-masters/master-branches-modal';
+import BulkEditDialog from '@/components/products/bulk-edit-dialog';
 import ProductFormModal from '@/components/products/product-form-modal';
 import ProductUnitsModal from '@/components/products/product-units-modal';
 import SaleSettingsModal from '@/components/products/sale-settings-modal';
@@ -32,6 +33,7 @@ import {
     AlertTriangle,
     ArrowLeftRight,
     Banknote,
+    Barcode,
     Coins,
     Download,
     History,
@@ -84,6 +86,8 @@ interface Props {
     stockWarningPct: number;
     /** تاسك 267: يملك «طلب نقل إلى فرعي» */
     canRequestTransfer: boolean;
+    /** تاسك 273: التحديد والتعديل الجماعي */
+    canBulkEdit: boolean;
     unified: { branches: Branch[]; rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
     /** تاسك 270: بطاقات أعلى الشاشة على نطاق فلتر الفروع — ProductController::stats() */
     stats: {
@@ -138,6 +142,7 @@ export default function ProductsIndex({
     unified,
     stockWarningPct,
     canRequestTransfer,
+    canBulkEdit,
     stats,
     categories,
     units,
@@ -156,6 +161,10 @@ export default function ProductsIndex({
     const [stockOfId, setStockOfId] = useState<number | null>(null);
     const { masterBranches } = usePage<{ masterBranches?: ProductMaster | null }>().props;
     const allBranches = !!branches && !filters.branch;
+    // تاسك 273: المحدَّد يبقى عبر الصفحات؛ مفتاح الجدول يفرّغه بعد الاعتماد.
+    const [selected, setSelected] = useState<number[]>([]);
+    const [bulkOpen, setBulkOpen] = useState(false);
+    const [tableKey, setTableKey] = useState(0);
 
     function openStock(masterId: number) {
         setStockOfId(masterId);
@@ -656,7 +665,35 @@ export default function ProductsIndex({
                         keyExtractor={(row) => row.masterId}
                     />
                 ) : (
-                    <DataTable rowOffset={Number(items.meta.from ?? 1) - 1} columns={columns} data={items.data} keyExtractor={(item) => item.id} />
+                    <>
+                        {selected.length > 0 && (
+                            <div className="bg-muted/50 mb-2 flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+                                <span className="font-medium">محدَّد {selected.length}</span>
+                                <Button size="sm" onClick={() => setBulkOpen(true)}>
+                                    تعديل جماعي
+                                </Button>
+                                <Button size="sm" variant="outline" asChild>
+                                    <a href={productRoutes.export.url({ query: { ids: selected } })}>
+                                        <Download className="size-4" /> تصدير المحدَّد
+                                    </a>
+                                </Button>
+                                <Button size="sm" variant="outline" asChild>
+                                    <a href={productRoutes.barcodes.url({ query: { ids: selected } })} target="_blank" rel="noreferrer">
+                                        <Barcode className="size-4" /> طباعة الباركود
+                                    </a>
+                                </Button>
+                            </div>
+                        )}
+                        <DataTable
+                            key={tableKey}
+                            rowOffset={Number(items.meta.from ?? 1) - 1}
+                            columns={columns}
+                            data={items.data}
+                            keyExtractor={(item) => item.id}
+                            selectable={canBulkEdit}
+                            onSelectionChange={(keys) => setSelected(keys as number[])}
+                        />
+                    </>
                 )}
 
                 <TablePagination
@@ -722,6 +759,15 @@ export default function ProductsIndex({
                 </DialogContent>
             </Dialog>
 
+            {bulkOpen && (
+                <BulkEditDialog
+                    ids={selected}
+                    categories={categories}
+                    branches={branches}
+                    onOpenChange={setBulkOpen}
+                    onDone={() => (setBulkOpen(false), setSelected([]), setTableKey((k) => k + 1))}
+                />
+            )}
             <ImportDialog
                 open={importOpen}
                 onOpenChange={setImportOpen}
