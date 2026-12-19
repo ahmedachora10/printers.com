@@ -41,6 +41,9 @@ class ProductMasterResource extends JsonResource
                 'branchName' => $p->branch?->name,
                 'sellingPrice' => (float) $p->selling_price,
                 'costPrice' => (float) $p->cost_price,
+                // تاسك 274: البيع شاملٌ للضريبة (تاسك 37)، فالهامش على صافيه: (الصافي − التكلفة) ÷ الصافي.
+                'netPrice' => $net = round($p->selling_price / (1 + (float) $p->branch?->vat_rate_override / 100), 2),
+                'margin' => $net > 0 ? round(($net - $p->cost_price) / $net * 100, 2) : null,
                 'minStockLevel' => (float) $p->min_stock_level,
                 'currentStock' => (float) $p->current_stock,
                 'isActive' => (bool) $p->is_active,

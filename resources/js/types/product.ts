@@ -64,6 +64,9 @@ export interface ProductMasterBranchRow {
     branchName: string | null;
     sellingPrice: number;
     costPrice: number;
+    /** تاسك 274: البيع قبل الضريبة، وهامش الربح عليه (%) */
+    netPrice: number;
+    margin: number | null;
     minStockLevel: number;
     currentStock: number;
     isActive: boolean;

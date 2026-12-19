@@ -167,6 +167,10 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                                         <span dir="ltr" className="tabular-nums">
                                             {formatCurrency(row.sellingPrice)}
                                         </span>
+                                        {/* تاسك 274: مقارنة الفروع — الصافي قبل الضريبة وهامش الربح عليه. */}
+                                        <span className="text-muted-foreground block text-xs">
+                                            قبل الضريبة {formatCurrency(row.netPrice)} · هامش {row.margin === null ? '—' : `${row.margin}%`}
+                                        </span>
                                     </td>
                                     <td>
                                         <span dir="ltr" className="tabular-nums">

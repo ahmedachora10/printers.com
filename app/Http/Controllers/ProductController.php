@@ -114,7 +114,7 @@ class ProductController extends Controller
             // تاسك 261: فروع بطاقة المنتج في نافذة «تعديل منتج» — النافذة تضع ?master= في الرابط
             // فتبقى الصفوف محدّثةً بعد كل تعديلٍ أو ربطٍ منها.
             'masterBranches' => $this->isSuperAdmin($request) && $request->filled('master')
-                ? fn () => ProductMasterResource::make(ProductMaster::with('products.branch:id,name')->findOrFail($request->integer('master')))->resolve()
+                ? fn () => ProductMasterResource::make(ProductMaster::with('products.branch:id,name,vat_rate_override')->findOrFail($request->integer('master')))->resolve()
                 : null,
             // تاسك 265: «العرض الموحّد» — صفٌّ لكل بطاقة وعمودٌ لرصيد كل فرع؛ كمياتٌ فقط يراها
             // موظفو الفروع المرتبطة (أجوبة 17/12).
