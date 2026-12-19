@@ -258,6 +258,8 @@ class Product extends Model
             ->when(filled($search), fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', '%'.$search.'%')
                 ->orWhere('sku', 'like', '%'.$search.'%')))
+            // تاسك 273: «تصدير المحدَّد».
+            ->when(filled($filters['ids'] ?? null), fn ($q) => $q->whereIn('products.id', (array) $filters['ids']))
             ->when(filled($filters['category_id'] ?? null), fn ($q) => $q->where('category_id', (int) $filters['category_id']))
             ->when(filled($filters['status'] ?? null), fn ($q) => $q->where('is_active', (bool) $filters['status']))
             ->when(filled($filters['stock'] ?? null), fn ($q) => $this->applyStockFilter($q, $filters['stock'], self::filterSince($filters)));

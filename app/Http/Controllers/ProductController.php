@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BranchService\BuildServiceCommissionEditorsAction;
+use App\Actions\Product\BulkUpdateProductsAction;
 use App\Actions\Product\CreateProductAction;
 use App\Actions\Product\DeleteProductAction;
 use App\Actions\Product\ResolveReservedStockAction;
@@ -13,6 +14,7 @@ use App\Exports\ImportTemplateExport;
 use App\Exports\ProductsExport;
 use App\Http\Controllers\Concerns\BuildsPagedProps;
 use App\Http\Controllers\Concerns\RunsExcelImports;
+use App\Http\Requests\Product\BulkProductsRequest;
 use App\Http\Requests\Product\SellProductAsServiceRequest;
 use App\Http\Requests\Product\StoreProductRequest;
 use App\Http\Requests\Product\UpdateProductRequest;
@@ -44,7 +46,7 @@ class ProductController extends Controller
     use BuildsPagedProps, RunsExcelImports;
 
     /** فلاتر الشاشة التي يتبعها التصدير أيضاً — انظر Product::scopeFilteredBy(). */
-    private const LIST_FILTERS = ['search', 'category_id', 'status', 'stock', 'days'];
+    private const LIST_FILTERS = ['search', 'category_id', 'status', 'stock', 'days', 'ids'];
 
     public function index(Request $request, BuildServiceCommissionEditorsAction $editors, ResolveReservedStockAction $reserveStock): Response
     {
@@ -122,6 +124,8 @@ class ProductController extends Controller
             'stockWarningPct' => (float) Setting::get('stock_warning_pct', null, 50),
             // تاسك 267: «طلب نقل إلى فرعي» من خلية الرصيد — لمن يملك طلب النقل.
             'canRequestTransfer' => Gate::allows('create', StockTransfer::class),
+            // تاسك 273: التحديد والتعديل الجماعي لمن يعدّل المنتجات (ProductPolicy::update).
+            'canBulkEdit' => $request->user()->roleName->isSuperAdmin() || $request->user()->roleName->isBranchAdmin(),
             'unified' => $request->input('view') === 'unified' ? $this->unifiedStock($request, $branchId) : null,
             'ownBranchName' => $this->isSuperAdmin($request)
                 ? null
@@ -268,6 +272,19 @@ class ProductController extends Controller
         );
 
         return back()->with('success', "أُرسل الاقتراح إلى {$branch->name}");
+    }
+
+    /** تاسك 273: معاينةٌ (JSON) ثم اعتماد — الإجراء نفسه، والاعتماد وحده يكتب. */
+    public function bulk(BulkProductsRequest $request, BulkUpdateProductsAction $action): JsonResponse|RedirectResponse
+    {
+        $products = Product::with('branch:id,name')->findMany($request->validated('ids'));
+        $products->each(fn (Product $p) => Gate::authorize('update', $p));
+
+        $rows = $action->handle($products, $request->validated(), ! $request->boolean('preview'));
+
+        return $request->boolean('preview')
+            ? response()->json(['rows' => $rows])
+            : back()->with('success', 'تم تطبيق التعديل على '.count($rows).' صفّاً');
     }
 
     public function toggleStatus(Product $product, UpdateProductAction $action): RedirectResponse

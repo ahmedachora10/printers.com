@@ -82,3 +82,16 @@ export async function postFormData<T>(
         xhr.send(body);
     });
 }
+
+/** تاسك 273: JSON POST لمعاينةٍ تعود بيانات لا صفحة — أخطاء 422 كما في postFormData. */
+export async function postJson<T>(url: string, data: unknown): Promise<T> {
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': csrfToken() },
+        body: JSON.stringify(data),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new UploadError(body.message ?? 'تعذّر إتمام العملية، حاول مرة أخرى.', body.errors ?? {});
+
+    return body as T;
+}

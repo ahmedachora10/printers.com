@@ -501,3 +501,40 @@ it('sums the stats cards over the branch filter, net of VAT, with the 269 defini
     $this->get(route('inventory.products.index'))
         ->assertInertia(fn ($page) => $page->where('stats.products', 3)->where('stats.costValue', 600)->where('stats.outCount', 2));
 });
+
+it('previews then applies bulk edits, links cards to more branches and keeps shared fields to the super admin (task 273)', function () {
+    $this->actingAs($this->superAdmin);
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'ورق', 'branch_ids' => [$this->branch->id]]));
+    $this->post(route('inventory.products.store'), productPayload(['name' => 'حبر', 'branch_ids' => [$this->branch->id], 'selling_price' => 20]));
+    $ids = Product::orderBy('id')->pluck('id')->all();
+    $bulk = fn (array $data) => $this->post(route('inventory.products.bulk'), ['ids' => $ids, ...$data]);
+
+    // المعاينة لا تكتب شيئاً.
+    $bulk(['action' => 'price', 'field' => 'selling_price', 'mode' => 'percent', 'amount' => 10, 'preview' => true])
+        ->assertJsonPath('rows.0.before', '15')->assertJsonPath('rows.0.after', '16.5')->assertJsonPath('rows.1.after', '22');
+    expect(Product::pluck('selling_price')->map(fn ($p) => (float) $p)->all())->toBe([15.0, 20.0]);
+
+    $bulk(['action' => 'price', 'field' => 'selling_price', 'mode' => 'fixed', 'amount' => -18])->assertSessionHas('success');
+    expect(Product::orderBy('id')->pluck('selling_price')->map(fn ($p) => (float) $p)->all())->toBe([0.0, 2.0]);
+
+    $bulk(['action' => 'min_stock', 'min_stock_level' => 7]);
+    $bulk(['action' => 'deactivate']);
+    expect(Product::where('min_stock_level', 7)->where('is_active', false)->count())->toBe(2);
+
+    $bulk(['action' => 'branches', 'branch_ids' => [$this->branch->id, $this->otherBranch->id], 'preview' => true])
+        ->assertJsonCount(2, 'rows')->assertJsonPath('rows.0.branch', $this->otherBranch->name);
+    $bulk(['action' => 'branches', 'branch_ids' => [$this->otherBranch->id]]);
+    expect(Product::where('branch_id', $this->otherBranch->id)->count())->toBe(2);
+
+    $category = ProductCategory::factory()->create();
+    $bulk(['action' => 'category', 'category_id' => $category->id]);
+    expect(ProductMaster::where('category_id', $category->id)->count())->toBe(2);
+
+    expect((new ProductsExport(null, ['ids' => [$ids[0]]]))->collection())->toHaveCount(1);
+
+    // مدير الفرع: صفوف فرعه وحدها، وبلا الحقول المشتركة.
+    $this->actingAs($this->admin);
+    $bulk(['action' => 'activate'])->assertSessionHas('success');
+    $bulk(['action' => 'category', 'category_id' => $this->category->id])->assertForbidden();
+    $this->post(route('inventory.products.bulk'), ['ids' => Product::where('branch_id', $this->otherBranch->id)->pluck('id')->all(), 'action' => 'activate'])->assertForbidden();
+});
