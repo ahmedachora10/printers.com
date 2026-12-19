@@ -11,8 +11,6 @@ use Illuminate\Validation\Rule;
  */
 class BulkProductsRequest extends FormRequest
 {
-    public const ACTIONS = ['category', 'price', 'min_stock', 'branches', 'activate', 'deactivate'];
-
     public function authorize(): bool
     {
         return ! in_array($this->input('action'), ['category', 'branches'], true) || (bool) $this->user()->roleName?->isSuperAdmin();
@@ -24,7 +22,7 @@ class BulkProductsRequest extends FormRequest
         return [
             'ids' => ['required', 'array', 'max:500'],
             'ids.*' => ['integer', 'exists:products,id'],
-            'action' => ['required', Rule::in(self::ACTIONS)],
+            'action' => ['required', Rule::in(['category', 'price', 'min_stock', 'branches', 'activate', 'deactivate'])],
             'category_id' => ['required_if:action,category', 'integer', 'exists:product_categories,id'],
             'field' => ['required_if:action,price', Rule::in(['selling_price', 'cost_price'])],
             'mode' => ['required_if:action,price', Rule::in(['percent', 'fixed'])],
