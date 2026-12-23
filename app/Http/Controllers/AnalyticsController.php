@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Report\BuildReportDayRange;
+use App\Actions\Report\CollectionEvents;
 use App\Actions\Report\ResolveReportScope;
 use App\Enums\InvoiceStatusEnum;
 use App\Http\Requests\Report\AnalyticsFilterRequest;
 use App\Models\Branch;
 use App\Models\ServiceInvoiceLine;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,8 +17,18 @@ class AnalyticsController extends Controller
 {
     private const TABLES = ['product_invoices', 'service_invoices'];
 
+    /** عدد الفواتير المحصَّلة: المرتجع حدثٌ سالب لا فاتورة، والدفعتان فاتورةٌ واحدة. */
+    private const COUNT_EXPR = 'COUNT(DISTINCT CASE WHEN events.realized > 0 THEN events.invoice_id END)';
+
     /** Beyond this span zero-filling would bloat the payload; only actual days are sent. */
     private const MAX_FILLED_DAYS = BuildReportDayRange::MAX_DAYS;
+
+    /**
+     * تاسك 283 — رسوم الإيراد (اليومي، النوع، الموظفون، الفروع) من أحداث التحصيل كتقرير
+     * المبيعات: كل دفعة يوم قبضها، والمرتجع سالباً يوم تسجيله. و«أكثر الأوقات» و«أعلى
+     * الخدمات» يقيسان الطلب على الفواتير وسطورها، والمرتجع لا يُنسب إلى سطر، فلا يُطرح منهما.
+     */
+    public function __construct(private readonly CollectionEvents $events) {}
 
     public function index(AnalyticsFilterRequest $request, ResolveReportScope $resolveScope): Response
     {
@@ -55,24 +65,7 @@ class AnalyticsController extends Controller
     }
 
     /**
-     * Base query for one invoice table with all scope filters applied. Only
-     * paid invoices count as realized revenue, dated by paid_at. DB::table()
-     * bypasses the SoftDeletes global scope, so deleted rows are excluded here.
-     *
-     * @param  array<string, mixed>  $scope
-     */
-    private function baseQuery(string $table, array $scope): Builder
-    {
-        return DB::table($table)
-            ->where($table.'.status', InvoiceStatusEnum::PAID->value)
-            ->whereNull($table.'.deleted_at')
-            ->when($scope['branchId'], fn ($q) => $q->where($table.'.branch_id', $scope['branchId']))
-            ->where($table.'.paid_at', '>=', $scope['from'])
-            ->where($table.'.paid_at', '<=', $scope['to']);
-    }
-
-    /**
-     * Daily paid revenue with product and service series. Days without sales
+     * Daily collected revenue, net of refunds, with product and service series. Days without sales
      * are zero-filled so the line stays continuous, unless the range is too
      * wide to send one point per day.
      *
@@ -94,28 +87,28 @@ class AnalyticsController extends Controller
         foreach (self::TABLES as $table) {
             $series = $table === 'product_invoices' ? 'product' : 'service';
 
-            $rows = $this->baseQuery($table, $scope)
-                ->groupBy(DB::raw('DATE(paid_at)'))
+            $rows = $this->events->handle($table, $scope)
+                ->groupBy(DB::raw('DATE(events.realized_at)'))
                 ->get([
-                    DB::raw('DATE(paid_at) as day'),
-                    DB::raw('COALESCE(SUM(total_amount), 0) as total'),
+                    DB::raw('DATE(events.realized_at) as day'),
+                    DB::raw('COALESCE(SUM(events.realized), 0) as total'),
                 ]);
 
             foreach ($rows as $row) {
                 $key = (string) $row->day;
                 $days[$key] ??= ['date' => $key, 'product' => 0.0, 'service' => 0.0];
-                $days[$key][$series] = (float) $row->total;
+                $days[$key][$series] = round((float) $row->total, 2);
             }
         }
 
         // أجوبة العميل (السؤال 7): حصة المنتجات من فواتير الخدمات — بلا الشحن —
         // تنتقل إلى خط المنتجات؛ مجموع الخطّين لا يتغيّر.
-        $moved = $this->baseQuery('service_invoices', $scope)
-            ->joinSub(ServiceInvoiceLine::productShares(), 'pf', 'pf.invoice_id', '=', 'service_invoices.id')
-            ->groupBy(DB::raw('DATE(paid_at)'))
+        $moved = $this->events->handle('service_invoices', $scope)
+            ->joinSub(ServiceInvoiceLine::productShares(), 'pf', 'pf.invoice_id', '=', 'events.invoice_id')
+            ->groupBy(DB::raw('DATE(events.realized_at)'))
             ->get([
-                DB::raw('DATE(paid_at) as day'),
-                DB::raw('COALESCE(SUM((total_amount - shipping_fee) * pf.product_factor), 0) as total'),
+                DB::raw('DATE(events.realized_at) as day'),
+                DB::raw('COALESCE(SUM((events.realized - events.shipping_share) * pf.product_factor), 0) as total'),
             ]);
 
         foreach ($moved as $row) {
@@ -199,7 +192,8 @@ class AnalyticsController extends Controller
     }
 
     /**
-     * Top ten employees by paid revenue, merged across both invoice tables.
+     * Top ten employees by net collected revenue, merged across both invoice
+     * tables; helpers get their share of a service invoice, as in the sales report.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array{name: string, count: int, total: float}>
@@ -209,21 +203,21 @@ class AnalyticsController extends Controller
         $employees = [];
 
         foreach (self::TABLES as $table) {
-            $rows = $this->baseQuery($table, $scope)
-                ->join('users', 'users.id', '=', $table.'.user_id')
-                ->groupBy($table.'.user_id', 'users.name')
+            $rows = $this->events->perEmployee($table, $scope)
+                ->join('users', 'users.id', '=', 'events.user_id')
+                ->groupBy('events.user_id', 'users.name')
                 ->get([
-                    $table.'.user_id as user_id',
+                    'events.user_id as user_id',
                     'users.name as user_name',
-                    DB::raw('COUNT(*) as c'),
-                    DB::raw('COALESCE(SUM('.$table.'.total_amount), 0) as total'),
+                    DB::raw(self::COUNT_EXPR.' as c'),
+                    DB::raw('COALESCE(SUM(events.realized), 0) as total'),
                 ]);
 
             foreach ($rows as $row) {
                 $key = (int) $row->user_id;
                 $employees[$key] ??= ['name' => $row->user_name, 'count' => 0, 'total' => 0.0];
                 $employees[$key]['count'] += (int) $row->c;
-                $employees[$key]['total'] += (float) $row->total;
+                $employees[$key]['total'] = round($employees[$key]['total'] + (float) $row->total, 2);
             }
         }
 
@@ -233,7 +227,7 @@ class AnalyticsController extends Controller
     }
 
     /**
-     * Paid revenue per branch for the super-admin comparison chart.
+     * Net collected revenue per branch for the super-admin comparison chart.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array{name: string, count: int, total: float}>
@@ -243,21 +237,21 @@ class AnalyticsController extends Controller
         $branches = [];
 
         foreach (self::TABLES as $table) {
-            $rows = $this->baseQuery($table, $scope)
-                ->join('branches', 'branches.id', '=', $table.'.branch_id')
-                ->groupBy($table.'.branch_id', 'branches.name')
+            $rows = $this->events->handle($table, $scope)
+                ->join('branches', 'branches.id', '=', 'events.branch_id')
+                ->groupBy('events.branch_id', 'branches.name')
                 ->get([
-                    $table.'.branch_id as branch_id',
+                    'events.branch_id as branch_id',
                     'branches.name as branch_name',
-                    DB::raw('COUNT(*) as c'),
-                    DB::raw('COALESCE(SUM('.$table.'.total_amount), 0) as total'),
+                    DB::raw(self::COUNT_EXPR.' as c'),
+                    DB::raw('COALESCE(SUM(events.realized), 0) as total'),
                 ]);
 
             foreach ($rows as $row) {
                 $key = (int) $row->branch_id;
                 $branches[$key] ??= ['name' => $row->branch_name, 'count' => 0, 'total' => 0.0];
                 $branches[$key]['count'] += (int) $row->c;
-                $branches[$key]['total'] += (float) $row->total;
+                $branches[$key]['total'] = round($branches[$key]['total'] + (float) $row->total, 2);
             }
         }
 

@@ -9,6 +9,7 @@ use App\Models\InvoicePayment;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductInvoice;
+use App\Models\Refund;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceLine;
 use App\Models\ServiceTemplate;
@@ -313,6 +314,31 @@ describe('Dashboard', function () {
                 expect($methods->get('تحويل'))->toEqual(130)
                     ->and($methods->get('نقدًا'))->toEqual(100)
                     ->and($methods->keys())->not->toContain('غير محدد (فواتير قديمة)');
+            });
+    });
+
+    // تاسك 283 — المرتجع يُطرح بطريقة ردّه، فيطابق الرسمُ بطاقة المبيعات.
+    it('nets refunds out of the method the money went back by, matching the sales card', function () {
+        $cash = PaymentMethod::factory()->create(['name' => 'نقدًا']);
+        $network = PaymentMethod::factory()->create(['name' => 'شبكة']);
+        $sale = dashProductInvoice($this->branch, $this->branchAdmin, ['payment_method_id' => $network->id, 'total_amount' => 115]);
+        dashServiceInvoice($this->branch, $this->branchAdmin, ['payment_method_id' => $cash->id, 'total_amount' => 230]);
+        $refund = fn (float $amount) => Refund::create([
+            'branch_id' => $this->branch->id, 'user_id' => $this->branchAdmin->id, 'source_type' => 'product',
+            'invoice_id' => $sale->id, 'invoice_type' => ProductInvoice::class,
+            'amount' => $amount, 'reason' => 'مرتجع', 'payment_method_id' => $cash->id,
+        ]);
+        $refund(15);
+        $refund(40)->delete(); // تُراجع عنه: لا أثر له.
+
+        $this->actingAs($this->branchAdmin)
+            ->get(route('dashboard'))
+            ->assertInertia(function ($page) {
+                $props = $page->toArray()['props'];
+                $methods = collect($props['paymentMethods'])->pluck('total', 'name');
+
+                expect($methods->all())->toEqual(['نقدًا' => 215, 'شبكة' => 115])
+                    ->and($props['kpis']['todaySales'])->toEqual($methods->sum());
             });
     });
 

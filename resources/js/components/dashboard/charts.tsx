@@ -20,7 +20,7 @@ import {
 export { ChartCard } from '@/components/viz';
 
 export function RevenueTrendChart({ data, singleSeries }: { data: DashboardTrendPoint[]; singleSeries?: boolean }) {
-    const hasData = data.some((d) => d.product > 0 || d.service > 0);
+    const hasData = data.some((d) => d.product !== 0 || d.service !== 0);
     if (!hasData) return <EmptyState />;
 
     return (

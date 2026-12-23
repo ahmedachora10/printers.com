@@ -5,6 +5,7 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\LoyaltyTransaction;
 use App\Models\ProductInvoice;
+use App\Models\Refund;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceLine;
 use App\Models\User;
@@ -200,6 +201,35 @@ describe('Advanced Analytics', function () {
                 'to' => now()->toDateString(),
             ]))
             ->assertInertia(fn ($page) => $page->where('salesByType.product', 115));
+    });
+
+    // تاسك 283 — كتقرير المبيعات: البيع يوم تحصيله والمرتجع سالباً يوم تسجيله.
+    it('nets refunds on their own day across revenue, employees and branches', function () {
+        $sold = now()->subDay();
+        $partial = anaServiceInvoice($this->branch, $this->branchAdmin, ['paid_at' => $sold]);
+        $returned = anaProductInvoice($this->branch, $this->branchAdmin, ['paid_at' => $sold, 'status' => 'returned']);
+        foreach ([[$partial, 30], [$returned, 115]] as [$invoice, $amount]) {
+            Refund::create([
+                'branch_id' => $this->branch->id, 'user_id' => $this->accountant->id,
+                'source_type' => $invoice instanceof ProductInvoice ? 'product' : 'service',
+                'invoice_id' => $invoice->id, 'invoice_type' => $invoice::class, 'amount' => $amount, 'reason' => 'مرتجع',
+            ]);
+        }
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('analytics.index', ['from' => $sold->toDateString(), 'to' => now()->toDateString()]))
+            ->assertInertia(fn ($page) => $page
+                ->where('dailyRevenue.0.service', 230)
+                ->where('dailyRevenue.0.product', 115)
+                ->where('dailyRevenue.1.service', -30)
+                ->where('dailyRevenue.1.product', -115)
+                ->where('salesByType', ['product' => 0, 'service' => 200])
+                ->count('employeePerformance', 1)
+                ->where('employeePerformance.0.name', $this->branchAdmin->name)
+                ->where('employeePerformance.0.total', 200)
+                ->where('employeePerformance.0.count', 2)
+                ->where('byBranch.0.total', 200)
+                ->where('byBranch.0.count', 2));
     });
 
     // ── RANKINGS ───────────────────────────────────────────────────
