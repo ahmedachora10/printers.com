@@ -63,12 +63,13 @@ class RecalculateIncentivePlanAction
      * يُستدعى بعد كل دفعة أو اعتماد أو مرتجع: يحدّث خطط صاحب الفاتورة ومساعديها
      * لكل شهرٍ فيه حدث تحصيل للفاتورة. الخطة المصروفة لا تُعاد — إن نزل
      * محقَّقها تحت الهدف يُنبَّه مدير الفرع فقط، ولا يُسجَّل حسمٌ تلقائي.
+     * وشهرُ مرتجعٍ تُراجع عنه منها (تاسك 283): أثره السالب يُرفع عنه.
      */
     public function refreshForInvoice(ServiceInvoice $invoice): void
     {
         $periods = $invoice->payments()->pluck('paid_at')
             ->push($invoice->paid_at)
-            ->merge($invoice->refunds()->pluck('created_at'))
+            ->merge($invoice->refunds()->withTrashed()->pluck('created_at'))
             ->filter()
             ->map(fn ($at) => CarbonImmutable::parse($at))
             ->unique(fn (CarbonImmutable $at) => $at->format('Y-n'));

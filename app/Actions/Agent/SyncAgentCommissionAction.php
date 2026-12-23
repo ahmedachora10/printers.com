@@ -16,10 +16,13 @@ use Carbon\CarbonInterface;
  * بلغت 1)، والفرق عمّا في دفتره قيدٌ جديد. idempotent، فيمرّ به كل ما يحرّك
  * المحصَّل أو المبالغ. السالب في الخطوة الأخيرة وحدها، ولا يتجاوز في المستحق
  * غير المصروف (ما صُرف لا يُستردّ). مندوبٌ أُزيل بتعديلٍ هدفه صفر. داخل معاملة المتصل.
+ *
+ * تاسك 283: $refundRevision كما في syncCommissionLedger — الفرق كلّه يوم المرتجع، أو
+ * الآن إن دخل قيدُ ذلك اليوم دفعةَ مندوب.
  */
 class SyncAgentCommissionAction
 {
-    public function handle(ProductInvoice|ServiceInvoice $invoice, CarbonInterface $at): void
+    public function handle(ProductInvoice|ServiceInvoice $invoice, CarbonInterface $at, bool $refundRevision = false): void
     {
         $owed = $this->owed($invoice);
         $entries = $invoice->agentCommissionEntries()->lockForUpdate()->get();
@@ -35,7 +38,11 @@ class SyncAgentCommissionAction
         }
 
         $steps = $invoice->collectionSteps($at);
+        $steps = $refundRevision ? array_slice($steps, -1) : $steps;
         $last = count($steps) - 1;
+        $paidOut = $refundRevision
+            ? $entries->filter(fn (AgentCommissionEntry $e) => $e->agent_payment_id !== null && $e->earned_at->isSameDay($at))->pluck('agent_id')->all()
+            : [];
 
         foreach ($steps as $i => [$date, $ratio]) {
             foreach ($owed as $agentId => $full) {
@@ -62,7 +69,7 @@ class SyncAgentCommissionAction
                     'agent_id' => $agentId,
                     'branch_id' => $invoice->branch_id,
                     ...$delta,
-                    'earned_at' => $date,
+                    'earned_at' => in_array($agentId, $paidOut) ? now() : $date,
                 ]);
 
                 foreach ($delta as $column => $d) {
