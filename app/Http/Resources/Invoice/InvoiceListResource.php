@@ -154,8 +154,7 @@ class InvoiceListResource extends JsonResource
                 // وفي أي حالة، للنوعين: مدير الفرع ومدير النظام — مرآةُ update في
                 // السياستين عدا حارسَي دفعة المندوب والعمولة المصروفة.
                 || (($user?->roleName->isSuperAdmin() || $user?->roleName->isBranchAdmin())
-                    && ! in_array($status->value, InvoiceStatusEnum::excludedFromRevenue(), true)
-                    && (float) $this->refunded_amount <= 0),
+                    && ! in_array($status->value, InvoiceStatusEnum::excludedFromRevenue(), true)),
             'canReturn' => $isOwnerEmployee
                 && $status !== InvoiceStatusEnum::CANCELLED
                 && $status !== InvoiceStatusEnum::RETURNED,

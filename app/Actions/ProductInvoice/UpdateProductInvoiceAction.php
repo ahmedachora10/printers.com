@@ -5,6 +5,7 @@ namespace App\Actions\ProductInvoice;
 use App\Actions\Agent\SyncAgentCommissionAction;
 use App\Actions\Loyalty\EarnLoyaltyPointsAction;
 use App\Actions\Loyalty\RedeemLoyaltyPointsAction;
+use App\Actions\Loyalty\ReverseLoyaltyForRefundAction;
 use App\Actions\ServiceInvoice\Concerns\ReversesServiceInvoiceAccruals;
 use App\Actions\StockMovement\RecordStockMovementAction;
 use App\Enums\InvoiceStatusEnum;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * يعدّل فاتورة منتجات قائمة — آجلةً أو مدفوعة — في مكانها، برقمها نفسه. الحارس
- * (لا ملغاة ولا مرتجعة ولا مرتجع جزئي ولا دفعة مندوب) في ProductInvoicePolicy::update.
+ * (لا ملغاة ولا مرتجعة ولا دفعة مندوب) في ProductInvoicePolicy::update.
  *
  * يُفكّ أثر الفاتورة الحالية أولاً (النقاط المستبدلة تُردّ، والمكتسبة تُسحب،
  * والكوبون يُحرَّر)، ثم يُعاد تسعيرها كاملةً بحساب الإنشاء نفسه، ثم يُعاد تطبيق
@@ -38,6 +39,7 @@ class UpdateProductInvoiceAction
         private readonly RedeemLoyaltyPointsAction $redeemLoyaltyPoints,
         private readonly EarnLoyaltyPointsAction $earnLoyaltyPoints,
         private readonly SyncAgentCommissionAction $syncAgentCommission,
+        private readonly ReverseLoyaltyForRefundAction $reverseLoyalty,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -60,6 +62,7 @@ class UpdateProductInvoiceAction
             $previousTotal = (float) $invoice->total_amount;
             $invoice->update($calc['attributes']);
             $invoice->settleAfterEdit($actor->id, $previousTotal);
+            $invoice->assertEditKeepsRefunds();
 
             $invoice->addReceipts($receipts);
 
@@ -78,6 +81,7 @@ class UpdateProductInvoiceAction
             $this->syncAgentCommission->handle($invoice, now());
 
             $this->earnLoyaltyPoints->handle($invoice);
+            $this->reverseLoyalty->reapply($invoice);
 
             return $invoice->refresh();
         });

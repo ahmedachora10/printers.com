@@ -61,13 +61,28 @@ trait ReversesServiceInvoiceAccruals
      * لم تُعتمد نقاطُها محجوزة لا مخصومة: إلغاؤها يحرّر الحجز من تلقاء نفسه (الحجز
      * مشتقٌّ من حالة الفاتورة) فلا حركة تُكتب ولا رصيد يتغيّر. أما المختومة
      * بـ points_redeemed_at — المعتمَدة، وكذلك كل فاتورة أُنشئت قبل هذا التغيير —
-     * فتُردّ نقاطها بتعديل يدوي موجب، ويُرفع الختم فلا تُردّ مرتين.
+     * فتُردّ نقاطها بتعديل يدوي موجب، ويُرفع الختم فلا تُردّ مرتين. ويُردّ الصافي:
+     * ما ردّه مرتجعٌ جزئي قبلُ لا يُردّ ثانيةً.
      */
     protected function restoreRedeemedPoints(ProductInvoice|ServiceInvoice $invoice): void
     {
-        $points = (int) $invoice->points_redeemed;
+        if ((int) $invoice->points_redeemed <= 0 || $invoice->customer_id === null || $invoice->points_redeemed_at === null) {
+            return;
+        }
 
-        if ($points <= 0 || $invoice->customer_id === null || $invoice->points_redeemed_at === null) {
+        $rows = LoyaltyTransaction::query()
+            ->where('invoice_id', $invoice->id)
+            ->where('invoice_type', $invoice->getMorphClass());
+        // المرجع ختمُ الفاتورة ورقمُها؛ والصفوف تزيد عليه بما خصمته تعديلاتٌ سابقة.
+        $taken = max((int) $invoice->points_redeemed, -(int) (clone $rows)->where('type', LoyaltyTransactionTypeEnum::Redeem)->sum('points'));
+        $points = $taken - (int) $rows
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::ManualAdjust)->where('points', '>', 0))
+                ->orWhere(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::RefundReversal)->where('points', '<', 0)))
+            ->sum('points');
+
+        if ($points <= 0) {
+            $invoice->forceFill(['points_redeemed_at' => null])->save();
+
             return;
         }
 
@@ -125,9 +140,11 @@ trait ReversesServiceInvoiceAccruals
 
         $removed = min($earned, $account->points_balance);
         // يُطرح بالمقياس نفسه الذي أُضيف به (تاسك 93): صافياً من رسم التوصيل،
-        // وإلا سحب الإرجاعُ من إنفاق العميل مالاً لم يُضَف إليه قطّ.
-        $newSpend = max(0, (float) $account->cumulative_spend
-            - round((float) $invoice->total_amount - $invoice->shippingFee(), 2));
+        // وإلا سحب الإرجاعُ من إنفاق العميل مالاً لم يُضَف إليه قطّ. وصافياً مما
+        // طرحته مرتجعاتها (تاسك 285)، فلا يُطرح مرتين.
+        $refunded = (float) $invoice->refunds()->sum('amount') - (float) $invoice->refunds()->sum('shipping_refunded');
+        $newSpend = max(0, round((float) $account->cumulative_spend
+            - ((float) $invoice->total_amount - $invoice->shippingFee() - $refunded), 2));
 
         $account->update([
             'points_balance' => $account->points_balance - $removed,

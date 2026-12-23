@@ -155,6 +155,34 @@ trait HasInvoicePayments
     }
 
     /**
+     * تاسك 285 — تعديل فاتورةٍ عليها مرتجعٌ جزئي، بعد settleAfterEdit: المرتجع واقعةٌ
+     * لا تُمسّ، فلا ينزل المحصَّل إليه (ذلك مرتجعٌ كامل، وطريقه شاشة المرتجعات) ولا
+     * رسمُ التوصيل تحت ما رُدّ منه. ومرتجعٌ أعاد المخزون يُتراجع عنه أولاً: التعديل
+     * يصرف الأسطر أو يعيدها بلا علمٍ بأن بضاعتها رجعت. داخل معاملة المتصل.
+     */
+    public function assertEditKeepsRefunds(): void
+    {
+        $refunds = $this->refunds()->get();
+
+        if ($refunds->isEmpty()) {
+            return;
+        }
+
+        $refunded = round((float) $refunds->sum('amount'), 2);
+
+        $message = match (true) {
+            $refunds->contains('stock_reversed', true) => 'أُعيد مخزون هذه الفاتورة بمرتجع. تراجع عن المرتجع أولاً ثم عدّلها.',
+            $this->unsetRelation('payments')->paidAmount() <= $refunded => 'الإجمالي الجديد يجب أن يزيد على ما رُدّ من الفاتورة ('.number_format($refunded, 2).' ر.س).',
+            $this->shippingFee() < round((float) $refunds->sum('shipping_refunded'), 2) => 'رسم التوصيل الجديد أقل مما رُدّ منه للعميل.',
+            default => null,
+        };
+
+        if ($message !== null) {
+            throw ValidationException::withMessages(['lines' => $message]);
+        }
+    }
+
+    /**
      * مدفوعةٌ وعليها متبقٍّ: رسم توصيلٍ اعتُمد بعد اعتمادها ولم يُحصَّل. تقبل دفعته
      * وتبقى «مدفوعة» — أثر اعتمادها (عمولة، نقاط، خامات) كُتب ولا يُعاد.
      */

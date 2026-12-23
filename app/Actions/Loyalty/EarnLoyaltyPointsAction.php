@@ -33,7 +33,7 @@ class EarnLoyaltyPointsAction
 
         // B2B sales (agent-linked customer or an agent on the invoice) are
         // settled via rebate/discount, never loyalty points.
-        if ($this->hasAgent($invoice)) {
+        if (self::hasAgent($invoice)) {
             return null;
         }
 
@@ -98,7 +98,7 @@ class EarnLoyaltyPointsAction
      * column. Reading agent_id off a service invoice silently yields null, so
      * the type must be branched on explicitly.
      */
-    private function hasAgent(ProductInvoice|ServiceInvoice $invoice): bool
+    public static function hasAgent(ProductInvoice|ServiceInvoice $invoice): bool
     {
         return $invoice instanceof ServiceInvoice
             ? $invoice->agents()->exists()
