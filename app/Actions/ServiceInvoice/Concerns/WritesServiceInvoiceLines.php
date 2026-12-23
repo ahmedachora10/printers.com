@@ -81,8 +81,12 @@ trait WritesServiceInvoiceLines
      * خطوةٌ أخيرة بتاريخ $at تُطابق الهدف بالضبط. الفرق السالب يُكتب في الأخيرة
      * وحدها ولا يتجاوز غير المصروف (M14: ما صُرف لا يُستردّ). المعتمَدة محصَّلها
      * إجماليُّها، والمرتجعات تُطرح منه. داخل معاملة المتصل.
+     *
+     * تاسك 283: مراجعة مرتجعٍ ($refundRevision) تكتب الفرق كلّه يوم المرتجع ($at) لا على
+     * أيام الدفعات، فيُلغي قيدَه حيث كُتب. فإن صُرف قيدُ ذلك اليوم فبتاريخ الآن: فترتُه
+     * أُقفلت، والفرق فيها لا يلتقطه صرفٌ لاحق.
      */
-    public function syncCommissionLedger(ServiceInvoice $invoice, CarbonInterface $at): void
+    public function syncCommissionLedger(ServiceInvoice $invoice, CarbonInterface $at, bool $refundRevision = false): void
     {
         $key = fn (string $type, int $id, int $userId) => $type.'#'.$id.'#'.$userId;
         $entries = $invoice->ledgerEntries()->lockForUpdate()->get();
@@ -97,7 +101,11 @@ trait WritesServiceInvoiceLines
         ];
 
         $steps = $invoice->collectionSteps($at);
+        $steps = $refundRevision ? array_slice($steps, -1) : $steps;
         $last = count($steps) - 1;
+        $paidOut = $refundRevision
+            ? $entries->filter(fn (CommissionLedger $e) => $e->paid_at !== null && $e->earned_at->isSameDay($at))->pluck('user_id')->all()
+            : [];
 
         foreach ($steps as $i => [$date, $ratio]) {
             foreach ($owed as [$row, $type, $userId]) {
@@ -127,7 +135,7 @@ trait WritesServiceInvoiceLines
                     'is_tahazir' => $row->is_tahazir,
                     'tier_applied' => null,
                     'source_type' => CommissionSourceTypeEnum::STANDARD,
-                    'earned_at' => $date,
+                    'earned_at' => in_array($userId, $paidOut) ? now() : $date,
                 ]);
 
                 $written[$k] = round(($written[$k] ?? 0) + $delta, 2);
@@ -136,6 +144,6 @@ trait WritesServiceInvoiceLines
         }
 
         // تاسك 217: والمندوب على الخطوات نفسها — كل مستدعٍ لهذه الدالة يمرّ بدفتره.
-        app(SyncAgentCommissionAction::class)->handle($invoice, $at);
+        app(SyncAgentCommissionAction::class)->handle($invoice, $at, $refundRevision);
     }
 }

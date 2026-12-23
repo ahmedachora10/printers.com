@@ -26,7 +26,8 @@ use Illuminate\Validation\ValidationException;
  *
  * التصحيح لا يُنشئ منطقاً موازياً لـ CreateRefundAction؛ يغيّر صفّ المرتجع ثم يعيد
  * مزامنة ما يُشتقّ منه بالأدوات نفسها:
- *  - العمولة (ومستحقّ المندوب): syncCommissionLedger متساوية القوى، تنزل وتصعد؛
+ *  - العمولة (ومستحقّ المندوب): syncCommissionLedger متساوية القوى، تنزل وتصعد —
+ *    بتاريخ المرتجع لا تاريخ التصحيح، كالمبيعات (تاسك 283)؛
  *  - النقاط والإنفاق: ReverseLoyaltyForRefundAction بفرق المبلغ موجباً أو سالباً؛
  *  - الحالة: مرتجعة متى استنفد المرتجعُ المحصَّل، وإلا حالتها قبل الإرجاع — ومعها
  *    سعة الكوبون؛
@@ -104,8 +105,8 @@ class ReviseRefundAction
                 $this->syncStatus($invoice, $wasReturned, $prior, round($others + ($amount ?? 0.0), 2) >= $collected);
 
                 $invoice instanceof ServiceInvoice
-                    ? $this->syncCommissionLedger($invoice, now())
-                    : $this->syncAgentCommission->handle($invoice, now());
+                    ? $this->syncCommissionLedger($invoice, $refund->created_at, refundRevision: true)
+                    : $this->syncAgentCommission->handle($invoice, $refund->created_at, refundRevision: true);
 
                 $this->reverseLoyalty->handle($invoice, $delta, round($newShipping - $oldShipping, 2));
 

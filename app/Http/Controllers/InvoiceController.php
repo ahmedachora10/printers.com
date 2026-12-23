@@ -43,6 +43,9 @@ class InvoiceController extends Controller
      */
     private const STATUS_UNSETTLED = 'unsettled';
 
+    /** تاسك 284 — «مرتجع جزئي»: ليس حالةً بل وسمٌ، بقاعدة القائمة: عليها مرتجعٌ ولم تصر «مرتجع». */
+    private const STATUS_PARTIAL_REFUND = 'partial_refund';
+
     /** تاسك 147 — فلاتر آخر زيارة لقائمة الفواتير، يتنقّل بها «السابقة/التالية». */
     private const LIST_FILTERS_SESSION_KEY = 'invoices.list_filters';
 
@@ -120,6 +123,7 @@ class InvoiceController extends Controller
                     fn (InvoiceStatusEnum $s) => ['value' => $s->value, 'label' => $s->label()],
                     InvoiceStatusEnum::cases(),
                 ),
+                [['value' => self::STATUS_PARTIAL_REFUND, 'label' => 'مرتجع جزئي']],
             ),
             'filterOptions' => fn () => $this->filterOptions($isSuperAdmin, $branchId),
             'filters' => $filters,
@@ -659,11 +663,11 @@ class InvoiceController extends Controller
         // مدفوعة ومحتسبة في المبيعات — فهذا العمود هو ما يُظهر للمستخدم أنّ عليها
         // مرتجعاً، ويقابله وسم «مرتجع جزئي» في القائمة. المرتجع الكامل يقلب الحالة
         // إلى «مرتجع» فيغني عن الوسم.
-        $refundedSub = DB::table('refunds')
-            ->selectRaw('coalesce(sum(amount), 0)')
+        $refunds = DB::table('refunds')
             ->where('refunds.invoice_type', $type->modelClass())
             ->whereColumn('refunds.invoice_id', "{$table}.id")
             ->whereNull('refunds.deleted_at');
+        $refundedSub = (clone $refunds)->selectRaw('coalesce(sum(amount), 0)');
 
         // إيصال التحويل يُرفق كوسائط على الفاتورة نفسها (HasReceiptMedia). عدُّه
         // هنا يُغني صفَّ القائمة عن تحميل الوسائط لكل فاتورة، ويسمح لزرّ الاعتماد
@@ -692,6 +696,7 @@ class InvoiceController extends Controller
             // «غير مسددة (عليها متبقٍ)»: خيارٌ جامع لا حالةٌ في الـenum.
             array_push($statuses, InvoiceStatusEnum::DUE->value, InvoiceStatusEnum::PARTIALLY_PAID->value);
         }
+        $partialRefund = in_array(self::STATUS_PARTIAL_REFUND, $statuses, true);
         $statuses = array_intersect($statuses, InvoiceStatusEnum::all());
         $branchIds = $this->listIds($request, 'branch_id');
         $userIds = $this->listIds($request, 'user_id');
@@ -709,7 +714,11 @@ class InvoiceController extends Controller
             ->when(! $isSuperAdmin, fn ($q) => $q->where("{$table}.branch_id", $branchId))
             // Super-admins see every branch by default, and may narrow to some.
             ->when($isSuperAdmin && $branchIds, fn ($q) => $q->whereIn("{$table}.branch_id", $branchIds))
-            ->when($statuses, fn ($q) => $q->whereIn("{$table}.status", $statuses))
+            ->when($statuses || $partialRefund, fn ($q) => $q->where(fn ($w) => $w
+                ->whereIn("{$table}.status", $statuses)
+                ->when($partialRefund, fn ($p) => $p->orWhere(fn ($one) => $one
+                    ->where("{$table}.status", '!=', InvoiceStatusEnum::RETURNED->value)
+                    ->whereExists($refunds)))))
             // منشئ الفاتورة — فلترٌ صريح بدل البحث النصّي في اسم الموظف.
             ->when($userIds, fn ($q) => $q->whereIn("{$table}.user_id", $userIds))
             // تاسك 99: بقاعدة تقرير المبيعات — فاتورةٌ سُدّدت بدفعات تُطابَق بطريقة

@@ -9,6 +9,7 @@ use App\Models\InvoiceMessage;
 use App\Models\InvoicePayment;
 use App\Models\PaymentMethod;
 use App\Models\ProductInvoice;
+use App\Models\Refund;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceLine;
 use App\Models\ServiceTemplate;
@@ -116,6 +117,44 @@ describe('Invoice list filters', function () {
                 ->where('statusOptions.0.value', 'unsettled')
                 ->where('statusOptions.3.value', 'due')
                 ->where('statusOptions.3.label', 'غير مسددة'));
+    });
+
+    // تاسك 284 — المرتجع الجزئي وسمٌ لا حالة، فيُصفّى بجدول المرتجعات.
+    it('filters by partial refund, across both invoice types, and unions it with the other statuses', function () {
+        $refund = fn (ServiceInvoice|ProductInvoice $invoice, float $amount) => Refund::create([
+            'branch_id' => $invoice->branch_id,
+            'user_id' => $this->branchAdmin->id,
+            'source_type' => $invoice instanceof ProductInvoice ? 'product' : 'service',
+            'invoice_id' => $invoice->id,
+            'invoice_type' => $invoice::class,
+            'amount' => $amount,
+            'reason' => 'مرتجع',
+        ]);
+        $paid = ['status' => InvoiceStatusEnum::PAID];
+
+        filterInvoice($this->branch->id, $this->alice->id, $paid);
+        $partial = filterInvoice($this->branch->id, $this->alice->id, $paid);
+        $refund($partial, 40);
+        $returned = filterInvoice($this->branch->id, $this->alice->id, ['status' => InvoiceStatusEnum::RETURNED]);
+        $refund($returned, 100);
+        $undone = filterInvoice($this->branch->id, $this->alice->id, $paid);
+        $refund($undone, 40)->delete();
+        $product = ProductInvoice::create([
+            'invoice_number' => 'INV-FLT-284', 'branch_id' => $this->branch->id, 'user_id' => $this->alice->id,
+            'subtotal' => 50, 'vat_pct' => 15, 'vat_amount' => 6.52, 'total_amount' => 50, 'status' => InvoiceStatusEnum::PAID,
+        ]);
+        $refund($product, 10);
+        // مرتجعٌ جزئي لموظفٍ آخر: «أو» الحالة لا تتسرّب إلى فلتر الموظف.
+        $refund(filterInvoice($this->branch->id, $this->bob->id, $paid), 40);
+
+        foreach (['partial_refund' => [$partial, $product], 'partial_refund,returned' => [$partial, $product, $returned]] as $status => $expected) {
+            $this->actingAs($this->branchAdmin)
+                ->get(route('invoices.index', ['status' => $status, 'user_id' => $this->alice->id]))
+                ->assertInertia(fn ($page) => $page
+                    ->where('items.data', fn ($rows) => listedNumbers($rows->toArray())
+                        === collect($expected)->pluck('invoice_number')->sort()->values()->all())
+                    ->where('statusOptions', fn ($options) => collect($options)->last() == ['value' => 'partial_refund', 'label' => 'مرتجع جزئي']));
+        }
     });
 
     // ── الحقول الأربعة ───────────────────────────────────────────

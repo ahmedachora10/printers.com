@@ -1,12 +1,18 @@
 <?php
 
+use App\Actions\Incentive\RecalculateIncentivePlanAction;
+use App\Actions\ServiceInvoice\MarkServiceInvoicePaidAction;
 use App\Enums\CustomerTierEnum;
 use App\Enums\InvoiceStatusEnum;
 use App\Enums\Roles;
+use App\Models\Agent;
+use App\Models\AgentCommissionEntry;
+use App\Models\AgentPayment;
 use App\Models\Branch;
 use App\Models\BranchService;
 use App\Models\CommissionLedger;
 use App\Models\Customer;
+use App\Models\IncentivePlan;
 use App\Models\LoyaltyConfig;
 use App\Models\PaymentMethod;
 use App\Models\Product;
@@ -249,4 +255,118 @@ it('undoes an approved employee return of a service invoice', function () {
         ->and($invoice->fresh()->return_reason)->toBeNull()
         ->and(round((float) CommissionLedger::sum('amount'), 2))->toBe($full)
         ->and(account($this->customer)->points_balance)->toBe($points);
+});
+
+/**
+ * تاسك 283 — فاتورة خدمات 115 من 25/11 بعمولة 10 للموظف و10 للمندوب، مسدَّدة عند
+ * البيع أو على دفعتين (25/11 و2/12)، ودفتراها مكتوبان كما يكتبهما الاعتماد.
+ */
+function novemberInvoice(bool $installments = false): ServiceInvoice
+{
+    test()->travelTo('2026-11-25 12:00:00');
+    $invoice = ServiceInvoice::create([
+        'invoice_number' => 'SINV-283', 'branch_id' => test()->branch->id, 'user_id' => test()->employee->id,
+        'subtotal' => 115, 'vat_pct' => 15, 'vat_amount' => 15, 'total_amount' => 115, 'employee_commission' => 10,
+        'status' => 'paid', 'paid_at' => $installments ? '2026-12-02 12:00:00' : now(),
+    ]);
+    $invoice->lines()->create([
+        'service_name' => 'خدمة', 'qty' => 1, 'unit_price' => 115, 'discount_pct' => 0, 'subtotal' => 115,
+        'commission_pct' => 10, 'commission_amount' => 10,
+    ]);
+    $invoice->invoiceAgents()->create([
+        'agent_id' => Agent::factory()->create(['branch_id' => test()->branch->id])->id,
+        'discount_mode' => 'rebate', 'discount_type' => 'percentage', 'rate' => 10, 'discount_amount' => 0, 'rebate_amount' => 10,
+    ]);
+    foreach ($installments ? ['2026-11-25 12:00:00', '2026-12-02 12:00:00'] : [] as $at) {
+        $invoice->payments()->create([
+            'branch_id' => $invoice->branch_id, 'payment_method_id' => test()->cash,
+            'amount' => 57.5, 'paid_at' => $at, 'recorded_by' => test()->accountant->id,
+        ]);
+    }
+    app(MarkServiceInvoicePaidAction::class)->syncCommissionLedger($invoice->fresh(), $invoice->paid_at);
+
+    return $invoice->fresh();
+}
+
+/** مجموع كل يومٍ في الدفترين — يجب أن يتطابقا: [الموظف، المندوب]. */
+function commissionByDay(): array
+{
+    $byDay = fn ($rows, string $column) => $rows->groupBy(fn ($e) => $e->earned_at->format('m-d'))
+        ->map(fn ($g) => round((float) $g->sum($column), 2))->sortKeys()->all();
+
+    return [$byDay(CommissionLedger::get(), 'amount'), $byDay(AgentCommissionEntry::get(), 'rebate_amount')];
+}
+
+it('dates the commission of a revised refund on the refund day, for the employee and the agent', function (bool $installments, array $collected) {
+    $invoice = novemberInvoice($installments);
+    expect(commissionByDay())->toBe([$collected, $collected]);
+
+    $this->travelTo('2026-12-05 12:00:00');
+    $refund = ($this->makeRefund)($invoice, 57.50);
+    $this->travelTo('2026-12-10 12:00:00');
+    $revise = fn (float $amount) => $this->actingAs($this->admin)->patch(route('refunds.update', $refund), [
+        'amount' => $amount, 'payment_method_id' => $this->cash, 'reason' => 'تصحيح',
+    ])->assertSessionHasNoErrors();
+
+    foreach ([23.00 => -2.0, 92 => -8.0, 115 => -10.0] as $amount => $onRefundDay) {
+        $revise($amount);
+        $expected = [...$collected, '12-05' => $onRefundDay];
+        expect(commissionByDay())->toBe([$expected, $expected]);
+    }
+
+    $this->actingAs($this->admin)->delete(route('refunds.destroy', $refund), ['reason' => 'خطأ'])->assertSessionHasNoErrors();
+    $expected = [...$collected, '12-05' => 0.0];
+    expect(commissionByDay())->toBe([$expected, $expected]);
+})->with([
+    'settled at the till' => [false, ['11-25' => 10.0]],
+    'settled by two payments' => [true, ['11-25' => 5.0, '12-02' => 5.0]],
+]);
+
+it('dates it today when the refund day was already paid out, so the next payout picks it up', function () {
+    $invoice = novemberInvoice();
+    $this->travelTo('2026-12-05 12:00:00');
+    $refund = ($this->makeRefund)($invoice, 57.50);
+
+    CommissionLedger::query()->update(['paid_at' => now()]);
+    AgentCommissionEntry::query()->update([
+        'agent_payment_id' => AgentPayment::factory()->create(['agent_id' => AgentCommissionEntry::value('agent_id'), 'branch_id' => $this->branch->id])->id,
+    ]);
+
+    $this->travelTo('2026-12-10 12:00:00');
+    $this->actingAs($this->admin)->delete(route('refunds.destroy', $refund), ['reason' => 'خطأ'])->assertSessionHasNoErrors();
+
+    $expected = ['11-25' => 10.0, '12-05' => -5.0, '12-10' => 5.0];
+    expect(commissionByDay())->toBe([$expected, $expected]);
+});
+
+it('dates the product-invoice agent rebate on the refund day too', function () {
+    $this->travelTo('2026-11-25 12:00:00');
+    $this->invoice->update([
+        'agent_id' => Agent::factory()->create(['branch_id' => $this->branch->id])->id, 'agent_rebate' => 10, 'paid_at' => now(),
+    ]);
+    syncAgentLedger($this->invoice->fresh());
+
+    $this->travelTo('2026-12-05 12:00:00');
+    $refund = ($this->makeRefund)($this->invoice->fresh(), 57.50);
+    $this->travelTo('2026-12-10 12:00:00');
+    $this->actingAs($this->admin)->delete(route('refunds.destroy', $refund), ['reason' => 'خطأ'])->assertSessionHasNoErrors();
+
+    expect(commissionByDay()[1])->toBe(['11-25' => 10.0, '12-05' => 0.0]);
+});
+
+it('refreshes the incentive plan of the month of an undone refund', function () {
+    $invoice = novemberInvoice();
+    $this->travelTo('2026-12-05 12:00:00');
+    $plan = IncentivePlan::create([
+        'user_id' => $this->employee->id, 'branch_id' => $this->branch->id, 'period_month' => 12, 'period_year' => 2026,
+        'target_amount' => 1000, 'bonus_type' => 'fixed', 'bonus_value' => 100,
+    ]);
+    $refund = ($this->makeRefund)($invoice, 57.50);
+    expect((float) $plan->fresh()->achieved_amount)->toBe(-57.5);
+
+    $this->travelTo('2026-12-10 12:00:00');
+    $this->actingAs($this->admin)->delete(route('refunds.destroy', $refund), ['reason' => 'خطأ'])->assertSessionHasNoErrors();
+
+    expect((float) $plan->fresh()->achieved_amount)->toBe(0.0)
+        ->and(app(RecalculateIncentivePlanAction::class)->achievedSales($plan))->toBe(0.0);
 });
