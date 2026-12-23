@@ -10,7 +10,6 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductInvoice;
 use App\Models\ProductUnit;
-use App\Models\Refund;
 use App\Models\StockMovement;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -158,21 +157,5 @@ it('forbids the accountant from editing a product invoice', function () {
     $this->actingAs($this->accountant);
 
     $this->get(route('pos.product.edit', $invoice))->assertForbidden();
-    $this->put(route('pos.product.update', $invoice), productEditPayload(5))->assertForbidden();
-});
-
-it('forbids editing an invoice that carries a refund', function () {
-    $invoice = sellThenActAsBranchAdmin();
-    Refund::create([
-        'branch_id' => $this->branch->id,
-        'user_id' => $this->accountant->id,
-        'source_type' => 'product',
-        'invoice_id' => $invoice->id,
-        'invoice_type' => ProductInvoice::class,
-        'amount' => 5,
-        'reason' => 'تالف',
-        'stock_reversed' => false,
-    ]);
-
     $this->put(route('pos.product.update', $invoice), productEditPayload(5))->assertForbidden();
 });

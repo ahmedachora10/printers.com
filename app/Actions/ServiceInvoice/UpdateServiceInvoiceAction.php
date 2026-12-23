@@ -4,6 +4,7 @@ namespace App\Actions\ServiceInvoice;
 
 use App\Actions\Incentive\RecalculateIncentivePlanAction;
 use App\Actions\InvoiceMessage\PostInvoiceMessageAction;
+use App\Actions\Loyalty\ReverseLoyaltyForRefundAction;
 use App\Actions\ServiceInvoice\Concerns\LogsAuthoredMaterialsCost;
 use App\Actions\ServiceInvoice\Concerns\ReversesServiceInvoiceAccruals;
 use App\Actions\ServiceInvoice\Concerns\SyncsServiceInvoiceAgents;
@@ -35,6 +36,7 @@ class UpdateServiceInvoiceAction
         private readonly MarkServiceInvoicePaidAction $markPaid,
         private readonly ConsumeServiceMaterialsAction $consumeMaterials,
         private readonly RecalculateIncentivePlanAction $recalculateIncentive,
+        private readonly ReverseLoyaltyForRefundAction $reverseLoyalty,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -63,6 +65,9 @@ class UpdateServiceInvoiceAction
             : (float) $invoice->vat_pct;
 
         return DB::transaction(function () use ($invoice, $data, $receipts, $branchId, $vatPct) {
+            // قفلٌ يمنع مرتجعاً يُسجَّل أثناء التعديل.
+            ServiceInvoice::query()->whereKey($invoice->id)->lockForUpdate()->first();
+
             // Unwind the current invoice before recomputing. Restoring the
             // redeemed points first means the recomputation sees the customer's
             // real balance, so an unchanged redemption nets to zero. The
@@ -84,6 +89,7 @@ class UpdateServiceInvoiceAction
             $previousTotal = (float) $invoice->total_amount;
             $invoice->update($calc['attributes']);
             $invoice->settleAfterEdit((int) auth()->id(), $previousTotal);
+            $invoice->assertEditKeepsRefunds();
 
             // تاسك 100: ما يُكتب في الخانة عند التعديل رسالةٌ جديدة ممّن يعدّل —
             // لا استبدالٌ لما قيل قبلها.
@@ -108,6 +114,8 @@ class UpdateServiceInvoiceAction
             // تنتظر الاعتماد. المدفوعة يُعاد عليها ما كتبه اعتمادها.
             if ($invoice->status === InvoiceStatusEnum::PAID) {
                 $this->markPaid->realise($invoice);
+                // تاسك 285: العمولة والحوافز تطرح المرتجعات من نفسها، والنقاط لا.
+                $this->reverseLoyalty->reapply($invoice);
             } elseif ($invoice->status === InvoiceStatusEnum::PARTIALLY_PAID) {
                 // تاسك 191: العمولة المعكوسة أعلاه تُكتب بأرقام التعديل بنسبة المحصَّل،
                 // كلُّ دفعةٍ بتاريخها.

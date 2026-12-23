@@ -128,8 +128,9 @@ class ServiceInvoicePolicy
      *
      * بعد الاعتماد (مدفوعة أو مدفوعة جزئياً) يعدّلها مدير الفرع ومدير النظام
      * وحدهما — كفاتورة المنتجات (ProductInvoicePolicy::update) — ما لم تُلغَ أو
-     * تُرتجع أو يُردّ منها شيء. والتعديل يفكّ ما كتبه الاعتماد ثم يعيد كتابته
-     * (UpdateServiceInvoiceAction)، وحارسا العمولة المصروفة ودفعة المندوب هناك.
+     * تُرتجع كاملةً؛ والمرتجع الجزئي لا يمنع (تاسك 285). والتعديل يفكّ ما كتبه
+     * الاعتماد ثم يعيد كتابته (UpdateServiceInvoiceAction)، وحرّاس العمولة
+     * المصروفة ودفعة المندوب والمرتجعات هناك.
      */
     public function update(User $user, ServiceInvoice $invoice): bool
     {
@@ -142,8 +143,7 @@ class ServiceInvoicePolicy
 
         return ($user->roleName->isSuperAdmin()
                 || ($user->roleName->isBranchAdmin() && $user->branchId === $invoice->branch_id))
-            && ! in_array($invoice->status->value, InvoiceStatusEnum::excludedFromRevenue(), true)
-            && ! $invoice->refunds()->exists();
+            && ! in_array($invoice->status->value, InvoiceStatusEnum::excludedFromRevenue(), true);
     }
 
     /**

@@ -51,16 +51,15 @@ class ProductInvoicePolicy
 
     /**
      * تعديل الفاتورة كاملةً — لمدير الفرع في فرعه ولمدير النظام، آجلةً كانت أو
-     * مدفوعة. لا الملغاة ولا المرتجعة، ولا ما عليها مرتجعٌ جزئي (كميات المخزون
-     * المُعادة ومبالغه لا تُطابَق مع تعديلٍ لاحق)، ولا ما دخل عائدُ مندوبها دفعةً.
+     * مدفوعة. لا الملغاة ولا المرتجعة، ولا ما دخل عائدُ مندوبها دفعةً. والمرتجع
+     * الجزئي لا يمنع (تاسك 285)؛ حدوده في HasInvoicePayments::assertEditKeepsRefunds.
      */
     public function update(User $user, ProductInvoice $invoice): bool
     {
         return ($user->roleName->isSuperAdmin()
                 || ($user->roleName->isBranchAdmin() && $user->branchId === $invoice->branch_id))
             && ! in_array($invoice->status->value, InvoiceStatusEnum::excludedFromRevenue(), true)
-            && ! $invoice->hasPaidAgentCommission()
-            && ! $invoice->refunds()->exists();
+            && ! $invoice->hasPaidAgentCommission();
     }
 
     /**

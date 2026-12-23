@@ -62,11 +62,16 @@ class ReverseLoyaltyForRefundAction
         $redeemed = -$this->pointsOfType($invoice, LoyaltyTransactionTypeEnum::Redeem);
         [$alreadyClawed, $alreadyRestored] = $this->adjustmentsSoFar($invoice);
 
+        // تعديل فاتورةٍ معتمدة يعكس صفوفها كاملةً ثم يكتبها من جديد، فالنسبة على
+        // القائم منها وحده، وما قبله معكوسٌ كلُّه. بلا تعديلٍ: القائم هو المجموع.
+        $standingEarn = $this->standingEarn($invoice);
+        $standingRedeem = $invoice->points_redeemed_at !== null ? min($redeemed, (int) $invoice->points_redeemed) : 0;
+
         // المرتجع الجديد يأخذ فقط، والإنقاص يعطي فقط — فلا يقلب أحدُهما فرقاً
         // تقريبياً خلّفه مسارٌ آخر (تعديل فاتورة، رصيدٌ لم يكفِ السحب).
         $settle = fn (int $gap) => $refundAmount < 0 ? min(0, $gap) : max(0, $gap);
-        $toClaw = $settle((int) floor($earned * $fraction) - $alreadyClawed);
-        $toRestore = $settle((int) floor($redeemed * $fraction) - $alreadyRestored);
+        $toClaw = $settle($earned - $standingEarn + (int) floor($standingEarn * $fraction) - $alreadyClawed);
+        $toRestore = $settle($redeemed - $standingRedeem + (int) floor($standingRedeem * $fraction) - $alreadyRestored);
 
         // الإنفاق التراكمي لا يُرفع إلا في الكتلة نفسها التي تكتب صفّ الاكتساب،
         // فوجود اكتسابٍ على الفاتورة هو بعينه شرطُ صحّة الخصم منه. والمبلغ
@@ -76,7 +81,7 @@ class ReverseLoyaltyForRefundAction
         // تاسك 93: إلا ما كان منه ردّاً لقيمة التوصيل — الشحن لم يدخل الإنفاق
         // أصلاً فلا يخرج منه. والحصّة تُقرأ من قرار المحاسب المكتوب على صفّ
         // المرتجع، لا تُستنتج نسبياً: الاستنتاج يخالف قراره في كل مرّة.
-        $spendRollback = $earned > 0
+        $spendRollback = $standingEarn > 0
             ? round($refundAmount - $shippingRefunded, 2)
             : 0.0;
 
@@ -120,6 +125,35 @@ class ReverseLoyaltyForRefundAction
             'cumulative_spend' => $newSpend,
             'tier' => LoyaltyConfig::forBranch($account->branch_id)->tierForSpend($newSpend),
         ]);
+    }
+
+    /**
+     * تاسك 285 — بعد تعديل فاتورةٍ عليها مرتجعٌ جزئي: كُتبت نقاطها وإنفاقها كاملةً
+     * من جديد، فيُعاد عليها أثر مرتجعاتها كلها.
+     */
+    public function reapply(ProductInvoice|ServiceInvoice $invoice): void
+    {
+        $refunded = round((float) $invoice->refunds()->sum('amount'), 2);
+
+        if ($refunded > 0) {
+            $this->handle($invoice, $refunded, round((float) $invoice->refunds()->sum('shipping_refunded'), 2));
+        }
+    }
+
+    /**
+     * النقاط التي تقوم على الفاتورة الآن: آخر اكتسابٍ لعميلها الحالي. صفرٌ إن بدّل
+     * التعديلُ عميلها أو أضاف إليها مندوباً — اكتسابها السابق عُكس ولم يُكتب غيره.
+     *
+     * ponytail: تعديلٌ وبرنامج الولاء موقوف لا يكتب اكتساباً أيضاً ولا يُميَّز هنا؛
+     * يلزمه صفٌّ يختم دورة التعديل إن وقع.
+     */
+    private function standingEarn(ProductInvoice|ServiceInvoice $invoice): int
+    {
+        return EarnLoyaltyPointsAction::hasAgent($invoice) ? 0 : (int) $this->transactions($invoice)
+            ->where('type', LoyaltyTransactionTypeEnum::Earn)
+            ->where('customer_id', $invoice->customer_id)
+            ->latest('id')
+            ->value('points');
     }
 
     private function pointsOfType(ProductInvoice|ServiceInvoice $invoice, LoyaltyTransactionTypeEnum $type): int
