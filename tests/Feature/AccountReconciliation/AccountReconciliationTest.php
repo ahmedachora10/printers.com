@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\NetworkDevice;
 use App\Models\PaymentMethod;
+use App\Models\Refund;
 use App\Models\ServiceInvoice;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -133,6 +134,40 @@ describe('Account reconciliation', function () {
             ->get(route('finance.reconciliation.index'))
             ->assertInertia(fn ($page) => $page->where('figures.systemNet', 1499)->where('figures.frozen', false)
                 ->where('history.data.0.networkSystem', null));
+    });
+
+    // تاسك 283 — جواب العميل: يُسمح بتعديل المرتجع، وتُوسم المطابقة المعتمدة ليومه.
+    it('flags an approved reconciliation when a refund of its day is revised, and clears the flag', function () {
+        $invoice = ($this->sell)($this->mada, 500);
+        $refund = Refund::create([
+            'branch_id' => $this->branch->id, 'user_id' => $this->branchAdmin->id, 'source_type' => 'service',
+            'invoice_id' => $invoice->id, 'invoice_type' => ServiceInvoice::class,
+            'amount' => 100, 'reason' => 'مرتجع', 'payment_method_id' => $this->mada->id,
+        ]);
+        ($this->save)($this->accountant, [400]);
+        $reconciliation = AccountReconciliation::sole();
+        $this->actingAs($this->branchAdmin)->post(route('finance.reconciliation.approve', $reconciliation));
+
+        $revise = fn (float $amount, PaymentMethod $method) => $this->actingAs($this->branchAdmin)
+            ->patch(route('refunds.update', $refund), ['amount' => $amount, 'payment_method_id' => $method->id, 'reason' => 'تصحيح'])
+            ->assertSessionHasNoErrors();
+        $page = fn (?int $changedNet) => $this->get(route('finance.reconciliation.index'))->assertInertia(fn ($page) => $page
+            ->where('figures.systemNet', 400)
+            ->where('figures.changedNet', $changedNet)
+            ->where('history.data.0.changed', $changedNet !== null));
+
+        $page(null);
+        $revise(50, $this->mada);
+        $page(450);
+        // أُعيد كما كان ⇒ يُرفع الوسم؛ والطريقة وحدها تنقل المبلغ إلى التلقائي ⇒ وسم.
+        $revise(100, $this->mada);
+        $page(null);
+        $revise(100, $this->rajhi);
+        $page(400);
+
+        $this->post(route('finance.reconciliation.unapprove', $reconciliation));
+        $this->post(route('finance.reconciliation.approve', $reconciliation));
+        $page(null);
     });
 
     it('locks an approved reconciliation and keeps approval from the accountant', function () {

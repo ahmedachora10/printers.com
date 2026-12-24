@@ -98,6 +98,8 @@ class AccountReconciliationController extends Controller
                 'autoTotal' => $autoTotal,
                 'autoBreakdown' => $live ? $live['autoBreakdown'] : ($reconciliation->auto_breakdown ?? []),
                 'frozen' => $live === null,
+                // تاسك 283: مرتجعٌ عُدِّل بعد الاعتماد — صافي النظام كما هو الآن، وإلا null.
+                'changedNet' => $reconciliation?->figures_changed_at ? $figures->handle($branchId, $date)['systemNet'] : null,
             ],
             'reconciliation' => $reconciliation ? [
                 'id' => $reconciliation->id,
@@ -131,6 +133,7 @@ class AccountReconciliationController extends Controller
                     ? round((float) $r->devices_total + (float) $r->auto_total - (float) $r->system_net, 2)
                     : null,
                 'approved' => $r->isApproved(),
+                'changed' => $r->figures_changed_at !== null,
             ]),
         ]);
     }

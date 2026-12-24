@@ -49,7 +49,18 @@ const planColumns: ColumnDef<IncentivePlan>[] = [
             </div>
         ),
     },
-    { key: 'bonus', header: 'المكافأة', cell: (p) => formatCurrency(p.bonusAmount) },
+    {
+        key: 'bonus',
+        header: 'المكافأة',
+        cell: (p) => (
+            <>
+                {formatCurrency(p.bonusAmount)}
+                {p.carryDue > 0 && (
+                    <div className="text-destructive text-xs tabular-nums">يُخصم من المكافأة القادمة {formatCurrency(p.carryDue)}</div>
+                )}
+            </>
+        ),
+    },
     {
         key: 'paid',
         header: 'المصروف',

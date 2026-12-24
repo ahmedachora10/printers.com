@@ -1,16 +1,20 @@
 <?php
 
 use App\Actions\Incentive\RecalculateIncentivePlanAction;
+use App\Actions\Report\ExcludeReturnedCommission;
 use App\Actions\ServiceInvoice\MarkServiceInvoicePaidAction;
 use App\Enums\CustomerTierEnum;
+use App\Enums\IncentivePlanStatusEnum;
 use App\Enums\InvoiceStatusEnum;
 use App\Enums\Roles;
 use App\Models\Agent;
 use App\Models\AgentCommissionEntry;
 use App\Models\AgentPayment;
+use App\Models\BonusPayment;
 use App\Models\Branch;
 use App\Models\BranchService;
 use App\Models\CommissionLedger;
+use App\Models\CommissionPayment;
 use App\Models\Customer;
 use App\Models\IncentivePlan;
 use App\Models\LoyaltyConfig;
@@ -27,6 +31,7 @@ use App\Models\User;
 use App\Models\UserService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
@@ -369,4 +374,180 @@ it('refreshes the incentive plan of the month of an undone refund', function () 
 
     expect((float) $plan->fresh()->achieved_amount)->toBe(0.0)
         ->and(app(RecalculateIncentivePlanAction::class)->achievedSales($plan))->toBe(0.0);
+});
+
+// ── أجوبة العميل 24/12/2026 ─────────────────────────────────────
+
+/** يعدّل المرتجع إلى مبلغ، أو يتراجع عنه (null). */
+function reviseRefund(Refund $refund, ?float $amount): void
+{
+    $response = test()->actingAs(test()->admin);
+    $response = $amount === null
+        ? $response->delete(route('refunds.destroy', $refund), ['reason' => 'تصحيح'])
+        : $response->patch(route('refunds.update', $refund), ['amount' => $amount, 'payment_method_id' => test()->cash, 'reason' => 'تصحيح']);
+    $response->assertSessionHasNoErrors();
+}
+
+function payOutCommissions(): void
+{
+    CommissionLedger::query()->whereNull('paid_at')->update(['paid_at' => now()]);
+    AgentCommissionEntry::query()->whereNull('agent_payment_id')->update([
+        'agent_payment_id' => AgentPayment::factory()->create([
+            'agent_id' => AgentCommissionEntry::value('agent_id'), 'branch_id' => test()->branch->id,
+            'period_start' => '2026-01-01', 'period_end' => '2026-01-02',
+        ])->id,
+    ]);
+}
+
+it('carries a commission decrease to the next payout after the commission was paid, and back', function () {
+    $invoice = novemberInvoice();
+    $this->travelTo('2026-12-05 12:00:00');
+    $refund = ($this->makeRefund)($invoice, 57.50);
+    payOutCommissions();
+
+    $this->travelTo('2026-12-10 12:00:00');
+    reviseRefund($refund, 69.00);
+    $expected = ['11-25' => 10.0, '12-05' => -5.0, '12-10' => -1.0];
+    expect(commissionByDay())->toBe([$expected, $expected]);
+
+    // والتقرير يُظهر المرحَّل حتى لو صارت الفاتورة مرتجعةً بالكامل.
+    reviseRefund($refund, 115.00);
+    expect($invoice->fresh()->status)->toBe(InvoiceStatusEnum::RETURNED)
+        ->and((float) ExcludeReturnedCommission::apply(DB::table('commission_ledger')->whereNull('commission_ledger.paid_at'))->sum('amount'))->toBe(-5.0);
+
+    reviseRefund($refund, null);
+    $expected = ['11-25' => 10.0, '12-05' => -5.0, '12-10' => 5.0];
+    expect(commissionByDay())->toBe([$expected, $expected])
+        // المصروف لم يُمسّ.
+        ->and((float) CommissionLedger::whereNotNull('paid_at')->sum('amount'))->toBe(5.0);
+});
+
+it('carries only what the revision itself took off, not a refund made after the payout', function () {
+    $invoice = novemberInvoice();
+    payOutCommissions();
+    CommissionPayment::create([
+        'user_id' => $this->employee->id, 'branch_id' => $this->branch->id, 'period_start' => '2026-11-01', 'period_end' => '2026-12-05',
+        'total_amount' => 10, 'paid_by' => $this->admin->id, 'paid_at' => now(),
+    ]);
+
+    // مرتجعٌ جديد بعد الصرف: ما صُرف لا يُستردّ (M14).
+    $this->travelTo('2026-12-05 12:00:00');
+    $refund = ($this->makeRefund)($invoice, 57.50);
+    expect(commissionByDay()[0])->toBe(['11-25' => 10.0]);
+
+    // الرفع من نصفٍ إلى 60% أنقص 1 وحده، ويوم المرتجع أقفلته دفعة فيُكتب اليوم.
+    $this->travelTo('2026-12-10 12:00:00');
+    reviseRefund($refund, 69.00);
+    expect(commissionByDay()[0])->toBe(['11-25' => 10.0, '12-10' => -1.0]);
+});
+
+it('recalculates an unpaid closed month when its refund is revised, but not for a new refund', function () {
+    $invoice = novemberInvoice();
+    $plan = IncentivePlan::create([
+        'user_id' => $this->employee->id, 'branch_id' => $this->branch->id, 'period_month' => 11, 'period_year' => 2026,
+        'target_amount' => 100, 'bonus_type' => 'fixed', 'bonus_value' => 300,
+    ]);
+    $this->travelTo('2026-11-28 12:00:00');
+    $refund = ($this->makeRefund)($invoice, 57.50);
+    expect((float) $plan->fresh()->achieved_amount)->toBe(57.5);
+
+    $this->travelTo('2026-12-10 12:00:00');
+    reviseRefund($refund, null);
+    expect((float) $plan->fresh()->achieved_amount)->toBe(115.0)
+        ->and($plan->fresh()->status)->toBe(IncentivePlanStatusEnum::Achieved)
+        ->and($plan->fresh()->payableNow())->toBe(300.0);
+
+    ($this->makeRefund)($invoice->fresh(), 57.50);
+    expect((float) $plan->fresh()->achieved_amount)->toBe(115.0);
+});
+
+it('carries a paid bonus difference to the next bonus without touching the payout record', function () {
+    $invoice = novemberInvoice();
+    $plan = fn (int $month, float $bonus) => IncentivePlan::create([
+        'user_id' => $this->employee->id, 'branch_id' => $this->branch->id, 'period_month' => $month, 'period_year' => 2026,
+        'target_amount' => 100, 'bonus_type' => 'fixed', 'bonus_value' => $bonus,
+    ]);
+    $pay = fn (IncentivePlan $p) => $this->actingAs($this->admin)->post(route('incentives.pay', $p))->assertSessionHasNoErrors();
+
+    $november = $plan(11, 300);
+    $this->travelTo('2026-11-28 12:00:00');
+    $refund = ($this->makeRefund)($invoice, 10.00);
+    $this->travelTo('2026-12-05 12:00:00');
+    $pay($november);
+    expect($november->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid);
+
+    // نزل المحقَّق تحت الهدف بعد الصرف: 300 تُخصم من القادمة، والدفعة كما هي.
+    reviseRefund($refund, 57.50);
+    expect((float) $november->fresh()->carry_due)->toBe(300.0)
+        ->and($november->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid)
+        ->and((float) BonusPayment::sole()->amount)->toBe(300.0);
+
+    $december = $plan(12, 200);
+    $december->update(['achieved_amount' => 150, 'status' => IncentivePlanStatusEnum::Achieved]);
+    $this->travelTo('2027-01-05 12:00:00');
+    $this->actingAs($this->admin)->get(route('incentives.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('plans.data.0.payableNow', 200)->where('plans.data.0.carryDeduction', 200)
+            ->where('plans.data.1.carryDue', 300));
+    $pay($december);
+
+    // المكافأة 200 كلها ذهبت للخصم: دفعةٌ بصفر، وبقي 100، ولا تُصرف ديسمبر ثانية.
+    expect((float) $december->bonusPayments()->sole()->amount)->toBe(0.0)
+        ->and($december->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid)
+        ->and($december->fresh()->payableNow())->toBe(0.0)
+        ->and((float) $november->fresh()->carry_due)->toBe(100.0);
+
+    // ثم أُلغي المرتجع: يسقط الباقي ويُردّ ما خُصم — فمجموع النقد 500 = 300 + 200.
+    reviseRefund($refund, null);
+    expect((float) $november->fresh()->carry_due)->toBe(0.0)
+        ->and($november->fresh()->payableNow())->toBe(200.0);
+    $pay($november);
+    expect((float) BonusPayment::sum('amount'))->toBe(500.0)
+        ->and($november->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid);
+});
+
+/** قيودٌ كما كان الكود يكتبها قبل الإصلاح عند إلغاء مرتجع 5/12 يوم 10/12. */
+function legacyUndo(ServiceInvoice $invoice, array $amountsByDate): void
+{
+    test()->travelTo('2026-12-05 12:00:00');
+    $refund = (test()->makeRefund)($invoice, 57.50);
+    test()->travelTo('2026-12-10 12:00:00');
+    $refund->delete();
+    activity('refunds')->performedOn($invoice)->log('refund undone');
+
+    foreach ($amountsByDate as $at => $amount) {
+        CommissionLedger::first()->replicate(['paid_at'])->fill(['amount' => $amount, 'earned_at' => $at])->save();
+        AgentCommissionEntry::first()->replicate()->fill([
+            'sales_amount' => $amount * 11.5, 'rebate_amount' => $amount, 'earned_at' => $at,
+        ])->save();
+    }
+}
+
+it('moves commission misdated by past revisions onto the refund day, only with --apply', function (bool $installments, array $written, array $expected) {
+    $invoice = novemberInvoice($installments);
+    legacyUndo($invoice, $written);
+    $before = commissionByDay();
+
+    $this->artisan('commissions:redate-refunds')->assertSuccessful();
+    expect(commissionByDay())->toBe($before);
+
+    $this->artisan('commissions:redate-refunds', ['--apply' => true])->assertSuccessful();
+    expect(commissionByDay())->toBe([$expected, $expected]);
+
+    $count = CommissionLedger::count();
+    $this->artisan('commissions:redate-refunds', ['--apply' => true])->assertSuccessful();
+    expect(CommissionLedger::count())->toBe($count);
+})->with([
+    'settled at the till' => [false, ['2026-12-10 12:00:00' => 5], ['11-25' => 10.0, '12-05' => 0.0, '12-10' => 0.0]],
+    'on the payment days' => [true, ['2026-11-25 12:00:00' => 2, '2026-12-02 12:00:00' => 3], ['11-25' => 5.0, '12-02' => 5.0, '12-05' => 0.0]],
+]);
+
+it('leaves paid-out commission alone when redating', function () {
+    $invoice = novemberInvoice();
+    legacyUndo($invoice, ['2026-12-10 12:00:00' => 5]);
+    payOutCommissions();
+    $before = commissionByDay();
+
+    $this->artisan('commissions:redate-refunds', ['--apply' => true])->assertSuccessful();
+    expect(commissionByDay())->toBe($before);
 });

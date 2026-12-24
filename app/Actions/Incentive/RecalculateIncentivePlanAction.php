@@ -9,6 +9,8 @@ use App\Models\ServiceInvoice;
 use App\Notifications\IncentiveShortfallNotification;
 use App\Support\BranchNotifiables;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 
 class RecalculateIncentivePlanAction
@@ -31,11 +33,64 @@ class RecalculateIncentivePlanAction
             ? (float) $plan->achieved_amount
             : $this->achievedSales($plan);
 
+        return $this->store($plan, $achieved);
+    }
+
+    private function store(IncentivePlan $plan, float $achieved, float $carry = 0): IncentivePlan
+    {
         $plan->achieved_amount = $achieved;
+        // المرحَّل لا يتجاوز ما زاد صرفه الآن: محقَّقٌ عاد فارتفع يُسقطه.
+        $plan->carry_due = min(max((float) $plan->carry_due + $carry, 0), max($plan->paidOver(), 0));
         $plan->status = $this->deriveStatus($plan, $achieved);
         $plan->save();
 
         return $plan;
+    }
+
+    /**
+     * تاسك 283 (جواب العميل 24/12) — مرتجعٌ عُدِّل أو أُلغي: خطة شهره يُعاد احتسابها ولو
+     * انتهى الشهر أو صُرفت، لأنه تصحيحٌ لا مرتجعٌ جديد. والصرف السابق لا يُمسّ: ما زاد به
+     * المستحق يصير واجب الصرف، وما نقص يُرحَّل إلى المكافأة التالية (carry_due) — نقصُ هذا
+     * التعديل وحده؛ ما أنزله مرتجعٌ عادي بعد الصرف قرارُه للمدير كما كان (تاسك 160).
+     */
+    private function revise(IncentivePlan $plan, float $dueBefore): void
+    {
+        $plan = IncentivePlan::query()->lockForUpdate()->findOrFail($plan->id);
+        $plan->achieved_amount = $achieved = $this->achievedSales($plan);
+
+        $this->store($plan, $achieved, $dueBefore - $plan->due());
+    }
+
+    /**
+     * مستحقّ كل خطةٍ للفاتورة في شهر المرتجع بالمحقَّق الحيّ — يُقرأ قبل تعديله ليُعرف أثره وحده.
+     *
+     * @return array<int, float> plan_id ⇒ المستحق
+     */
+    public function duesInMonth(ServiceInvoice $invoice, CarbonInterface $at): array
+    {
+        return $this->plansFor($invoice, collect([CarbonImmutable::parse($at)]))
+            ->mapWithKeys(function (IncentivePlan $plan) {
+                $plan->achieved_amount = $this->achievedSales($plan);
+
+                return [$plan->id => $plan->due()];
+            })->all();
+    }
+
+    /**
+     * خطط صاحب الفاتورة ومساعديها في الأشهر المعطاة.
+     *
+     * @param  Collection<int, CarbonImmutable>  $periods
+     * @return Collection<int, IncentivePlan>
+     */
+    private function plansFor(ServiceInvoice $invoice, Collection $periods): Collection
+    {
+        return IncentivePlan::query()
+            ->whereIn('user_id', $invoice->helpers()->pluck('user_id')->push($invoice->user_id))
+            ->where('branch_id', $invoice->branch_id)
+            ->where(fn ($q) => $periods->each(fn (CarbonImmutable $at) => $q->orWhere(fn ($p) => $p
+                ->where('period_year', $at->year)
+                ->where('period_month', $at->month))))
+            ->get();
     }
 
     /**
@@ -63,30 +118,30 @@ class RecalculateIncentivePlanAction
      * يُستدعى بعد كل دفعة أو اعتماد أو مرتجع: يحدّث خطط صاحب الفاتورة ومساعديها
      * لكل شهرٍ فيه حدث تحصيل للفاتورة. الخطة المصروفة لا تُعاد — إن نزل
      * محقَّقها تحت الهدف يُنبَّه مدير الفرع فقط، ولا يُسجَّل حسمٌ تلقائي.
-     * وشهرُ مرتجعٍ تُراجع عنه منها (تاسك 283): أثره السالب يُرفع عنه.
+     *
+     * @param  array<int, float>|null  $revisedDues  مراجعة مرتجع (تاسك 283): duesInMonth قبلها — خططها إلى revise()
      */
-    public function refreshForInvoice(ServiceInvoice $invoice): void
+    public function refreshForInvoice(ServiceInvoice $invoice, ?array $revisedDues = null): void
     {
         $periods = $invoice->payments()->pluck('paid_at')
             ->push($invoice->paid_at)
-            ->merge($invoice->refunds()->withTrashed()->pluck('created_at'))
+            ->merge($invoice->refunds()->pluck('created_at'))
             ->filter()
             ->map(fn ($at) => CarbonImmutable::parse($at))
             ->unique(fn (CarbonImmutable $at) => $at->format('Y-n'));
+
+        IncentivePlan::query()->findMany(array_keys($revisedDues ?? []))
+            ->each(fn (IncentivePlan $plan) => $this->revise($plan, $revisedDues[$plan->id]));
 
         if ($periods->isEmpty()) {
             return;
         }
 
-        $plans = IncentivePlan::query()
-            ->whereIn('user_id', $invoice->helpers()->pluck('user_id')->push($invoice->user_id))
-            ->where('branch_id', $invoice->branch_id)
-            ->where(fn ($q) => $periods->each(fn (CarbonImmutable $at) => $q->orWhere(fn ($p) => $p
-                ->where('period_year', $at->year)
-                ->where('period_month', $at->month))))
-            ->get();
+        foreach ($this->plansFor($invoice, $periods) as $plan) {
+            if (isset($revisedDues[$plan->id])) {
+                continue;
+            }
 
-        foreach ($plans as $plan) {
             // تاسك 214: شريحةٌ صُرفت لا تُستردّ؛ نزول المحقَّق تحت عتبتها يُنبَّه إليه فقط.
             $achieved = $plan->status === IncentivePlanStatusEnum::Paid
                 ? $this->achievedSales($plan)

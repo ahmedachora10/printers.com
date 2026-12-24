@@ -29,7 +29,7 @@ class MyIncentiveController extends Controller
 
         $plans = IncentivePlan::query()
             ->where('user_id', $userId)
-            ->with(['bonusPayments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
+            ->with(['carriers', 'bonusPayments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')
             ->paginate(10)
@@ -57,7 +57,7 @@ class MyIncentiveController extends Controller
             ->where('user_id', $userId)
             ->where('period_month', Carbon::now()->month)
             ->where('period_year', Carbon::now()->year)
-            ->with(['bonusPayments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
+            ->with(['carriers', 'bonusPayments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
             ->first();
 
         return $plan ? new IncentivePlanResource($plan) : null;

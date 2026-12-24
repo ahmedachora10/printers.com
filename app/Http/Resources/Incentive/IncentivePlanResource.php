@@ -47,6 +47,10 @@ class IncentivePlanResource extends JsonResource
             // تاسك 105: الشرائح بمكافأة كلٍّ منها، والمبلوغة، والتالية وما بقي إليها.
             // تاسك 230: زرّ «صرف» واحد للخطة — أعلى شريحة مبلوغة، بالفرق عمّا صُرف.
             'payableNow' => $this->payableNow(),
+            // تاسك 283: ما يُخصم من هذا الصرف، وما على الخطة لمكافأةٍ تالية، وما سُوّي.
+            'carryDeduction' => $this->carryDeduction(),
+            'carryDue' => (float) $this->carry_due,
+            'carrySettled' => (float) $this->carry_settled,
             'tiers' => array_map(function (array $tier, int $i) use ($payments, $reachedTiers) {
                 $paid = $payments->firstWhere('tier_number', $i + 1);
 

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Refund;
 
+use App\Actions\AccountReconciliation\ApproveAccountReconciliationAction;
 use App\Actions\Agent\SyncAgentCommissionAction;
 use App\Actions\Coupon\ReleaseCouponCapacity;
 use App\Actions\Incentive\RecalculateIncentivePlanAction;
@@ -31,7 +32,8 @@ use Illuminate\Validation\ValidationException;
  *  - النقاط والإنفاق: ReverseLoyaltyForRefundAction بفرق المبلغ موجباً أو سالباً؛
  *  - الحالة: مرتجعة متى استنفد المرتجعُ المحصَّل، وإلا حالتها قبل الإرجاع — ومعها
  *    سعة الكوبون؛
- *  - الحوافز: refreshForInvoice؛
+ *  - الحوافز: خطة شهر المرتجع يُعاد احتسابها ولو أُقفلت أو صُرفت (RecalculateIncentivePlanAction)؛
+ *  - مطابقة حسابات يومه إن كانت معتمدة: تُوسم للمراجعة؛
  *  - التقارير: تُقرأ من جدول المرتجعات (المحذوف ناعماً خارجها) فتتبع وحدها.
  *
  * والمخزون لا يتبع المبلغ (المرتجع الجزئي مالٌ لا مادة)، فيُمسّ في التراجع وحده:
@@ -50,6 +52,7 @@ class ReviseRefundAction
         private readonly CreateRefundAction $createRefund,
         private readonly RecalculateIncentivePlanAction $recalculateIncentive,
         private readonly SyncAgentCommissionAction $syncAgentCommission,
+        private readonly ApproveAccountReconciliationAction $reconciliations,
     ) {}
 
     /**
@@ -84,6 +87,10 @@ class ReviseRefundAction
             $oldShipping = (float) $refund->shipping_refunded;
             $newShipping = $amount === null ? 0.0 : min($oldShipping, $amount);
 
+            // ما قبل التعديل، ليُعرف أثره وحده على ما صُرف من عمولةٍ ومكافأة (تاسك 283).
+            $ratioBefore = array_slice($invoice->collectionSteps(now()), -1)[0][1];
+            $duesBefore = $invoice instanceof ServiceInvoice ? $this->recalculateIncentive->duesInMonth($invoice, $refund->created_at) : [];
+
             // صفٌّ واحد في السجلّ يكتبه هذا الإجراء بسببه؛ تسجيل النموذج التلقائي يكرّره بلا سبب.
             $refund->disableLogging();
 
@@ -105,15 +112,18 @@ class ReviseRefundAction
                 $this->syncStatus($invoice, $wasReturned, $prior, round($others + ($amount ?? 0.0), 2) >= $collected);
 
                 $invoice instanceof ServiceInvoice
-                    ? $this->syncCommissionLedger($invoice, $refund->created_at, refundRevision: true)
-                    : $this->syncAgentCommission->handle($invoice, $refund->created_at, refundRevision: true);
+                    ? $this->syncCommissionLedger($invoice, $refund->created_at, $ratioBefore)
+                    : $this->syncAgentCommission->handle($invoice, $refund->created_at, $ratioBefore);
 
                 $this->reverseLoyalty->handle($invoice, $delta, round($newShipping - $oldShipping, 2));
 
                 if ($invoice instanceof ServiceInvoice) {
-                    $this->recalculateIncentive->refreshForInvoice($invoice);
+                    $this->recalculateIncentive->refreshForInvoice($invoice, $duesBefore);
                 }
             }
+
+            // خارج شرط الفرق: تغيير الطريقة وحدها ينقل المبلغ بين الشبكة وغيرها.
+            $this->reconciliations->flagIfChanged((int) $invoice->branch_id, $refund->created_at->toDateString());
 
             activity('refunds')
                 ->causedBy($actor)

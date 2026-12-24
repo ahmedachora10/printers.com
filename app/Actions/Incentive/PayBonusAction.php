@@ -18,6 +18,9 @@ class PayBonusAction
      * أيضاً، تاسك 214) بالفرق بين مكافأتها وما صُرف للخطة. الشرائح الأدنى غير
      * المصروفة مشمولةٌ بها. والخطة تُجمَّد (Paid) حين لا يبقى ما يُصرف.
      *
+     * تاسك 283: وما رُحِّل على الموظف من مكافآتٍ سابقة (تعديل مرتجعٍ بعد صرفها) يُخصم هنا؛
+     * الدفعة بما خرج نقداً (قد تكون صفراً)، والتسوية على عمودَي الخطتين.
+     *
      * @param  array<string, mixed>  $data
      */
     public function handle(IncentivePlan $plan, array $data): BonusPayment
@@ -48,11 +51,33 @@ class PayBonusAction
                 ]);
             }
 
+            $deducted = 0.0;
+            $months = [];
+            $carriers = IncentivePlan::query()->whereKey($plan->deductibleCarriers()->modelKeys())
+                ->orderBy('period_year')->orderBy('period_month')->lockForUpdate()->get();
+            foreach ($carriers as $carrier) {
+                $take = min(round($amount - $deducted, 2), (float) $carrier->carry_due);
+                if ($take <= 0) {
+                    continue;
+                }
+                $carrier->update([
+                    'carry_due' => round((float) $carrier->carry_due - $take, 2),
+                    'carry_settled' => round((float) $carrier->carry_settled - $take, 2),
+                ]);
+                $deducted = round($deducted + $take, 2);
+                $months[] = sprintf('%02d/%d', $carrier->period_month, $carrier->period_year);
+            }
+            if ($deducted > 0) {
+                $plan->update(['carry_settled' => round((float) $plan->carry_settled + $deducted, 2)]);
+                $note = 'خُصم '.number_format($deducted, 2).' ر.س فرق مكافأة '.implode('، ', $months);
+                $data['notes'] = filled($data['notes'] ?? null) ? $data['notes'].' — '.$note : $note;
+            }
+
             $payment = BonusPayment::create([
                 'incentive_plan_id' => $plan->id,
                 'tier_number' => $tier['number'],
                 'paid_by' => auth()->id(),
-                'amount' => $amount,
+                'amount' => round($amount - $deducted, 2),
                 // تاسك 252: التاريخ الذي اختاره الصارف، بساعة الصرف ليبقى ترتيب الدفعات.
                 'paid_at' => Carbon::parse($data['paid_at'] ?? now())->setTimeFrom(now()),
                 'notes' => $data['notes'] ?? null,

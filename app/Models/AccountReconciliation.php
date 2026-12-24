@@ -28,7 +28,7 @@ class AccountReconciliation extends Model implements HasMedia
     protected $fillable = [
         'branch_id', 'date', 'created_by',
         'system_net', 'auto_total', 'auto_breakdown', 'devices_total', 'notes',
-        'approved_by', 'approved_at',
+        'approved_by', 'approved_at', 'figures_changed_at',
     ];
 
     protected $casts = [
@@ -37,6 +37,7 @@ class AccountReconciliation extends Model implements HasMedia
         'auto_breakdown' => 'array',
         'devices_total' => 'decimal:2',
         'approved_at' => 'datetime',
+        'figures_changed_at' => 'datetime',
     ];
 
     public function devices(): HasMany

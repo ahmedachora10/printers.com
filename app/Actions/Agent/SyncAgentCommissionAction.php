@@ -3,6 +3,7 @@
 namespace App\Actions\Agent;
 
 use App\Models\AgentCommissionEntry;
+use App\Models\AgentPayment;
 use App\Models\ProductInvoice;
 use App\Models\ServiceInvoice;
 use Carbon\CarbonInterface;
@@ -17,12 +18,12 @@ use Carbon\CarbonInterface;
  * المحصَّل أو المبالغ. السالب في الخطوة الأخيرة وحدها، ولا يتجاوز في المستحق
  * غير المصروف (ما صُرف لا يُستردّ). مندوبٌ أُزيل بتعديلٍ هدفه صفر. داخل معاملة المتصل.
  *
- * تاسك 283: $refundRevision كما في syncCommissionLedger — الفرق كلّه يوم المرتجع، أو
- * الآن إن دخل قيدُ ذلك اليوم دفعةَ مندوب.
+ * تاسك 283: $ratioBefore كما في syncCommissionLedger — الفرق كلّه يوم المرتجع، أو الآن
+ * إن دخل ذلك اليومُ دفعةَ مندوب، وما أنقصته المراجعة يُرحَّل ولو صُرف المستحق.
  */
 class SyncAgentCommissionAction
 {
-    public function handle(ProductInvoice|ServiceInvoice $invoice, CarbonInterface $at, bool $refundRevision = false): void
+    public function handle(ProductInvoice|ServiceInvoice $invoice, CarbonInterface $at, ?float $ratioBefore = null): void
     {
         $owed = $this->owed($invoice);
         $entries = $invoice->agentCommissionEntries()->lockForUpdate()->get();
@@ -38,11 +39,16 @@ class SyncAgentCommissionAction
         }
 
         $steps = $invoice->collectionSteps($at);
-        $steps = $refundRevision ? array_slice($steps, -1) : $steps;
+        $steps = $ratioBefore !== null ? array_slice($steps, -1) : $steps;
         $last = count($steps) - 1;
-        $paidOut = $refundRevision
-            ? $entries->filter(fn (AgentCommissionEntry $e) => $e->agent_payment_id !== null && $e->earned_at->isSameDay($at))->pluck('agent_id')->all()
-            : [];
+        $paidOut = $ratioBefore === null ? [] : array_filter(array_keys($owed), function (int $agentId) use ($entries, $invoice, $at) {
+            $onDay = $entries->filter(fn (AgentCommissionEntry $e) => (int) $e->agent_id === $agentId && $e->earned_at->isSameDay($at));
+
+            return $onDay->isNotEmpty()
+                ? $onDay->contains(fn (AgentCommissionEntry $e) => $e->agent_payment_id !== null)
+                : AgentPayment::query()->where('agent_id', $agentId)->where('branch_id', $invoice->branch_id)
+                    ->whereDate('period_start', '<=', $at)->whereDate('period_end', '>=', $at)->exists();
+        });
 
         foreach ($steps as $i => [$date, $ratio]) {
             foreach ($owed as $agentId => $full) {
@@ -55,7 +61,8 @@ class SyncAgentCommissionAction
                         $d = 0.0;
                     } elseif ($d < 0 && in_array($column, ['rebate_amount', 'line_commission_amount'], true)) {
                         // المستحق للمندوب: ما صُرف منه لا يُستردّ (M14).
-                        $d = -min(-$d, max($unpaid[$agentId][$column] ?? 0, 0));
+                        $revised = $ratioBefore === null ? 0 : round($amount * $ratioBefore, 2) - round($amount * $ratio, 2);
+                        $d = -round(min(-$d, max($unpaid[$agentId][$column] ?? 0, $revised, 0)), 2);
                     }
 
                     $delta[$column] = $d;
@@ -86,7 +93,7 @@ class SyncAgentCommissionAction
      *
      * @return array<int, array<string, float>> agent_id ⇒ عمود ⇒ المبلغ
      */
-    private function owed(ProductInvoice|ServiceInvoice $invoice): array
+    public function owed(ProductInvoice|ServiceInvoice $invoice): array
     {
         $total = (float) $invoice->total_amount;
 

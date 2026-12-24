@@ -171,6 +171,9 @@ export default function IncentivesIndex({
                         {p.paidAmount !== null && p.paidAmount !== p.bonusAmount && (
                             <div className="text-muted-foreground text-xs tabular-nums">صُرف {formatCurrency(p.paidAmount)}</div>
                         )}
+                        {p.carryDue > 0 && (
+                            <div className="text-destructive text-xs tabular-nums">يُخصم من المكافأة القادمة {formatCurrency(p.carryDue)}</div>
+                        )}
                     </div>
                 ),
             },

@@ -16,6 +16,9 @@ use Illuminate\Database\Query\Builder;
  * والاسترجاع معاً. إسقاط الصفّين معاً يجعل «المستحق» صحيحاً في كل نافذة.
  *
  * أما ما **صُرِف** فعلاً فيبقى محسوباً: ذلك مال خرج من الصندوق ولا يُسترد (M14).
+ *
+ * تاسك 283: وغيرُ مصروفٍ مجموعُه سالبٌ على السطر يبقى كذلك — نقصٌ رُحِّل إلى الصرف
+ * القادم بتعديل مرتجعٍ بعد صرف عمولته، وإسقاطه يُظهر مستحقاً أكبر ممّا سيُصرف.
  */
 class ExcludeReturnedCommission
 {
@@ -30,7 +33,15 @@ class ExcludeReturnedCommission
         return $query->where(
             fn (Builder $q) => $q
                 ->whereNotNull('commission_ledger.paid_at')
-                ->orWhereNotExists(fn (Builder $sub) => self::returnedInvoice($sub)),
+                ->orWhereNotExists(fn (Builder $sub) => self::returnedInvoice($sub))
+                ->orWhereExists(fn (Builder $sub) => $sub->selectRaw('1')
+                    ->from('commission_ledger as carried')
+                    ->whereColumn('carried.invoice_line_id', 'commission_ledger.invoice_line_id')
+                    ->whereColumn('carried.invoice_line_type', 'commission_ledger.invoice_line_type')
+                    ->whereColumn('carried.user_id', 'commission_ledger.user_id')
+                    ->whereNull('carried.paid_at')
+                    ->groupBy('carried.user_id')
+                    ->havingRaw('SUM(carried.amount) < 0')),
         );
     }
 
