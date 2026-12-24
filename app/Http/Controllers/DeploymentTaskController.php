@@ -111,6 +111,8 @@ class DeploymentTaskController extends Controller
             'migrate' => ['--force' => true],
             'down' => ['--retry' => 60],
             'queue:retry' => ['id' => ['all']],
+            // مهمّتان لأمرٍ واحد: المراجعة عرضٌ، والتصحيح وحده يكتب.
+            'commissions:redate-refunds' => $data['task'] === 'redate-refund-commissions-apply' ? ['--apply' => true] : [],
             default => [],
         };
 

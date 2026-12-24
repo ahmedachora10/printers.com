@@ -3,6 +3,7 @@
 use App\Actions\Incentive\RecalculateIncentivePlanAction;
 use App\Actions\Report\ExcludeReturnedCommission;
 use App\Actions\ServiceInvoice\MarkServiceInvoicePaidAction;
+use App\Actions\System\BackupDatabaseAction;
 use App\Enums\CustomerTierEnum;
 use App\Enums\IncentivePlanStatusEnum;
 use App\Enums\InvoiceStatusEnum;
@@ -541,6 +542,26 @@ it('moves commission misdated by past revisions onto the refund day, only with -
     'settled at the till' => [false, ['2026-12-10 12:00:00' => 5], ['11-25' => 10.0, '12-05' => 0.0, '12-10' => 0.0]],
     'on the payment days' => [true, ['2026-11-25 12:00:00' => 2, '2026-12-02 12:00:00' => 3], ['11-25' => 5.0, '12-02' => 5.0, '12-05' => 0.0]],
 ]);
+
+it('redates from the deployment screen: the review only lists, the fix backs up then writes', function () {
+    $invoice = novemberInvoice();
+    legacyUndo($invoice, ['2026-12-10 12:00:00' => 5]);
+    $before = commissionByDay();
+
+    config()->set('deploy.ui.enabled', true);
+    $superAdmin = User::factory()->create();
+    $superAdmin->addRole('super-admin');
+    $this->mock(BackupDatabaseAction::class)->shouldReceive('handle')->once()->andReturn(base_path('storage/app/backups/db-test.sql.gz'));
+    $run = fn (string $task) => $this->actingAs($superAdmin)
+        ->post(route('deployment.commands.run'), ['task' => $task])->assertOk()->streamedContent();
+
+    expect($run('redate-refund-commissions'))->toContain($invoice->invoice_number)->toContain('== اكتمل النشر ==')
+        ->and(commissionByDay())->toBe($before);
+
+    $expected = ['11-25' => 10.0, '12-05' => 0.0, '12-10' => 0.0];
+    expect($run('redate-refund-commissions-apply'))->toContain('نسخة احتياطية:')->toContain('== اكتمل النشر ==')
+        ->and(commissionByDay())->toBe([$expected, $expected]);
+});
 
 it('leaves paid-out commission alone when redating', function () {
     $invoice = novemberInvoice();

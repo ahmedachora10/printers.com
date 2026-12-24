@@ -165,6 +165,22 @@ class DeployTasks
                 group: 'app',
                 hint: 'يسرد خدمات المتر المربع التي لها تكلفة خامات. قراءةٌ فقط.',
             ),
+            'redate-refund-commissions' => self::task(
+                label: 'مراجعة عمولات المرتجعات المعدَّلة',
+                command: 'commissions:redate-refunds',
+                display: 'php artisan commissions:redate-refunds',
+                group: 'app',
+                hint: 'يسرد فروق العمولة المكتوبة في غير يوم المرتجع وما يُصحَّح منها. قراءةٌ فقط — راجعها قبل زر التصحيح.',
+            ),
+            'redate-refund-commissions-apply' => self::task(
+                label: 'تصحيح عمولات المرتجعات المعدَّلة',
+                command: 'commissions:redate-refunds',
+                display: 'php artisan commissions:redate-refunds --apply',
+                group: 'app',
+                hint: 'ينقل الفروق القابلة للتصحيح إلى يوم المرتجع. الإجمالي لا يتغيّر والمصروف لا يُمسّ. شغّل المراجعة أولاً.',
+                destructive: true,
+                backup: true,
+            ),
 
             // ── الحزم ────────────────────────────────────────────────────
             'composer-install' => self::task(

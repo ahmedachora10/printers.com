@@ -86,6 +86,15 @@ it('يُشغّل أمراً هيّناً ويُدفق مخرجاته', function 
         ->toContain('== اكتمل النشر ==');
 });
 
+it('يعرض مراجعة عمولات المرتجعات المعدَّلة', function () {
+    $response = $this->actingAs($this->superAdmin)
+        ->post(route('deployment.commands.run'), ['task' => 'redate-refund-commissions']);
+
+    expect($response->streamedContent())
+        ->toContain('لا قيود تحتاج تصحيحاً.')
+        ->toContain('== اكتمل النشر ==');
+});
+
 it('يُسجّل الأمر في سجلّ النشاط باسمه', function () {
     $this->actingAs($this->superAdmin)
         ->post(route('deployment.commands.run'), ['task' => 'optimize-clear'])
