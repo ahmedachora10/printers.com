@@ -13,7 +13,7 @@ import { cn, formatSar, shiftDay } from '@/lib/utils';
 import finance from '@/routes/finance';
 import { type BreadcrumbItem, type Paginated } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, FileText, Lock, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, Lock, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 interface Option {
@@ -74,6 +74,8 @@ interface HistoryRow {
     /** null = غير معتمدة بعد — الفرق يُحسب حيّاً عند فتح اليوم */
     difference: number | null;
     approved: boolean;
+    /** تاسك 283: عُدِّل مرتجعٌ في يومها بعد الاعتماد */
+    changed: boolean;
 }
 
 interface Props {
@@ -89,6 +91,8 @@ interface Props {
         autoBreakdown: { name: string; total: number }[];
         /** true = مجمَّدة ساعة الاعتماد */
         frozen: boolean;
+        /** تاسك 283: صافي النظام الآن إن عُدِّل مرتجعٌ بعد الاعتماد، وإلا null */
+        changedNet: number | null;
     };
     reconciliation: {
         id: number;
@@ -257,6 +261,19 @@ export default function ReconciliationIndex({ filters, branches, networkDevices,
                         </Button>
                     )}
                 </div>
+
+                {figures.changedNet !== null && (
+                    <div
+                        role="status"
+                        className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                    >
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                        <p>
+                            تغيّرت أرقام النظام بعد الاعتماد بسبب تعديل مرتجع في هذا اليوم. الصافي المعتمد {formatSar(figures.systemNet)}، والصافي
+                            الآن {formatSar(figures.changedNet)}. لتحديث المطابقة: ألغِ الاعتماد ثم اعتمدها من جديد.
+                        </p>
+                    </div>
+                )}
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                     <Card>
@@ -512,6 +529,14 @@ export default function ReconciliationIndex({ filters, branches, networkDevices,
                                                 <Badge variant="outline" className={result(row.difference).className}>
                                                     {result(row.difference).label}
                                                     {row.difference !== 0 && ` ${formatSar(Math.abs(row.difference))}`}
+                                                </Badge>
+                                            )}
+                                            {row.changed && (
+                                                <Badge
+                                                    variant="outline"
+                                                    className="ms-1 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                                                >
+                                                    تغيّرت بعد الاعتماد
                                                 </Badge>
                                             )}
                                         </td>

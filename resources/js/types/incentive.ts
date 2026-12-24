@@ -37,6 +37,12 @@ export interface IncentivePlan {
     bonusAmount: number;
     /** تاسك 230: مكافأة أعلى شريحة مبلوغة − ما صُرف للخطة. */
     payableNow: number;
+    /** تاسك 283: ما يُخصم من هذا الصرف (فرق مكافآتٍ سابقة عُدِّل مرتجعها بعد صرفها). */
+    carryDeduction: number;
+    /** ما على هذه الخطة ليُخصم من مكافأةٍ تالية. */
+    carryDue: number;
+    /** ما سُوّي: موجبٌ خُصم من هذه الخطة، سالبٌ استُوفي عنها. */
+    carrySettled: number;
     status: string;
     statusLabel: string;
     isTargetMet: boolean;

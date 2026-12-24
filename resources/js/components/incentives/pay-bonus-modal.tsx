@@ -77,10 +77,32 @@ export default function PayBonusModal({ open, onOpenChange, plan }: Props) {
                                 </div>
                             </>
                         )}
+                        {!!plan?.carrySettled && (
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">
+                                    {plan.carrySettled > 0 ? 'خُصم سابقاً من هذه المكافأة' : 'استُوفي من مكافأة لاحقة'}
+                                </span>
+                                <span className="tabular-nums">
+                                    {plan.carrySettled > 0 ? '−' : '+'} {formatCurrency(Math.abs(plan.carrySettled))}
+                                </span>
+                            </div>
+                        )}
                         <div className="flex justify-between border-t pt-2 font-semibold">
                             <span>قيمة المكافأة</span>
                             <span className="tabular-nums">{formatCurrency(plan?.payableNow ?? 0)}</span>
                         </div>
+                        {!!plan?.carryDeduction && (
+                            <>
+                                <div className="text-destructive flex justify-between">
+                                    <span>خصم فرق مكافأة سابقة (تعديل مرتجع بعد الصرف)</span>
+                                    <span className="tabular-nums">− {formatCurrency(plan.carryDeduction)}</span>
+                                </div>
+                                <div className="flex justify-between border-t pt-2 font-semibold">
+                                    <span>الصافي للصرف</span>
+                                    <span className="tabular-nums">{formatCurrency(plan.payableNow - plan.carryDeduction)}</span>
+                                </div>
+                            </>
+                        )}
                     </div>
 
                     {/* تاسك 252: تاريخ الصرف — اليوم افتراضاً، ولا يسبق شهر الخطة. */}

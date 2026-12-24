@@ -42,7 +42,7 @@ class IncentiveController extends Controller
         $branchIds = $scope['branchIds'];
 
         $plans = IncentivePlan::query()
-            ->with(['user:id,name', 'branch:id,name', 'bonusPayments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
+            ->with(['user:id,name', 'branch:id,name', 'carriers', 'bonusPayments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
             ->when($branchIds, fn ($q) => $q->whereIn('branch_id', $branchIds))
             ->when($scope['userIds'], fn ($q) => $q->whereIn('user_id', $scope['userIds']))
             ->when($scope['statuses'], fn ($q) => $q->whereIn('status', $scope['statuses']))

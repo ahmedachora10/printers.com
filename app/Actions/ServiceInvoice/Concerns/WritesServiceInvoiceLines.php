@@ -5,6 +5,7 @@ namespace App\Actions\ServiceInvoice\Concerns;
 use App\Actions\Agent\SyncAgentCommissionAction;
 use App\Enums\CommissionSourceTypeEnum;
 use App\Models\CommissionLedger;
+use App\Models\CommissionPayment;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceHelper;
 use App\Models\ServiceInvoiceLine;
@@ -82,11 +83,12 @@ trait WritesServiceInvoiceLines
      * وحدها ولا يتجاوز غير المصروف (M14: ما صُرف لا يُستردّ). المعتمَدة محصَّلها
      * إجماليُّها، والمرتجعات تُطرح منه. داخل معاملة المتصل.
      *
-     * تاسك 283: مراجعة مرتجعٍ ($refundRevision) تكتب الفرق كلّه يوم المرتجع ($at) لا على
-     * أيام الدفعات، فيُلغي قيدَه حيث كُتب. فإن صُرف قيدُ ذلك اليوم فبتاريخ الآن: فترتُه
-     * أُقفلت، والفرق فيها لا يلتقطه صرفٌ لاحق.
+     * تاسك 283: مراجعة مرتجعٍ ($ratioBefore = نسبة المحصَّل قبلها) تكتب الفرق كلّه يوم
+     * المرتجع ($at) لا على أيام الدفعات، فيُلغي قيدَه حيث كُتب. فإن صُرف ذلك اليوم فبتاريخ
+     * الآن: فترتُه أُقفلت، والفرق فيها لا يلتقطه صرفٌ لاحق. وما أنقصته المراجعة نفسها يُرحَّل
+     * إلى الصرف القادم ولو صُرفت العمولة (جواب العميل 24/12)، فيصير غير المصروف سالباً.
      */
-    public function syncCommissionLedger(ServiceInvoice $invoice, CarbonInterface $at, bool $refundRevision = false): void
+    public function syncCommissionLedger(ServiceInvoice $invoice, CarbonInterface $at, ?float $ratioBefore = null): void
     {
         $key = fn (string $type, int $id, int $userId) => $type.'#'.$id.'#'.$userId;
         $entries = $invoice->ledgerEntries()->lockForUpdate()->get();
@@ -101,11 +103,17 @@ trait WritesServiceInvoiceLines
         ];
 
         $steps = $invoice->collectionSteps($at);
-        $steps = $refundRevision ? array_slice($steps, -1) : $steps;
+        $steps = $ratioBefore !== null ? array_slice($steps, -1) : $steps;
         $last = count($steps) - 1;
-        $paidOut = $refundRevision
-            ? $entries->filter(fn (CommissionLedger $e) => $e->paid_at !== null && $e->earned_at->isSameDay($at))->pluck('user_id')->all()
-            : [];
+        $paidOut = $ratioBefore === null ? [] : collect($owed)->pluck(2)->unique()->filter(function ($userId) use ($entries, $at) {
+            $onDay = $entries->filter(fn (CommissionLedger $e) => (int) $e->user_id === (int) $userId && $e->earned_at->isSameDay($at));
+
+            // بلا قيدٍ في ذلك اليوم: أقفلته دفعةُ عمولةٍ شملته؟
+            return $onDay->isNotEmpty()
+                ? $onDay->contains(fn (CommissionLedger $e) => $e->paid_at !== null)
+                : CommissionPayment::query()->where('user_id', $userId)
+                    ->whereDate('period_start', '<=', $at)->whereDate('period_end', '>=', $at)->exists();
+        })->all();
 
         foreach ($steps as $i => [$date, $ratio]) {
             foreach ($owed as [$row, $type, $userId]) {
@@ -118,7 +126,8 @@ trait WritesServiceInvoiceLines
                         continue;
                     }
 
-                    $delta = -min(-$delta, max($unpaid[$k] ?? 0, 0));
+                    $revised = $ratioBefore === null ? 0 : round($full * $ratioBefore, 2) - round($full * $ratio, 2);
+                    $delta = -round(min(-$delta, max($unpaid[$k] ?? 0, $revised, 0)), 2);
                 }
 
                 // سطرٌ بلا عمولة يُكتب صفُّه الصفري مرّة، كما كان الاعتماد يكتبه.
@@ -144,6 +153,6 @@ trait WritesServiceInvoiceLines
         }
 
         // تاسك 217: والمندوب على الخطوات نفسها — كل مستدعٍ لهذه الدالة يمرّ بدفتره.
-        app(SyncAgentCommissionAction::class)->handle($invoice, $at, $refundRevision);
+        app(SyncAgentCommissionAction::class)->handle($invoice, $at, $ratioBefore);
     }
 }

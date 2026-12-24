@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * A monthly sales target for an employee. When their service sales reach the
@@ -33,6 +34,8 @@ class IncentivePlan extends Model
         'bonus_value',
         'tiers',
         'achieved_amount',
+        'carry_due',
+        'carry_settled',
         'status',
         'notes',
     ];
@@ -44,6 +47,8 @@ class IncentivePlan extends Model
         'bonus_type' => IncentiveBonusTypeEnum::class,
         'bonus_value' => 'decimal:2',
         'achieved_amount' => 'decimal:2',
+        'carry_due' => 'decimal:2',
+        'carry_settled' => 'decimal:2',
         'status' => IncentivePlanStatusEnum::class,
     ];
 
@@ -63,6 +68,16 @@ class IncentivePlan extends Model
     public function bonusPayments(): HasMany
     {
         return $this->hasMany(BonusPayment::class);
+    }
+
+    /**
+     * تاسك 283: خطط الموظف التي عليها ما يُخصم من مكافأته التالية.
+     *
+     * @return HasMany<IncentivePlan, $this>
+     */
+    public function carriers(): HasMany
+    {
+        return $this->hasMany(self::class, 'user_id', 'user_id')->where('carry_due', '>', 0);
     }
 
     /**
@@ -168,7 +183,40 @@ class IncentivePlan extends Model
      */
     public function payableNow(): float
     {
-        return $this->isTargetMet() ? max(0.0, round($this->bonusAmount() - (float) $this->bonusPayments->sum('amount'), 2)) : 0.0;
+        return max(0.0, -$this->paidOver());
+    }
+
+    /** المستحق بالمحقَّق الحالي: مكافأة أعلى شريحة مبلوغة، وإلا صفر. */
+    public function due(): float
+    {
+        return $this->isTargetMet() ? $this->bonusAmount() : 0.0;
+    }
+
+    /** المصروف (وما سُوّي بالترحيل، تاسك 283) ناقص المستحق: موجبٌ = زاد الصرف، سالبٌ = بقي ما يُصرف. */
+    public function paidOver(): float
+    {
+        return round((float) $this->bonusPayments->sum('amount') + (float) $this->carry_settled - $this->due(), 2);
+    }
+
+    /**
+     * الخطط التي يُخصم مرحَّلها من هذه: شهورٌ انتهت، الأقدم أولاً.
+     *
+     * @return Collection<int, IncentivePlan>
+     */
+    public function deductibleCarriers(): Collection
+    {
+        return $this->carriers
+            ->filter(fn (self $plan) => $plan->id !== $this->id && $plan->periodEnded())
+            ->sortBy(fn (self $plan) => $plan->period_year * 100 + $plan->period_month)
+            ->values();
+    }
+
+    /** ما يُخصم من صرف هذه الخطة الآن. */
+    public function carryDeduction(): float
+    {
+        $payable = $this->payableNow();
+
+        return $payable > 0 ? min($payable, round((float) $this->deductibleCarriers()->sum('carry_due'), 2)) : 0.0;
     }
 
     /**
