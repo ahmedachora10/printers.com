@@ -6,13 +6,15 @@ use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
-uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+uses(RefreshDatabase::class);
 
 describe('ProductCategory Management', function () {
     beforeEach(function () {
         $this->withoutVite();
-        $this->seed(\Database\Seeders\RolesAndPermissionsSeeder::class);
+        $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->branchAdmin = User::factory()->create();
         $this->branchAdmin->addRole('branch-admin');
@@ -51,12 +53,12 @@ describe('ProductCategory Management', function () {
 
     it('creates a product category with valid data', function () {
         $this->post(route('product-categories.store'), [
-            'name'      => 'ورق طباعة',
+            'name' => 'ورق طباعة',
             'is_active' => true,
         ])->assertRedirect(route('product-categories.index'));
 
         $this->assertDatabaseHas('product_categories', [
-            'name'      => 'ورق طباعة',
+            'name' => 'ورق طباعة',
             'is_active' => true,
         ]);
         // Task 237: the branch manager's category belongs to their branch.
@@ -82,7 +84,7 @@ describe('ProductCategory Management', function () {
             ->assertRedirect(route('product-categories.index'));
 
         $this->assertDatabaseHas('product_categories', [
-            'id'   => $category->id,
+            'id' => $category->id,
             'name' => 'أحبار وأصباغ',
         ]);
     });
@@ -154,6 +156,26 @@ describe('ProductCategory Management', function () {
             $this->delete(route('product-categories.destroy', $this->category))->assertSessionHasErrors('product_category');
         });
 
+        it('moves the products to a chosen category, then deletes it (super admin only)', function () {
+            $product = Product::factory()->create(['category_id' => $this->category->id, 'branch_id' => $this->branch->id]);
+            $trashed = Product::factory()->create(['category_id' => $this->category->id, 'branch_id' => $this->branch->id]);
+            $trashed->delete();
+            $target = ProductCategory::factory()->create();
+            $move = ['target_id' => $target->id, 'source_ids' => [$this->category->id]];
+
+            $this->get(route('product-categories.index'))
+                ->assertInertia(fn ($page) => $page->where('moveTargets', fn ($rows) => collect($rows)->pluck('id')->contains($target->id)));
+            $this->actingAs($this->branchAdmin)->get(route('product-categories.index'))
+                ->assertInertia(fn ($page) => $page->where('moveTargets', null));
+            $this->post(route('product-categories.merge'), $move)->assertForbidden();
+
+            $this->actingAs($this->superAdmin)->post(route('product-categories.merge'), $move)->assertSessionHasNoErrors();
+
+            $this->assertModelMissing($this->category);
+            expect($product->fresh()->category_id)->toBe($target->id)
+                ->and(Product::withTrashed()->find($trashed->id)->category_id)->toBe($target->id);
+        });
+
         it('lets the super admin delete an unused general category, and not a branch admin', function () {
             $this->actingAs($this->branchAdmin)->delete(route('product-categories.destroy', $this->category))->assertForbidden();
             $this->actingAs($this->superAdmin)->delete(route('product-categories.destroy', $this->category))->assertSessionHasNoErrors();
@@ -204,7 +226,7 @@ describe('ProductCategory Management', function () {
             $this->actingAs($thirdAdmin)->get(route('inventory.products.index'))
                 ->assertInertia(fn ($page) => $page->where('categories', fn ($rows) => ! collect($rows)->pluck('id')->contains($category->id)));
             $this->post(route('inventory.products.store'), [
-                'name' => 'درع', 'category_id' => $category->id, 'unit_id' => \App\Models\ProductUnit::factory()->create()->id,
+                'name' => 'درع', 'category_id' => $category->id, 'unit_id' => ProductUnit::factory()->create()->id,
                 'cost_price' => 1, 'selling_price' => 2,
             ])->assertSessionHasErrors('category_id');
         });

@@ -22,6 +22,7 @@ use App\Models\InvoiceMessage;
 use App\Models\InvoicePayment;
 use App\Models\PaymentMethod;
 use App\Models\ProductInvoice;
+use App\Models\ProductMaster;
 use App\Models\ServiceInvoice;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -539,6 +540,7 @@ class InvoiceController extends Controller
             'invoice' => $payload,
             'format' => $format,
             'zatcaQr' => $isQuotation ? null : $qrAction->handle($invoice),
+            'lineImages' => ProductMaster::lineImages($invoice->lines),
         ]);
     }
 

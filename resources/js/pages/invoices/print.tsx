@@ -7,6 +7,7 @@ import quotations from '@/routes/quotations';
 import { type Invoice } from '@/types/invoice';
 import { Head } from '@inertiajs/react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useState } from 'react';
 
 /** The sheet also prints the independent quotation (Task 122) — its status is 'quotation'. */
 type PrintInvoice = Omit<Invoice, 'status'> & { status: Invoice['status'] | 'quotation' };
@@ -15,6 +16,15 @@ interface Props {
     invoice: PrintInvoice;
     format: 'a4' | 'thermal';
     zatcaQr: string | null;
+    /** Task 291: each line's product picture, in line order. */
+    lineImages: (string | null)[];
+}
+
+interface SheetProps {
+    invoice: PrintInvoice;
+    zatcaQr: string | null;
+    /** Empty when printing without pictures. */
+    images: (string | null)[];
 }
 
 /** The discount labels at A4 size, in the order of the printTotals array. */
@@ -42,7 +52,7 @@ const isQuote = (invoice: PrintInvoice) => invoice.status === 'quotation';
 const isOrder = (invoice: PrintInvoice) => invoice.type === 'service' && !isQuote(invoice);
 const numberLabel = (invoice: PrintInvoice) => (isQuote(invoice) ? 'رقم العرض' : 'رقم الفاتورة');
 
-function ThermalReceipt({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: string | null }) {
+function ThermalReceipt({ invoice, zatcaQr, images }: SheetProps) {
     const doc = invoiceDocument(invoice);
     const hasPayments = (invoice.payments?.length ?? 0) > 0;
 
@@ -129,6 +139,7 @@ function ThermalReceipt({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: 
                     {invoice.lines.map((line, i) => (
                         <tr key={i} className="border-b border-dashed border-black/30 align-top">
                             <td className="py-1 text-right">
+                                {images[i] && <img src={images[i]} alt="" className="mb-1 h-12 w-auto object-contain" />}
                                 {line.name}
                                 {line.notes && <span className="block text-[10px] whitespace-pre-line">{line.notes}</span>}
                                 {formatLineSize(line) && <span className="block text-[10px]">المقاس: {formatLineSize(line)}</span>}
@@ -173,7 +184,7 @@ function ThermalReceipt({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: 
     );
 }
 
-function A4Invoice({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: string | null }) {
+function A4Invoice({ invoice, zatcaQr, images }: SheetProps) {
     const totals = printTotals(invoice);
     const doc = invoiceDocument(invoice);
     const hasPayments = (invoice.payments?.length ?? 0) > 0;
@@ -269,11 +280,18 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: strin
                 </thead>
                 <tbody>
                     {invoice.lines.map((line, i) => (
-                        <tr key={i}>
+                        <tr key={i} className="break-inside-avoid">
                             <td className="border border-neutral-300 p-2">
-                                {line.name}
-                                {line.notes && <span className="block text-[10px] whitespace-pre-line text-neutral-500">{line.notes}</span>}
-                                {formatLineSize(line) && <span className="block text-[10px] text-neutral-500">المقاس: {formatLineSize(line)}</span>}
+                                <div className="flex items-center gap-3">
+                                    {images[i] && <img src={images[i]} alt="" className="size-20 shrink-0 object-contain" />}
+                                    <div>
+                                        {line.name}
+                                        {line.notes && <span className="block text-[10px] whitespace-pre-line text-neutral-500">{line.notes}</span>}
+                                        {formatLineSize(line) && (
+                                            <span className="block text-[10px] text-neutral-500">المقاس: {formatLineSize(line)}</span>
+                                        )}
+                                    </div>
+                                </div>
                             </td>
                             <td className="border border-neutral-300 p-2 text-center">{formatQty(line.qty)}</td>
                             <td className="border border-neutral-300 p-2 text-center">{formatLineUnitPrice(line)}</td>
@@ -349,14 +367,20 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: strin
     );
 }
 
-export default function InvoicePrint({ invoice, format, zatcaQr }: Props) {
+export default function InvoicePrint({ invoice, format, zatcaQr, lineImages }: Props) {
+    const [withImages, setWithImages] = useState(true);
+    const Sheet = format === 'thermal' ? ThermalReceipt : A4Invoice;
+
     return (
         <div className="bg-white">
             <Head title={`${invoiceDocument(invoice).title} ${invoice.invoiceNumber}`} />
             <div className="mx-auto max-w-3xl px-4 pt-4">
-                <PrintToolbar back={isQuote(invoice) ? { href: quotations.index().url, label: 'عروض الأسعار' } : undefined} />
+                <PrintToolbar
+                    back={isQuote(invoice) ? { href: quotations.index().url, label: 'عروض الأسعار' } : undefined}
+                    onImagesChange={lineImages.some(Boolean) ? setWithImages : undefined}
+                />
             </div>
-            {format === 'thermal' ? <ThermalReceipt invoice={invoice} zatcaQr={zatcaQr} /> : <A4Invoice invoice={invoice} zatcaQr={zatcaQr} />}
+            <Sheet invoice={invoice} zatcaQr={zatcaQr} images={withImages ? lineImages : []} />
         </div>
     );
 }

@@ -3,6 +3,7 @@ import { type PosBranch } from '@/types/pos';
 import { Link } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { useEffect } from 'react';
+import { flushSync } from 'react-dom';
 
 /** The minimum of branch data the header needs — covers a saved invoice and a POS invoice. */
 export type PrintBranch = InvoiceBranch | PosBranch;
@@ -59,13 +60,25 @@ export function ThermalBranchHeader({ branch }: { branch: PrintBranch }) {
  * The "print" button above the sheet (not printed); it opens the print dialog automatically on load
  * — except with ?preview (Task 218: previewing a quotation). `back` is an optional back link on the
  * left.
+ *
+ * Task 291: with `onImagesChange` the sheet has product pictures, so nothing prints by itself — the
+ * user picks one of two buttons, with the pictures or without.
  */
-export function PrintToolbar({ back }: { back?: { href: string; label: string } }) {
+export function PrintToolbar({ back, onImagesChange }: { back?: { href: string; label: string }; onImagesChange?: (withImages: boolean) => void }) {
+    const hasChoice = onImagesChange !== undefined;
+
     useEffect(() => {
-        if (new URLSearchParams(window.location.search).has('preview')) return;
+        if (hasChoice || new URLSearchParams(window.location.search).has('preview')) return;
         const timer = setTimeout(() => window.print(), 400);
         return () => clearTimeout(timer);
-    }, []);
+    }, [hasChoice]);
+
+    async function printSheet(withImages: boolean) {
+        flushSync(() => onImagesChange?.(withImages));
+        // A picture still loading would print blank; one that fails must not block the sheet.
+        await Promise.allSettled([...document.images].map((image) => image.decode()));
+        window.print();
+    }
 
     return (
         <div className="mb-4 flex items-center justify-end gap-2 print:hidden">
@@ -74,12 +87,25 @@ export function PrintToolbar({ back }: { back?: { href: string; label: string } 
                     {back.label}
                 </Link>
             )}
+            {hasChoice && (
+                <button
+                    type="button"
+                    onClick={() => printSheet(true)}
+                    className="bg-primary text-primary-foreground flex items-center gap-1 rounded-md px-3 py-1.5 text-sm"
+                >
+                    <Printer className="size-4" /> طباعة بالصور
+                </button>
+            )}
             <button
                 type="button"
-                onClick={() => window.print()}
-                className="bg-primary text-primary-foreground flex items-center gap-1 rounded-md px-3 py-1.5 text-sm"
+                onClick={() => printSheet(false)}
+                className={
+                    hasChoice
+                        ? 'flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm'
+                        : 'bg-primary text-primary-foreground flex items-center gap-1 rounded-md px-3 py-1.5 text-sm'
+                }
             >
-                <Printer className="size-4" /> طباعة
+                <Printer className="size-4" /> {hasChoice ? 'طباعة بدون صور' : 'طباعة'}
             </button>
         </div>
     );

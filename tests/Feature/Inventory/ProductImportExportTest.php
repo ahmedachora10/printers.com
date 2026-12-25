@@ -233,7 +233,7 @@ describe('products', function () {
         $this->assertDatabaseMissing('products', ['sku' => 'SKU-X']);
     });
 
-    it('never writes current_stock, and never a stock movement, from a sheet', function () {
+    it('keeps the balance of a product that has movements, and says so', function () {
         $product = Product::factory()->create([
             'branch_id' => $this->branch->id,
             'category_id' => $this->category->id,
@@ -247,7 +247,7 @@ describe('products', function () {
 
         $response = $this->post(route('inventory.products.import'), [
             'file' => exportedProductsSheet([
-                // The last column, "current stock", carries 999 — and is ignored out loud.
+                // The last column, "current stock", carries 999 — and is refused out loud.
                 ['SKU-S', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', '999'],
             ]),
         ])->assertOk();
@@ -256,7 +256,58 @@ describe('products', function () {
 
         expect($counts['stockIgnored'])->toBe(1)
             ->and($product->refresh()->current_stock)->toEqual(7)
+            ->and($response->json('warnings.0.reason'))->toContain('999')
             ->and(StockMovement::where('product_id', $product->id)->count())->toBe(1);
+    });
+
+    describe('task 290 — opening stock from the sheet', function () {
+        beforeEach(function () {
+            $this->sheet = fn (string $stock, string $sku = 'SKU-O') => ['file' => exportedProductsSheet([
+                [$sku, 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', $stock],
+            ])];
+        });
+
+        it('opens the balance of a new product once, however often the file is imported', function () {
+            $first = $this->post(route('inventory.products.import'), ($this->sheet)('17'))->assertOk();
+            $second = $this->post(route('inventory.products.import'), ($this->sheet)('17'))->assertOk();
+
+            $product = Product::firstWhere('sku', 'SKU-O');
+            $movement = StockMovement::where('product_id', $product->id)->sole();
+
+            expect((float) $product->current_stock)->toBe(17.0)
+                ->and($movement->type)->toBe(StockMovementTypeEnum::OPENING_STOCK)
+                ->and((float) $movement->unit_cost)->toBe(12.0)
+                ->and($movement->created_by)->toBe($this->admin->id)
+                ->and(collect($first->json('summary'))->pluck('value', 'key')['stockOpened'])->toBe(1)
+                // The same quantity as the balance is not worth a warning.
+                ->and($second->json('warnings'))->toBe([]);
+        });
+
+        it('fills an existing product that has no movements yet', function () {
+            $product = Product::factory()->create([
+                'branch_id' => $this->branch->id, 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'sku' => 'SKU-O',
+            ]);
+
+            $this->post(route('inventory.products.import'), ($this->sheet)('5.1'))->assertOk();
+
+            expect((float) $product->refresh()->current_stock)->toBe(5.1);
+        });
+
+        it('imports the product without its negative quantity, with a warning', function () {
+            $response = $this->post(route('inventory.products.import'), ($this->sheet)('-90'))->assertOk();
+
+            expect((float) Product::firstWhere('sku', 'SKU-O')->current_stock)->toBe(0.0)
+                ->and(StockMovement::count())->toBe(0)
+                ->and($response->json('skipped'))->toBe([])
+                ->and($response->json('warnings.0.reason'))->toContain('-90');
+        });
+
+        it('previews the opening balance without writing it', function () {
+            $response = $this->post(route('inventory.products.import.preview'), ($this->sheet)('17'))->assertOk();
+
+            expect(collect($response->json('summary'))->pluck('value', 'key')['stockOpened'])->toBe(1)
+                ->and(StockMovement::count())->toBe(0);
+        });
     });
 
     it('pins the import to the branch admin own branch', function () {

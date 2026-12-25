@@ -48,6 +48,10 @@ class ProductCategoryController extends Controller
 
         return Inertia::render('product-categories/index', [
             'items' => ProductCategoryResource::collection($items),
+            // Task 287: where a deleted category's products can move to — the whole list, not the page.
+            'moveTargets' => $isSuper
+                ? ProductCategory::query()->where('is_active', true)->with('branches:id,name')->orderBy('name')->get(['id', 'name'])
+                : null,
             'branches' => $isSuper ? Branch::query()->active()->orderBy('name')->get(['id', 'name']) : null,
             'filters' => [
                 'search' => $request->input('search'),
@@ -91,7 +95,7 @@ class ProductCategoryController extends Controller
 
         $action->handle(ProductCategory::findOrFail($request->integer('target_id')), $request->validated('source_ids'));
 
-        return back(fallback: route('product-categories.index'))->with('success', 'تم دمج الفئات');
+        return back(fallback: route('product-categories.index'))->with('success', 'تم نقل المنتجات وحذف الفئات المنقولة');
     }
 
     public function toggleStatus(ProductCategory $productCategory, UpdateProductCategoryAction $action): RedirectResponse

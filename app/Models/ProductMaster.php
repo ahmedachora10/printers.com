@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ServicePricingTypeEnum;
 use App\Support\ArabicName;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -134,6 +135,25 @@ class ProductMaster extends Model implements HasMedia
             'sku' => $sku,
             'created_by' => auth()->id(),
         ]);
+    }
+
+    /**
+     * Task 291: each invoice line's product picture for the print sheet, in line order — null for a
+     * line without a product or a card without a picture. Works on a quotation's unsaved lines too.
+     *
+     * @param  Collection<int, ProductInvoiceLine|ServiceInvoiceLine>  $lines
+     * @return list<string|null>
+     */
+    public static function lineImages(Collection $lines): array
+    {
+        $isService = $lines->first() instanceof ServiceInvoiceLine;
+        $lines->loadMissing(($isService ? 'branchService.' : '').'product.master.media');
+
+        return $lines->map(function ($line) use ($isService) {
+            $product = $isService ? $line->branchService?->product : $line->product;
+
+            return $product?->master?->getFirstMediaUrl('images') ?: null;
+        })->values()->all();
     }
 
     public function registerMediaCollections(): void

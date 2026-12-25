@@ -41,7 +41,7 @@ class ImportReport implements Arrayable
         $this->summary[$key]['value']++;
     }
 
-    /** A row that landed: `$action` is create|update|skip. */
+    /** `$action` is create|update|skip; a `$reason` on a landed row is a warning about part of it. */
     public function row(int $row, string $label, string $action, ?string $reason = null): void
     {
         $this->rows[] = ['row' => $row, 'label' => $label, 'action' => $action, 'reason' => $reason];
@@ -79,6 +79,8 @@ class ImportReport implements Arrayable
             // has to act on.
             'rows' => array_slice($this->rows, 0, 50),
             'skipped' => $this->skippedRows(),
+            // Task 290: rows that landed with something in them left out.
+            'warnings' => array_values(array_filter($this->rows, fn (array $row) => $row['action'] !== 'skip' && $row['reason'] !== null)),
         ];
     }
 }

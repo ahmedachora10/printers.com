@@ -2,7 +2,9 @@
 
 namespace App\Imports;
 
+use App\Actions\StockMovement\RecordStockMovementAction;
 use App\Enums\ServicePricingTypeEnum;
+use App\Enums\StockMovementTypeEnum;
 use App\Imports\Concerns\ReadsArabicHeadings;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -23,11 +25,11 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
  *
  * ⚠️ Three differences from the service catalogue import:
  *
- * 1. **`current_stock` is never written** — a column computed from `stock_movements` (an explicit
- *    rule in CLAUDE.md). The file may carry it (the export writes it for reading), so it is ignored
- *    **out loud**: a counter in the preview report says how many values were ignored, not a silence
- *    that lets the user think they edited their balance. Whoever wants an opening balance writes it
- *    as an `opening_stock` movement from the stock count screen.
+ * 1. **`current_stock` is never written directly** — a column computed from `stock_movements` (an
+ *    explicit rule in CLAUDE.md). Task 290: the file's quantity becomes an `opening_stock` movement
+ *    for a product that has no movements at all, so importing the same file twice never doubles it.
+ *    A product with movements keeps its balance (a file prepared in the morning would undo the day's
+ *    sales), and a negative quantity is refused — both **out loud**, with the reason per row.
  * 2. **Category and unit are references, not text** — matched by name, and an unknown name rejects
  *    the row with its reason; no category is silently created from a products sheet.
  * 3. **The branch comes from the request, not the sheet** — the branch column in the export is for
@@ -83,7 +85,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $this->report = (new ImportReport($dryRun))
             ->declareCounter('productsCreated', 'منتجات جديدة', 'success')
             ->declareCounter('productsUpdated', 'منتجات محدَّثة', 'info')
-            ->declareCounter('stockIgnored', 'قيم مخزون متجاهَلة', 'warning')
+            ->declareCounter('stockOpened', 'أرصدة افتتاحية', 'success')
+            ->declareCounter('stockIgnored', 'كميات لم تُستورد', 'warning')
             ->declareCounter('skipped', 'صفوف متجاهَلة', 'warning');
     }
 
@@ -182,9 +185,10 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $cost = $this->money($row, self::COST);
         $price = $this->money($row, self::PRICE);
         $minStock = $this->money($row, self::MIN_STOCK);
+        $stock = $this->money($row, self::STOCK);
 
-        if ($cost === false || $price === false || $minStock === false) {
-            $this->report->skip($number, $label, 'قيمة رقمية غير صالحة (سعر أو حد أدنى)');
+        if ($cost === false || $price === false || $minStock === false || $stock === false) {
+            $this->report->skip($number, $label, 'قيمة رقمية غير صالحة (سعر أو حد أدنى أو مخزون)');
 
             return;
         }
@@ -193,12 +197,6 @@ class ProductsImport implements ToCollection, WithHeadingRow
             $this->report->skip($number, $label, 'منتج جديد بلا سعر تكلفة أو سعر بيع');
 
             return;
-        }
-
-        // The stock column is read to report that it was ignored, not to be written: current_stock
-        // is computed from stock_movements alone.
-        if ($this->cell($row, self::STOCK) !== null) {
-            $this->report->count('stockIgnored');
         }
 
         $product->fill(array_filter([
@@ -227,7 +225,46 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $product->save();
 
         $this->report->count($existed ? 'productsUpdated' : 'productsCreated');
-        $this->report->row($number, $label, $existed ? 'update' : 'create');
+        $this->report->row($number, $label, $existed ? 'update' : 'create', $this->openStock($product, $stock));
+    }
+
+    /**
+     * Task 290: the file's quantity as the opening balance of a product without movements.
+     *
+     * @return string|null why the quantity was not taken; null when it was, or when there was
+     *                     nothing to take
+     */
+    private function openStock(Product $product, ?float $stock): ?string
+    {
+        if ($stock === null) {
+            return null;
+        }
+
+        $stock = round($stock, 2);
+        $hasMovements = $product->stockMovements()->exists();
+        $balance = $hasMovements ? round((float) $product->current_stock, 2) : 0.0;
+
+        // An untouched export re-imports in silence.
+        if ($stock === $balance) {
+            return null;
+        }
+
+        // The sign is checked here: RecordStockMovementAction takes abs(), so -90 would add 90.
+        if (! $hasMovements && $stock > 0) {
+            app(RecordStockMovementAction::class)->handle($product, StockMovementTypeEnum::OPENING_STOCK, $stock, [
+                'unit_cost' => $product->cost_price,
+                'notes' => 'رصيد افتتاحي من استيراد Excel',
+            ]);
+            $this->report->count('stockOpened');
+
+            return null;
+        }
+
+        $this->report->count('stockIgnored');
+
+        return $hasMovements
+            ? "كمية الملف {$stock} لم تُؤخذ: للمنتج حركات سابقة ورصيده {$balance}، ويُعدَّل من جرد المخزون"
+            : "كمية الملف سالبة ({$stock}) ولم تُؤخذ: أدخل الكمية الصحيحة من جرد المخزون";
     }
 
     /**
