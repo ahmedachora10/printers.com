@@ -16,6 +16,8 @@ use Illuminate\Validation\ValidationException;
  */
 class BulkUpdateProductsAction
 {
+    public function __construct(private readonly SellProductAsServiceAction $sellAsService) {}
+
     /**
      * @param  Collection<int, Product>  $products
      * @param  array<string, mixed>  $data
@@ -23,9 +25,44 @@ class BulkUpdateProductsAction
      */
     public function handle(Collection $products, array $data, bool $commit): array
     {
-        return DB::transaction(fn () => $data['action'] === 'branches'
-            ? $this->link($products, $data['branch_ids'], $commit)
-            : $products->map(fn (Product $p) => $this->change($p, $data, $commit))->all());
+        return DB::transaction(fn () => match ($data['action']) {
+            'branches' => $this->link($products, $data['branch_ids'], $commit),
+            'pos_enable', 'pos_disable' => $this->togglePosSale($products, $data['action'] === 'pos_enable', $data['commission_pct'] ?? null, $commit),
+            default => $products->map(fn (Product $p) => $this->change($p, $data, $commit))->all(),
+        });
+    }
+
+    /**
+     * Task 289: start or stop selling in the POS. Rows already in the wanted state are left out, so
+     * enabling never rewrites the commission of a product that is already on sale.
+     *
+     * @param  Collection<int, Product>  $products
+     */
+    private function togglePosSale(Collection $products, bool $enable, int|float|string|null $commissionPct, bool $commit): array
+    {
+        $onSale = fn (Product $p) => $p->branchService !== null && $p->branchService->product_sale_stopped_at === null;
+        $pct = $commissionPct === null ? null : (float) $commissionPct;
+
+        return $products->loadMissing('branchService')
+            ->reject(fn (Product $p) => $onSale($p) === $enable)
+            ->map(function (Product $p) use ($enable, $pct, $commit) {
+                $after = 'غير مفعّل';
+                if ($enable) {
+                    // Without a rate, a product stopped earlier keeps the commissions it had (Task 277).
+                    $after = 'مفعّل — '.match (true) {
+                        $pct !== null => "عمولة {$pct}%",
+                        $p->branchService !== null => 'العمولات السابقة',
+                        default => 'العمولة الأساسية',
+                    }.($p->is_active ? '' : ' (المنتج موقوف، لن يظهر حتى يُفعَّل)');
+                }
+
+                $row = ['name' => $p->name, 'branch' => $p->branch->name, 'before' => $enable ? 'غير مفعّل' : 'مفعّل', 'after' => $after];
+                if ($commit) {
+                    $enable ? $this->sellAsService->handle($p, $pct) : $this->sellAsService->stop($p);
+                }
+
+                return $row;
+            })->values()->all();
     }
 
     /** @param array<string, mixed> $data */

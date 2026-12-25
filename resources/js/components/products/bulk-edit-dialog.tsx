@@ -40,6 +40,7 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
         mode: 'percent',
         amount: '',
         min_stock_level: '',
+        commission_pct: '',
         branch_ids: [] as number[],
     });
     const [rows, setRows] = useState<PreviewRow[] | null>(null);
@@ -81,8 +82,10 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
                             <SelectContent>
                                 <SelectItem value="price">تعديل السعر</SelectItem>
                                 <SelectItem value="min_stock">الحد الأدنى للمخزون</SelectItem>
-                                <SelectItem value="activate">تفعيل</SelectItem>
-                                <SelectItem value="deactivate">إيقاف</SelectItem>
+                                <SelectItem value="pos_enable">تفعيل البيع في نقطة البيع</SelectItem>
+                                <SelectItem value="pos_disable">إيقاف البيع في نقطة البيع</SelectItem>
+                                <SelectItem value="activate">تفعيل المنتج</SelectItem>
+                                <SelectItem value="deactivate">إيقاف المنتج</SelectItem>
                                 {branches && <SelectItem value="category">تغيير الفئة</SelectItem>}
                                 {branches && <SelectItem value="branches">ربط بفروع إضافية</SelectItem>}
                             </SelectContent>
@@ -129,6 +132,23 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
                                 onChange={(e) => set('min_stock_level', e.target.value)}
                             />
                             <InputError message={form.errors.min_stock_level} />
+                        </div>
+                    )}
+
+                    {form.data.action === 'pos_enable' && (
+                        <div className="space-y-1 sm:col-span-2">
+                            <Label htmlFor="bulk_commission_pct">نسبة عمولة الموظفين %</Label>
+                            <Input
+                                id="bulk_commission_pct"
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                value={form.data.commission_pct}
+                                onChange={(e) => set('commission_pct', e.target.value)}
+                                placeholder="فارغ = عمولة كل موظف الأساسية"
+                            />
+                            <InputError message={form.errors.commission_pct} />
                         </div>
                     )}
 

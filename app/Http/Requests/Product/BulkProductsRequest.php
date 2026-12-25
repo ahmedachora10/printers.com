@@ -23,7 +23,7 @@ class BulkProductsRequest extends FormRequest
         return [
             'ids' => ['required', 'array', 'max:500'],
             'ids.*' => ['integer', 'exists:products,id'],
-            'action' => ['required', Rule::in(['category', 'price', 'min_stock', 'branches', 'activate', 'deactivate'])],
+            'action' => ['required', Rule::in(['category', 'price', 'min_stock', 'branches', 'activate', 'deactivate', 'pos_enable', 'pos_disable'])],
             'category_id' => ['required_if:action,category', 'integer', 'exists:product_categories,id'],
             'field' => ['required_if:action,price', Rule::in(['selling_price', 'cost_price'])],
             'mode' => ['required_if:action,price', Rule::in(['percent', 'fixed'])],
@@ -31,6 +31,8 @@ class BulkProductsRequest extends FormRequest
             'min_stock_level' => ['required_if:action,min_stock', 'numeric', 'min:0'],
             'branch_ids' => ['required_if:action,branches', 'array'],
             'branch_ids.*' => ['integer', 'exists:branches,id'],
+            // Task 289: optional, as in SellProductAsServiceRequest — empty = each employee's base commission.
+            'commission_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'preview' => ['boolean'],
         ];
     }

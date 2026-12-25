@@ -3,6 +3,8 @@ export interface PosProduct {
     name: string;
     sku: string;
     barcode: string | null;
+    /** Task 291: the first picture of the product's card — null without one */
+    imageUrl: string | null;
     /** The piece price, or the square meter price for a product priced by area */
     sellingPrice: number;
     /** Task 241: price tiers by quantity */
