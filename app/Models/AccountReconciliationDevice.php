@@ -6,9 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * تاسك 121 — موازنة جهاز شبكة واحد.
- * تاسك 146: الصفّ = جهاز + نوع بطاقة + مبلغ؛ payment_method_id و device_label (رقم الجهاز)
- * لقطةٌ من الجهاز لحظة الحفظ. الصفوف الأقدم بلا جهاز ولا نوع.
+ * Task 121 — one network device's balancing. Task 146: a row = device + card type + amount;
+ * payment_method_id and device_label (the device number) are a snapshot of the device at save time.
+ * Older rows have neither device nor type.
  */
 class AccountReconciliationDevice extends Model
 {

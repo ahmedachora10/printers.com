@@ -5,35 +5,35 @@ import { router, usePage } from '@inertiajs/react';
 import { Paperclip, X } from 'lucide-react';
 
 /**
- * حقل إرفاق إيصالات التحويل — الشكل الواحد الذي تعرضه كلُّ شاشة تختار فيها
- * طريقةَ دفعٍ تشترط مرفقاً: نقطة بيع الخدمات، نقطة بيع المنتجات، نافذة تسجيل
- * الدفعة، نافذة تعديل طريقة دفع الفاتورة، والمرتجعات.
+ * The transfer receipts attachment field — the single form shown by every screen that chooses a
+ * payment method requiring an attachment: the service POS, the product POS, the record payment
+ * dialog, the edit invoice payment method dialog, and refunds.
  *
- * الأنواع والحدود هنا مرآةٌ لقواعد الخادم (HasReceiptMedia::receiptRules:
- * حتى 5 ملفات، `mimes:jpg,jpeg,png,webp,pdf` و`max:5120`) — تغييرُ أحدهما يستلزم الآخر.
+ * The types and limits here mirror the server's rules (HasReceiptMedia::receiptRules: up to 5
+ * files, `mimes:jpg,jpeg,png,webp,pdf` and `max:5120`) — changing one requires changing the other.
  */
 
 export const RECEIPT_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf';
 
-/** إيصالٌ محفوظ برابطه المحمي. */
+/** A saved receipt with its protected link. */
 export interface ReceiptFile {
     id: number;
     name: string;
     url: string;
 }
 
-/** خطأ الحقل أياً كان مفتاحه: `receipts` للقائمة أو `receipts.N` لملفٍ بعينه. */
+/** The field's error whatever its key: `receipts` for the list or `receipts.N` for a specific file. */
 export function receiptError(errors: Record<string, string | undefined>): string | undefined {
     return errors.receipts ?? Object.entries(errors).find(([key]) => key.startsWith('receipts.'))?.[1];
 }
 
 interface ReceiptFieldProps {
-    /** معرّف الحقل — يلزم أن يكون فريداً في الصفحة الواحدة. */
+    /** The field's id — must be unique within a page. */
     id: string;
     onChange: (files: File[]) => void;
     error?: string;
     disabled?: boolean;
-    /** الإيصالات المحفوظة سابقاً، إن وُجدت: الرفع يُضيف إليها ولا يستبدلها. */
+    /** Previously saved receipts, if any: uploading adds to them and does not replace them. */
     existing?: ReceiptFile[];
 }
 
@@ -61,8 +61,9 @@ export function ReceiptField({ id, onChange, error, disabled, existing = [] }: R
 }
 
 /**
- * روابط الإيصالات المحفوظة. وسمٌ عارٍ لا Link: الوجهة ملفٌ يُبَثّ من القرص الخاص
- * لا صفحة Inertia. الحذف لمدير الفرع والسوبر أدمن وحدهما (والخادم يتحقّق).
+ * Links to the saved receipts. A bare tag, not Link: the destination is a file streamed from the
+ * private disk, not an Inertia page. Deleting is for the branch manager and super admin alone (and
+ * the server checks).
  */
 export function ReceiptLinks({ receipts }: { receipts: ReceiptFile[] }) {
     const role = usePage<SharedData>().props.auth.role;

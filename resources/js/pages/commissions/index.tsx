@@ -17,14 +17,14 @@ import { useMemo, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'العمولات', href: '/commissions' }];
 
-/** تاسك 255: YYYY-MM مُزاحاً بعدد أشهر. */
+/** Task 255: YYYY-MM shifted by a number of months. */
 function shiftMonth(month: string, by: number): string {
     const [year, m] = month.split('-').map(Number);
     const date = new Date(year, m - 1 + by, 1);
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** عدد أشهر النطاق، طرفاه داخله. */
+/** The number of months in the range, both ends included. */
 function monthCount(from: string, to: string): number {
     const [fy, fm] = from.split('-').map(Number);
     const [ty, tm] = to.split('-').map(Number);
@@ -73,7 +73,8 @@ export default function CommissionsIndex({ employees, summary, payments, branche
         );
     }
 
-    // تاسك 255: السهم يزيح النطاق بطوله، و«التالي» لا يتجاوز الشهر الحالي.
+    // Task 255: the arrow shifts the range by its length, and "next" does not go past the current
+    // month.
     function stepRange(dir: -1 | 1) {
         let to = shiftMonth(filters.monthTo, dir * months);
         if (to > currentMonth) {
@@ -91,7 +92,7 @@ export default function CommissionsIndex({ employees, summary, payments, branche
             },
             {
                 key: 'salary',
-                // تاسك 257: مجموع راتب كل شهرٍ في النطاق كما كان فيه.
+                // Task 257: the sum of each month's salary in the range, as it was in that month.
                 header: months > 1 ? `الراتب (${months} أشهر)` : 'الراتب',
                 cell: (item) => formatCurrency(item.salary),
             },
@@ -192,7 +193,7 @@ export default function CommissionsIndex({ employees, summary, payments, branche
                 <div className="mb-6 flex items-center justify-between">
                     <h1 className="text-2xl font-bold">العمولات</h1>
                     <div className="flex flex-wrap items-center gap-2">
-                        {/* تاسك 255: نطاق أشهر بأسهم كشريط التواريخ — السابق قبل «من» والتالي بعد «إلى». */}
+                        {/* Task 255: a month range with arrows like the date bar — previous before "from" and next after "to". */}
                         <div className="flex items-center gap-1">
                             <Button type="button" variant="outline" size="icon" className="size-9" aria-label="الفترة السابقة" onClick={() => stepRange(-1)}>
                                 <ChevronRight className="size-4" />
@@ -246,7 +247,8 @@ export default function CommissionsIndex({ employees, summary, payments, branche
                             </Button>
                         ))}
                         {isSuperAdmin && branches.length > 0 && (
-                            // تاسك 215: أكثر من فرع — ?branch=3,7، والفارغة = كل الفروع.
+                            // Task 215: more than one branch — ?branch=3,7, and empty = all
+                            // branches.
                             <Popover>
                                 <PopoverTrigger asChild>
                                     <Button variant="outline" className="w-48 justify-between font-normal">

@@ -38,10 +38,11 @@ use Spatie\Activitylog\Models\Activity;
 uses(RefreshDatabase::class);
 
 /**
- * عاجل (16/12/2026) — مدير النظام ومدير الفرع يعدّلان مرتجعاً أو يتراجعان عنه،
- * فتتبعه الحالة والمخزون والنقاط والعمولة، ويُكتب في سجلّ العمليات بسببه.
+ * Urgent (16/12/2026) — the super admin and the branch manager edit a refund or undo it, so the
+ * status, stock, points and commission follow it, and it is written in the operations log with its
+ * reason.
  *
- * الفاتورة: 10 × 11.50 = 115 شاملة الضريبة، صافيها 100 ⇒ 100 نقطة.
+ * The invoice: 10 × 11.50 = 115 including VAT, its net 100 ⇒ 100 points.
  */
 beforeEach(function () {
     $this->withoutVite();
@@ -106,7 +107,8 @@ beforeEach(function () {
         return Refund::latest('id')->firstOrFail();
     };
 
-    // فاتورة خدمات ينشئها الموظف آجلة ثم يعتمدها مدير الفرع، فتُكتب عمولتها ونقاطها.
+    // A service invoice the employee creates as due and the branch manager then approves, so its
+    // commission and points are written.
     $this->approvedServiceInvoice = function (?int $customerId): ServiceInvoice {
         $template = ServiceTemplate::factory()->create();
         BranchService::create([
@@ -158,10 +160,11 @@ it('undoes a full refund: invoice paid again, stock re-drawn, points and spend b
         ->and($log->properties['old']['status'])->toBe('returned')
         ->and($log->properties['attributes']['status'])->toBe('paid');
 
-    // لا صفوف مكرّرة من التسجيل التلقائي بلا سبب.
+    // No duplicate rows from automatic logging without a reason.
     expect(Activity::where('subject_type', Refund::class)->where('description', 'deleted')->exists())->toBeFalse();
 
-    // مرتجعٌ جديد بعد التراجع يسحب نصيبه كاملاً — صفوف التراجع لا تُقرأ سحباً سابقاً.
+    // A new refund after the undo withdraws its full share — the undo's rows are not read as an
+    // earlier withdrawal.
     ($this->makeRefund)($this->invoice, 57.50);
     expect(account($this->customer)->points_balance)->toBe(50);
 });
@@ -187,7 +190,7 @@ it('edits the amount both ways and the method: the invoice, points and spend fol
         ->and($log->properties['attributes']['payment_method_id'])->toBe($network)
         ->and($log->properties['reason'])->toBe('المرتجع الصحيح نصف الفاتورة');
 
-    // ثم زيادةً إلى كامل المحصَّل: مرتجعة من جديد، والنقاط تُسحب.
+    // Then an increase to everything collected: returned again, and the points are withdrawn.
     $this->actingAs($this->admin)->patch(route('refunds.update', $refund), [
         'amount' => 115.00,
         'payment_method_id' => $network,
@@ -264,8 +267,9 @@ it('undoes an approved employee return of a service invoice', function () {
 });
 
 /**
- * تاسك 283 — فاتورة خدمات 115 من 25/11 بعمولة 10 للموظف و10 للمندوب، مسدَّدة عند
- * البيع أو على دفعتين (25/11 و2/12)، ودفتراها مكتوبان كما يكتبهما الاعتماد.
+ * Task 283 — a service invoice of 115 from 25/11 with a commission of 10 for the employee and 10
+ * for the agent, settled at sale or in two payments (25/11 and 2/12), with both ledgers written as
+ * approval writes them.
  */
 function novemberInvoice(bool $installments = false): ServiceInvoice
 {
@@ -294,7 +298,7 @@ function novemberInvoice(bool $installments = false): ServiceInvoice
     return $invoice->fresh();
 }
 
-/** مجموع كل يومٍ في الدفترين — يجب أن يتطابقا: [الموظف، المندوب]. */
+/** Each day's sum in the two ledgers — they must match: [employee, agent]. */
 function commissionByDay(): array
 {
     $byDay = fn ($rows, string $column) => $rows->groupBy(fn ($e) => $e->earned_at->format('m-d'))
@@ -377,9 +381,9 @@ it('refreshes the incentive plan of the month of an undone refund', function () 
         ->and(app(RecalculateIncentivePlanAction::class)->achievedSales($plan))->toBe(0.0);
 });
 
-// ── أجوبة العميل 24/12/2026 ─────────────────────────────────────
+// ── Client answers 24/12/2026 ─────────────────────────────────────
 
-/** يعدّل المرتجع إلى مبلغ، أو يتراجع عنه (null). */
+/** Edits the refund to an amount, or undoes it (null). */
 function reviseRefund(Refund $refund, ?float $amount): void
 {
     $response = test()->actingAs(test()->admin);
@@ -411,7 +415,7 @@ it('carries a commission decrease to the next payout after the commission was pa
     $expected = ['11-25' => 10.0, '12-05' => -5.0, '12-10' => -1.0];
     expect(commissionByDay())->toBe([$expected, $expected]);
 
-    // والتقرير يُظهر المرحَّل حتى لو صارت الفاتورة مرتجعةً بالكامل.
+    // And the report shows what was carried over even if the invoice became fully returned.
     reviseRefund($refund, 115.00);
     expect($invoice->fresh()->status)->toBe(InvoiceStatusEnum::RETURNED)
         ->and((float) ExcludeReturnedCommission::apply(DB::table('commission_ledger')->whereNull('commission_ledger.paid_at'))->sum('amount'))->toBe(-5.0);
@@ -419,7 +423,7 @@ it('carries a commission decrease to the next payout after the commission was pa
     reviseRefund($refund, null);
     $expected = ['11-25' => 10.0, '12-05' => -5.0, '12-10' => 5.0];
     expect(commissionByDay())->toBe([$expected, $expected])
-        // المصروف لم يُمسّ.
+        // What was paid out was not touched.
         ->and((float) CommissionLedger::whereNotNull('paid_at')->sum('amount'))->toBe(5.0);
 });
 
@@ -431,12 +435,13 @@ it('carries only what the revision itself took off, not a refund made after the 
         'total_amount' => 10, 'paid_by' => $this->admin->id, 'paid_at' => now(),
     ]);
 
-    // مرتجعٌ جديد بعد الصرف: ما صُرف لا يُستردّ (M14).
+    // A new refund after the payout: what was paid out is not clawed back (M14).
     $this->travelTo('2026-12-05 12:00:00');
     $refund = ($this->makeRefund)($invoice, 57.50);
     expect(commissionByDay()[0])->toBe(['11-25' => 10.0]);
 
-    // الرفع من نصفٍ إلى 60% أنقص 1 وحده، ويوم المرتجع أقفلته دفعة فيُكتب اليوم.
+    // Raising it from a half to 60% took off only 1, and the refund's day was closed by a payout,
+    // so it is written today.
     $this->travelTo('2026-12-10 12:00:00');
     reviseRefund($refund, 69.00);
     expect(commissionByDay()[0])->toBe(['11-25' => 10.0, '12-10' => -1.0]);
@@ -477,7 +482,8 @@ it('carries a paid bonus difference to the next bonus without touching the payou
     $pay($november);
     expect($november->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid);
 
-    // نزل المحقَّق تحت الهدف بعد الصرف: 300 تُخصم من القادمة، والدفعة كما هي.
+    // The achieved amount dropped below the target after the payout: 300 is deducted from the next
+    // one, and the payout stays as it is.
     reviseRefund($refund, 57.50);
     expect((float) $november->fresh()->carry_due)->toBe(300.0)
         ->and($november->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid)
@@ -492,13 +498,15 @@ it('carries a paid bonus difference to the next bonus without touching the payou
             ->where('plans.data.1.carryDue', 300));
     $pay($december);
 
-    // المكافأة 200 كلها ذهبت للخصم: دفعةٌ بصفر، وبقي 100، ولا تُصرف ديسمبر ثانية.
+    // The whole bonus of 200 went to the deduction: a payout of zero, 100 remained, and December is
+    // not paid out a second time.
     expect((float) $december->bonusPayments()->sole()->amount)->toBe(0.0)
         ->and($december->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid)
         ->and($december->fresh()->payableNow())->toBe(0.0)
         ->and((float) $november->fresh()->carry_due)->toBe(100.0);
 
-    // ثم أُلغي المرتجع: يسقط الباقي ويُردّ ما خُصم — فمجموع النقد 500 = 300 + 200.
+    // Then the refund was cancelled: the remainder drops and what was deducted is given back — so
+    // the total cash is 500 = 300 + 200.
     reviseRefund($refund, null);
     expect((float) $november->fresh()->carry_due)->toBe(0.0)
         ->and($november->fresh()->payableNow())->toBe(200.0);
@@ -507,7 +515,7 @@ it('carries a paid bonus difference to the next bonus without touching the payou
         ->and($november->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid);
 });
 
-/** قيودٌ كما كان الكود يكتبها قبل الإصلاح عند إلغاء مرتجع 5/12 يوم 10/12. */
+/** Entries as the code used to write them before the fix, when a 5/12 refund was cancelled on 10/12. */
 function legacyUndo(ServiceInvoice $invoice, array $amountsByDate): void
 {
     test()->travelTo('2026-12-05 12:00:00');

@@ -20,12 +20,14 @@ use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * تاسك 283 (هـ) — أمرٌ لمرّة واحدة: مرتجعاتٌ عُدِّلت أو أُلغيت قبل الإصلاح كُتب فرق
- * عمولتها يوم التعديل أو على أيام الدفعات، فيُنقل إلى يوم المرتجع بصفّين متعاكسين.
+ * Task 283 (e) — a one-off command: refunds revised or undone before the fix had their commission
+ * difference written on the revision day or across the payment days, so it is moved to the refund
+ * day with two opposite rows.
  *
- * يعرض ولا يكتب إلا بـ--apply. المجموع لا يتغيّر، والمصروف لا يُمسّ: مجموعةٌ في أيامها
- * المتأثرة قيدٌ مصروف أو شملتها دفعة، أو يخالف مجموعُها المتوقَّع، أو تحرّكت لسببٍ آخر
- * (تعديل الفاتورة، خصم) تُذكر للمراجعة ولا يُكتب لها شيء.
+ * It shows without writing unless --apply is given. The sum does not change and paid entries are
+ * untouched: a group with a paid entry on its affected days or covered by a payment, whose sum
+ * differs from what is expected, or that moved for another reason (an invoice edit, a discount) is
+ * listed for review and nothing is written for it.
  */
 class RedateRefundCommissionsCommand extends Command
 {
@@ -110,7 +112,8 @@ class RedateRefundCommissionsCommand extends Command
     }
 
     /**
-     * ما حرّك صافي المحصَّل فعلاً، مرتّباً بتاريخه: الدفعات، والسداد عند البيع، والمرتجعات القائمة.
+     * What actually moved the net collected amount, in date order: payments, payment at the sale,
+     * and standing refunds.
      *
      * @return list<array{0: CarbonInterface, 1: float}>
      */
@@ -133,7 +136,7 @@ class RedateRefundCommissionsCommand extends Command
         $total = (float) $invoice->total_amount;
         $net = 0.0;
 
-        // المبلغ ⇐ نسبة صافي المحصَّل بعده.
+        // Amount ⇐ the net collected ratio after it.
         return array_map(function ($event) use (&$net, $total) {
             $net = round($net + $event[1], 2);
 
@@ -142,7 +145,7 @@ class RedateRefundCommissionsCommand extends Command
     }
 
     /**
-     * مجموعات القيود: كل سطرٍ (أو مساعد) لصاحبه، وكل مندوب.
+     * Entry groups: each line (or helper) for its owner, and each agent.
      *
      * @return list<array{0: Collection<int, CommissionLedger|AgentCommissionEntry>, 1: array<string, float>, 2: int, 3: bool}>
      */
@@ -176,9 +179,9 @@ class RedateRefundCommissionsCommand extends Command
     }
 
     /**
-     * المطلوب ناقص المكتوب، لكل يومٍ يختلفان فيه.
+     * Expected minus written, for each day where they differ.
      *
-     * @return array<string, array<string, float>> يوم ⇒ عمود ⇒ الفرق
+     * @return array<string, array<string, float>> day ⇒ column ⇒ difference
      */
     private function moves(Collection $entries, array $full, array $events): array
     {
@@ -203,7 +206,7 @@ class RedateRefundCommissionsCommand extends Command
         return array_filter($diff, fn ($by) => array_filter($by) !== []);
     }
 
-    /** ما يمنع التصحيح الآلي، أو null. */
+    /** What prevents the automatic correction, or null. */
     private function problem(array $moves, Collection $entries, array $known, int $userId, bool $isAgent, int $branchId): ?string
     {
         foreach (array_keys(array_merge(...array_values($moves))) as $column) {

@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** فاتورة خدمات عليها توصيل، بتاريخٍ ومزوّدٍ وقيمة. */
+/** A service invoice with a delivery, with a date, a provider and a fee. */
 function deliveredInvoice(
     Branch $branch,
     User $user,
@@ -78,7 +78,7 @@ describe('Delivery log', function () {
                 ->where('totals.deliveries', 3)
                 ->where('totals.providers', 2)
                 ->where('totals.fees', 65)
-                // مرتَّبٌ بعدد الرحلات: صاحب الأكثر أولاً.
+                // Ordered by the number of trips: whoever has the most comes first.
                 ->where('byProvider.0.providerName', 'أبو محمد')
                 ->where('byProvider.0.deliveries', 2)
                 ->where('byProvider.0.fees', 50)
@@ -92,7 +92,7 @@ describe('Delivery log', function () {
         $this->get(route('shipping.deliveries'))
             ->assertInertia(fn ($page) => $page->where('totals.deliveries', 1)->where('totals.fees', 20));
 
-        // ويتّسع المدى بالفلتر فيظهر الأمس.
+        // And the range widens through the filter, so yesterday appears.
         $this->get(route('shipping.deliveries', ['from' => now()->subDay()->toDateString(), 'to' => now()->toDateString()]))
             ->assertInertia(fn ($page) => $page->where('totals.deliveries', 2)->where('totals.fees', 119));
     });
@@ -126,12 +126,13 @@ describe('Delivery log', function () {
     it('counts a free delivery as a trip', function () {
         deliveredInvoice($this->branch, $this->admin, $this->driver, 0);
 
-        // التوصيل المجّاني رحلةٌ تُتابَع وإن لم يُقبض عليها شيء.
+        // A free delivery is a trip to be followed up even if nothing was received for it.
         $this->get(route('shipping.deliveries'))
             ->assertInertia(fn ($page) => $page->where('totals.deliveries', 1)->where('totals.fees', 0));
     });
 
-    // تاسك 170 — فاتورةٌ بطلبين لسائقين: صفّان، وكلّ سائقٍ رحلته وقيمتها.
+    // Task 170 — an invoice with two deliveries for two drivers: two rows, and each driver has
+    // their trip and its fee.
     it('lists each shipment of one invoice as its own trip', function () {
         $invoice = deliveredInvoice($this->branch, $this->admin, $this->driver, 20);
         $other = DeliveryProvider::factory()->create(['branch_id' => $this->branch->id, 'name' => 'شركة ثريا']);
@@ -214,7 +215,8 @@ describe('Delivery log', function () {
             ->assertForbidden();
     });
 
-    // تاسك 127 — «إضافة الصلاحية للمحاسب بكشف التوصيل»؛ تاسك 152: ويسوّي على فرعه.
+    // Task 127 — "adding the permission for the accountant to the delivery statement"; Task 152:
+    // and they settle for their branch.
     describe('accountant access', function () {
         beforeEach(function () {
             $this->accountant = User::factory()->create(['branch_id' => $this->branch->id]);

@@ -7,11 +7,11 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * تاسك 59 — «التحكم في إضافة وحذف طرق الدفع».
+ * Task 59 — "control over adding and deleting payment methods".
  *
- * قاعدة الملكية هي نفسها قاعدة دليل الأسعار (تاسك 47): مدير الفرع يكتب صفوف
- * فرعه وحدها، ولا يمسّ صفّاً عاماً — تعديله يغيّر منتقي الدفع في كل الفروع —
- * ولا صفّ فرع آخر. والسوبر أدمن يملك الكل.
+ * The ownership rule is the same as the price list's (Task 47): the branch manager writes their
+ * branch's rows alone, and touches neither a general row — editing it changes the payment picker in
+ * every branch — nor another branch's. The super admin owns everything.
  */
 class PaymentMethodPolicy
 {
@@ -24,8 +24,8 @@ class PaymentMethodPolicy
 
     public function create(User $user): bool
     {
-        // مدير الفرع يضيف لفرعه؛ `branch_id` يُثبَّت على الخادم في الـForm Request
-        // فلا يُلتفّ عليه بطلب مباشر.
+        // The branch manager adds for their branch; `branch_id` is pinned on the server in the Form
+        // Request, so it cannot be bypassed by a direct request.
         return $user->roleName->isSuperAdmin()
             || ($user->roleName->isBranchAdmin() && $user->branchId !== null);
     }
@@ -40,7 +40,10 @@ class PaymentMethodPolicy
         return $this->owns($user, $paymentMethod);
     }
 
-    /** العامة والمشتركة بين فروع للسوبر أدمن وحده؛ وطريقة الفرع وحده لمديره (تاسك 242). */
+    /**
+     * General ones and those shared between branches are the super admin's alone; a method of one
+     * branch alone belongs to its manager (Task 242).
+     */
     private function owns(User $user, PaymentMethod $paymentMethod): bool
     {
         if ($user->roleName->isSuperAdmin()) {

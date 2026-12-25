@@ -39,13 +39,12 @@ class UserPolicy
     }
 
     /**
-     * Sign in as another user. Reserved for admins, and never targets a
-     * deactivated account or yourself. Branch-admins are confined to their own
-     * branch staff.
+     * Sign in as another user. Reserved for admins, and never targets a deactivated account or
+     * yourself. Branch-admins are confined to their own branch staff.
      *
-     * تاسك 129: مدير الفرع هدفٌ مشروع — للسوبر أدمن وحده. ومدير فرعٍ ينتحل
-     * مدير فرعٍ آخر دورٌ يترقّى بنفسه، فيبقى ممنوعاً. والسوبر أدمن لا يُنتحل
-     * أبداً: لا انتحال للنظير الأعلى.
+     * Task 129: a branch manager is a legitimate target — for the super admin alone. A branch
+     * manager impersonating another branch manager is a role promoting itself, so it stays
+     * forbidden. And the super admin is never impersonated: there is no impersonating the top peer.
      */
     public function impersonate(User $user, User $model): bool
     {
@@ -69,15 +68,19 @@ class UserPolicy
     }
 
     /**
-     * تاسك 86: مرفقات ملفّ الموظف — من يديره يراها، والموظف يرى ملفّه هو.
-     * والسيرة الذاتية بيانٌ شخصي، فلا يراها زميلٌ في الفرع ولا مديرُ فرعٍ آخر.
+     * Task 86: the employee file's attachments — whoever manages them sees them, and the employee
+     * sees their own file. A CV is personal data, so neither a colleague in the branch nor another
+     * branch's manager sees it.
      */
     public function viewAttachments(User $user, User $model): bool
     {
         return $user->id === $model->id || $this->manageAttachments($user, $model);
     }
 
-    /** الرفع والحذف للإدارة وحدها: الموظف يقرأ ملفّه ولا يعدّل فيه. */
+    /**
+     * Uploading and deleting are for management alone: the employee reads their file and does not
+     * edit it.
+     */
     public function manageAttachments(User $user, User $model): bool
     {
         return $user->roleName->isSuperAdmin() || $this->managesInBranch($user, $model);
@@ -94,9 +97,9 @@ class UserPolicy
     }
 
     /**
-     * تاسك 115: قراءة سجلّ حركة مستخدم. السوبر أدمن يقرأ سجلّ الجميع — سجلّ
-     * مديري الفروع فيهم — ومديرُ الفرع يقرأ سجلّ من يديرهم في فرعه وحدهم. ولا
-     * أحد يقرأ سجلّ نفسه من هنا: السجلّ أداةُ مراجعةٍ لا صفحةٌ شخصية.
+     * Task 115: reading a user's activity log. The super admin reads everyone's — branch managers'
+     * included — and a branch manager reads the logs of only those they manage in their branch. No
+     * one reads their own from here: the log is a review tool, not a personal page.
      */
     public function viewActivity(User $user, User $model): bool
     {

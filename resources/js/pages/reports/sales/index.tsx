@@ -41,7 +41,7 @@ const typeColumns: ColumnDef<SalesReportTypeRow>[] = [
     { key: 'subtotal', header: 'قبل الخصم', cell: (row) => formatCurrency(row.subtotal) },
     { key: 'discounts', header: 'الخصومات', className: 'text-amber-600', cell: (row) => formatCurrency(row.discounts) },
     { key: 'vat', header: 'الضريبة', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.vat) },
-    // تاسك 93: الشحن عمودٌ مستقلّ حتى لا يُقرأ إيراد خدمات.
+    // Task 93: shipping is a separate column so it is not read as service revenue.
     { key: 'shipping', header: 'التوصيل', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.shipping) },
     { key: 'refunds', header: 'المرتجعات', className: 'text-rose-600', cell: (row) => formatCurrency(row.refunds) },
     { key: 'total', header: 'الإجمالي', className: 'font-semibold text-green-600', cell: (row) => formatCurrency(row.total) },
@@ -54,15 +54,19 @@ const breakdownColumns = (nameHeader: string): ColumnDef<BreakdownRow>[] => [
 ];
 
 /**
- * تاسكا 97 و110 — يُطرح من **النقد وحده** ما دُفع **من درج الكاشير** وحده؛
- * المصروف المحوَّل من حساب الشركة لا يمسّه. والرقم تدفّقٌ نقدي لا ربحٌ محاسبي.
+ * Tasks 97 and 110 — only what was paid **from the cashier's drawer** is subtracted, and from
+ * **cash alone**; an expense transferred from the company account does not touch it. The number is
+ * a cash flow, not an accounting profit.
  */
 const CASH_HINT = 'المحصَّل نقداً ناقص المصروفات المدفوعة من الكاشير — مصروفات التحويل البنكي لا تُخصم من النقد. ليس ربحاً صافياً.';
 
-/** تاسك 120 — لا يساوي «المتبقي من النقد» ناقصاً شيئاً: ذاك يطرح النقدية وحدها. */
+/**
+ * Task 120 — it does not equal the remaining cash minus something: that one subtracts cash expenses
+ * alone.
+ */
 const NET_HINT = 'الإجمالي ناقص كل المصروفات (نقداً وتحويلاً) — بخلاف «المتبقي من النقد» الذي يطرح مصروفات الكاشير وحدها من النقد.';
 
-/** رأس عمودٍ يحمل تفسيره في tooltip. */
+/** A column header carrying its explanation in a tooltip. */
 function HintedHeader({ label, hint }: { label: string; hint: string }) {
     return (
         <TooltipProvider delayDuration={100}>
@@ -115,7 +119,7 @@ interface Props {
     byDay: SalesReportDayRow[];
     byEmployee: SalesReportEmployeeRow[];
     byPaymentMethod: SalesReportPaymentMethodRow[];
-    /** تاسك 178 — مؤجَّل: أحداث كل طريقة بمفتاح methodId (0 = غير محدد) */
+    /** Task 178 — deferred: each method's events keyed by methodId (0 = unspecified) */
     methodInvoices?: Record<number, SalesReportMethodInvoice[]>;
     byBranch: SalesReportBranchRow[];
     filters: SalesReportFilters;
@@ -159,11 +163,12 @@ export default function SalesReportIndex({
 
     const qs = new URLSearchParams(f.appliedQuery).toString();
     const exportUrl = `${REPORT_URL}/export${qs ? `?${qs}` : ''}`;
-    // تاسك 106: إيصالات الفترة بالفلاتر نفسها، ولصفّ طريقة الدفع طريقتُه.
+    // Task 106: the period's receipts with the same filters, and a payment method row has its own
+    // method.
     const receiptsUrl = (methodId?: number) =>
         `${REPORT_URL}/receipts?${new URLSearchParams({ ...f.appliedQuery, ...(methodId ? { payment_method: String(methodId) } : {}) })}`;
     const { error, success, auth } = usePage<SharedData>().props;
-    // تاسك 125: مراجع الحسابات يطّلع ولا ينزّل الإيصالات ولا يرفع ملف التسوية.
+    // Task 125: the auditor views and neither downloads receipts nor uploads the settlement file.
     const isAuditor = auth.role === 'auditor';
 
     // No chips for from/to — the range is always visible in the bar above.
@@ -220,7 +225,7 @@ export default function SalesReportIndex({
 
                 <ActiveFilterChips chips={chips} />
 
-                {/* تنزيل الإيصالات يعود إلى هنا برسالة حين لا ملفات، أو حين يُحال إلى الطابور. */}
+                {/* Downloading receipts comes back here with a message when there are no files, or when it is handed to the queue. */}
                 {typeof error === 'string' && <p role="alert" className="mb-6 text-sm text-rose-600">{error}</p>}
                 {typeof success === 'string' && <p role="status" className="mb-6 text-sm text-emerald-600">{success}</p>}
 
@@ -242,8 +247,8 @@ export default function SalesReportIndex({
                         value={formatCurrency(totals.vat)}
                         valueClass="text-muted-foreground"
                     />
-                    {/* تاسك 93: بطاقةٌ لا تظهر إلا لفرعٍ يوصّل — الفرع بلا توصيل
-                        لا تُزحم شبكتُه ببطاقةٍ صفرها ثابت. */}
+                    {/* Task 93: a card shown only for a branch that delivers — a branch without
+                        delivery does not have its grid crowded by a card that is always zero. */}
                     {totals.shipping > 0 && (
                         <SummaryCard
                             icon={<Bike className="size-4" />}
@@ -252,8 +257,8 @@ export default function SalesReportIndex({
                             valueClass="text-muted-foreground"
                         />
                     )}
-                    {/* بطاقةٌ لا تظهر إلا عند وجود مرتجعات، فتبقى الشبكة خمس
-                        بطاقات في الحالة الغالبة ولا تُضغط أرقام العملة. */}
+                    {/* A card shown only when there are refunds, so the grid stays at five cards in
+                        the common case and the currency numbers are not squeezed. */}
                     {totals.refunds > 0 && (
                         <SummaryCard
                             icon={<Undo2 className="size-4" />}
@@ -268,8 +273,9 @@ export default function SalesReportIndex({
                         value={formatCurrency(totals.total)}
                         valueClass="text-green-600"
                     />
-                    {/* تاسك 87/97: بطاقتان تقابلان عمودَي المصروفات والمتبقي من
-                        النقد، فلا يقرأ المستخدم رقماً في الجدول لا يجد جملته أعلاه. */}
+                    {/* Task 87/97: two cards matching the expenses and remaining cash columns, so
+                        the user does not read a number in the table whose total they cannot find
+                        above. */}
                     <SummaryCard
                         icon={<Receipt className="size-4" />}
                         label="المصروفات"
@@ -377,7 +383,7 @@ function SummaryCard({
     label: string;
     value: string;
     valueClass?: string;
-    /** تفسيرٌ يظهر عند المرور على البطاقة — لرقمٍ يُقرأ خطأً بلا شرح */
+    /** An explanation shown on hovering the card — for a number that is misread without one */
     hint?: string;
 }) {
     return (
@@ -409,10 +415,11 @@ function SummaryCard({
 }
 
 /**
- * تاسك 97 — «المبيعات حسب طريقة الدفع» مع عمودَي المصروفات والمتبقي من النقد
- * (وتاسك 119: مصروفات التحويل والإجمالي بعد خصم كلٍّ منهما، في صفّ الإجمالي).
- * الرقمان على صفّ النقد وحده؛ فإن تعدّدت صفوف النقد (سوبر أدمن عبر فروع لكلٍّ
- * طريقته) فهما في صفّ الإجمالي وحده، إذ لا يُعرف أيّ درجٍ دفع أيّ مصروف.
+ * Task 97 — "sales by payment method" with the expenses and remaining cash columns (and Task 119:
+ * transfer expenses and the total after deducting each of them, in the total row). Both numbers are
+ * on the cash row alone; if there are several cash rows (a super admin across branches that each
+ * have their own method), they are in the total row alone, since it is not known which drawer paid
+ * which expense.
  */
 function PaymentMethodCard({
     rows,
@@ -429,14 +436,15 @@ function PaymentMethodCard({
 }) {
     const cashRows = rows.filter((r) => r.isCash).length;
     const onRow = (row: SalesReportPaymentMethodRow) => row.isCash && cashRows === 1;
-    // تاسك 234: مصروف تحويلٍ من حسابٍ بنكي غير مربوط بطريقة دفع — في الإجمالي وحده.
+    // Task 234: a transfer expense from a bank account not linked to a payment method — in the
+    // total alone.
     const unlinkedTransfer = Math.round((totals.transferExpenses - rows.reduce((sum, r) => sum + r.transferExpenses, 0)) * 100) / 100;
     const columns: ColumnDef<SalesReportPaymentMethodRow>[] = [
         { key: 'name', header: 'طريقة الدفع', className: 'font-medium', cell: (row) => row.methodName },
         { key: 'count', header: 'عدد الفواتير', cell: (row) => row.count },
-        // تاسك 176: الإجمالي قبل خصم المرتجعات، ثم المرتجعات، ثم الصافي.
+        // Task 176: the total before subtracting refunds, then refunds, then the net.
         { key: 'gross', header: 'الإجمالي', className: 'font-medium', cell: (row) => formatCurrency(row.total + row.refunds) },
-        // تاسك 131: ما رُدّ بهذه الطريقة في الفترة.
+        // Task 131: what was refunded by this method in the period.
         {
             key: 'refunds',
             header: <HintedHeader label="المرتجعات" hint="ما رُدّ للعملاء بهذه الطريقة يوم تنفيذ الاسترجاع." />,
@@ -450,7 +458,8 @@ function PaymentMethodCard({
             className: 'text-amber-600',
             cell: (row) => (onRow(row) ? formatCurrency(totals.cashExpenses) : '—'),
         },
-        // تاسك 234: مصروف التحويل في صفّ طريقة حسابه البنكي، كمصروف النقد على صفّ النقد.
+        // Task 234: a transfer expense is in its bank account's method row, like a cash expense on
+        // the cash row.
         {
             key: 'transferExpenses',
             header: 'مصروفات تحويل',
@@ -558,7 +567,8 @@ const methodInvoiceColumns: ColumnDef<SalesReportMethodInvoice>[] = [
     {
         key: 'invoiceCreatedAt',
         header: 'تاريخ الإنشاء',
-        // يومٌ غير يوم التحصيل يُميَّز: هذا ما يلتبس على من يراجع فواتير اليوم.
+        // A day other than the collection day is marked: this is what confuses whoever reviews
+        // today's invoices.
         cell: (r) => {
             const created = formatDateNumeric(r.invoiceCreatedAt);
             const differs = r.paidAt !== null && created !== formatDateNumeric(r.paidAt);
@@ -570,7 +580,10 @@ const methodInvoiceColumns: ColumnDef<SalesReportMethodInvoice>[] = [
     { key: 'total', header: 'المبلغ', className: 'font-semibold', cell: (r) => <span className={r.total < 0 ? 'text-rose-600' : undefined}>{formatCurrency(r.total)}</span> },
 ];
 
-/** تاسك 178 — أحداث التحصيل تحت طريقة الدفع. `rows` مؤجَّل: undefined حتى يصل. */
+/**
+ * Task 178 — the collection events under the payment method. `rows` is deferred: undefined until it
+ * arrives.
+ */
 function MethodInvoices({ rows }: { rows: SalesReportMethodInvoice[] | undefined }) {
     if (rows === undefined) return <p className="text-muted-foreground px-4 py-3 text-sm">جارٍ التحميل…</p>;
 
@@ -586,8 +599,8 @@ function MethodInvoices({ rows }: { rows: SalesReportMethodInvoice[] | undefined
 }
 
 /**
- * تاسك 122 — ملف موازنة الشبكة ليوم التقرير وفرعه: رفعٌ (يستبدل السابق) ورابطٌ
- * للقائم. لا يُقرأ محتواه.
+ * Task 122 — the network balancing file for the report's day and branch: an upload (replacing the
+ * previous) and a link to the existing one. Its content is not read.
  */
 function SettlementFile({ settlement }: { settlement: SalesReportSettlement }) {
     const input = useRef<HTMLInputElement>(null);

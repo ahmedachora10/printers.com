@@ -13,9 +13,10 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
- * يحسب العرض بحاسبة فاتورته نفسها ويحفظ اللقطة — بلا أي أثر مالي: لا كوبون
- * يُستهلك ولا نقاط ولا عمولة ولا خامات ولا حركة مخزون. الأثر الوحيد عميلٌ
- * عابر يُسجَّل باسمه وجواله، كما تفعل الحاسبة لأي فاتورة.
+ * Computes the quotation with its invoice's own calculator and saves the snapshot — with no
+ * financial effect: no coupon is used, and no points, commission, materials or stock movement. The
+ * only effect is a walk-in customer being registered by name and phone, as the calculator does for
+ * any invoice.
  */
 class SaveQuotationAction
 {
@@ -40,8 +41,8 @@ class SaveQuotationAction
     }
 
     /**
-     * التعديل يُبقي الحالة، إلا المرفوض فيعود «جديداً» — عرضٌ معدَّل يُرسل
-     * للعميل من جديد.
+     * Editing keeps the status, except a rejected one, which goes back to "new" — an edited
+     * quotation is sent to the customer again.
      *
      * @param  array<string, mixed>  $data
      */

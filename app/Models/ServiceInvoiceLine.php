@@ -50,9 +50,10 @@ class ServiceInvoiceLine extends Model
     ];
 
     /**
-     * هل يقيس unit_price في هذا السطر سعرَ مترٍ مربع؟ صحيحٌ للأسطر المسعّرة بالمتر
-     * بعد أن صار سعرها سعر متر (unit_price_basis = sqm)، وخاطئٌ للأسطر القديمة
-     * التي حفظت سعر القطعة ولا عمود يميّزها (null) — فتُعرض وتُقرأ كما حُفظت.
+     * Does unit_price on this line measure a square meter price? True for lines priced by the meter
+     * since their price became a meter price (unit_price_basis = sqm), and false for old lines that
+     * saved a piece price with no column to tell them apart (null) — so they are shown and read as
+     * saved.
      */
     public function isPricedPerSqm(): bool
     {
@@ -60,11 +61,11 @@ class ServiceInvoiceLine extends Model
     }
 
     /**
-     * وحدات القطعة الواحدة من المقاس المحفوظ — صفر بلا مقاس.
+     * A single piece's units from the saved dimensions — zero without dimensions.
      *
-     * المربع يضرب مقاسين، والطولي يقيس مقاساً واحداً محفوظاً في `width_cm`
-     * و`height_cm` فارغ (تاسك 80). والسطر القديم بلا `unit_price_basis` يُقاس
-     * بمقاسيه كما كان: هو سطرٌ مربّع بحكم أنه حمل مقاسين.
+     * Square multiplies two dimensions, and linear measures one, saved in `width_cm` with
+     * `height_cm` empty (Task 80). An old line without `unit_price_basis` is measured by its two
+     * dimensions as before: it is a square line by virtue of carrying two dimensions.
      */
     public function areaSqm(): float
     {
@@ -84,9 +85,10 @@ class ServiceInvoiceLine extends Model
     }
 
     /**
-     * سعر المتر لهذا السطر كما تفهمه نقطة البيع اليوم. السطر الحديث يحمله كما هو،
-     * والسطر القديم يحمل سعر القطعة فيُقسم على مساحته — كي لا يُقرأ سعرُ قطعةٍ
-     * سعرَ مترٍ فيتضاعف إجمالي الفاتورة لمجرد فتحها للتعديل.
+     * This line's meter price as the POS understands it today. A modern line carries it as is,
+     * while an old line carries a piece price, so it is divided by its area — so that a piece price
+     * is not read as a meter price and the invoice total does not multiply merely by opening it for
+     * editing.
      */
     public function unitPricePerSqm(): float
     {
@@ -102,9 +104,10 @@ class ServiceInvoiceLine extends Model
     }
 
     /**
-     * وحدة استهلاك الخامات لهذا السطر: مساحتُه بالمتر المربع إن حمل مقاساً (مترٌ
-     * من الفينيل لكل متر مبيع من البنر)، وإلا عددُ قطعه. تُقرأ من لقطة السطر لا
-     * من تعريف الخدمة اليوم، فتغييرُ التسعير لاحقاً لا يعيد كتابة ما بيع.
+     * This line's material consumption unit: its area in square meters if it carries dimensions (a
+     * meter of vinyl per meter of banner sold), otherwise its piece count. Read from the line's
+     * snapshot, not from the service's definition today, so a later pricing change does not rewrite
+     * what was sold.
      */
     public function billableQty(): float
     {
@@ -126,7 +129,7 @@ class ServiceInvoiceLine extends Model
     }
 
     /**
-     * تاسك 251: أصحاب العمولة على السطر، لكلٍّ شروطه ومبلغه.
+     * Task 251: the line's commission owners, each with their terms and amount.
      *
      * @return HasMany<ServiceInvoiceLineAgent, $this>
      */
@@ -136,12 +139,13 @@ class ServiceInvoiceLine extends Model
     }
 
     /**
-     * أجوبة العميل (السؤال 7): حصة المنتجات من كل فاتورة خدمة — مجموع أسطر
-     * الخدمات المربوطة بمنتج على مجموع أسطرها. التقارير تضرب بها مال الفاتورة
-     * (بلا الشحن) فتنقل حصة المنتجات إلى صفّ المنتجات، وما بقي للخدمات —
-     * تصنيفٌ لا يغيّر إجمالياً، وبأثرٍ رجعي على كل الفواتير.
+     * Client answers (question 7): the products' share of each service invoice — the sum of its
+     * lines for services linked to a product over the sum of its lines. The reports multiply the
+     * invoice's money (without shipping) by it, moving the products' share to the products row and
+     * leaving the rest for services — a classification that changes no total, and applies
+     * retroactively to every invoice.
      *
-     * @return Builder صفوف (invoice_id, product_factor) — فاتورةٌ بلا منتج تقرأ 0
+     * @return Builder rows of (invoice_id, product_factor) — an invoice without a product reads 0
      */
     public static function productShares(): Builder
     {

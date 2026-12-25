@@ -9,8 +9,8 @@ class ProductUnitSeeder extends Seeder
 {
     public function run(): void
     {
-        // «متر مربع» و«متر طولي» للمنتجات المسعّرة بالمتر (pricing_type)، و«رول»
-        // و«بكج» و«كرتون» وحدات شراءٍ شائعة بمعاملها على المنتج.
+        // "Square meter" and "linear meter" for products priced by the meter (pricing_type), and
+        // "roll", "pack" and "carton" are common purchase units with their factor on the product.
         $units = ['قطعة', 'علبة', 'كرتون', 'بكج', 'رول', 'رزمة', 'لتر', 'كيلوغرام', 'غرام', 'متر', 'متر طولي', 'متر مربع'];
 
         foreach ($units as $unit) {

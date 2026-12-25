@@ -8,13 +8,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 
 /**
- * تاسك 238 — بيانات يحدّد السوبر أدمن فروعها: فرعٌ أو عدّة فروع، وبلا فروع = عامة
- * لكل الفروع. مدير الفرع يملك ما نطاقه فرعه وحده.
+ * Task 238 — data whose branches the super admin sets: one branch or several, and no branches =
+ * general for every branch. A branch manager owns what is scoped to their branch alone.
  *
- * يستعمله: فئات المصروفات، فئات المنتجات (237)، طرق الدفع (242)، أنواع البطاقات (243).
- * الجدول الوسيط باسم Laravel الافتراضي: branch_{النموذج}.
+ * Used by: expense categories, product categories (237), payment methods (242), card types (243).
+ * The pivot table follows Laravel's default name: branch_{model}.
  *
- * كل نموذج يعرّف usedInBranchIds(): الفروع التي استعملته — فلا يُحصر خارجها.
+ * Each model defines usedInBranchIds(): the branches that used it — so it cannot be restricted to
+ * exclude them.
  */
 trait ScopedToBranches
 {
@@ -25,8 +26,9 @@ trait ScopedToBranches
     }
 
     /**
-     * العامة + ما يشمل الفرع (أو أيّ فرعٍ من القائمة — يقيس به الطلبُ تعارضَ الأسماء).
-     * null أو [] = الكل بلا تقييد (السوبر أدمن، أو نطاقٌ عامّ يصادم كل سجل).
+     * The general ones + those covering the branch (or any branch in the list — requests measure
+     * name clashes with it). null or [] = everything unrestricted (the super admin, or a general
+     * scope that clashes with every record).
      *
      * @param  Builder<$this>  $query
      * @param  int|list<int>|null  $branchIds
@@ -43,7 +45,8 @@ trait ScopedToBranches
     }
 
     /**
-     * العامة النشطة + كل ما نطاقه الفرع وحده (نشطاً أو معطّلاً) — شاشة إدارة مدير الفرع (تاسك 240).
+     * The active general ones + everything scoped to the branch alone (active or disabled) — the
+     * branch manager's management screen (Task 240).
      *
      * @param  Builder<$this>  $query
      */
@@ -57,7 +60,8 @@ trait ScopedToBranches
     }
 
     /**
-     * فلتر «النطاق» في شاشات السوبر أدمن: «global» = العامة وحدها، ورقمٌ = ما يشمل ذلك الفرع.
+     * The "scope" filter on the super admin's screens: "global" = the general ones alone, and a
+     * number = those covering that branch.
      *
      * @param  Builder<$this>  $query
      */
@@ -68,16 +72,17 @@ trait ScopedToBranches
             : $q->whereHas('branches', fn (Builder $b) => $b->whereKey((int) $filter)));
     }
 
-    /** نطاقه هذا الفرع وحده — فيملكه مدير ذلك الفرع. */
+    /** Its scope is this branch alone — so that branch's manager owns it. */
     public function isOwnedBy(?int $branchId): bool
     {
         return $branchId !== null && $this->branchIds() === [$branchId];
     }
 
     /**
-     * خيارات القوائم النشطة: فئات المصروفات وتقريرها، وفئات المنتجات (تاسك 262).
-     * حين يرى المستخدم كل الفروع (`$branchId === null`) يُلحق أسماء فروع الفئة بها، فلا تلتبس «كهرباء» فرعين،
-     * وتصفّي النافذةُ بالفرع المختار عبر branchIds (فارغة = عامة).
+     * Options for the active lists: expense categories and their report, and product categories
+     * (Task 262). When the user sees all branches (`$branchId === null`) the category's branch
+     * names are appended to it, so two branches' "electricity" are not confused, and the dialog
+     * filters by the chosen branch through branchIds (empty = general).
      *
      * @return Collection<int, array{id: int, name: string, branchIds: list<int>}>
      */
@@ -105,7 +110,8 @@ trait ScopedToBranches
     }
 
     /**
-     * أسماء الفروع التي استعملته وتقع خارج $branchIds — فارغة إن كان النطاق عامّاً.
+     * The names of the branches that used it and fall outside $branchIds — empty if the scope is
+     * general.
      *
      * @param  list<int>  $branchIds
      * @return list<string>

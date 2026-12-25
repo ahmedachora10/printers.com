@@ -26,8 +26,8 @@ class ResolveInvoiceAgentAction
             ->where('is_active', true)
             ->find($agentId);
 
-        // The terms come from the branch link, never from the agent profile: the
-        // same مندوب may work with several branches on different rates.
+        // The terms come from the branch link, never from the agent profile: the same agent may
+        // work with several branches on different rates.
         $terms = $agent?->termsForBranch($branchId);
 
         if (! $terms) {

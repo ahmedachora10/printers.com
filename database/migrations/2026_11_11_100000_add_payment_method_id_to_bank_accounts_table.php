@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 234 — طريقة الدفع المقابلة للحساب البنكي: بها يُنسب مصروف التحويل إلى
-     * صفّ طريقته في «المبيعات حسب طريقة الدفع». الحسابات القائمة تبقى بلا ربط حتى تُربط.
+     * Task 234 — the payment method corresponding to the bank account: through it a transfer
+     * expense is attributed to its method's row in "sales by payment method". Existing accounts
+     * stay unlinked until they are linked.
      */
     public function up(): void
     {

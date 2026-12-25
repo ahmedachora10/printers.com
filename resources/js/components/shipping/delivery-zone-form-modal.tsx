@@ -144,8 +144,8 @@ export default function DeliveryZoneFormModal({
                         <InputError message={errors.name} />
                     </div>
 
-                    {/* الحدود لشريحة المسافة وحدها — صفّ الحي لا مدى له،
-                        والخادم يُفرغهما على أي حال قبل الحفظ. */}
+                    {/* The bounds are for a distance zone alone — a district row has no range, and
+                        the server empties them anyway before saving. */}
                     {isDistance && (
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">

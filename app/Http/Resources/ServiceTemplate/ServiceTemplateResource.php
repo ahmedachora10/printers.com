@@ -21,7 +21,7 @@ class ServiceTemplateResource extends JsonResource
             'description' => $this->description,
             'sortOrder' => (int) $this->sort_order,
             'isActive' => $this->is_active,
-            // الفرع المالك للخدمة الخاصة، أو null للخدمة العامة (تاسك 45).
+            // The branch owning a private service, or null for a general one (Task 45).
             'ownerBranchName' => $this->whenLoaded('branch', fn () => $this->branch?->name),
             'branches' => BranchServiceResource::collection($this->whenLoaded('branches')),
             'createdAt' => $this->created_at?->toISOString(),

@@ -15,7 +15,7 @@ export function FilterField({
     children,
     className,
 }: {
-    /** فارغ = بلا عنوان (حقلٌ داخل شريط أدوات، تاسك 245). */
+    /** Empty = no label (a field inside a toolbar, Task 245). */
     label?: string;
     htmlFor?: string;
     children: React.ReactNode;
@@ -29,7 +29,7 @@ export function FilterField({
     );
 }
 
-/** من تاريخ / إلى تاريخ pair. */
+/** The from date / to date pair. */
 export function DateRangeFields({
     from,
     to,
@@ -98,13 +98,12 @@ function useFloatingList(enabled: boolean) {
 }
 
 /**
- * Labeled select with a leading "all" option. Used for branch, employee, type
- * and status filters. `value` is the raw string; the "all" sentinel is `all`.
+ * Labeled select with a leading "all" option. Used for branch, employee, type and status filters.
+ * `value` is the raw string; the "all" sentinel is `all`.
  *
- * `searchable` swaps the Radix select for a type-to-filter list (تاسك 101) —
- * for long lists such as services. That list floats under the trigger rather
- * than in a popover, for the reason given on FilterMultiSelect below: a
- * portalled popover inside the filter Dialog is unclickable.
+ * `searchable` swaps the Radix select for a type-to-filter list (Task 101) — for long lists such as
+ * services. That list floats under the trigger rather than in a popover, for the reason given on
+ * FilterMultiSelect below: a portalled popover inside the filter Dialog is unclickable.
  */
 export function FilterSelect({
     label,

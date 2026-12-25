@@ -21,26 +21,28 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * عاجل (16/12/2026) — مدير النظام ومدير الفرع يصحّحان مرتجعاً مسجَّلاً: يعدّلان
- * طريقة ردّه ومبلغه (زيادةً أو نقصاً، في حدود ما حُصِّل)، أو يتراجعان عنه كلّه
- * فتعود الفاتورة إلى حالتها السابقة.
+ * Urgent (16/12/2026) — super admins and branch managers correct a recorded refund: they change its
+ * method and amount (up or down, within what was collected), or undo it entirely so the invoice
+ * goes back to its previous status.
  *
- * التصحيح لا يُنشئ منطقاً موازياً لـ CreateRefundAction؛ يغيّر صفّ المرتجع ثم يعيد
- * مزامنة ما يُشتقّ منه بالأدوات نفسها:
- *  - العمولة (ومستحقّ المندوب): syncCommissionLedger متساوية القوى، تنزل وتصعد —
- *    بتاريخ المرتجع لا تاريخ التصحيح، كالمبيعات (تاسك 283)؛
- *  - النقاط والإنفاق: ReverseLoyaltyForRefundAction بفرق المبلغ موجباً أو سالباً؛
- *  - الحالة: مرتجعة متى استنفد المرتجعُ المحصَّل، وإلا حالتها قبل الإرجاع — ومعها
- *    سعة الكوبون؛
- *  - الحوافز: خطة شهر المرتجع يُعاد احتسابها ولو أُقفلت أو صُرفت (RecalculateIncentivePlanAction)؛
- *  - مطابقة حسابات يومه إن كانت معتمدة: تُوسم للمراجعة؛
- *  - التقارير: تُقرأ من جدول المرتجعات (المحذوف ناعماً خارجها) فتتبع وحدها.
+ * The correction builds no logic parallel to CreateRefundAction; it changes the refund row, then
+ * resyncs what derives from it with the same tools:
+ *  - commission (and the agent's due): syncCommissionLedger is idempotent, going down and up — on
+ *    the refund's date, not the correction's, like sales (Task 283);
+ *  - points and spend: ReverseLoyaltyForRefundAction with the difference, positive or negative;
+ *  - status: returned once refunds exhaust the collected amount, otherwise its status before the
+ *    return — along with the coupon capacity;
+ *  - incentives: the plan of the refund's month is recomputed even if closed or paid
+ *    (RecalculateIncentivePlanAction);
+ *  - that day's account reconciliation, if approved: flagged for review;
+ *  - reports: read from the refunds table (soft-deleted ones excluded), so they follow on their
+ *    own.
  *
- * والمخزون لا يتبع المبلغ (المرتجع الجزئي مالٌ لا مادة)، فيُمسّ في التراجع وحده:
- * ما أعاده المرتجع يُصرف من جديد.
+ * Stock does not follow the amount (a partial refund is money, not material), so it is only touched
+ * when undoing: what the refund returned is issued again.
  *
- * يُكتب كل تصحيح صفّاً واحداً في سجلّ النشاط على الفاتورة: الفاعل والوقت والسبب،
- * والمبلغ والطريقة والحالة قبل وبعد.
+ * Each correction is written as one activity log row on the invoice: the actor, time and reason,
+ * and the amount, method and status before and after.
  */
 class ReviseRefundAction
 {
@@ -56,7 +58,7 @@ class ReviseRefundAction
     ) {}
 
     /**
-     * @param  array{amount: float|string, payment_method_id: int|string, receipts?: array<int, UploadedFile>}|null  $data  null = تراجعٌ عن المرتجع كلّه
+     * @param  array{amount: float|string, payment_method_id: int|string, receipts?: array<int, UploadedFile>}|null  $data  null = undo the whole refund
      */
     public function handle(Refund $refund, ?array $data, string $reason, User $actor): void
     {
@@ -71,9 +73,11 @@ class ReviseRefundAction
             $oldStatus = $invoice->status;
             $wasReturned = $oldStatus === InvoiceStatusEnum::RETURNED;
             $hasPayments = $invoice->payments()->exists();
-            // المسدَّدة تحمل paid_at دائماً؛ وبلا دفعات لم يكن لها مرتجعٌ إلا وهي مسدَّدة.
+            // A paid invoice always carries paid_at; and one without payments could only have been
+            // refunded while paid.
             $prior = $invoice->paid_at !== null || ! $hasPayments ? InvoiceStatusEnum::PAID : InvoiceStatusEnum::PARTIALLY_PAID;
-            // paidAmount() يقرأ الحالة: المرتجعة المسدَّدة عند البيع (بلا دفعات) تعطي صفراً.
+            // paidAmount() reads the status: a returned invoice that was paid at the sale (no
+            // payments) yields zero.
             $collected = round($wasReturned && ! $hasPayments ? (float) $invoice->total_amount : $invoice->paidAmount(), 2);
             $others = round((float) $invoice->refunds()->whereKeyNot($refund->id)->sum('amount'), 2);
 
@@ -87,11 +91,13 @@ class ReviseRefundAction
             $oldShipping = (float) $refund->shipping_refunded;
             $newShipping = $amount === null ? 0.0 : min($oldShipping, $amount);
 
-            // ما قبل التعديل، ليُعرف أثره وحده على ما صُرف من عمولةٍ ومكافأة (تاسك 283).
+            // The state before the revision, to isolate its own effect on commission and bonuses
+            // already paid (Task 283).
             $ratioBefore = array_slice($invoice->collectionSteps(now()), -1)[0][1];
             $duesBefore = $invoice instanceof ServiceInvoice ? $this->recalculateIncentive->duesInMonth($invoice, $refund->created_at) : [];
 
-            // صفٌّ واحد في السجلّ يكتبه هذا الإجراء بسببه؛ تسجيل النموذج التلقائي يكرّره بلا سبب.
+            // This action writes a single log row with its reason; the model's automatic logging
+            // would duplicate it without one.
             $refund->disableLogging();
 
             if ($amount === null) {
@@ -108,7 +114,7 @@ class ReviseRefundAction
             $delta = round(($amount ?? 0.0) - $old['amount'], 2);
 
             if ($delta != 0) {
-                // الحالة أولاً: خطوات التحصيل التي تُكتب عليها العمولة تقرأها.
+                // Status first: the collection steps the commission is written on read it.
                 $this->syncStatus($invoice, $wasReturned, $prior, round($others + ($amount ?? 0.0), 2) >= $collected);
 
                 $invoice instanceof ServiceInvoice
@@ -122,7 +128,8 @@ class ReviseRefundAction
                 }
             }
 
-            // خارج شرط الفرق: تغيير الطريقة وحدها ينقل المبلغ بين الشبكة وغيرها.
+            // Outside the difference condition: changing the method alone moves the amount between
+            // network and the rest.
             $this->reconciliations->flagIfChanged((int) $invoice->branch_id, $refund->created_at->toDateString());
 
             activity('refunds')
@@ -143,12 +150,14 @@ class ReviseRefundAction
     }
 
     /**
-     * مرتجعة متى استنفدت المرتجعاتُ المحصَّل — وإلا تعود إلى حالتها قبل الإرجاع
-     * ويُستعاد ما حرّره الإرجاع: سعة الكوبون، وختم خصم النقاط المستبدلة.
+     * Returned once refunds exhaust the collected amount — otherwise it goes back to its status
+     * before the return, and what the return released is restored: the coupon capacity and the
+     * redeemed points stamp.
      */
     private function syncStatus(ProductInvoice|ServiceInvoice $invoice, bool $wasReturned, InvoiceStatusEnum $prior, bool $exhausted): void
     {
-        // سجلّ الفاتورة كان سيقرأ «مرتجع ⇐ مدفوعة» اعتماداً؛ الانتقال في صفّ هذا الإجراء.
+        // The invoice log would have read "returned ⇒ paid" as an approval; the transition is in
+        // this action's row.
         $invoice->disableLogging();
 
         if ($exhausted && ! $wasReturned) {
@@ -159,10 +168,10 @@ class ReviseRefundAction
                 Coupon::query()->whereKey($invoice->coupon_id)->increment('used_count');
             }
 
-            // مسار الاسترجاع يرفع الختم حين يردّ النقاط المستبدلة، والتراجع يعيد
-            // خصمها (ReverseLoyaltyForRefundAction) — فيعود الختم معه، وإلا ردّها
-            // تعديلٌ أو إرجاعٌ لاحق مرّة ثانية.
-            // النقاط لا تُخصم إلا عند الاعتماد، فالمدفوعة جزئياً لم يُختم لها شيء.
+            // The return path lifts the stamp when it gives back redeemed points, and undoing
+            // deducts them again (ReverseLoyaltyForRefundAction) — so the stamp returns with it, or
+            // a later edit or return would give them back a second time. Points are only deducted
+            // on approval, so a partially paid invoice had nothing stamped.
             $redeemed = $prior === InvoiceStatusEnum::PAID && $invoice->points_redeemed_at === null && $invoice->points_redeemed > 0;
 
             $invoice->update([
@@ -176,9 +185,10 @@ class ReviseRefundAction
     }
 
     /**
-     * التراجع عن مرتجعٍ أعاد المخزون: ما أعاده يُصرف ثانية. خامات فاتورة الخدمة
-     * تُصرف كما يصرفها الاعتماد (والمدفوعة جزئياً سطورُ منتجاتها وحدها)، وبضاعة
-     * فاتورة المنتجات حركةَ صرفٍ مقابل كل حركة إرجاع، مرجعها المرتجع نفسه.
+     * Undoing a refund that returned stock: what it returned is issued again. A service invoice's
+     * materials are issued as approval issues them (a partially paid one its product lines only),
+     * and a product invoice's goods as one issue movement per return movement, referencing the
+     * refund itself.
      */
     private function redrawStock(ProductInvoice|ServiceInvoice $invoice, Refund $refund, InvoiceStatusEnum $prior, User $actor): void
     {

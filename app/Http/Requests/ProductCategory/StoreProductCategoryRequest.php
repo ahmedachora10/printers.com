@@ -8,8 +8,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * إنشاء فئة المنتج وتعديلها (تاسك 237) — قاعدة فئات المصروفات: مدير الفرع لفرعه وحده؛
- * السوبر أدمن فرعٌ أو عدّة فروع أو عامة. الحصر يُرفض إن كانت للفئة منتجات خارج النطاق.
+ * Creating and editing a product category (Task 237) — the expense categories rule: a branch
+ * manager for their branch alone; the super admin for one branch, several, or general. Narrowing is
+ * refused if the category has products outside the scope.
  */
 class StoreProductCategoryRequest extends FormRequest
 {
@@ -29,7 +30,7 @@ class StoreProductCategoryRequest extends FormRequest
             ...$this->branchScopeRules(),
             'name' => ['required', 'string', 'max:255', $this->uniqueNameInScope('يوجد فئة منتج بهذا الاسم متاحة لهذا الفرع بالفعل.')],
             'is_active' => ['boolean'],
-            // تاسك 262(ب): «نشط / موقوف» لكل فرع — مدير النظام وحده.
+            // Task 262(b): "active / stopped" per branch — super admin only.
             'stopped_branch_ids' => [Rule::excludeIf(! $this->user()->roleName->isSuperAdmin()), 'array'],
             'stopped_branch_ids.*' => ['integer', 'exists:branches,id'],
         ];

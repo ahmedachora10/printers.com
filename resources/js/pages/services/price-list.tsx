@@ -40,7 +40,7 @@ const PRINT_CSS = `
 
 interface Props {
     categories: PublicCategory[];
-    /** Super admin only — everyone else reads their own branch's prices (تاسك 47). */
+    /** Super admin only — everyone else reads their own branch's prices (Task 47). */
     branches: CatalogueBranchOption[] | null;
     selectedBranchId: number | null;
 }
@@ -155,7 +155,7 @@ export default function ServicePriceList({ categories, branches, selectedBranchI
                                 className="pe-9"
                             />
                         </div>
-                        {/* تاسك 125: مراجع الحسابات يطّلع ولا يطبع. */}
+                        {/* Task 125: the auditor views and does not print. */}
                         {auth.role !== 'auditor' && (
                             <Button variant="outline" onClick={() => window.print()}>
                                 <Printer className="size-4" />

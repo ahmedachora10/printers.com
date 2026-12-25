@@ -6,15 +6,15 @@ use Illuminate\Support\Facades\Process;
 use Throwable;
 
 /**
- * مساعدٌ صغيرٌ للتعامل مع الأوامر الخارجية على الاستضافات المشتركة، حيث
- * قد يكون proc_open معطّلاً أصلاً، وحيث لا يقع git ولا composer ولا mysqldump
- * في مواضعها المعتادة. كل ما هنا يُرجع null بدل أن يرمي، فالنشر يمضي
- * ويُبلّغ عمّا تعذّر عليه بدل أن يتوقف.
+ * A small helper for dealing with external commands on shared hosting, where proc_open may be
+ * disabled altogether, and where git, composer and mysqldump are not in their usual places.
+ * Everything here returns null instead of throwing, so the deployment goes on and reports what it
+ * could not do rather than stopping.
  */
 class Shell
 {
     /**
-     * هل يسمح إعداد PHP بتشغيل عمليات خارجية أصلاً؟
+     * Does the PHP configuration allow running external processes at all?
      */
     public static function available(): bool
     {
@@ -31,7 +31,7 @@ class Shell
     }
 
     /**
-     * موضع أداةٍ على الخادم: نجرّب المسارات المعروفة أولاً ثم نسأل الصدفة.
+     * A tool's location on the server: we try the known paths first and then ask the shell.
      *
      * @param  list<string>  $fallbacks
      */

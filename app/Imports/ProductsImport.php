@@ -15,24 +15,24 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
 /**
- * تاسك 72: منتجات فرعٍ واحد من الورقة التي يكتبها ProductsExport.
+ * Task 72: one branch's products from the sheet ProductsExport writes.
  *
- * إضافة وتحديث فقط، والمفتاح `(sku, branch_id)` — وهو نفس المفتاح الفريد في
- * الجدول، فالسطر الموجود يُحدَّث ولا يُكرَّر، والجديد يُنشأ. لا حذف: منتجٌ اختفى
- * من الملف تبقى له حركات مخزون وسطور فواتير.
+ * Add and update only, keyed on `(sku, branch_id)` — the same unique key as the table, so an
+ * existing row is updated rather than duplicated, and a new one is created. No deletion: a product
+ * missing from the file still has stock movements and invoice lines.
  *
- * ⚠️ ثلاثة فروق عن استيراد دليل الخدمات:
+ * ⚠️ Three differences from the service catalogue import:
  *
- * 1. **`current_stock` لا يُكتب أبداً** — عمودٌ محسوب من `stock_movements`
- *    (قاعدة صريحة في CLAUDE.md). الملف قد يحمله (التصدير يكتبه للقراءة) فيُتجاهل
- *    **بصوتٍ عالٍ**: عدّادٌ في تقرير المعاينة يقول كم قيمةً تُجوهلت، لا صمتٌ يجعل
- *    المستخدم يظن أنه عدّل رصيده. ومن أراد رصيداً افتتاحياً كتبه بحركة
- *    `opening_stock` من شاشة الجرد.
- * 2. **الفئة والوحدة مرجعان لا نصّان** — يُطابقان بالاسم، والاسم المجهول يجعل
- *    السطر مرفوضاً بسببه؛ ولا تُنشأ فئةٌ صامتةً من ورقة منتجات.
- * 3. **الفرع يأتي من الطلب لا من الورقة** — عمود «الفرع» في التصدير للقراءة:
- *    الاستيراد يُنسب كل صفوفه إلى الفرع الذي اختاره المستخدم في نافذة الاستيراد،
- *    وهو ما تقوله له النافذة صراحةً.
+ * 1. **`current_stock` is never written** — a column computed from `stock_movements` (an explicit
+ *    rule in CLAUDE.md). The file may carry it (the export writes it for reading), so it is ignored
+ *    **out loud**: a counter in the preview report says how many values were ignored, not a silence
+ *    that lets the user think they edited their balance. Whoever wants an opening balance writes it
+ *    as an `opening_stock` movement from the stock count screen.
+ * 2. **Category and unit are references, not text** — matched by name, and an unknown name rejects
+ *    the row with its reason; no category is silently created from a products sheet.
+ * 3. **The branch comes from the request, not the sheet** — the branch column in the export is for
+ *    reading: the import assigns all its rows to the branch the user chose in the import dialog,
+ *    which is what the dialog tells them explicitly.
  */
 class ProductsImport implements ToCollection, WithHeadingRow
 {
@@ -56,7 +56,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
 
     public const PRICING_TYPE = ['طريقة البيع', 'نوع التسعير', 'pricing_type'];
 
-    /** عمود ملفات ما قبل `pricing_type` — «نعم» = بالمتر المربع. */
+    /** The column of files from before `pricing_type` — "yes" = by the square meter. */
     public const SQM = ['بالمتر المربع', 'is_sqm'];
 
     public const PURCHASE_UNIT = ['وحدة الشراء', 'purchase_unit'];
@@ -76,8 +76,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
     private array $unitCache = [];
 
     /**
-     * @param  bool  $canEditShared  مدير النظام وحده يعدّل البيانات المشتركة (البطاقة الرئيسية)؛
-     *                               من سواه يحدّث صفّ فرعه (السعر، التكلفة، الحد الأدنى، التفعيل) ويُنشئ الجديد.
+     * @param  bool  $canEditShared  only the super admin edits the shared data (the master card); anyone else updates their branch's row (price, cost, minimum, active state) and creates new ones.
      */
     public function __construct(private readonly int $branchId, bool $dryRun = false, private readonly bool $canEditShared = true)
     {
@@ -100,7 +99,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
     private function importRow(Collection $row, int $number): void
     {
         if ($row->filter(fn ($value) => trim((string) $value) !== '')->isEmpty()) {
-            return; // صفٌّ فارغ في ذيل الورقة
+            return; // An empty row at the end of the sheet
         }
 
         $sku = $this->cell($row, self::SKU);
@@ -122,7 +121,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
             return;
         }
 
-        // منع التكرار: رمزٌ جديد باسم بطاقةٍ قائمة = المنتج نفسه برمزٍ آخر.
+        // Prevent duplication: a new SKU with an existing card's name = the same product under
+        // another SKU.
         if (! $existed && ! ProductMaster::query()->where('sku', strtoupper($sku))->exists()) {
             $twin = ProductMaster::query()->where('name_key', ArabicName::normalize($name))->value('sku');
 
@@ -136,7 +136,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $editsShared = $this->canEditShared || ! $existed;
 
         $categoryId = $this->resolveReference($row, self::CATEGORY, $this->categoryCache,
-            // تاسك 237: فئةٌ يراها فرع الاستيراد — لا فئةَ فرعٍ آخر بالاسم نفسه.
+            // Task 237: a category the importing branch sees — not another branch's category of the
+            // same name.
             fn (string $value) => ProductCategory::query()->visibleToBranch($this->branchId)->where('name', $value)->value('id'));
 
         if ($categoryId === false) {
@@ -194,8 +195,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
             return;
         }
 
-        // عمود المخزون يُقرأ ليُبلَّغ عن تجاهله، لا ليُكتب: current_stock محسوب من
-        // stock_movements وحدها.
+        // The stock column is read to report that it was ignored, not to be written: current_stock
+        // is computed from stock_movements alone.
         if ($this->cell($row, self::STOCK) !== null) {
             $this->report->count('stockIgnored');
         }
@@ -208,14 +209,15 @@ class ProductsImport implements ToCollection, WithHeadingRow
         ], fn ($value) => $value !== null));
 
         if ($editsShared) {
-            // الباركود يُمحى بعمودٍ أُفرغ عمداً، فلا يمرّ عبر array_filter أعلاه.
+            // The barcode is cleared by a deliberately emptied column, so it does not go through
+            // the array_filter above.
             if ($row->has(self::headingKey(self::BARCODE[0]))) {
                 $product->barcode = $this->cell($row, self::BARCODE);
             }
 
             $product->pricing_type = $pricingType ?? ($existed ? $product->pricing_type : ServicePricingTypeEnum::Unit);
 
-            // وحدة الشراء تُمحى بعمودٍ أُفرغ عمداً، كالباركود.
+            // The purchase unit is cleared by a deliberately emptied column, like the barcode.
             if ($row->has(self::headingKey(self::PURCHASE_UNIT[0]))) {
                 $product->purchase_unit_id = $purchaseUnitId;
                 $product->purchase_unit_factor = $purchaseUnitId !== null ? $factor : null;
@@ -229,8 +231,9 @@ class ProductsImport implements ToCollection, WithHeadingRow
     }
 
     /**
-     * طريقة البيع: من عمودها، أو من عمود «بالمتر المربع» في الملفات القديمة. null
-     * حين لا عمود (فتبقى كما كانت)، وfalse حين كُتب نصٌّ لا يقابل نوعاً.
+     * The pricing type: from its own column, or from the "by square meter" column in old files.
+     * null when there is no column (so it stays as it was), and false when the written text matches
+     * no type.
      *
      * @param  Collection<string, mixed>  $row
      */
@@ -250,8 +253,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
     }
 
     /**
-     * معرّف مرجعٍ يُطابَق بالاسم: null حين لا عمود ولا قيمة، وfalse حين كُتب اسمٌ
-     * لا يقابله شيء — وهو خطأ المستخدم يُبلَّغ به لا يُصحَّح صامتاً.
+     * A reference id matched by name: null when there is no column or value, and false when a name
+     * was written that matches nothing — a user error that is reported, not silently corrected.
      *
      * @param  Collection<string, mixed>  $row
      * @param  array<int, string>  $labels

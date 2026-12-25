@@ -31,17 +31,20 @@ interface Category {
 interface Props {
     items: PaginatedExpense;
     periodTotal: number;
-    /** تاسك 113 — غير المعتمد تحت الفلاتر الحالية، لنافذة «اعتماد الكل» */
+    /** Task 113 — the unapproved ones under the current filters, for the approve all dialog */
     pendingSummary: { count: number; total: number };
     canApproveAll: boolean;
-    /** تاسك 161 — مصروفات بمرفق تحت الفلاتر الحالية. */
+    /** Task 161 — expenses with an attachment under the current filters. */
     attachmentsCount: number;
     categories: Category[];
-    /** تاسك 187 — حسابات الفرع البنكية: فلتر القائمة ومنتقي النافذة. */
+    /** Task 187 — the branch's bank accounts: the list's filter and the dialog's picker. */
     bankAccounts: BankAccountOption[];
-    /** تاسك 198 — سائقو الفروع لتغيير سائق مصروف التسوية؛ فارغة لمن لا يعدّلها. */
+    /**
+     * Task 198 — the branches' drivers for changing a settlement expense's driver; empty for
+     * whoever does not edit it.
+     */
     deliveryProviders: { id: number; name: string; branchId: number }[];
-    /** تاسك 123 — خيارات فلتر مصدر المصروف، من ExpenseSourceEnum. */
+    /** Task 123 — the expense source filter's options, from ExpenseSourceEnum. */
     sources: { value: string; label: string }[];
     branches?: { id: number; name: string }[] | null;
     filters: {
@@ -50,10 +53,10 @@ interface Props {
         approval?: string;
         paid_from?: string;
         bank_account_id?: string;
-        /** المدى المطبَّق فعلاً — اليوم حين تُفتح الشاشة بلا مدى (تاسك 104) */
+        /** The range actually applied — today when the screen is opened without a range (Task 104) */
         from?: string | null;
         to?: string | null;
-        /** 'all' = «كل الفترات» صراحةً؛ الفراغ صار يعني اليوم */
+        /** 'all' = "all periods" explicitly; empty now means today */
         range?: 'all' | null;
     };
     defaultDate: string;
@@ -63,7 +66,7 @@ function formatSar(value: number): string {
     return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س';
 }
 
-/** «15/08» من YYYY-MM-DD — يوم/شهر يكفيان في شريط الفلاتر. */
+/** "15/08" from YYYY-MM-DD — day/month are enough in the filter bar. */
 function shortDate(iso: string): string {
     const [, month, day] = iso.split('-');
 
@@ -71,8 +74,8 @@ function shortDate(iso: string): string {
 }
 
 /**
- * وصف المدى المطبَّق على «إجمالي الفترة». بلا مدى يقرأ المستخدم الرقم على أنه
- * مصروف اليوم، فيُقال له صراحةً إنه كل الفترات.
+ * The description of the range applied to the period total. Without a range the user reads the
+ * number as today's expense, so they are told explicitly that it is all periods.
  */
 function rangeLabel(from: string, to: string): string {
     if (!from && !to) return 'كل الفترات';
@@ -86,9 +89,11 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Expense | null>(null);
     const [deleting, setDeleting] = useState<Expense | null>(null);
-    // تاسك 198: حذف مصروف التسوية = إلغاؤها بسببٍ مسجَّل، من نافذة كشف التوصيل نفسها.
+    // Task 198: deleting a settlement expense = cancelling it with a recorded reason, from the
+    // delivery statement's own dialog.
     const [cancellingSettlement, setCancellingSettlement] = useState<Expense | null>(null);
-    // تاسك 157: رفض طلب الموظف بسببٍ يصله في الإشعار.
+    // Task 157: rejecting an employee's request with a reason that reaches them in the
+    // notification.
     const [rejecting, setRejecting] = useState<Expense | null>(null);
     const [rejectReason, setRejectReason] = useState('');
     const [accepting, setAccepting] = useState<Expense | null>(null);
@@ -150,8 +155,9 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                 header: 'المرفق / الطلب',
                 cell: (item) => (
                     <div className="flex items-center gap-2 whitespace-nowrap">
-                        {/* وسمٌ عارٍ لا Link: الوجهة ملفٌ من القرص الخاص لا صفحة Inertia.
-                            تاسك 197: المشبك يفتح قائمةً بالمرفقات كلّها، كلٌّ يُعاين في تبويبه. */}
+                        {/* A bare tag, not Link: the destination is a file from the private disk,
+                            not an Inertia page. Task 197: the clip opens a list of all the
+                            attachments, each previewed in its own tab. */}
                         {item.attachments.length > 0 && (
                             <DropdownMenu dir="rtl">
                                 <DropdownMenuTrigger className="text-primary inline-flex items-center gap-0.5" aria-label="المرفقات">
@@ -189,7 +195,7 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                         <Badge variant={item.paidFrom === 'cash_drawer' ? 'secondary' : 'outline'} className="whitespace-nowrap">
                             {item.paidFrom === 'cash_drawer' ? 'نقد' : 'تحويل'}
                         </Badge>
-                        {/* تاسك 187 */}
+                        {/* Task 187 */}
                         {item.bankAccountName && <span className="text-muted-foreground text-xs">{item.bankAccountName}</span>}
                     </div>
                 ),
@@ -229,7 +235,8 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                                     variant="outline"
                                     size="sm"
                                     onClick={() => {
-                                        // تاسك 259: طلبٌ بلا فئة يُقبل بعد اختيارها.
+                                        // Task 259: a request without a category is accepted after
+                                        // choosing one.
                                         if (item.expenseCategoryId === null) {
                                             setAcceptCategory('');
                                             setAccepting(item);
@@ -268,7 +275,7 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                                 <Undo2 className="h-3.5 w-3.5" />
                             </Button>
                         )}
-                        {/* تاسك 186: بلا صلاحية تعديل ⇒ «عرض» يفتح النافذة نفسها للقراءة فقط. */}
+                        {/* Task 186: without edit permission ⇒ "view" opens the same dialog read-only. */}
                         <Button variant="outline" size="sm" title={item.canUpdate ? 'تعديل' : 'عرض'} onClick={() => openEdit(item)}>
                             {item.canUpdate ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                         </Button>
@@ -289,13 +296,14 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
         [],
     );
 
-    // المدى التاريخي يمرّ عبر useReportFilters (كبقية الشاشات) بينما يبقى البحث
-    // والفئة على آليّة FilterBar المؤجَّلة. المفتاحان from/to يدعمهما الخادم أصلاً،
-    // وbuildQuery أدناه يحملهما مع كل تنقّل فلا يضيع المدى عند البحث.
+    // The date range goes through useReportFilters (like the other screens), while search and
+    // category stay on FilterBar's deferred mechanism. The from/to keys are already supported by
+    // the server, and buildQuery below carries them with every navigation, so the range is not lost
+    // when searching.
     //
-    // تاسك 104: اليوم هو القيمة الافتراضية للحقلين، فلا يُعدّ فلتراً مطبَّقاً.
-    // و`range` خارج مفاتيح الـhook عمداً: الـhook يُسقط ما ساوى افتراضيَّه، فلو
-    // حمل range=all لبقي عالقاً بعد اختيار «اليوم» من الشريط.
+    // Task 104: today is the default value for both fields, so it does not count as an applied
+    // filter. `range` is deliberately outside the hook's keys: the hook drops whatever equals its
+    // default, so if it carried range=all it would stay stuck after choosing "today" from the bar.
     const dateDefaults = useMemo<FilterValues>(
         () => ({ search: '', expense_category_id: '', from: defaultDate, to: defaultDate }),
         [defaultDate],
@@ -374,7 +382,7 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        {/* تاسك 161: نفس فلاتر القائمة، فيُنزَّل ما يُرى فقط. */}
+                        {/* Task 161: the list's own filters, so only what is seen is downloaded. */}
                         {attachmentsCount > 0 && (
                             <Button size="sm" variant="outline" asChild>
                                 <a href={attachments.url({ query: buildQuery({}) })}>
@@ -436,14 +444,14 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                                     { value: 'requested', label: 'طلبات الموظفين' },
                                 ],
                             },
-                            // تاسك 123 — مصدر المصروف. يمرّ عبر نفس الاستعلام،
-                            // فزرّ «اعتماد جميع المصروفات» يحترمه.
+                            // Task 123 — the expense source. It goes through the same query, so the
+                            // approve all expenses button respects it.
                             {
                                 key: 'paid_from',
                                 placeholder: 'المصدر',
                                 options: sources,
                             },
-                            // تاسك 187 — التحويلات من حسابٍ بعينه.
+                            // Task 187 — transfers from a specific account.
                             ...(bankAccounts.length > 0
                                 ? [{
                                       key: 'bank_account_id',
@@ -458,11 +466,11 @@ export default function ExpensesIndex({ items, periodTotal, pendingSummary, canA
                     />
                 </div>
 
-                {/*
-                    صفّ الإجماليات يقرأ periodTotal الآتي من الخادم لا مجموع صفوف الصفحة الظاهرة:
-                    الجدول مصفَّح، ورقمٌ يجمع الصفحة وحدها كان سيخالف بطاقة «إجمالي الفترة» فوقه.
-                    ولا تُجمع «سعر الوحدة» (متوسط لا مجموع) ولا «الكمية» (لتر وقطعة وكرتون معاً).
-                */}
+                {/* The totals row reads periodTotal coming from the server, not the sum of the
+                    visible page's rows: the table is paginated, and a number summing the page alone
+                    would have contradicted the period total card above it. The unit price is not
+                    summed (an average, not a sum), nor is the quantity (liters, pieces and cartons
+                    together). */}
                 <DataTable
                     rowOffset={Number(items.meta.from ?? 1) - 1}
                     columns={columns}

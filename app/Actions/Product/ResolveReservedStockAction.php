@@ -11,18 +11,20 @@ use App\Models\StockMovement;
 use Illuminate\Support\Collection;
 
 /**
- * تاسك 276: «المحجوز» — ما ستسحبه فواتير الخدمات غير المسدّدة (آجلة أو مدفوعة جزئياً) من
- * المخزون ولم تسحبه بعد: خامات خدماتها، والمنتج المبيع كخدمة (يُسحب مع أول دفعة). الكمية
- * بصيغة الصرف نفسها (`billableQty` × `consumptionFor`)، والسطر المسحوب يُعرف بصافي حركاته كما
- * في ConsumeServiceMaterialsAction::pendingLines. فاتورة المنتجات تسحب عند البيع فلا حجز لها.
+ * Task 276: "reserved" — what unpaid service invoices (due or partially paid) will draw from stock
+ * but have not yet: their services' materials, and the product sold as a service (drawn at the
+ * first payment). The quantity uses the same issue formula (`billableQty` × `consumptionFor`), and
+ * a drawn line is recognised by its net movements as in
+ * ConsumeServiceMaterialsAction::pendingLines. A product invoice draws at the sale, so it reserves
+ * nothing.
  *
- * للعرض والتنبيه وحدهما — لا يمنع بيعاً (أجوبة العميل 17/12).
+ * For display and alerts only — it does not block a sale (client answers 17/12).
  */
 class ResolveReservedStockAction
 {
     /**
-     * @param  iterable<int>  $productIds  صفوف الفروع
-     * @return Collection<int, float> productId ⇒ الكمية المحجوزة
+     * @param  iterable<int>  $productIds  Branch rows
+     * @return Collection<int, float> productId ⇒ reserved quantity
      */
     public function handle(iterable $productIds): Collection
     {

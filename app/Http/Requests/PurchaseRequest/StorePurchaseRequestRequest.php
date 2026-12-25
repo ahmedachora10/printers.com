@@ -34,8 +34,8 @@ class StorePurchaseRequestRequest extends FormRequest
             // A free-text item must name itself; a catalogued one takes the
             // product's name in the action.
             'lines.*.item_name' => ['required_without:lines.*.product_id', 'nullable', 'string', 'max:255'],
-            // Decimal since تاسك 67: a product priced per square metre is
-            // requested in fractions of a metre, not whole pieces.
+            // Decimal since Task 67: a product priced per square metre is requested in fractions of
+            // a metre, not whole pieces.
             'lines.*.qty' => ['required', 'numeric', 'min:0.01'],
             // Only a free-text item carries its own unit; a catalogued one
             // takes the product's in the action.

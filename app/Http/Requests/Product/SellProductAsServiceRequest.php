@@ -15,8 +15,9 @@ class SellProductAsServiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // نسبة عمولة الموظفين على المنتج — من الربح، وتبقى قابلةً للتعديل لكل موظف.
-            // فارغة (تاسك 277) = عمولة كل موظف الأساسية، كما عند ربط خدمة.
+            // The employees' commission rate on the product — of the profit, and still editable per
+            // employee. Empty (Task 277) = each employee's base commission, as when attaching a
+            // service.
             'commission_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ];
     }

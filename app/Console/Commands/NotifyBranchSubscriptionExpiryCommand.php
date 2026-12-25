@@ -9,9 +9,9 @@ use Illuminate\Console\Command;
 use Illuminate\Notifications\DatabaseNotification;
 
 /**
- * تاسك 228: ينبّه مدير كل فرعٍ يتبقّى على نهاية اشتراكه 30 أو 15 أو 7 أيام —
- * يُشغَّل يومياً. إعادة التشغيل في اليوم نفسه لا تكرّر: يُستبعد الفرع الذي سبق
- * أن حمل إشعارٌ له العتبة نفسها وتاريخ النهاية نفسه.
+ * Task 228: alerts the manager of every branch whose subscription ends in 30, 15 or 7 days — run
+ * daily. Rerunning on the same day does not repeat: a branch already notified with the same
+ * threshold and end date is excluded.
  */
 class NotifyBranchSubscriptionExpiryCommand extends Command
 {

@@ -5,15 +5,17 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 283 (أجوبة العميل 24/12/2026).
+ * Task 283 (client answers of 24/12/2026).
  *
- * - account_reconciliations.figures_changed_at: مرتجعٌ عُدِّل بعد الاعتماد فخالفت أرقامُ
- *   النظام المجمَّد — علامةٌ يراجعها المدير.
- * - incentive_plans.carry_due: ما يُخصم من مكافأة الموظف التالية (تعديل مرتجعٍ أنزل
- *   مستحقَّ خطةٍ مصروفة). carry_settled: ما سُوّي منه — سالبٌ على الخطة التي زاد صرفها،
- *   موجبٌ على التي خُصم من مكافأتها — فتبقى bonus_payments نقداً خرج فعلاً ولا تُمسّ.
- * - الفهرس الفريد (الخطة، الشريحة) يُرفع: شريحةٌ سُوّي خصمها ثم رُدّ المرتجع تُصرف ثانية.
- *   المانع من الصرف مرتين قفلُ الخطة وpayableNow في PayBonusAction.
+ * - account_reconciliations.figures_changed_at: a refund was edited after approval, so the system
+ *   figures differ from the frozen ones — a mark for the manager to review.
+ * - incentive_plans.carry_due: what is deducted from the employee's next bonus (a refund edit
+ *   lowered what a paid plan is due). carry_settled: what was settled of it — negative on the plan
+ *   that was overpaid, positive on the one whose bonus it was deducted from — so bonus_payments
+ *   stays the cash that actually left and is not touched.
+ * - The unique index (plan, tier) is lifted: a tier whose deduction was settled and whose refund
+ *   was then undone is paid a second time. What prevents paying twice is the plan lock and
+ *   payableNow in PayBonusAction.
  */
 return new class extends Migration
 {
@@ -28,7 +30,7 @@ return new class extends Migration
             $table->decimal('carry_settled', 12, 2)->default(0)->after('carry_due');
         });
 
-        // MySQL 1553: المفتاح الأجنبي يحتاج فهرساً قبل إسقاط الفريد.
+        // MySQL 1553: the foreign key needs an index before the unique one is dropped.
         Schema::table('bonus_payments', fn (Blueprint $table) => $table->index('incentive_plan_id'));
         Schema::table('bonus_payments', fn (Blueprint $table) => $table->dropUnique(['incentive_plan_id', 'tier_number']));
     }

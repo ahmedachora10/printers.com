@@ -5,8 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 228: اشتراك الفرع. الثلاثة null = فرعٌ بلا اشتراك محدَّد (لا عدّاد ولا قيود).
- * المدة (سنة/سنتان) لا تُخزَّن — تملأ النهاية في النموذج فقط.
+ * Task 228: the branch's subscription. All three null = a branch with no subscription set (no
+ * counter and no restrictions). The duration (one year/two years) is not stored — it only fills the
+ * end date in the form.
  */
 return new class extends Migration
 {

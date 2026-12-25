@@ -38,7 +38,7 @@ class EarnLoyaltyPointsAction
         }
 
         return DB::transaction(function () use ($invoice) {
-            // النقاط والإنفاق والمستوى لحسابه في فرع الفاتورة.
+            // Points, spend and tier belong to the customer's account in the invoice's branch.
             $account = CustomerBranch::lockFor($invoice->customer_id, (int) $invoice->branch_id);
 
             if (! $account
@@ -54,24 +54,25 @@ class EarnLoyaltyPointsAction
                 return null;
             }
 
-            // النقاط تقوم على قيمة الفاتورة صافيةً من ضريبة القيمة المضافة:
-            // العميل لا يكسب على ضريبةٍ تذهب إلى الدولة، وهي القاعدة نفسها التي
-            // تحكم كل نسبة عمولة في النظام.
+            // Points are based on the invoice value net of VAT: the customer does not earn on tax
+            // that goes to the state, the same rule that governs every percentage commission in the
+            // system.
             //
-            // تاسك 93: ومن رسم التوصيل كذلك — مالُ الشحن أجرةُ سائقٍ لا بيعٌ
-            // يُكافأ عليه. وفاتورةٌ بلا شحن تقرأ الرقم نفسه الذي كانت تقرؤه.
+            // Task 93: and net of the delivery fee too — shipping money is a driver's wage, not a
+            // sale to reward. An invoice without shipping reads the same figure it always did.
             $earned = (int) floor($invoice->salesNetAmount() * (float) $config->earning_rate);
 
             if ($earned <= 0) {
                 return null;
             }
 
-            // أما الإنفاق التراكمي فيقوم على المبلغ **شاملاً الضريبة**: حدود
-            // الفئات في الإعدادات يقرؤها المستخدم بالمبلغ الذي يدفعه العميل على
-            // الفاتورة، فمن دفع 500 بلغ حدّ 500. المقياسان مختلفان عن قصد.
+            // Cumulative spend, however, is based on the amount **including VAT**: the user reads
+            // the tier thresholds in the settings as the amount the customer pays on the invoice,
+            // so whoever paid 500 has reached the 500 threshold. The two measures differ on
+            // purpose.
             //
-            // تاسك 93: ورسمُ التوصيل خارجه — قياسُ الفئة قياسُ ما اشتراه العميل
-            // من المركز، لا ما دفعه لسائقٍ ليحمله إليه.
+            // Task 93: the delivery fee stays out of it — the tier measures what the customer
+            // bought from the center, not what they paid a driver to bring it.
             $newSpend = (float) $account->cumulative_spend
                 + round((float) $invoice->total_amount - $invoice->shippingFee(), 2);
 

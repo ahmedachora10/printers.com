@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
-/** تاسك 106 — تنزيل إيصالات الفترة في ZIP واحد. */
+/** Task 106 — downloading the period's receipts in a single ZIP. */
 beforeEach(function () {
     Storage::fake('local');
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -97,7 +97,7 @@ it('includes a deposit receipt under its own payment method', function () {
     expect(($this->zipNames)($response))->toHaveCount(1)
         ->and(($this->zipNames)($response)[0])->toEndWith('.png');
 
-    // تاسك 229: إيصالٌ ثانٍ على الدفعة نفسها يدخل الملف باسمٍ مرقَّم.
+    // Task 229: a second receipt on the same payment enters the file with a numbered name.
     $payment->addMedia(UploadedFile::fake()->image('deposit-2.png'))->toMediaCollection(InvoicePayment::RECEIPT_COLLECTION);
 
     expect(($this->zipNames)($this->get(route('reports.sales.receipts', ['payment_method' => $this->rajhi->id]))->assertOk()))

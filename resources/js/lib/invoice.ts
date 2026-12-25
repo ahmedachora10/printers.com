@@ -5,28 +5,28 @@ import { formatCurrency } from '@/lib/utils';
 type DocumentSource = Pick<Invoice | InvoiceListItem | PosInvoice, 'status' | 'customerTaxNumber'>;
 
 export interface InvoiceDocument {
-    /** اسم المستند كما يظهر في الترويسة وفي عنوان الصفحة */
+    /** The document's name as shown in the header and the page title */
     title: string;
-    /** غير معتمدة بعد: مستند غير ملزم ولا يحمل أياً من مقوّمات الفاتورة الضريبية */
+    /** Not approved yet: a non-binding document carrying none of a tax invoice's elements */
     isQuotation: boolean;
-    /** التنويه المطبوع تحت العنوان، إن وُجد */
+    /** The notice printed under the title, if any */
     disclaimer: string | null;
 }
 
-/** ما يقيسه سعر السطر: مترٌ مربع، أو مترٌ طولي، أو قطعة (null). */
+/** What the line's price measures: a square meter, a linear meter, or a piece (null). */
 export type LineUnitPriceBasis = 'sqm' | 'linear' | null;
 
-/** لاحقة وحدة القياس كما تُكتب بجانب رقم. */
+/** The measuring unit's suffix as written next to a number. */
 export function unitSuffix(basis: LineUnitPriceBasis | undefined): string {
     return basis === 'linear' ? 'م' : 'م²';
 }
 
 /**
- * وحدات القطعة الواحدة من مقاس السطر — صفر بلا مقاس.
+ * A single piece's units from the line's dimensions — zero without dimensions.
  *
- * المربع يضرب مقاسين، والطولي يقيس مقاساً واحداً محفوظاً في widthCm وحده
- * (تاسك 80). والسطر بلا basis يُقاس بمقاسيه كما كان — هو سطرٌ مربّع بحكم أنه
- * حمل مقاسين.
+ * Square multiplies two dimensions, and linear measures one, saved in widthCm alone (Task 80). A
+ * line without a basis is measured by its two dimensions as before — it is a square line by virtue
+ * of carrying two dimensions.
  */
 export function lineAreaSqm(line: { widthCm?: number | null; heightCm?: number | null; unitPriceBasis?: LineUnitPriceBasis }): number {
     if (line.widthCm == null) return 0;
@@ -37,18 +37,18 @@ export function lineAreaSqm(line: { widthCm?: number | null; heightCm?: number |
 }
 
 /**
- * سعر السطر كما يُقرأ: سطر الخدمة المسعّر بمقاس يحمل سعر وحدة القياس لا سعر
- * القطعة، فتُلحق به وحدته كي لا يُقرأ ثمناً للقطعة والإجمالي أقل منه أو أكبر.
- * الأسطر الأخرى — والأسطر المحفوظة قبل هذا التغيير — تُعرض كما كانت.
+ * The line's price as read: a service line priced by dimensions carries the measuring unit's price,
+ * not the piece's, so its unit is appended lest it be read as the piece's price while the total is
+ * lower or higher. Other lines — and lines saved before this change — are shown as they were.
  */
 export function formatLineUnitPrice(line: { unitPrice: number; unitPriceBasis?: LineUnitPriceBasis }): string {
     return line.unitPriceBasis ? `${formatCurrency(line.unitPrice)}/${unitSuffix(line.unitPriceBasis)}` : formatCurrency(line.unitPrice);
 }
 
 /**
- * وصف مقاس السطر للطباعة والعرض: «100×50 سم (0.5 م²)» للمربع و«200 سم (2 م)»
- * للطولي، ويُذكر عدد القطع لسطر المنتج المسعّر بالمتر — إذ كميته مساحة مجمّعة.
- * تُعاد null بلا مقاس.
+ * The line's dimensions description for printing and display: "100×50 cm (0.5 m²)" for square and
+ * "200 cm (2 m)" for linear, with the piece count mentioned for a line of a product priced by the
+ * meter — since its quantity is a total area. Returns null without dimensions.
  */
 export function formatLineSize(line: {
     widthCm?: number | null;
@@ -68,10 +68,10 @@ export function formatLineSize(line: {
     return line.pieces != null && line.pieces > 1 ? `${size} × ${line.pieces} قطعة` : size;
 }
 
-/** ألوان بادج الحالة — مصدر واحد لقائمة الفواتير وشاشة عرضها. */
+/** The status badge colors — a single source for the invoice list and its view screen. */
 /**
- * تاسك 241 — شريحة سعر حسب الكمية، كما تُخزَّن على الخدمة والمنتج. «إلى» null = «أكثر من».
- * الشريحة تبدأ مباشرة بعد «إلى» السابقة، ولا «من» مخزَّنة.
+ * Task 241 — a price tier by quantity, as stored on the service and the product. A null "to" =
+ * "more than". A tier starts right after the previous "to", and no "from" is stored.
  */
 export type PriceTier = {
     to: number | null;
@@ -80,13 +80,19 @@ export type PriceTier = {
     max_price: number | null;
 };
 
-/** الشريحة التي تقع فيها الكمية: أول «إلى» ≥ الكمية، وما فوق آخرها يأخذ آخرها. نظير PriceTiers::tierFor(). */
+/**
+ * The tier the quantity falls in: the first "to" ≥ the quantity, and anything above the last takes
+ * the last. The counterpart of PriceTiers::tierFor().
+ */
 export function tierFor(tiers: PriceTier[] | null | undefined, quantity: number): PriceTier | null {
     if (!tiers?.length) return null;
     return tiers.find((t) => t.to === null || quantity <= t.to) ?? tiers[tiers.length - 1];
 }
 
-/** «حتى 10» / «أكثر من 10 حتى 20» / «أكثر من 20» — «من» محسوبة من «إلى» السابقة. */
+/**
+ * "Up to 10" / "more than 10 up to 20" / "more than 20" — "from" is computed from the previous
+ * "to".
+ */
 export function tierRangeLabel(tiers: PriceTier[], index: number): string {
     const from = index > 0 ? tiers[index - 1].to : null;
     const to = tiers[index].to;
@@ -103,33 +109,37 @@ export const INVOICE_STATUS_COLORS: Record<string, string> = {
 };
 
 /**
- * الاشتقاق الوحيد لطبيعة المستند المطبوع: الفاتورة الآجلة التي لم يُقبض منها شيء
- * ليست مستنداً ضريبياً فتُطبع كعرض سعر. أما العربون فيُعتبر سداداً — بمجرد قبض
- * دفعة تصير الفاتورة ضريبية (B2B) إن كان للعميل رقم ضريبي، وإلا فاتورة ضريبية
- * مبسطة (B2C)، على كامل قيمة الفاتورة لا على المقبوض.
+ * The only derivation of the printed document's nature: a due invoice on which nothing was received
+ * is not a tax document, so it prints as a quotation. A deposit, however, counts as settlement —
+ * once a payment is received the invoice becomes a tax invoice (B2B) if the customer has a tax
+ * number, otherwise a simplified tax invoice (B2C), for the invoice's full value, not the amount
+ * received.
  *
- * تستخدمه كل صفحات الطباعة وشاشة عرض الفاتورة — لا تكرّر الشرط في مكان آخر.
- * يقابله InvoiceStatusEnum::isTaxDocument() على الخادم.
+ * Used by every print page and the invoice view screen — do not repeat the condition anywhere else.
+ * Its counterpart on the server is InvoiceStatusEnum::isTaxDocument().
  */
 export function invoiceDocument(invoice: DocumentSource): InvoiceDocument {
-    // المرتجع فاتورة اعتُمدت ثم أُرجعت — ليست عرض سعر ولا مستنداً ضريبياً سارياً.
+    // A returned one is an invoice that was approved and then returned — neither a quotation nor a
+    // tax document in force.
     if (invoice.status === 'returned') {
         return { title: 'فاتورة مرتجعة', isQuotation: false, disclaimer: null };
     }
 
-    // عرض السعر المستقل (جدول quotations) — ليس فاتورةً بأي حال.
+    // An independent quotation (the quotations table) — not an invoice in any case.
     if (invoice.status === 'quotation') {
         return { title: 'عرض سعر', isQuotation: true, disclaimer: QUOTATION_DISCLAIMER };
     }
 
-    // فاتورةٌ لم يُقبض منها شيء: لم يعتمدها المحاسب بعد، فلا تحمل مقوّمات الضريبة.
+    // An invoice on which nothing was received: the accountant has not approved it yet, so it
+    // carries no tax elements.
     if (invoice.status !== 'paid' && invoice.status !== 'partially_paid') {
         return { title: 'لم يتم التعميد', isQuotation: true, disclaimer: UNAPPROVED_DISCLAIMER };
     }
 
     return {
-        // مؤقتاً حتى الربط بالفوترة الإلكترونية (ZATCA): عنوانٌ واحد للحالتين.
-        // بعد الربط يعود: customerTaxNumber ? 'فاتورة ضريبية' : 'فاتورة ضريبية مبسطة'.
+        // Temporary until the e-invoicing (ZATCA) integration: one title for both cases. After the
+        // integration it goes back to: customerTaxNumber ? "tax invoice" : "simplified tax
+        // invoice".
         title: 'تعميد واتفاقية عمل',
         isQuotation: false,
         disclaimer: null,
@@ -140,60 +150,61 @@ export function invoiceDocumentTitle(invoice: DocumentSource): string {
     return invoiceDocument(invoice).title;
 }
 
-/** التنويه المطبوع أسفل عرض السعر. */
+/** The notice printed at the bottom of a quotation. */
 export const QUOTATION_DISCLAIMER = 'هذا العرض غير ملزم ولا يُعد فاتورة ضريبية';
 
-/** التنويه المطبوع على فاتورة لم يُقبض منها شيء بعد. */
+/** The notice printed on an invoice on which nothing has been received yet. */
 export const UNAPPROVED_DISCLAIMER = 'لا تُعد فاتورة ضريبية قبل السداد';
 
 export interface TotalsBreakdownInput {
-    /** نسبة الضريبة المطبَّقة على هذه الفاتورة */
+    /** The VAT rate applied to this invoice */
     vatPct: number;
-    /** مبلغ الضريبة كما احتسبه الخادم (أو معاينة نقطة البيع) */
+    /** The VAT amount as computed by the server (or the POS preview) */
     vatAmount: number;
-    /** الإجمالي الذي يدفعه العميل — شامل الضريبة */
+    /** The total the customer pays — including VAT */
     totalAmount: number;
-    /** الخصومات كما تُطرح فعلاً من فاتورة العميل (شاملة للضريبة)، بترتيب العرض */
+    /** The discounts as actually taken off the customer's invoice (including VAT), in display order */
     discounts: number[];
     /**
-     * رسم التوصيل شاملاً الضريبة (تاسك 93) — صفرٌ أو غائبٌ على كل فاتورة بلا شحن.
-     * يُمرَّر ليُطرح من المجموع الفرعي: بغيره يبتلعه، إذ يُشتقّ الفرعيُّ بالعكس
-     * من الإجمالي فيظهر بيعُ الخدمات أغلى مما كان.
+     * The delivery fee including VAT (Task 93) — zero or absent on every invoice without shipping.
+     * Passed so it is subtracted from the subtotal: otherwise the subtotal swallows it, since it is
+     * derived backwards from the total, making the services sale look more expensive than it was.
      */
     shippingFee?: number;
 }
 
 export interface TotalsBreakdown {
-    /** المجموع الفرعي صافياً من الضريبة، قبل خصومات الفاتورة */
+    /** The subtotal net of VAT, before the invoice's discounts */
     subtotal: number;
-    /** الخصومات نفسها صافيةً من الضريبة، بنفس ترتيب المدخل */
+    /** The same discounts net of VAT, in the input's order */
     discounts: number[];
-    /** رسم التوصيل صافياً من الضريبة — سطرٌ مستقلٌّ يُضاف فوق الإجمالي */
+    /** The delivery fee net of VAT — a separate line added above the total */
     shipping: number;
     vatAmount: number;
-    /** الإجمالي شامل الضريبة = ما يدفعه العميل */
+    /** The total including VAT = what the customer pays */
     total: number;
 }
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
 /**
- * الاشتقاق الوحيد لعرض «المجموع الفرعي / الضريبة / الإجمالي» في كل شاشة تعرض
- * فاتورة أو تعاينها. الأسعار المُدخلة في نقطة البيع شاملة للضريبة، فالإجمالي هو
- * ما يدفعه العميل والضريبة مستخرَجة من داخله — لذا يُعرض المجموع الفرعي صافياً
- * من الضريبة، وتُعرض الخصومات صافيةً منها كذلك حتى يجمع العمود بالقرش:
+ * The only derivation of the "subtotal / VAT / total" display on every screen that shows or
+ * previews an invoice. The prices entered in the POS include VAT, so the total is what the customer
+ * pays and VAT is extracted from within it — hence the subtotal is shown net of VAT, and the
+ * discounts are shown net of it too, so the column adds up to the cent:
  *
- *   المجموع الفرعي − الخصومات + الضريبة = الإجمالي
+ *   subtotal − discounts + VAT = total
  *
- * المجموع الفرعي مشتقّ من (الإجمالي − الضريبة) مضافاً إليه الخصومات الصافية،
- * لا من مجموع الأسطر، حتى لا يُنتج التقريب فرق قرش في العمود.
+ * The subtotal is derived from (total − VAT) plus the net discounts, not from the sum of the lines,
+ * so rounding does not produce a one-cent difference in the column.
  */
 export function invoiceTotals({ vatPct, vatAmount, totalAmount, discounts, shippingFee = 0 }: TotalsBreakdownInput): TotalsBreakdown {
     const netDiscounts = discounts.map((discount) => round2(discount / (1 + vatPct / 100)));
-    // تاسك 93: حصّة الشحن تخرج من الصافي قبل اشتقاق المجموع الفرعي — الشحن
-    // بيعُ خدمةِ نقلٍ لا بيعُ خدمات المركز، فيُعرض سطراً مستقلاً فوق الإجمالي:
+    // Task 93: the shipping share leaves the net before the subtotal is derived — shipping is the
+    // sale of a transport service, not of the center's services, so it is shown as a separate line
+    // above the total:
     //
-    //   المجموع الفرعي − الخصومات + التوصيل + الضريبة = الإجمالي
+    //   subtotal − discounts + delivery + VAT = total
     const netShipping = round2(shippingFee / (1 + vatPct / 100));
     const net = round2(totalAmount - vatAmount - netShipping);
 

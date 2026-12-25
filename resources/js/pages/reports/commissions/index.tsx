@@ -246,7 +246,7 @@ export default function CommissionReportIndex({
                 {/* Seven cards: four tracks at xl, all seven only on very wide
                     screens — narrower tracks let the currency figures overflow. */}
                 <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7">
-                    {/* تاسك 211: الموظف يرى ما حصّله، لا الإيراد الإداري. */}
+                    {/* Task 211: the employee sees what they collected, not the administrative revenue. */}
                     {isEmployee ? (
                         <SummaryCard
                             icon={<Coins className="size-4" />}
@@ -287,7 +287,7 @@ export default function CommissionReportIndex({
                         value={formatCurrency(totals.lineCommission)}
                         valueClass="text-sky-600"
                     />
-                    {/* تكلفة الخامات المخصومة من أساس العمولة — داخلية بالكامل */}
+                    {/* The materials cost deducted from the commission base — entirely internal */}
                     <SummaryCard
                         icon={<Package className="size-4" />}
                         label="تكلفة الخامات"

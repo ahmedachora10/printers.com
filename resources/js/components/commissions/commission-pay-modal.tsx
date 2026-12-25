@@ -19,7 +19,7 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     employee: CommissionEmployeeRow | null;
-    /** YYYY-MM — the month range the commissions screen is showing (تاسك 255). */
+    /** YYYY-MM — the month range the commissions screen is showing (Task 255). */
     monthFrom: string;
     monthTo: string;
 }

@@ -281,7 +281,7 @@ describe('Stock Movement Controller', function () {
         $action->handle($this->product, StockMovementTypeEnum::PURCHASE_IN, 20, ['reference_type' => PurchaseOrder::class, 'reference_id' => $po->id]);
         $action->handle($this->product, StockMovementTypeEnum::DAMAGE_OUT, 5);
         $other = Product::factory()->create(['branch_id' => $this->branch->id, 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'current_stock' => 0]);
-        $action->handle($other, StockMovementTypeEnum::OPENING_STOCK, 7); // منتجٌ آخر لا يدخل رصيد الأول
+        $action->handle($other, StockMovementTypeEnum::OPENING_STOCK, 7); // Another product does not enter the first one's balance
 
         $this->get(route('inventory.stock-movements.index', ['product_id' => $this->product->id]))
             ->assertInertia(fn ($page) => $page->count('items.data', 3)

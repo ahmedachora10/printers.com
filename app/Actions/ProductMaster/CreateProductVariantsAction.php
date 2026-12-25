@@ -8,8 +8,9 @@ use App\Models\ProductMaster;
 use Illuminate\Support\Facades\DB;
 
 /**
- * متغيّرات البطاقة: كلٌّ بطاقةٌ برمزها ترث من أبيها الفئة والوحدة وطريقة البيع،
- * وتُربط بفروع الأب نفسها بسعر كل فرعٍ وتكلفته وحدّه — فتُباع فوراً حيث يُباع الأب.
+ * Card variants: each is a card with its own SKU that inherits the parent's category, unit and
+ * selling method, and is linked to the parent's own branches with each branch's price, cost and
+ * minimum — so it sells immediately wherever the parent does.
  */
 class CreateProductVariantsAction
 {

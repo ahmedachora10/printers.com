@@ -66,8 +66,8 @@ export default function UsersIndex({ users: items, roles, branches, isSuperAdmin
         return true;
     }
 
-    // تاسك 115: يطابق UserPolicy::viewActivity — السوبر أدمن للجميع، ومديرُ
-    // الفرع لمن يديرهم (القائمة عنده مقصورةٌ على فرعه أصلاً).
+    // Task 115: matches UserPolicy::viewActivity — the super admin for everyone, and a branch
+    // manager for those they manage (their list is already limited to their branch).
     function canViewActivity(item: ManagedUser): boolean {
         return isSuperAdmin || (auth.role === 'branch-admin' && (item.role === null || !ADMIN_ROLES.includes(item.role)));
     }

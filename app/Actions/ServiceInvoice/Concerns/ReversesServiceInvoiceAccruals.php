@@ -31,7 +31,7 @@ trait ReversesServiceInvoiceAccruals
      */
     protected function reverseUnpaidCommission(ServiceInvoice $invoice, bool $keepEarnedAt = false): void
     {
-        // صفوف صاحب الفاتورة ومساعديها معاً.
+        // The rows of the invoice owner and helpers together.
         foreach ($invoice->unpaidLedgerByLine() as $rows) {
             $net = round((float) $rows->sum('amount'), 2);
 
@@ -56,13 +56,13 @@ trait ReversesServiceInvoiceAccruals
     }
 
     /**
-     * Give back the points the customer redeemed on this invoice — but only if
-     * they were actually taken. النقاط لا تُخصم إلا عند الاعتماد، فالفاتورة التي
-     * لم تُعتمد نقاطُها محجوزة لا مخصومة: إلغاؤها يحرّر الحجز من تلقاء نفسه (الحجز
-     * مشتقٌّ من حالة الفاتورة) فلا حركة تُكتب ولا رصيد يتغيّر. أما المختومة
-     * بـ points_redeemed_at — المعتمَدة، وكذلك كل فاتورة أُنشئت قبل هذا التغيير —
-     * فتُردّ نقاطها بتعديل يدوي موجب، ويُرفع الختم فلا تُردّ مرتين. ويُردّ الصافي:
-     * ما ردّه مرتجعٌ جزئي قبلُ لا يُردّ ثانيةً.
+     * Give back the points the customer redeemed on this invoice — but only if they were actually
+     * taken. Points are deducted only on approval, so an unapproved invoice's points are reserved,
+     * not deducted: cancelling it frees the reservation by itself (it is derived from the invoice
+     * status), with no movement written and no balance changed. One stamped with points_redeemed_at
+     * — approved, or any invoice created before this change — has its points given back through a
+     * positive manual adjustment, and the stamp is lifted so they are not returned twice. The net
+     * is returned: what a partial refund already gave back is not given back again.
      */
     protected function restoreRedeemedPoints(ProductInvoice|ServiceInvoice $invoice): void
     {
@@ -73,7 +73,8 @@ trait ReversesServiceInvoiceAccruals
         $rows = LoyaltyTransaction::query()
             ->where('invoice_id', $invoice->id)
             ->where('invoice_type', $invoice->getMorphClass());
-        // المرجع ختمُ الفاتورة ورقمُها؛ والصفوف تزيد عليه بما خصمته تعديلاتٌ سابقة.
+        // The reference is the invoice's stamp and number; the rows add to it what earlier edits
+        // deducted.
         $taken = max((int) $invoice->points_redeemed, -(int) (clone $rows)->where('type', LoyaltyTransactionTypeEnum::Redeem)->sum('points'));
         $points = $taken - (int) $rows
             ->where(fn ($q) => $q->where(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::ManualAdjust)->where('points', '>', 0))
@@ -121,8 +122,8 @@ trait ReversesServiceInvoiceAccruals
         $earned = (int) LoyaltyTransaction::query()
             ->where('invoice_id', $invoice->id)
             ->where('invoice_type', $invoice->getMorphClass())
-            // صافي المكتسب: ما سُحب قبلُ (مرتجعٌ جزئي، أو تعديلٌ سابق لفاتورة
-            // منتجات) لا يُسحب مرة ثانية، وما أعاده التراجعُ عن مرتجع يُسحب.
+            // Net earned: what was already taken back (a partial refund, or an earlier edit of a
+            // product invoice) is not taken again, and what undoing a refund restored is.
             ->where(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::Earn)
                 ->orWhere(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::ManualAdjust)->where('points', '<', 0))
                 ->orWhere(fn ($q) => $q->where('type', LoyaltyTransactionTypeEnum::RefundReversal)->where('points', '>', 0)))
@@ -139,9 +140,9 @@ trait ReversesServiceInvoiceAccruals
         }
 
         $removed = min($earned, $account->points_balance);
-        // يُطرح بالمقياس نفسه الذي أُضيف به (تاسك 93): صافياً من رسم التوصيل،
-        // وإلا سحب الإرجاعُ من إنفاق العميل مالاً لم يُضَف إليه قطّ. وصافياً مما
-        // طرحته مرتجعاتها (تاسك 285)، فلا يُطرح مرتين.
+        // Subtracted by the same measure it was added with (Task 93): net of the delivery fee, or
+        // the return would take from the customer's spend money that was never added to it. And net
+        // of what its refunds subtracted (Task 285), so it is not subtracted twice.
         $refunded = (float) $invoice->refunds()->sum('amount') - (float) $invoice->refunds()->sum('shipping_refunded');
         $newSpend = max(0, round((float) $account->cumulative_spend
             - ((float) $invoice->total_amount - $invoice->shippingFee() - $refunded), 2));
@@ -162,8 +163,8 @@ trait ReversesServiceInvoiceAccruals
     }
 
     /**
-     * Give back a coupon's capacity when its invoice is unwound. القاعدة نفسها
-     * يستدعيها مرتجع المحاسب، فتعيش في ReleaseCouponCapacity لا هنا.
+     * Give back a coupon's capacity when its invoice is unwound. The accountant's refund calls the
+     * same rule, so it lives in ReleaseCouponCapacity rather than here.
      */
     protected function releaseCoupon(ProductInvoice|ServiceInvoice $invoice): void
     {

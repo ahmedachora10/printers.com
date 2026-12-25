@@ -7,8 +7,9 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * تاسك 102 — قاعدة ملكية طرق الدفع (تاسك 59): مدير الفرع يكتب فئات فرعه وحدها،
- * والفئة العامة — يراها كل فرع — للسوبر أدمن وحده.
+ * Task 102 — the ownership rule of payment methods (Task 59): the branch manager writes their
+ * branch's categories alone, and a general category — seen by every branch — is the super admin's
+ * alone.
  */
 class ExpenseCategoryPolicy
 {
@@ -21,7 +22,8 @@ class ExpenseCategoryPolicy
 
     public function create(User $user): bool
     {
-        // مدير بلا فرع كان سيكتب فئةً عامة؛ `branch_id` يُثبَّت في الـForm Request.
+        // A manager without a branch would have written a general category; `branch_id` is pinned
+        // in the Form Request.
         return $user->roleName->isSuperAdmin()
             || ($user->roleName->isBranchAdmin() && $user->branchId !== null);
     }
@@ -42,7 +44,8 @@ class ExpenseCategoryPolicy
             return true;
         }
 
-        // تاسك 238: الفئة التي نطاقها فرعه وحده — لا العامة ولا المشتركة مع فروعٍ أخرى.
+        // Task 238: a category scoped to their branch alone — neither the general ones nor those
+        // shared with other branches.
         return $user->roleName->isBranchAdmin() && $expenseCategory->isOwnedBy($user->branchId);
     }
 }

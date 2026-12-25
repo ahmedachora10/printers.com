@@ -40,8 +40,8 @@ class AppSettingController extends Controller
         $branchId = $user->branchId;
         $branch = $branchId ? Branch::find($branchId) : null;
 
-        // تاسك 59/242: الفرع يرى الطرق العامة النشطة + ما يشمله (ومعطّلات فرعه — تاسك 240)؛
-        // والسوبر أدمن يرى الكل.
+        // Task 59/242: a branch sees the active general methods + those covering it (and its own
+        // disabled ones — Task 240); the super admin sees all.
         $paymentMethods = PaymentMethod::query()
             ->with('branches:id,name')
             ->when(! $user->roleName->isSuperAdmin(), fn ($q) => $q->managedListFor((int) $branchId))
@@ -52,9 +52,10 @@ class AppSettingController extends Controller
             ? json_decode(Setting::get('enabled_payment_methods', $branchId, '[]'), true) ?? []
             : [];
 
-        // تاسك 52: السوبر أدمن بلا فرع كان لا يجد أين يفعّل برنامج الولاء أصلاً.
-        // فصار له منتقي فرع يحمّل إعداداته ويحفظ عليها، ويهبط على أول فرع بدل
-        // شاشة فارغة. ومن سواه يبقى مربوطاً بفرعه لا يراه المنتقي.
+        // Task 52: a super admin without a branch had nowhere to enable the loyalty program. They
+        // now have a branch picker that loads and saves its settings, landing on the first branch
+        // instead of an empty screen. Everyone else stays tied to their branch and does not see the
+        // picker.
         $isSuperAdmin = $user->roleName->isSuperAdmin();
 
         $loyaltyBranches = $isSuperAdmin
@@ -82,13 +83,13 @@ class AppSettingController extends Controller
             ),
             'inventoryAlerts' => [
                 'minStockAlertThreshold' => Setting::get('min_stock_alert_threshold', $branchId, '10'),
-                // تاسك 266: نسبة التنبيه العامة لتلوين الأرصدة — مدير النظام.
+                // Task 266: the shared alert percentage for colouring balances — super admin.
                 'stockWarningPct' => Setting::get('stock_warning_pct', null, '50'),
             ],
             'paymentMethods' => PaymentMethodResource::collection($paymentMethods),
             'enabledPaymentMethodIds' => $enabledPaymentMethodIds,
             'canManagePaymentMethods' => Gate::allows('create', PaymentMethod::class),
-            // تاسك 146 — أجهزة الشبكة (فرعه، أو الكل للمدير العام) وأنواع البطاقات.
+            // Task 146 — network devices (own branch, or all for the super admin) and card types.
             'networkDevices' => NetworkDevice::query()
                 ->with(['branch:id,name', 'paymentMethod:id,name'])
                 ->when(! $isSuperAdmin, fn ($q) => $q->where('branch_id', $branchId))
@@ -106,7 +107,8 @@ class AppSettingController extends Controller
                     'number' => $d->number,
                     'isDefault' => $d->is_default,
                 ]),
-            // تاسك 243: ما يراه الفرع (العامة + ما يشمله)؛ السوبر أدمن الكل.
+            // Task 243: what the branch sees (general + those covering it); the super admin sees
+            // all.
             'cardTypes' => CardType::query()
                 ->with('branches:id,name')
                 ->visibleToBranch($isSuperAdmin ? null : $branchId)
@@ -120,7 +122,7 @@ class AppSettingController extends Controller
                 ]),
             'canCreateCardTypes' => $user->can('create', CardType::class),
             'canManageNetworkDevices' => Gate::allows('create', NetworkDevice::class),
-            // تاسك 187 — حسابات الشركة البنكية (فرعه، أو الكل للمدير العام).
+            // Task 187 — the company's bank accounts (own branch, or all for the super admin).
             'bankAccounts' => BankAccount::query()
                 ->with('branch:id,name')
                 ->when(! $isSuperAdmin, fn ($q) => $q->where('branch_id', $branchId))
@@ -152,8 +154,9 @@ class AppSettingController extends Controller
                 'goldDiscountPct' => (float) $loyaltyConfig->gold_discount_pct,
             ] : null,
             'canConfigureLoyalty' => $user->hasPermission('configure-loyalty'),
-            // الفروع تُمرَّر للسوبر أدمن وحده — والمعرّف يعود ليَصدُقَ المنتقي
-            // عمّا هو معروض فعلاً بعد تصحيح أي قيمة لا تخصّ فرعاً قائماً.
+            // Branches are passed to the super admin only — and the id is returned so the picker is
+            // truthful about what is actually shown after correcting any value that is not an
+            // existing branch.
             'loyaltyBranches' => $loyaltyBranches->map(fn (Branch $b) => [
                 'id' => $b->id,
                 'name' => $b->name,
@@ -163,8 +166,8 @@ class AppSettingController extends Controller
     }
 
     /**
-     * الفرع المعروض في تبويب الولاء للسوبر أدمن: ما اختاره إن كان فرعاً قائماً،
-     * وإلا أول الفروع — فلا يقف أمام شاشةٍ فارغة ولا أمام قيمةٍ لا يملكها.
+     * The branch shown in the loyalty tab for the super admin: the chosen one if it exists,
+     * otherwise the first — so they face neither an empty screen nor a value that does not exist.
      *
      * @param  Collection<int, Branch>  $branches
      */
@@ -225,8 +228,8 @@ class AppSettingController extends Controller
     {
         $data = $request->validated();
 
-        // تاسك 52: `branch_id` لا يصل إلا من السوبر أدمن — الطلب يُسقطه ممّن
-        // سواه، فيبقى كلُّ مديرِ فرعٍ محبوساً في فرعه مهما أرسل.
+        // Task 52: `branch_id` only arrives from a super admin — the request drops it for anyone
+        // else, so every branch manager stays confined to their branch whatever they send.
         $branchId = $data['branch_id'] ?? auth()->user()->branchId;
         unset($data['branch_id']);
 

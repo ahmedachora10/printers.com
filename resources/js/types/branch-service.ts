@@ -1,20 +1,23 @@
 import { type PriceTier } from '@/lib/invoice';
 
-/** تاسك 80: التسعير بالوحدة، أو بمقاسٍ — مترٌ مربع (بُعدان) أو طولي (بُعد). */
+/** Task 80: pricing per unit, or by dimensions — a square meter (two dimensions) or linear (one). */
 export type ServicePricingType = 'unit' | 'sqm' | 'linear';
 
-/** خامة مخزون تستهلكها الخدمة — تُخصم عند اعتماد الفاتورة (تاسك 50). */
+/** A stock material the service consumes — deducted when the invoice is approved (Task 50). */
 export interface BranchServiceMaterial {
     productId: number;
     productName: string | null;
     unitName: string | null;
-    /** الكمية المستهلكة لكل وحدة محاسَب عليها في السطر (قطعة، أو م² لخدمة بالمتر) */
+    /** The quantity consumed per billed unit on the line (a piece, or m² for a service by the meter) */
     qtyPerUnit: number;
-    /** نسبة الهالك — فاقد القصّ وضبط الألوان، تُضاف فوق الكمية عند الخصم */
+    /**
+     * The waste percentage — lost to trimming and color setup, added on top of the quantity at
+     * deduction
+     */
     wastePct: number;
 }
 
-/** منتج من مخزون الفرع، كما يظهر في منتقي الخامات. */
+/** A product from the branch's stock, as shown in the materials picker. */
 export interface BranchProductOption {
     id: number;
     name: string;
@@ -24,7 +27,7 @@ export interface BranchProductOption {
     pricingType: ServicePricingType;
     sellingPrice: number;
     costPrice: number;
-    /** مربوطٌ بخدمة من قبل — لا يُعرض في «تحويل إلى منتجات» */
+    /** Already linked to a service — not offered in "convert to products" */
     linked: boolean;
 }
 
@@ -36,24 +39,33 @@ export interface BranchService {
     serviceTemplateName: string | null;
     baseCommissionPct: number;
     maxDiscountPct: number;
-    /** أعلى سعر بيع مسموح للموظف — null = مفتوح. لخدمة م² هو سقف سعر المتر. */
+    /**
+     * The highest selling price allowed for the employee — null = open. For an m² service it is the
+     * meter price cap.
+     */
     maxSellingPrice: number | null;
-    /** أقل سعر بيع مسموح للموظف — null = بلا أرضية. لخدمة م² هو أرضية سعر المتر. */
+    /**
+     * The lowest selling price allowed for the employee — null = no floor. For an m² service it is
+     * the meter price floor.
+     */
     minSellingPrice: number | null;
     pricingType: ServicePricingType;
     pricePerSqm: number;
-    /** تاسك 241: شرائح السعر حسب الكمية */
+    /** Task 241: price tiers by quantity */
     priceTiers: PriceTier[];
     agentCommissionPerSqm: number;
     /** ready-made detail phrases shown as the POS placeholder for this service */
     noteExamples: string[];
-    /** هل للخدمة خامات، وتكلفتها الافتراضية للوحدة الواحدة */
+    /** Whether the service has materials, and their default cost per unit */
     hasMaterials: boolean;
     materialsCost: number;
-    /** خامات المخزون المرتبطة بالخدمة — مستقلة عن materialsCost المحاسبي */
+    /** The stock materials linked to the service — independent of the accounting materialsCost */
     materials: BranchServiceMaterial[];
     isActive: boolean;
-    /** تاسك 116: حالة القالب عند مدير النظام — معطَّلٌ يمنع البيع في كل الفروع. */
+    /**
+     * Task 116: the template's status at the super admin's — a disabled one blocks selling in every
+     * branch.
+     */
     templateIsActive: boolean;
     createdAt: string | null;
     updatedAt: string | null;
@@ -68,7 +80,7 @@ export interface BranchServiceFormData {
     min_selling_price: number | null;
     pricing_type: ServicePricingType;
     price_per_sqm: number;
-    /** تاسك 241 — الخادم لا يمسّ الشرائح بلا الحقل. */
+    /** Task 241 — the server does not touch the tiers without the field. */
     price_tiers?: PriceTier[];
     agent_commission_per_sqm: number;
     note_examples: string[];

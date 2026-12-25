@@ -29,8 +29,8 @@ class CatalogPrice extends Model
     ];
 
     /**
-     * The owning branch, or null for a catalogue-wide price. A branch row wins
-     * over the general one carrying the same name (تاسك 47).
+     * The owning branch, or null for a catalogue-wide price. A branch row wins over the general one
+     * carrying the same name (Task 47).
      *
      * @return BelongsTo<Branch, $this>
      */

@@ -11,20 +11,20 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
- * دفعة واحدة على فاتورة (عربون أو دفعة لاحقة).
+ * A single payment on an invoice (a deposit or a later payment).
  *
- * الجدول للإضافة فقط، على نمط commission_ledger: لا يُعدَّل صف ولا يُحذف بعد
- * إدراجه. تصحيح دفعة خاطئة يكون بإدراج دفعة سالبة مقابلة عبر
- * RecordInvoicePaymentAction، لا بـ UPDATE.
+ * The table is insert-only, along the lines of commission_ledger: no row is updated or deleted
+ * after insertion. A wrong payment is corrected by inserting an opposite negative payment through
+ * RecordInvoicePaymentAction, not by an UPDATE.
  *
- * ⚠️ استثناءٌ واحد (تاسك 99): `payment_method_id` يُصحَّح في مكانه عبر
- * ChangePaymentMethodAction مع سجلّ نشاط — الطريقة ليست مالاً. المبلغ والتاريخ
- * لا يُمسّان.
+ * ⚠️ One exception (Task 99): `payment_method_id` is corrected in place through
+ * ChangePaymentMethodAction with an activity log — the method is not money. The amount and date are
+ * not touched.
  *
- * تحمل الدفعة إيصالها الخاص: طريقة دفع تشترط إثباتاً (تحويل بنكي مثلاً) توجب
- * رفع الإيصال مع كل دفعة على حدة، لا مرة واحدة على الفاتورة — فالفاتورة قد
- * تُسدَّد على دفعتين بتحويلين مختلفين. الملف على القرص الخاص ولا يُقدَّم إلا من
- * المسار المحمي.
+ * A payment carries its own receipt: a payment method that requires proof (a bank transfer, for
+ * example) demands uploading the receipt with each payment separately, not once on the invoice —
+ * since the invoice may be settled in two payments by two different transfers. The file is on the
+ * private disk and is served only through the protected route.
  */
 class InvoicePayment extends Model implements HasMedia
 {
@@ -54,11 +54,12 @@ class InvoicePayment extends Model implements HasMedia
     }
 
     /**
-     * طريقة الدفع كما يقرؤها تقرير المبيعات: فاتورةٌ سُدّدت بدفعات طريقتُها
-     * طرقُ دفعاتها (وطريقة الفاتورة لدفعةٍ قديمة بلا طريقة)، وإلا فطريقة
-     * الفاتورة. بغير هذا عرضت فاتورة العربون «طريقة الدفع: —» وهي مسدَّدة بالشبكة.
+     * The payment method as the sales report reads it: an invoice settled by payments has its
+     * payments' methods as its method (and the invoice's method for an old payment without one),
+     * otherwise the invoice's method. Without this a deposit invoice showed "payment method: —"
+     * while it was settled by card.
      *
-     * @param  Collection<int, ?string>  $paymentNames  أسماء طرق الدفعات بترتيبها
+     * @param  Collection<int, ?string>  $paymentNames  the payments' method names in order
      */
     public static function methodLabel(Collection $paymentNames, ?string $own): ?string
     {

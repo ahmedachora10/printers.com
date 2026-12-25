@@ -24,7 +24,7 @@ interface Task {
     hint: string;
     destructive: boolean;
     backup: boolean;
-    /** يقبل ‎--branch=‎ فيُعرض له منتقي فرع. */
+    /** Accepts --branch=, so a branch picker is shown for it. */
     branch: boolean;
 }
 
@@ -75,8 +75,8 @@ export default function DeploymentCommands({ groups, tasks, seeders, branches, e
         });
     };
 
-    // الأمر الهيّن يُنفَّذ فوراً؛ وما يمسّ البيانات أو يُغلق الموقع يُسأل عنه،
-    // ويُطلب في الزارع التجريبي أن تُكتب كلمة — الضغط بالخطأ وارد.
+    // A mild command runs at once; one that touches data or takes the site down is asked about, and
+    // for the demo seeder a word must be typed — a mistaken click is possible.
     const attempt = (task: Task) => {
         const needsWord = task.key === 'seed' && demoSelected.length > 0;
 
@@ -200,7 +200,7 @@ export default function DeploymentCommands({ groups, tasks, seeders, branches, e
                                             </div>
                                         </div>
 
-                                        {/* منتقي الزارعات يسكن تحت زرّه، فلا معنى له في مكانٍ آخر. */}
+                                        {/* The seeder picker lives under its button, as it means nothing anywhere else. */}
                                         {task.key === 'seed' && (
                                             <div className="flex flex-col gap-2 rounded-md border p-3">
                                                 {seeders.map((seeder) => (
@@ -276,7 +276,7 @@ export default function DeploymentCommands({ groups, tasks, seeders, branches, e
                             )}
                         </CardHeader>
                         <CardContent>
-                            {/* مخرجات الطرفية تُصفّ بالنقاط من اليسار، فتُقرأ ltr وإن كانت عربية. */}
+                            {/* Terminal output is lined up with dots from the left, so it is read ltr even when it is Arabic. */}
                             <pre
                                 ref={consoleRef}
                                 dir="ltr"
@@ -337,8 +337,8 @@ export default function DeploymentCommands({ groups, tasks, seeders, branches, e
 }
 
 /**
- * حاملُ المفتاح قد يكون زائراً بلا حساب، والقالب المعتاد يبني قائمةً من
- * مستخدمٍ قد لا يوجد.
+ * A key holder may be a visitor without an account, and the usual layout builds a menu from a user
+ * that may not exist.
  */
 function Shell({ standalone, children }: { standalone: boolean; children: ReactNode }) {
     if (standalone) {

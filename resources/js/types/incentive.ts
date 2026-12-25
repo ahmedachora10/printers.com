@@ -11,9 +11,9 @@ export interface EmployeeOption {
 export interface IncentiveTier {
     threshold: number;
     value: number;
-    /** مكافأة هذه الشريحة بالريال. */
+    /** This tier's bonus in SAR. */
     bonus: number;
-    /** تاسك 214: بلغها المحقَّق الآن. */
+    /** Task 214: the achieved amount reaches it now. */
     reached: boolean;
     paidAt: string | null;
     paidBy: string | null;
@@ -35,20 +35,23 @@ export interface IncentivePlan {
     achievedAmount: number;
     progressPct: number;
     bonusAmount: number;
-    /** تاسك 230: مكافأة أعلى شريحة مبلوغة − ما صُرف للخطة. */
+    /** Task 230: the highest reached tier's bonus − what was paid for the plan. */
     payableNow: number;
-    /** تاسك 283: ما يُخصم من هذا الصرف (فرق مكافآتٍ سابقة عُدِّل مرتجعها بعد صرفها). */
+    /**
+     * Task 283: what is deducted from this payment (the difference of earlier bonuses whose refund
+     * was edited after they were paid).
+     */
     carryDeduction: number;
-    /** ما على هذه الخطة ليُخصم من مكافأةٍ تالية. */
+    /** What this plan owes, to be deducted from a later bonus. */
     carryDue: number;
-    /** ما سُوّي: موجبٌ خُصم من هذه الخطة، سالبٌ استُوفي عنها. */
+    /** What was settled: positive was deducted from this plan, negative was recovered on its behalf. */
     carrySettled: number;
     status: string;
     statusLabel: string;
     isTargetMet: boolean;
-    /** تاسك 105: الشرائح مرتّبة بالعتبة — أدناها هي targetAmount/bonusValue. */
+    /** Task 105: the tiers ordered by threshold — the lowest is targetAmount/bonusValue. */
     tiers: IncentiveTier[];
-    /** رقم أعلى شريحة مبلوغة (من 1)، أو null. */
+    /** The highest reached tier's number (from 1), or null. */
     reachedTier: number | null;
     nextTier: { number: number; threshold: number; remaining: number } | null;
     notes: string | null;
@@ -63,7 +66,10 @@ export interface PaginatedIncentivePlan {
     meta: Record<string, unknown>;
 }
 
-/** تاسك 74: حسم مطبَّق على موظف — بند مستقل بجانب الحوافز لا يمسّ عمولةً ولا مكافأة. */
+/**
+ * Task 74: a deduction applied to an employee — a separate item next to incentives that touches
+ * neither commission nor bonus.
+ */
 export type DeductionReasonOption = EnumOption;
 
 export interface EmployeeDeduction {
@@ -76,17 +82,17 @@ export interface EmployeeDeduction {
     reason: string;
     reasonLabel: string;
     reasonNote: string | null;
-    /** السبب كما يُقرأ: التسمية، ونصّ «أخرى» ملحقاً بها. */
+    /** The reason as read: the label, with the "other" text appended to it. */
     reasonText: string;
     deductedBy: string | null;
     deductedAt: string | null;
-    /** تاسك 126: الخام (Y-m-d) لخانة التاريخ في نافذة التعديل. */
+    /** Task 126: the raw one (Y-m-d) for the date field in the edit dialog. */
     deductedAtDate: string | null;
     notes: string | null;
     history: DeductionHistoryEntry[];
 }
 
-/** تاسك 126: تعديلٌ واحد على قيد حسم — سطرٌ لكل حقلٍ تغيّر، مقروءاً من الخادم. */
+/** Task 126: a single edit of a deduction entry — a line per changed field, read from the server. */
 export interface DeductionHistoryEntry {
     id: number;
     byName: string | null;

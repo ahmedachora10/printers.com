@@ -5,14 +5,15 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 51: المخزون بالمتر المربع. كانت كل كميات المخزون `integer`، فبيع «٠٫٥ م²»
- * مستحيل — تُدوَّر إلى عدد صحيح. هذه الهجرة توسّع نوع العمود وحده على السلسلة
- * كاملها: حركات المخزون، سطور فاتورة المنتجات، الرصيد المحسوب والحد الأدنى،
- * سطور الجرد، وكميات أوامر الشراء (وإلا استُلمت خامةُ المتر بأعداد صحيحة فقط).
+ * Task 51: stock by the square meter. All stock quantities were `integer`, so selling "0.5 m²" was
+ * impossible — it was rounded to a whole number. This migration widens only the column type along
+ * the whole chain: stock movements, product invoice lines, the computed balance and the minimum,
+ * stock count lines, and purchase order quantities (otherwise a per-meter material could only be
+ * received in whole numbers).
  *
- * ⚠️ `stock_movements` جدول إدراج فقط — لا يُصحَّح صفٌّ فيه ولا يُحذف. التغيير هنا
- * على **النوع** لا على الصفوف: القيم القائمة تبقى كما هي وتُقرأ ‎12 → ‎12.00،
- * ومجموعها (وهو `products.current_stock`) لا يتغيّر.
+ * ⚠️ `stock_movements` is an insert-only table — no row in it is corrected or deleted. The change
+ * here is to the **type**, not the rows: existing values stay as they are and read 12 → 12.00, and
+ * their sum (which is `products.current_stock`) does not change.
  */
 return new class extends Migration
 {

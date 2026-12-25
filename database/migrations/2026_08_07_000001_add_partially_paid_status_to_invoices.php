@@ -7,12 +7,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * يضيف حالة `partially_paid` (مدفوعة جزئياً) للفاتورتين — الفاتورة التي قُبض عليها
- * عربون أو دفعة ولمّا يكتمل سدادها.
+ * Adds the `partially_paid` status to both invoice types — an invoice on which a deposit or a
+ * payment was received but whose settlement is not complete.
  *
- * قواعد البيانات الجديدة تحمل القيمة أصلاً: هجرتا الإنشاء تعرّفان العمود بـ
- * enum(InvoiceStatusEnum::all())، فتكفي إضافة الحالة إلى الـ enum. هذه الهجرة
- * توسّع القواعد التي أُنشئت قبل الحالة الجديدة.
+ * Fresh databases already carry the value: the two create migrations define the column as
+ * enum(InvoiceStatusEnum::all()), so adding the case to the enum is enough. This migration widens
+ * the databases created before the new case.
  */
 return new class extends Migration
 {
@@ -26,7 +26,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        // ما قُبض بعضه ولم يكتمل يعود آجلاً — الدفعات نفسها تبقى في invoice_payments.
+        // What was partly received and not completed goes back to due — the payments themselves
+        // stay in invoice_payments.
         foreach ($this->tables as $table) {
             DB::table($table)
                 ->where('status', InvoiceStatusEnum::PARTIALLY_PAID->value)

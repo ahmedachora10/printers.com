@@ -5,15 +5,15 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 69: خيار «خصم تكلفة الخامات من عمولة صاحب العمولة».
+ * Task 69: the option "deduct the materials cost from the commission owner's commission".
  *
- * عمولة الموظف تُحسب منذ التاسك 7 على (صافي السطر − الخامات)، بينما عمولة صاحب
- * العمولة تُحسب على صافي السطر كاملاً. العميل يريد المساواة بينهما **في بعض
- * الحالات** لا في كلّها، فالخيار يُكتب على شروط كل فرع — `agent_branch` هو مصدر
- * الحقيقة منذ التاسك 20-د — ويُكتب مثيلٌ له في `agent_profiles` كما فعل `rate`
- * تماماً، فهو ما يُملأ به الصفّ عند ربط فرعٍ جديد.
+ * The employee's commission has been computed since Task 7 on (line net − materials), whereas the
+ * commission owner's is computed on the full line net. The client wants them equal **in some
+ * cases**, not all, so the option is written on each branch's terms — `agent_branch` is the source
+ * of truth since Task 20-D — with a counterpart in `agent_profiles` just as `rate` has, since that
+ * is what fills the row when a new branch is linked.
  *
- * الافتراض `false` = سلوك اليوم بلا تغيير لأي مندوب قائم.
+ * The default `false` = today's behavior, unchanged for any existing agent.
  */
 return new class extends Migration
 {

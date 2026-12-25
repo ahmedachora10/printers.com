@@ -63,7 +63,7 @@ return [
     | will be used by the PHP date and date-time functions. The business day of
     | a Saudi print centre runs on Riyadh time (UTC+3), so that — not UTC — is
     | the default: under UTC the day rolled over at 3:00 AM local and an invoice
-    | raised at 12:01 AM landed in yesterday's reports (تاسك 33).
+    | raised at 12:01 AM landed in yesterday's reports (Task 33).
     |
     */
 

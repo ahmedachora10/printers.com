@@ -4,16 +4,16 @@ import { Link } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { useEffect } from 'react';
 
-/** الحد الأدنى من بيانات الفرع الذي تحتاجه الترويسة — يغطّي فاتورة محفوظة وفاتورة نقطة بيع. */
+/** The minimum of branch data the header needs — covers a saved invoice and a POS invoice. */
 export type PrintBranch = InvoiceBranch | PosBranch;
 
 /**
- * بيانات الفرع تحت اسمه: العنوان ثم السجل التجاري ثم الرقم الضريبي ثم رقم
- * الجوال (تاسك 122)، بنفس هذا الترتيب في كل ورقة تُطبع (A4 وحراري ونقطة بيع)
- * حتى لا تختلف ترويستان.
+ * The branch data under its name: the address, then the commercial register, then the tax number,
+ * then the mobile number (Task 122), in this same order on every printed sheet (A4, thermal and
+ * POS), so no two headers differ.
  *
- * الأرقام داخل عناصر dir="ltr" مستقلة حتى لا تنعكس خانة الآحاد إلى اليسار،
- * والتسمية العربية تبقى على اليمين.
+ * The numbers are inside separate dir="ltr" elements so the units digit does not flip to the left,
+ * and the Arabic label stays on the right.
  */
 export function BranchIdentity({ branch, className = '' }: { branch: PrintBranch; className?: string }) {
     return (
@@ -39,9 +39,9 @@ export function BranchIdentity({ branch, className = '' }: { branch: PrintBranch
 }
 
 /**
- * ترويسة الإيصال الحراري: الشعار في الأعلى وسطاً بحد أقصى 40px ارتفاعاً حتى لا
- * يبتلع عرض الـ 80mm، ثم اسم الفرع وبياناته. الفرع بلا شعار يكتفي باسمه — لا
- * صورة مكسورة ولا فراغ محجوز.
+ * The thermal receipt's header: the logo centered at the top with a maximum height of 40px so it
+ * does not swallow the 80mm width, then the branch name and its data. A branch without a logo makes
+ * do with its name — no broken image and no reserved space.
  */
 export function ThermalBranchHeader({ branch }: { branch: PrintBranch }) {
     const logoUrl = 'logoUrl' in branch ? branch.logoUrl : null;
@@ -56,8 +56,9 @@ export function ThermalBranchHeader({ branch }: { branch: PrintBranch }) {
 }
 
 /**
- * زرّ «طباعة» فوق الورقة (لا يُطبع)، ويفتح نافذة الطباعة تلقائياً عند التحميل —
- * إلا بـ ?preview (تاسك 218: «معاينة» عرض السعر). `back` رابط رجوع اختياري يساراً.
+ * The "print" button above the sheet (not printed); it opens the print dialog automatically on load
+ * — except with ?preview (Task 218: previewing a quotation). `back` is an optional back link on the
+ * left.
  */
 export function PrintToolbar({ back }: { back?: { href: string; label: string } }) {
     useEffect(() => {

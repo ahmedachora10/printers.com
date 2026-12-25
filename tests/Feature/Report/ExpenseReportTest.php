@@ -10,7 +10,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** مصروف بمبلغ وتاريخ محدَّدين — الإجمالي يُثبَّت لأن التقرير يجمعه لا يشتقّه. */
+/**
+ * An expense with a set amount and date — the total is pinned because the report sums it and does
+ * not derive it.
+ */
 function reportExpense(Branch $branch, User $user, ExpenseCategory $category, float $total, string $date): Expense
 {
     return Expense::factory()->create([
@@ -42,7 +45,7 @@ describe('Expense Report', function () {
 
         $this->otherBranch = Branch::factory()->create();
 
-        // فئات المصروفات جدول عام بلا branch_id.
+        // Expense categories are a general table without branch_id.
         $this->rent = ExpenseCategory::factory()->create(['name' => 'إيجار']);
         $this->supplies = ExpenseCategory::factory()->create(['name' => 'قرطاسية']);
 
@@ -76,7 +79,8 @@ describe('Expense Report', function () {
         $this->actingAs($employee)->get(route('reports.expenses'))->assertForbidden();
     });
 
-    // تاسك 189 — المحاسب يرى آخر 90 يوماً؛ ما قبلها للمدير والسوبر أدمن.
+    // Task 189 — the accountant sees the last 90 days; what is before that is for the manager and
+    // the super admin.
     it('clamps an accountant to the last 90 days while a branch admin sees further back', function () {
         reportExpense($this->branch, $this->branchAdmin, $this->rent, 300, now()->subDays(120)->toDateString());
         reportExpense($this->branch, $this->branchAdmin, $this->rent, 50, now()->subDays(10)->toDateString());
@@ -90,7 +94,7 @@ describe('Expense Report', function () {
                 ->where('reportMinDate', $floor)
                 ->where('totals.total', 50));
 
-        // مدىً كلّه قبل الحدّ يُقصّ إلى يوم الحدّ، لا إلى مدىً مقلوب.
+        // A range entirely before the limit is clipped to the limit day, not to an inverted range.
         $this->actingAs($this->accountant)
             ->get(route('reports.expenses', ['from' => now()->subDays(150)->toDateString(), 'to' => now()->subDays(100)->toDateString()]))
             ->assertInertia(fn ($page) => $page->where('filters.from', $floor)->where('filters.to', $floor));
@@ -119,7 +123,8 @@ describe('Expense Report', function () {
                 expect((float) $props['totals']['total'])->toBe(1600.00)
                     ->and($props['totals']['expenseCount'])->toBe(3)
                     ->and(round((float) $props['totals']['average'], 2))->toBe(533.33)
-                    // مجموع صفوف الجدول = الإجمالي المعروض، فلا يختلف رأس التقرير عن جسمه.
+                    // The sum of the table rows = the total shown, so the report's header does not
+                    // differ from its body.
                     ->and((float) collect($props['expenses'])->sum('total'))->toBe(1600.00);
             });
     });
@@ -138,13 +143,14 @@ describe('Expense Report', function () {
                     ->and((float) $rows[0]['total'])->toBe(750.00)
                     ->and((float) $rows[0]['pct'])->toBe(75.0)
                     ->and((float) $rows[1]['pct'])->toBe(25.0)
-                    // أعلى فئة على البطاقة هي أول صفوف التفصيل.
+                    // The top category on the card is the first row of the breakdown.
                     ->and($page->toArray()['props']['totals']['topCategoryName'])->toBe('إيجار');
             });
     });
 
     it('dates a spend by its expense date, not by when it was entered', function () {
-        // سُجّل اليوم عن يوم أمس — يقع في يوم صرفه لا في يوم إدخاله.
+        // Recorded today for yesterday — it falls on the day it was spent, not on the day it was
+        // entered.
         reportExpense($this->branch, $this->accountant, $this->rent, 500.00, now()->subDay()->toDateString());
 
         $this->actingAs($this->branchAdmin)

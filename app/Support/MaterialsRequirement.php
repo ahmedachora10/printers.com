@@ -5,12 +5,12 @@ namespace App\Support;
 use Illuminate\Support\Collection;
 
 /**
- * ما ستسحبه فاتورةُ خدماتٍ من المخزون، مجموعاً **حسب المنتج** لا حسب السطر:
- * منتجٌ تستهلكه خدمتان في الفاتورة نفسها يُجمع احتياجه أولاً، وإلا مرّ العجز دون
- * أن يُكشف لأن كل سطرٍ وحده يبدو مكفياً.
+ * What a service invoice will draw from stock, summed **by product** rather than by line: a product
+ * consumed by two services on the same invoice has its need summed first, otherwise the shortage
+ * would pass undetected because each line alone looks covered.
  *
- * قراءةٌ محضة — لا تكتب حركةً ولا تمنع اعتماداً بنفسها؛ الاعتماد يعرضها ويطلب
- * تأكيداً، ونقطةُ البيع تعرضها إرشاداً.
+ * A pure read — it writes no movement and blocks no approval by itself; approval shows it and asks
+ * for confirmation, and the POS shows it as guidance.
  *
  * @phpstan-type RequirementRow array{productId: int, name: string, unitName: ?string, required: float, available: float, shortage: float}
  */
@@ -36,7 +36,8 @@ class MaterialsRequirement
     }
 
     /**
-     * رسالة العجز كما تُقرأ في الحوار: اسم الخامة والمطلوب والمتاح لكل ناقص.
+     * The shortage message as read in the dialog: the material's name, what is required and what is
+     * available for each one short.
      */
     public function message(): string
     {

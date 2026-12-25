@@ -11,9 +11,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * نافذة «تحويل إلى منتجات»: صفٌّ لكل خدمة — منتجٌ قائم من فرعها غير مربوط،
- * أو منتجٌ جديد بفئةٍ يراها فرعها ووحدة. مدير الفرع لا يحوّل إلا خدمات فرعه
- * (سياسة update على كل خدمة).
+ * The "convert to products" dialog: one row per service — an existing unlinked product of its
+ * branch, or a new product with a category its branch sees and a unit. A branch manager converts
+ * only their branch's services (the update policy on each service).
  */
 class ConvertServicesToProductsRequest extends FormRequest
 {
@@ -41,7 +41,7 @@ class ConvertServicesToProductsRequest extends FormRequest
         ];
     }
 
-    /** ما يقارن الصفَّ بفرع خدمته — لا تعبّر عنه قواعد الحقل الواحد. */
+    /** What compares the row with its service's branch — single-field rules cannot express it. */
     public function after(): array
     {
         return [function (Validator $validator): void {

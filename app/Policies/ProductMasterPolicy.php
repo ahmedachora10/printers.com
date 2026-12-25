@@ -7,9 +7,9 @@ use App\Models\ProductMaster;
 use App\Models\User;
 
 /**
- * البطاقة الرئيسية (أجوبة 10 ديسمبر): يُنشئها مدير النظام ومدير الفرع، ويعدّل
- * بياناتها الأساسية مدير النظام وحده. مدير الفرع يربط بطاقةً قائمة بفرعه فقط —
- * والطلب ({@see LinkProductMasterRequest}) يثبّته عليه.
+ * The master card (answers of 10 December): the super admin and the branch manager create it, and
+ * the super admin alone edits its core data. A branch manager only links an existing card to their
+ * branch — and the request ({@see LinkProductMasterRequest}) pins it to that.
  */
 class ProductMasterPolicy
 {

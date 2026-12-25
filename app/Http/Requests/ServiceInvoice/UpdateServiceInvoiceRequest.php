@@ -33,9 +33,9 @@ class UpdateServiceInvoiceRequest extends FormRequest
     {
         $notSelf = Rule::notIn([$this->route('invoice')?->user_id ?? $this->user()?->id]);
 
-        // القاعدة تتبع من يعدّل الآن لا صاحب الفاتورة: الموظف يصحّح فاتورته
-        // المعلّقة بلا طريقة دفع، أما المراجع — المحاسب أو مدير الفرع — فلا
-        // يُحفظ تعديله إلا بطريقة، فهو من سيعتمدها بعد قليل.
+        // The rule follows whoever is editing now, not the invoice owner: an employee corrects
+        // their pending invoice without a payment method, whereas a reviewer — the accountant or
+        // branch manager — cannot save an edit without one, since they are about to approve it.
         $isEmployee = (bool) $this->user()?->roleName?->isEmployee();
 
         return [
@@ -47,8 +47,8 @@ class UpdateServiceInvoiceRequest extends FormRequest
             'walkin_tax_number' => ['nullable', 'string', 'digits:15'],
             'coupon_code' => ['nullable', 'string', 'max:100'],
             'redeem_points' => ['nullable', 'integer', 'min:0'],
-            // الفاتورة القديمة التي حُفظت بلا طريقة يُجبَر عليها المراجع عند أول
-            // تعديل يحفظه.
+            // An old invoice saved without a method forces the reviewer to set one at the first
+            // edit they save.
             'payment_method_id' => [
                 $isEmployee ? 'nullable' : 'required',
                 'integer', Rule::in($this->allowedPaymentMethodIds()),
@@ -56,10 +56,11 @@ class UpdateServiceInvoiceRequest extends FormRequest
             ...ServiceInvoice::receiptRules($this->paymentMethodRequiresAttachment()),
             // Invoice-level remark for the customer, printed under the lines.
             'notes' => ['nullable', 'string', 'max:1000'],
-            // تاسك 95: ملاحظة داخلية للموظفين والإدارة — لا تُطبع للعميل.
+            // Task 95: an internal note for employees and management — not printed for the
+            // customer.
             'internal_notes' => ['nullable', 'string', 'max:1000'],
-            // موعد تسليم العمل للعميل — اختياري، ولا يُقبل في الماضي: التعديل
-            // إعادة تحديد للموعد، فالموعد المنقضي يُدفع للأمام أو يُمسح.
+            // The date the work is due to the customer — optional, and not accepted in the past: an
+            // edit sets the date anew, so an elapsed one is pushed forward or cleared.
             'delivery_at' => ['nullable', 'date', 'after_or_equal:today'],
             ...StoreServiceInvoiceRequest::shipmentRules(),
             ...StoreServiceInvoiceRequest::helperRules(),
@@ -71,10 +72,11 @@ class UpdateServiceInvoiceRequest extends FormRequest
             'lines.*.discount_pct' => ['nullable', 'numeric', 'between:0,100'],
             'lines.*.width_cm' => ['nullable', 'numeric', 'min:1', 'max:99999'],
             'lines.*.height_cm' => ['nullable', 'numeric', 'min:1', 'max:99999'],
-            // تكلفة الخامات للوحدة الواحدة — داخلية، تُخصم من أساس عمولة الموظف.
+            // Materials cost per unit — internal, deducted from the employee's commission base.
             'lines.*.has_materials' => ['nullable', 'boolean'],
             'lines.*.materials_cost' => ['nullable', 'numeric', 'min:0'],
-            // تاسك 251: أصحاب العمولة على السطر، ولا يتكرّر أحدهم فيه (الحاسبة تفحصه).
+            // Task 251: the line's commission owners, none repeated within it (checked by the
+            // calculator).
             'lines.*.agents' => ['nullable', 'array'],
             'lines.*.agents.*.agent_id' => ['required', 'integer', 'exists:users,id', $notSelf],
             'lines.*.agents.*.commission_type' => ['required', Rule::enum(LineAgentCommissionTypeEnum::class)],
@@ -96,7 +98,7 @@ class UpdateServiceInvoiceRequest extends FormRequest
         $branch = Branch::find($invoice?->branch_id);
         $ids = $branch ? $branch->enabledPaymentMethods()->pluck('id')->all() : [];
 
-        // تاسك 249: والمحفوظة من آخر دفعة حين لا طريقة على الفاتورة نفسها.
+        // Task 249: and the one saved from the last payment when the invoice itself has no method.
         if (($saved = $invoice?->savedPaymentMethodId()) !== null) {
             $ids[] = $saved;
         }

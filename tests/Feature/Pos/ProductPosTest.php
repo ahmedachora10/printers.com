@@ -85,8 +85,8 @@ describe('Product POS', function () {
 
         expect($invoice->status->value)->toBe('paid')
             ->and($invoice->paid_at)->not->toBeNull()
-            // الأسعار شاملة للضريبة: 30 مُدخلة = 30 يدفعها العميل،
-            // صافيها 30 ÷ 1.15 = 26.09 والضريبة المستخرجة 3.91.
+            // The prices include VAT: 30 entered = 30 the customer pays, its net 30 ÷ 1.15 = 26.09
+            // and the extracted VAT 3.91.
             ->and((float) $invoice->subtotal)->toBe(30.00)
             ->and((float) $invoice->vat_amount)->toBe(3.91)
             ->and((float) $invoice->total_amount)->toBe(30.00)
@@ -112,7 +112,7 @@ describe('Product POS', function () {
         ]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // 2 * 10 * 0.5 = 10 subtotal شامل الضريبة، فالإجمالي 10 والضريبة 1.30
+        // 2 * 10 * 0.5 = 10 subtotal including VAT, so the total is 10 and the VAT 1.30
         expect((float) $invoice->subtotal)->toBe(10.00)
             ->and((float) $invoice->vat_amount)->toBe(1.30)
             ->and((float) $invoice->total_amount)->toBe(10.00);
@@ -143,7 +143,7 @@ describe('Product POS', function () {
         $this->post(route('pos.product.store'), posPayload());
 
         $invoice = ProductInvoice::firstOrFail();
-        // 30 شاملة ضريبة 10%: صافيها 27.27 والضريبة المستخرجة 2.73
+        // 30 including 10% VAT: its net is 27.27 and the extracted VAT 2.73
         expect((float) $invoice->vat_pct)->toBe(10.00)
             ->and((float) $invoice->vat_amount)->toBe(2.73)
             ->and((float) $invoice->total_amount)->toBe(30.00);
@@ -234,7 +234,7 @@ describe('Product POS', function () {
         $this->post(route('pos.product.store'), posPayload(['coupon_code' => 'SAVE10']));
 
         $invoice = ProductInvoice::firstOrFail();
-        // subtotal 30، كوبون 3، فالإجمالي 27 شامل الضريبة: صافيه 23.48 والضريبة 3.52
+        // subtotal 30, coupon 3, so the total is 27 including VAT: its net 23.48 and the VAT 3.52
         expect((float) $invoice->subtotal)->toBe(30.00)
             ->and((float) $invoice->coupon_discount)->toBe(3.00)
             ->and((float) $invoice->vat_amount)->toBe(3.52)
@@ -258,7 +258,7 @@ describe('Product POS', function () {
         $this->post(route('pos.product.store'), posPayload(['agent_id' => $agent->id]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // subtotal 30، خصم المندوب 10% = 3، فالإجمالي 27 شامل الضريبة
+        // subtotal 30, agent discount 10% = 3, so the total is 27 including VAT
         expect((float) $invoice->subtotal)->toBe(30.00)
             ->and((float) $invoice->agent_discount)->toBe(3.00)
             ->and((float) $invoice->agent_rebate)->toBe(0.00)
@@ -273,8 +273,8 @@ describe('Product POS', function () {
         $this->post(route('pos.product.store'), posPayload(['agent_id' => $agent->id]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // subtotal 30 شاملة الضريبة، فالإجمالي 30. الريبيت يُحتسب على الصافي:
-        // 30 ÷ 1.15 = 26.09، وبنسبة 10% = 2.61 — لم يتغيّر بتغيّر عرض الضريبة.
+        // subtotal 30 including VAT, so the total is 30. The rebate is computed on the net: 30 ÷
+        // 1.15 = 26.09, at 10% = 2.61 — it did not change with how VAT is displayed.
         expect((float) $invoice->total_amount)->toBe(30.00)
             ->and((float) $invoice->agent_discount)->toBe(0.00)
             ->and((float) $invoice->agent_rebate)->toBe(2.61);
@@ -287,7 +287,7 @@ describe('Product POS', function () {
         $this->post(route('pos.product.store'), posPayload(['agent_id' => $agent->id]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // subtotal 30، خصم ثابت 5، فالإجمالي 25 شامل الضريبة
+        // subtotal 30, fixed discount 5, so the total is 25 including VAT
         expect((float) $invoice->subtotal)->toBe(30.00)
             ->and((float) $invoice->agent_discount)->toBe(5.00)
             ->and((float) $invoice->agent_rebate)->toBe(0.00)
@@ -302,7 +302,7 @@ describe('Product POS', function () {
         $this->post(route('pos.product.store'), posPayload(['agent_id' => $agent->id]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // subtotal 30 شاملة الضريبة، فالإجمالي 30، والريبيت الثابت 8
+        // subtotal 30 including VAT, so the total is 30, and the fixed rebate 8
         expect((float) $invoice->total_amount)->toBe(30.00)
             ->and((float) $invoice->agent_discount)->toBe(0.00)
             ->and((float) $invoice->agent_rebate)->toBe(8.00);
@@ -326,7 +326,8 @@ describe('Product POS', function () {
         $this->get(route('pos.product.print', $invoice))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('pos/product/print')
-                // اسم الموظف صاحب الفاتورة يُطبع في شبكة بيانات الإيصال.
+                // The name of the employee owning the invoice is printed in the receipt's data
+                // grid.
                 ->where('invoice.userName', $this->accountant->name));
     });
 });

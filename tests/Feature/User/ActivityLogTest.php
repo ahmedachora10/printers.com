@@ -14,7 +14,7 @@ use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
-/** تاسك 115: سجلّ حركة العمليات — الشاشة العامّة وسجلّ مستخدمٍ واحد. */
+/** Task 115: the operations log — the general screen and a single user's log. */
 describe('Activity log', function () {
     beforeEach(function () {
         $this->withoutVite();
@@ -77,7 +77,8 @@ describe('Activity log', function () {
             ->get(route('activity-log.index', ['log' => 'expenses']))
             ->assertInertia(fn ($page) => $page->has('activities.data', 1)->where('activities.data.0.logLabel', 'المصروفات'));
 
-        // خارج المدى الافتراضي (آخر 30 يوماً) فلا يظهر ما مضى عليه ثلاثة أشهر.
+        // Outside the default range (the last 30 days), so what is three months old does not
+        // appear.
         $this->get(route('activity-log.index'))
             ->assertInertia(fn ($page) => $page->has('activities.data', 2));
     });
@@ -127,7 +128,7 @@ describe('Activity log', function () {
         $this->actingAs($this->branchAdmin);
         $invoice->update(['status' => InvoiceStatusEnum::PAID, 'paid_at' => now()]);
 
-        // سجلّ مدير الفرع لا يقرؤه إلا السوبر أدمن.
+        // The branch manager's log is read only by the super admin.
         $this->actingAs($this->superAdmin)
             ->get(route('users.activity', $this->branchAdmin))
             ->assertInertia(fn ($page) => $page

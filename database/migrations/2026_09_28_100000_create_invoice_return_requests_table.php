@@ -5,8 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 135 — طلب استرجاع فاتورة خدمة يرفعه الموظف متى حُصِّل منها مبلغ،
- * ويعتمده (باختيار طريقة الردّ) المحاسب أو مدير الفرع أو المدير العام.
+ * Task 135 — a request to return a service invoice, raised by the employee once an amount was
+ * collected on it, and approved (by choosing the refund method) by the accountant, the branch
+ * manager or the super admin.
  */
 return new class extends Migration
 {

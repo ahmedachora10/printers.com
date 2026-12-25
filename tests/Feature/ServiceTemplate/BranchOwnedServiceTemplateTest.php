@@ -10,9 +10,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 45: مدير الفرع يضيف خدمة جديدة دون الرجوع للأدمن. القالب الذي ينشئه
- * مملوك لفرعه (`branch_id`)، ولا يظهر إلا عنده وعند السوبر أدمن؛ وما ينشئه
- * السوبر أدمن يبقى عاماً لكل الفروع (`branch_id = null`).
+ * Task 45: the branch manager adds a new service without going back to the admin. The template they
+ * create is owned by their branch (`branch_id`), and appears only for them and for the super admin;
+ * and what the super admin creates stays general for all branches (`branch_id = null`).
  */
 describe('Branch-owned service templates', function () {
     beforeEach(function () {
@@ -82,7 +82,8 @@ describe('Branch-owned service templates', function () {
         expect(ServiceTemplate::count())->toBe(0);
     });
 
-    // تاسك 236: الفرع الجديد لا يرى الخدمات العامة — يستوردها أو يربطها السوبر أدمن.
+    // Task 236: a new branch does not see the general services — it imports them or the super admin
+    // attaches them.
     it('offers a branch its own services only', function () {
         $global = ServiceTemplate::factory()->create(['name' => 'خدمة عامة', 'is_active' => true]);
         $mine = ServiceTemplate::factory()->create([

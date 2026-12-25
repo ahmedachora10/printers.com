@@ -63,9 +63,9 @@ export interface UserServiceCommission {
     serviceName: string;
     baseCommissionPct: number;
     commissionPct: number | null;
-    /** مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    /** A fixed amount per unit instead of the percentage — null = percentage */
     commissionAmount: number | null;
-    /** خدمةٌ هي منتج مخزون — تُعرض في قسم «المنتجات» */
+    /** A service that is a stock product — shown in the products section */
     isProduct: boolean;
 }
 

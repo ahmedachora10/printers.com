@@ -7,7 +7,7 @@ use App\Models\ServiceInvoice;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** تاسك 100 — رسالة في المحادثة الداخلية. الصلاحية (postMessage) في المتحكّم. */
+/** Task 100 — a message in the internal thread. The permission (postMessage) is in the controller. */
 class StoreInvoiceMessageRequest extends FormRequest
 {
     public function authorize(): bool
@@ -26,9 +26,9 @@ class StoreInvoiceMessageRequest extends FormRequest
         return [
             'body' => ['nullable', 'string', 'max:2000', 'required_without:attachments'],
             'mentions' => ['array'],
-            // لا يُشار إلا إلى دورَي المراجعة ومستخدمي فرع الفاتورة.
+            // Only the two reviewer roles and the users of the invoice's branch can be mentioned.
             'mentions.*' => ['string', Rule::in($tokens)],
-            // تاسك 208: الرسالة الخاصة تُرسل لواحدٍ من القائمة نفسها.
+            // Task 208: a private message goes to one person from the same list.
             'private_to' => ['nullable', 'string', Rule::in($tokens)],
             'attachments' => ['array', 'max:3'],
             'attachments.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],

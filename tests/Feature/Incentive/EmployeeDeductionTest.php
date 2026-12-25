@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Notification;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 74: حسم الإدارة على الموظف — بسببه وقيمته، وبندٌ مستقلّ لا يُعيد كتابة
- * رقمٍ منشور.
+ * Task 74: a management deduction on an employee — with its reason and its value, and a separate
+ * item that does not rewrite a published figure.
  */
 describe('Employee deductions', function () {
     beforeEach(function () {
@@ -84,7 +84,7 @@ describe('Employee deductions', function () {
         expect(EmployeeDeduction::count())->toBe(0);
     })->with([Roles::ACCOUNTANT->value, Roles::EMPLOYEE->value]);
 
-    // تاسك 253: الشرح إلزامي مع كل سبب، لا مع «حالات أخرى» وحدها.
+    // Task 253: the explanation is mandatory with every reason, not with "other cases" alone.
     it('refuses any reason without the note that explains it', function () {
         $this->post(route('employee-deductions.store'), [
             'user_id' => $this->employee->id,
@@ -151,13 +151,17 @@ describe('Employee deductions', function () {
         $this->get(route('incentives.index'))
             ->assertInertia(fn ($page) => $page
                 ->has('deductions.data', 1)
-                // Inertia يرمّز 80.00 رقماً صحيحاً في JSON، فالمقارنة على 80 لا 80.0.
+                // Inertia encodes 80.00 as an integer in JSON, so the comparison is against 80, not
+                // 80.0.
                 ->where('deductions.data.0.amount', 80)
                 ->where('deductionsTotal', 80)
             );
     });
 
-    /** ملاحظات العميل: «إمكانية حذف الخصومات» — حسمٌ سُجّل خطأً يُلغى بحذفه. */
+    /**
+     * Client notes: "being able to delete deductions" — a deduction recorded by mistake is
+     * cancelled by deleting it.
+     */
     describe('deleting a deduction', function () {
         it('lets a branch admin delete a deduction, softly, and drops it from the screen', function () {
             $deduction = EmployeeDeduction::factory()->create([
@@ -232,7 +236,7 @@ describe('Employee deductions', function () {
         });
     });
 
-    // تاسك 253 — «إمكانية إضافة أسباب أخرى يمكن حفظها».
+    // Task 253 — "being able to add other reasons that can be saved".
     it('saves a new reason, deducts with it and reports it by name', function () {
         $this->post(route('deduction-reasons.store'), ['name' => '  تأخر في الحضور '])->assertRedirect();
 
@@ -251,7 +255,7 @@ describe('Employee deductions', function () {
         $this->get(route('reports.incentives', ['from' => now()->startOfMonth()->toDateString(), 'to' => now()->toDateString()]))
             ->assertInertia(fn ($page) => $page->where('byReason.0.reasonLabel', 'تأخر في الحضور')->where('byReason.0.amount', 40));
 
-        // لا يتكرّر الاسم.
+        // The name is not duplicated.
         $this->post(route('deduction-reasons.store'), ['name' => 'تأخر في الحضور'])->assertSessionHasErrors('name');
     });
 
@@ -270,7 +274,7 @@ describe('Employee deductions', function () {
         ])->assertSessionHasErrors('deduction_reason_id');
     });
 
-    // تاسك 126 — «إضافة زر التعديل عند تسجيل حسم».
+    // Task 126 — "add an edit button when recording a deduction".
     describe('editing', function () {
         beforeEach(function () {
             $this->deduction = EmployeeDeduction::factory()->create([
@@ -298,7 +302,7 @@ describe('Employee deductions', function () {
                 ->and($fresh->reason->name)->toBe('حالات أخرى')
                 ->and($fresh->reason_note)->toBe('تصحيح المبلغ بعد المراجعة')
                 ->and($fresh->deducted_at->toDateString())->toBe('2026-09-01')
-                // الموظف المحسوم عليه لا يُغيَّر: ليس في الطلب أصلاً.
+                // The employee deducted from does not change: it is not in the request at all.
                 ->and($fresh->user_id)->toBe($this->employee->id);
         });
 

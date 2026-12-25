@@ -19,12 +19,12 @@ class PaymentMethodResource extends JsonResource
             'name' => $this->name,
             'isActive' => $this->is_active,
             'requiresAttachment' => $this->requires_attachment,
-            // تاسك 97: تقرير المبيعات يطرح المصروفات من هذه الطرق وحدها.
+            // Task 97: the sales report subtracts expenses from these methods alone.
             'isCash' => $this->is_cash,
             'isNetwork' => $this->is_network,
-            // تاسك 242: فروع الطريقة — فارغة = عامة يرثها كل فرع.
+            // Task 242: the method's branches — empty = general, inherited by every branch.
             'branches' => $this->whenLoaded('branches', fn () => $this->branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values()),
-            // هل يملك المستخدم الحالي تحريرها؟ الواجهة تُخفي أزرار ما لا يملكه.
+            // May the current user edit it? The UI hides the buttons they are not entitled to.
             'canEdit' => $request->user()?->can('update', $this->resource) ?? false,
         ];
     }

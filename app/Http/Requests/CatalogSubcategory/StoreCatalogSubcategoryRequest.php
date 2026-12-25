@@ -29,8 +29,8 @@ class StoreCatalogSubcategoryRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
-                // Unique inside the owning category, across the general rows
-                // this branch inherits and the ones it added (تاسك 47).
+                // Unique inside the owning category, across the general rows this branch inherits
+                // and the ones it added (Task 47).
                 $this->uniqueInBranchView('catalog_subcategories', 'name_ar', $this->input('branch_id'))
                     ->where('category_id', $this->input('category_id')),
             ],

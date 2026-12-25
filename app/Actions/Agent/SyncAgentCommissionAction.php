@@ -9,17 +9,20 @@ use App\Models\ServiceInvoice;
 use Carbon\CarbonInterface;
 
 /**
- * تاسك 217 — نصيب المندوب يتبع المحصَّل، دفعةً دفعة وبتاريخها، كعمولة الموظف
- * (تاسك 191) وعلى خطواتها نفسها (collectionSteps): فاتورة أكتوبر المسدَّدة في
- * نوفمبر عمولتها في نوفمبر، والجزئية بقدر كل دفعة.
+ * Task 217 — the agent's share follows what was collected, payment by payment and on its date, like
+ * the employee commission (Task 191) and over the same steps (collectionSteps): an October invoice
+ * settled in November earns its commission in November, and a partial one in proportion to each
+ * payment.
  *
- * لكل مندوب على الفاتورة الهدفُ = مبلغه كاملاً × نسبة المحصَّل (كاملاً بالضبط متى
- * بلغت 1)، والفرق عمّا في دفتره قيدٌ جديد. idempotent، فيمرّ به كل ما يحرّك
- * المحصَّل أو المبالغ. السالب في الخطوة الأخيرة وحدها، ولا يتجاوز في المستحق
- * غير المصروف (ما صُرف لا يُستردّ). مندوبٌ أُزيل بتعديلٍ هدفه صفر. داخل معاملة المتصل.
+ * For each agent on the invoice the target = their full amount × the collected ratio (exactly full
+ * once it reaches 1), and the difference from their ledger is a new entry. Idempotent, so
+ * everything that moves the collected amount or the figures goes through it. Negatives appear only
+ * in the last step, and in the due column never exceed the unpaid part (what was paid is not clawed
+ * back). An agent removed by an edit has a zero target. Runs inside the caller's transaction.
  *
- * تاسك 283: $ratioBefore كما في syncCommissionLedger — الفرق كلّه يوم المرتجع، أو الآن
- * إن دخل ذلك اليومُ دفعةَ مندوب، وما أنقصته المراجعة يُرحَّل ولو صُرف المستحق.
+ * Task 283: $ratioBefore as in syncCommissionLedger — the whole difference lands on the refund day,
+ * or now if that day was already included in an agent payout, and what the revision took away is
+ * carried over even if the due amount was paid.
  */
 class SyncAgentCommissionAction
 {
@@ -60,7 +63,7 @@ class SyncAgentCommissionAction
                     if ($d < 0 && $i < $last) {
                         $d = 0.0;
                     } elseif ($d < 0 && in_array($column, ['rebate_amount', 'line_commission_amount'], true)) {
-                        // المستحق للمندوب: ما صُرف منه لا يُستردّ (M14).
+                        // The agent's due amount: what was paid out of it is not clawed back (M14).
                         $revised = $ratioBefore === null ? 0 : round($amount * $ratioBefore, 2) - round($amount * $ratio, 2);
                         $d = -round(min(-$d, max($unpaid[$agentId][$column] ?? 0, $revised, 0)), 2);
                     }
@@ -88,10 +91,11 @@ class SyncAgentCommissionAction
     }
 
     /**
-     * ما للمندوب على الفاتورة كاملاً: فاتورة الخدمات لكل مندوب صفٌّ (قد يتعدّدون)،
-     * وفاتورة المنتجات مندوبٌ واحد على صفّها، بلا عمولة بنود.
+     * The agent's full entitlement on the invoice: a service invoice has one row per agent (there
+     * may be several), while a product invoice has a single agent on its own row, without line
+     * commissions.
      *
-     * @return array<int, array<string, float>> agent_id ⇒ عمود ⇒ المبلغ
+     * @return array<int, array<string, float>> agent_id ⇒ column ⇒ amount
      */
     public function owed(ProductInvoice|ServiceInvoice $invoice): array
     {

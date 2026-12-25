@@ -1,13 +1,14 @@
 name: deploy
 
-# النشر إلى الإنتاج: تُبنى الأصول هنا (لا npm على cPanel)، ثم تُرفع إلى إصدارٍ
-# ثابت في المستودع، ثم يُستدعى مسار /deploy على الخادم ويُمرَّر إليه رابطها.
+# Production deployment: assets are built here (no npm on cPanel), uploaded to a fixed release in
+# the repository, then the server's /deploy route is called with their URL.
 on:
   push:
     branches:
       - main
 
-# نشرٌ واحد في كل وقت. ولا نلغي الجاري: قطعُ نشرٍ في منتصفه أسوأ من انتظاره.
+# One deployment at a time. Never cancel the running one: cutting a deployment halfway is worse
+# than waiting for it.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -28,7 +29,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # 8.3 هي نسخة الخادم — نبني بها لا بأحدث ما في الـ runner.
+      # 8.3 is the server's version — build with it, not with the runner's latest.
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -50,8 +51,8 @@ jobs:
           touch database/database.sqlite
           php artisan key:generate
 
-      # resources/js/actions و resources/js/routes مُستثنيان من git، فلا بناء
-      # بدون توليدهما أولاً.
+      # resources/js/actions and resources/js/routes are git-ignored, so there is no build without
+      # generating them first.
       - name: Generate Wayfinder
         run: php artisan wayfinder:generate --with-form
 
@@ -61,8 +62,8 @@ jobs:
       - name: Build Assets
         run: npm run build
 
-      # الأمر app:deploy يبحث عن manifest.json في جذر المضغوط وفي build/ معاً،
-      # والاسم يحمل الـ sha كي لا تُخدع ذاكرةُ التنزيل بملفٍ قديم بنفس الاسم.
+      # app:deploy looks for manifest.json both at the archive root and under build/, and the name
+      # carries the sha so a download cache is not fooled by an old file of the same name.
       - name: Package Assets
         id: package
         run: |
@@ -94,8 +95,9 @@ jobs:
             gh release delete-asset deploy-assets "$asset" --yes
           done
 
-      # ترويسة الرد تسبق النشر كلّه، فرمز HTTP لا يحمل خبر نجاحه: النتيجة
-      # تُقرأ من العلامة الختامية في آخر المخرجات، كما يفعل app:deploy-remote.
+      # The response header precedes the whole deployment, so the HTTP status says nothing about
+      # its success: the result is read from the closing marker at the end of the output, as
+      # app:deploy-remote does.
       - name: Deploy
         env:
           DEPLOY_URL: ${{ secrets.DEPLOY_URL }}

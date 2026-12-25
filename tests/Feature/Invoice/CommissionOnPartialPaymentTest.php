@@ -19,8 +19,9 @@ use Illuminate\Testing\TestResponse;
 uses(RefreshDatabase::class);
 
 /**
- * تاسكا 191 + 192 — مثال العميل: فاتورة 100 (ضريبة 13.04)، عمولة 10، خامات 30.
- * أقلّ دفعة = الخامات (30)، والعمولة تُكتب بنسبة المحصَّل مع كل دفعة وبتاريخها.
+ * Tasks 191 + 192 — the client's example: an invoice of 100 (VAT 13.04), commission 10, materials
+ * 30. The lowest payment = the materials (30), and the commission is written in proportion to what
+ * was collected with every payment and on its date.
  */
 function floorInvoice(float $lineCommission = 10, float $helperCommission = 0, float $materials = 30): ServiceInvoice
 {
@@ -140,7 +141,7 @@ it('earns the commission payment by payment, each dated by its payment, summing 
         ->and(ledgerTotal())->toBe(10.0)
         ->and(CommissionLedger::pluck('amount')->map(fn ($a) => (float) $a)->all())->toBe([4.0, 3.0, 3.0]);
 
-    // لا تكرار: إعادة المزامنة لا تكتب شيئاً.
+    // No duplication: syncing again writes nothing.
     app(MarkServiceInvoicePaidAction::class)->syncCommissionLedger($invoice->refresh(), now());
     expect(CommissionLedger::count())->toBe(3);
 });
@@ -198,11 +199,12 @@ it('never reverses commission already paid out, and earns again only once the sh
     floorPay($invoice, 40)->assertSessionHasNoErrors();
     CommissionLedger::query()->update(['paid_at' => now()]);
 
-    // مرتجع 20 ⇒ نسبة المحصَّل 2، لكن الـ4 صُرفت — لا تُستردّ.
+    // A refund of 20 ⇒ the collected proportion is 2, but the 4 was paid out — it is not clawed
+    // back.
     floorRefund($invoice, 20);
     expect(ledgerTotal())->toBe(4.0);
 
-    // المحصَّل الصافي 50 ⇒ 5: يُضاف الفرق عمّا صُرف وحده.
+    // Net collected 50 ⇒ 5: only the difference over what was paid out is added.
     floorPay($invoice, 30)->assertSessionHasNoErrors();
     expect(ledgerTotal())->toBe(5.0);
 });

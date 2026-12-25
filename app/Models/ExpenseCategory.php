@@ -13,7 +13,10 @@ class ExpenseCategory extends Model
     /** @use HasFactory<ExpenseCategoryFactory> */
     use HasFactory;
 
-    /** الفروع (تاسك 238): فرعٌ أو عدّة فروع، وبلا فروع = عامة يراها كل فرع. */
+    /**
+     * The branches (Task 238): one branch or several, and no branches = general, seen by every
+     * branch.
+     */
     use ScopedToBranches;
 
     protected $fillable = [

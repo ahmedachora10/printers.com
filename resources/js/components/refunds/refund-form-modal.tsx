@@ -91,10 +91,12 @@ export default function RefundFormModal({ open, onOpenChange, presetNumber }: Pr
         });
     }
 
-    // تاسك 213: طريقة ردٍّ تشترط مرفقاً (تحويل) ⇒ إيصال التحويل إلزامي.
+    // Task 213: a refund method that requires an attachment (a transfer) ⇒ the transfer receipt is
+    // mandatory.
     const methodNeedsReceipt = invoice?.paymentMethods.find((m) => String(m.id) === data.payment_method_id)?.requiresAttachment === true;
 
-    // فاتورة المنتجات تعيد بضاعتها، وفاتورة الخدمة تعيد خاماتها — والاثنتان مرة واحدة.
+    // A product invoice returns its goods, and a service invoice returns its materials — both once
+    // only.
     const canReverseStock = !!invoice && (invoice.hasProducts || invoice.hasMaterials) && !invoice.stockReversed;
 
     return (
@@ -148,8 +150,9 @@ export default function RefundFormModal({ open, onOpenChange, presetNumber }: Pr
                                         {formatCurrency(invoice.totalAmount)}
                                     </span>
                                 </div>
-                                {/* الفاتورة المسدَّدة عند البيع محصَّلها إجماليُّها، فلا يُكرَّر السطر
-                                    إلا حين يفترقان — أي إذا كان عليها عربون ودفعات. */}
+                                {/* An invoice settled at the sale has its total as its collected
+                                    amount, so the line is not repeated unless the two differ — that
+                                    is, if it has a deposit and payments. */}
                                 {invoice.collectedAmount !== invoice.totalAmount && (
                                     <div className="flex items-center justify-between">
                                         <span className="text-muted-foreground">المحصَّل من العميل</span>
@@ -189,7 +192,7 @@ export default function RefundFormModal({ open, onOpenChange, presetNumber }: Pr
                                 <InputError message={errors.amount} />
                             </div>
 
-                            {/* تاسك 131: منها يُطرح المرتجع في تقرير المبيعات يوم تنفيذه. */}
+                            {/* Task 131: the refund is subtracted from it in the sales report on the day it is carried out. */}
                             <div className="space-y-1">
                                 <Label htmlFor="refund-method">طريقة ردّ المبلغ</Label>
                                 <Select value={data.payment_method_id} onValueChange={(v) => setData('payment_method_id', v)}>

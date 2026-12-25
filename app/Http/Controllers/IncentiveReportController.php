@@ -22,19 +22,20 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * تقرير الحوافز والخصومات: ما استحقّه الموظف وما صُرف له، وما حُسم عليه، والصافي.
+ * Incentives and deductions report: what the employee was entitled to and paid, what was deducted,
+ * and the net.
  *
- * البندان مقروءان معاً لأن الإدارة تقرؤهما معاً في كشف الراتب، ومفصولان في
- * التخزين لأن الحسم لا يمسّ مكافأةً مصروفة ولا صفّاً في `commission_ledger` —
- * كلاهما جدولٌ غير قابل للتعديل. فالصافي هنا **قراءةٌ** لا قيدٌ جديد.
+ * Both items are read together because management reads them together on the payslip, and stored
+ * separately because a deduction touches neither a paid bonus nor a `commission_ledger` row — both
+ * immutable tables. So the net here is **a reading**, not a new entry.
  *
- * والمكافأة تُحسب من `IncentivePlan::bonusAmount()` لا بحسابٍ موازٍ في SQL: قاعدة
- * «النسبة من المستهدف لا من المحقق» (تاسك 73) لها موضعٌ واحد، ونسخُها هنا كان
- * سيجعل التقرير يخالف ما يُصرف فعلاً متى تغيّرت. وحجم البيانات شهريٌّ صغير،
- * فالتجميع في PHP لا يكلّف شيئاً.
+ * The bonus is computed from `IncentivePlan::bonusAmount()` rather than a parallel computation in
+ * SQL: the "percentage of the target, not the achieved" rule (Task 73) has one home, and copying it
+ * here would make the report disagree with what is actually paid whenever it changes. The data is
+ * small and monthly, so aggregating in PHP costs nothing.
  *
- * المدى الافتراضي هو **الشهر الجاري** لا اليوم كبقية التقارير: الخطة شهرٌ بطبعها،
- * ويومٌ واحد لا يعني فيها شيئاً.
+ * The default range is **the current month**, not today like the other reports: a plan is a month
+ * by nature, and a single day means nothing in it.
  */
 class IncentiveReportController extends Controller
 {
@@ -130,8 +131,9 @@ class IncentiveReportController extends Controller
     }
 
     /**
-     * الخصومات لا حالةَ لها، فمرشِّح حالة الخطة لا يُطبَّق عليها — تطبيقُه كان
-     * سيُفرغ الجدول من كل حسمٍ لموظفٍ بلا خطةٍ بتلك الحالة.
+     * Deductions have no status, so the plan status filter does not apply to them — applying it
+     * would have emptied the table of every deduction for an employee without a plan in that
+     * status.
      *
      * @param  array<string, mixed>  $scope
      * @return Collection<int, EmployeeDeduction>
@@ -148,8 +150,9 @@ class IncentiveReportController extends Controller
     }
 
     /**
-     * صفٌّ لكل موظفٍ له خطةٌ أو حسمٌ داخل المدى — الاتحاد لا التقاطع، فموظفٌ
-     * حُسم عليه بلا خطةٍ يبقى ظاهراً، وهو أهمّ ما في التقرير.
+     * One row per employee with a plan or a deduction in the range — the union, not the
+     * intersection, so an employee with a deduction and no plan stays visible, which is the most
+     * important thing in the report.
      *
      * @param  Collection<int, IncentivePlan>  $plans
      * @param  Collection<int, EmployeeDeduction>  $deductions
@@ -171,8 +174,8 @@ class IncentiveReportController extends Controller
 
                 $target = (float) $userPlans->sum(fn (IncentivePlan $p) => (float) $p->target_amount);
                 $achieved = (float) $userPlans->sum(fn (IncentivePlan $p) => (float) $p->achieved_amount);
-                // المستحق: مكافآت الخطط التي بلغت هدفها. والمصروف: ما كُتب في
-                // bonus_payments فعلاً — والفرق بينهما هو ما لم يُصرف بعد.
+                // Due: bonuses of plans that reached their target. Paid: what was actually written
+                // in bonus_payments — and the difference is what has not been paid yet.
                 $earned = (float) $userPlans->filter(fn (IncentivePlan $p) => $p->isTargetMet())->sum(fn (IncentivePlan $p) => $p->bonusAmount());
                 $paid = (float) $userPlans->sum(fn (IncentivePlan $p) => (float) $p->bonusPayments->sum('amount'));
                 $deducted = (float) $userDeductions->sum(fn (EmployeeDeduction $d) => (float) $d->amount);
@@ -191,8 +194,8 @@ class IncentiveReportController extends Controller
                     'bonusPaid' => round($paid, 2),
                     'deductions' => round($deducted, 2),
                     'deductionCount' => $userDeductions->count(),
-                    // الصافي على المصروف لا على المستحق: الحسم يقابل نقداً خرج،
-                    // ومكافأةٌ لم تُصرف بعدُ لا تُطرح منها.
+                    // The net is on what was paid, not what is due: a deduction faces cash that
+                    // went out, and is not subtracted from a bonus not paid yet.
                     'net' => round($paid - $deducted, 2),
                 ];
             })
@@ -226,7 +229,8 @@ class IncentiveReportController extends Controller
     }
 
     /**
-     * الخصومات حسب سببها — التصنيف يقيس ما تتكرّر لأجله (تاسك 253: بأسماء الجدول، بترتيبه).
+     * Deductions by reason — the classification measures what they recur for (Task 253: by the
+     * table's names, in its order).
      *
      * @param  Collection<int, EmployeeDeduction>  $deductions
      * @return array<int, array<string, mixed>>
@@ -262,7 +266,7 @@ class IncentiveReportController extends Controller
             'achieved' => round($achieved, 2),
             'progressPct' => $target > 0 ? round($achieved / $target * 100, 1) : 0.0,
             'bonusAmount' => $plan->bonusAmount(),
-            // تاسك 105: «2 من 3»، أو null إن لم تُبلغ أدنى شريحة.
+            // Task 105: "2 of 3", or null if the lowest tier was not reached.
             'reachedTier' => ($reached = $plan->reachedTier()) ? $reached['number'].' من '.count($plan->tiers) : null,
             'bonusPaid' => round((float) $plan->bonusPayments->sum('amount'), 2),
             'status' => $plan->status->value,
@@ -288,7 +292,8 @@ class IncentiveReportController extends Controller
     }
 
     /**
-     * الموظفون المرشَّحون للتصفية: موظفو الفرع النشطون — نفس قائمة شاشة الحوافز.
+     * Employees available for filtering: the branch's active employees — the same list as the
+     * incentives screen.
      *
      * @param  array<string, mixed>  $scope
      * @return Collection<int, array{id: int, name: string}>

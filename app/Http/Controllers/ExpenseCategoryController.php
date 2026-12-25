@@ -23,9 +23,9 @@ class ExpenseCategoryController extends Controller
 
         $isSuper = $request->user()->roleName->isSuperAdmin();
 
-        // تاسك 102/238: كل فرع يرى العامة + ما يشمله. السوبر أدمن يرى الكل، ويضيّق
-        // بالفرع («global» = العامة وحدها).
-        // تاسك 240: ولا يرى مدير الفرع المعطّلة إلا ما يملكه — لا يملك تفعيل غيرها.
+        // Task 102/238: each branch sees the general ones + those covering it. The super admin sees
+        // all, and narrows by branch ("global" = the general ones only). Task 240: and a branch
+        // manager only sees disabled ones they own — they cannot enable the others.
         $items = ExpenseCategory::query()
             ->with('branches:id,name')
             ->when(! $isSuper, fn ($q) => $q->managedListFor((int) $request->user()->branchId))

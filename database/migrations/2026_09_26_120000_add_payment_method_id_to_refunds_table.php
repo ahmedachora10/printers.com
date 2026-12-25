@@ -5,11 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 131 — طريقة ردّ المبلغ للعميل، مكتوبةً على المرتجع نفسه.
+ * Task 131 — how the amount was refunded to the customer, written on the refund itself.
  *
- * بدونها كان المرتجع يُنسب في تقرير المبيعات إلى طريقة رأس الفاتورة، وهي null
- * لكل فاتورة سُدِّدت بعربون ودفعات ⇒ يُطرح من «غير محدد». القديم يبقى null
- * ويُنسب كما كان إلى طريقة الفاتورة (COALESCE في التقرير).
+ * Without it the sales report attributed the refund to the invoice header's method, which is null
+ * for every invoice settled by a deposit and payments ⇒ subtracted from "unspecified". Old ones
+ * stay null and are attributed to the invoice's method as before (COALESCE in the report).
  */
 return new class extends Migration
 {

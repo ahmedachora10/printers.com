@@ -96,7 +96,7 @@ describe('City Management', function () {
 
     // ── AUTHORIZATION ──────────────────────────────────────────────
 
-    // تاسك 244: «يمكن لكل فرع إضافة المدن الذي يرغب به» — والقائمة مشتركة.
+    // Task 244: "each branch can add the cities it wants" — and the list is shared.
     it('lets a branch-admin add a city but not edit or delete one', function () {
         City::factory()->create(['name' => 'الرياض']);
         $branchAdmin = User::factory()->create();

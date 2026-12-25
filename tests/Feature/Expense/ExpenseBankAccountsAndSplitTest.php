@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Storage;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 187 — الحساب البنكي للتحويل، المرفقات المتعددة، والمصروف الواحد على
- * أكثر من فاتورة بحصصٍ مجموعها إجمالي المصروف.
+ * Task 187 — the bank account for a transfer, multiple attachments, and a single expense on more
+ * than one invoice with shares adding up to the expense total.
  */
 describe('Expense bank accounts, attachments & invoice split', function () {
     beforeEach(function () {
@@ -95,7 +95,7 @@ describe('Expense bank accounts, attachments & invoice split', function () {
         $expense = Expense::firstOrFail();
         expect($expense->invoices->pluck('pivot.amount', 'id')->map(fn ($v) => (float) $v)->all())->toBe([$a->id => 60.0, $b->id => 40.0]);
 
-        // الفاتورة تعرض حصّتها وإجمالي المصروف بجانبها.
+        // The invoice shows its share with the expense total beside it.
         $this->get(route('invoices.show', ['type' => 'service', 'id' => $b->id]))
             ->assertInertia(fn ($page) => $page
                 ->where('invoice.linkedExpenses.0.amount', 40)

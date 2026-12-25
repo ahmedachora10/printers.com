@@ -25,7 +25,7 @@ export const VIZ_STYLE = `
 
 export const SLOT = (i: number) => `var(--viz-${(i % 8) + 1})`;
 
-/** Compact SAR for axis ticks & bar labels: 3.4م / 1.2ألف / 669 (rounded, no float noise). */
+/** Compact SAR for axis ticks & bar labels: 3.4M / 1.2K / 669 (rounded, no float noise). */
 export function compact(v: number | string): string {
     const n = Number(v);
     if (!Number.isFinite(n)) return '';

@@ -29,8 +29,8 @@ class StoreCatalogPriceRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
-                // Scoped to the owner alone, unlike the tree: a branch price is
-                // *meant* to repeat the general name it overrides (تاسك 47).
+                // Scoped to the owner alone, unlike the tree: a branch price is *meant* to repeat
+                // the general name it overrides (Task 47).
                 $this->uniqueInBranchScope('catalog_prices', 'name', $this->input('branch_id'))
                     ->where('subcategory_id', $this->input('subcategory_id')),
             ],

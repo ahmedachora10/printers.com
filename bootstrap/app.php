@@ -18,8 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // مسار النشر يعمل والموقع مغلق، وإلا لو تعثّر نشرٌ وترك الموقع في
-        // الصيانة لأغلق على نفسه باب الإصلاح.
+        // The deploy route works while the site is down; otherwise, if a deployment stumbled and
+        // left the site in maintenance, it would lock itself out of the repair.
         $middleware->preventRequestsDuringMaintenance(except: ['deploy']);
 
         $middleware->web(append: [

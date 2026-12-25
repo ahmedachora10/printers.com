@@ -9,14 +9,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
- * تاسك 47: the catalogue screens all answer the same three questions — which
- * rows may this user see, which branch do they write into, and do they get a
- * branch picker at all. Shared by the category, subcategory and price
- * controllers so the three never drift apart.
+ * Task 47: the catalogue screens all answer the same three questions — which rows may this user
+ * see, which branch do they write into, and do they get a branch picker at all. Shared by the
+ * category, subcategory and price controllers so the three never drift apart.
  *
- * A branch admin is pinned to their own branch and never chooses. The super
- * admin belongs to no branch: they see every row, filter with `?branch=`
- * (`general` for the shared rows), and write into whatever that filter names.
+ * A branch admin is pinned to their own branch and never chooses. The super admin belongs to no
+ * branch: they see every row, filter with `?branch=` (`general` for the shared rows), and write
+ * into whatever that filter names.
  */
 trait ResolvesCatalogueScope
 {

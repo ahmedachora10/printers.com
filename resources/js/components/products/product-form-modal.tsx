@@ -20,22 +20,31 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     product?: Product;
-    /** branchIds: فروع الفئة، فارغة = عامة — يرسلها activeOptionsFor للسوبر أدمن (تاسك 262). */
+    /**
+     * branchIds: the category's branches, empty = general — sent by activeOptionsFor for the super
+     * admin (Task 262).
+     */
     categories: (Option & { branchIds?: number[]; stoppedBranchIds?: number[] })[];
     units: ProductUnit[];
-    /** السوبر أدمن وحده: يُنشأ المنتج في كل فرعٍ مختار. null لمدير الفرع. */
+    /**
+     * The super admin alone: the product is created in every chosen branch. null for a branch
+     * manager.
+     */
     branches?: { id: number; name: string }[] | null;
-    /** البيانات الأساسية مشتركة بين الفروع يعدّلها مدير النظام وحده — مدير الفرع يعدّل سعر فرعه وحدّه وتفعيله. */
+    /**
+     * The core data is shared between branches and edited by the super admin alone — a branch
+     * manager edits their branch's price, minimum and active state.
+     */
     lockShared?: boolean;
 }
 
 export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches, lockShared = false }: Props) {
     const isEdit = !!product;
-    // تاسك 261: فروع بطاقة المنتج المعدَّل — تُحمَّل عند الفتح (?master=).
+    // Task 261: the branches of the edited product's card — loaded on opening (?master=).
     const { masterBranches } = usePage<{ masterBranches?: ProductMaster | null }>().props;
     const master = product && masterBranches?.id === product.productMasterId ? masterBranches : null;
 
-    // مدير النظام وحده: مدير الفرع لا يرى إلا صفّ فرعه، وهو هذا النموذج.
+    // The super admin alone: a branch manager sees only their branch's row, which is this form.
     useEffect(() => {
         if (open && branches && product?.productMasterId) router.reload({ data: { master: product.productMasterId }, only: ['masterBranches'] });
     }, [open, product?.productMasterId]);
@@ -89,9 +98,11 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
         purchase_unit_factor: d.purchase_unit_id ? d.purchase_unit_factor : null,
     }));
 
-    // تاسك 262: فئةٌ يراها كل فرعٍ مختار (عامة أو تشملها كلها) — كما يتحقق StoreProductRequest.
+    // Task 262: a category every chosen branch sees (general or covering them all) — as
+    // StoreProductRequest checks.
     const chosen = pickBranches ? data.branch_ids.split(',').filter(Boolean).map(Number) : [];
-    // تاسك 262(ب): وفي الإضافة لا الموقوفة في فرعٍ مختار (مدير الفرع: الخادم يرسل إيقاف فرعه وحده).
+    // Task 262(b): and when adding, not one stopped in a chosen branch (for a branch manager the
+    // server sends their own branch's stops alone).
     const categoryOptions = categories.filter(
         (c) =>
             (!c.branchIds?.length || chosen.every((id) => c.branchIds!.includes(id))) &&
@@ -194,7 +205,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                         </div>
                     </div>
 
-                    {/* تاسك 241: شرائح السعر حسب الكمية — اقتراحٌ للمحاسب لا قيد. */}
+                    {/* Task 241: price tiers by quantity — a suggestion to the accountant, not a restriction. */}
                     <PriceTiersField
                         value={data.price_tiers}
                         onChange={(next) => setData('price_tiers', next)}

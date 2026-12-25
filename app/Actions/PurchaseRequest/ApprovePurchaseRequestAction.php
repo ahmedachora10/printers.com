@@ -12,14 +12,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * تاسك 68: approving an internal request now feeds the branch's stock in the
- * same breath — one `purchase_in` movement per line, at the unit cost the
- * approver settled on.
+ * Task 68: approving an internal request now feeds the branch's stock in the same breath — one
+ * `purchase_in` movement per line, at the unit cost the approver settled on.
  *
- * ⚠️ `stock_movements` is insert-only: a duplicated movement can never be
- * corrected, only offset by an adjustment entry. Two guards keep each line to
- * exactly one movement — `canDecide()` refuses a second decision, and
- * `stock_fed_at` closes the old convert-to-purchase-order path afterwards, so
+ * ⚠️ `stock_movements` is insert-only: a duplicated movement can never be corrected, only offset by
+ * an adjustment entry. Two guards keep each line to exactly one movement — `canDecide()` refuses a
+ * second decision, and `stock_fed_at` closes the old convert-to-purchase-order path afterwards, so
  * the same quantity can never arrive twice.
  */
 class ApprovePurchaseRequestAction
@@ -57,9 +55,9 @@ class ApprovePurchaseRequestAction
                 $settled = $linesById[$line->id];
                 $product = Product::findOrFail($settled['product_id']);
 
-                // تاسك 89: القرار يُكتب في أعمدته، ولا يُمسّ ما كتبه مقدّم
-                // الطلب. كان الاعتماد يستبدل الاسم والكمية والتكلفة والوحدة
-                // بما قرّره المعتمِد، فيُمحى الطلب الأصلي بلا نسخة في أي مكان.
+                // Task 89: the decision is written in its own columns, and what the requester wrote
+                // is untouched. Approval used to replace the name, quantity, cost and unit with the
+                // approver's, erasing the original request with no copy anywhere.
                 $line->update([
                     'approved_product_id' => $product->id,
                     'approved_is_sqm' => (bool) $product->is_sqm,

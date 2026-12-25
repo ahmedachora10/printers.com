@@ -32,9 +32,9 @@ class CreatePurchaseRequestAction
                     // name the requester typed.
                     'item_name' => $product?->name ?? $line['item_name'],
                     'qty' => $line['qty'],
-                    // تاسك 67: a catalogued item is requested in the unit the
-                    // product is defined with; only a free-text item lets the
-                    // requester pick, and a piece is the default.
+                    // Task 67: a catalogued item is requested in the unit the product is defined
+                    // with; only a free-text item lets the requester pick, and a piece is the
+                    // default.
                     'is_sqm' => $product
                         ? (bool) $product->is_sqm
                         : (bool) ($line['is_sqm'] ?? false),

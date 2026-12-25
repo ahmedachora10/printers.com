@@ -6,7 +6,10 @@ export interface Customer {
     fullName: string;
     phone: string;
     email: string | null;
-    /** فرع حسابه حين يكون حساباً واحداً (فرع المستخدم، أو فرعه الوحيد). */
+    /**
+     * The branch of their account when it is a single account (the user's branch, or their only
+     * branch).
+     */
     branchId: number | null;
     /** Super-admin only — the customer's branch names, omitted for branch-scoped roles. */
     branchName?: string | null;
@@ -33,7 +36,7 @@ export interface Customer {
     updatedAt: string;
 }
 
-/** حساب العميل في فرعٍ واحد (customer_branch). */
+/** The customer's account in one branch (customer_branch). */
 export interface CustomerBranchAccount {
     branchId: number;
     branchName: string | null;

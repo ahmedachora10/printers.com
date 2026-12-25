@@ -8,15 +8,15 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تعديل مستوى ولاء العميل يدوياً — في فرعٍ واحد، فالمستوى لكل فرع.
+ * Manually override a customer's loyalty tier — in one branch, since the tier is per branch.
  *
- * والتعديل وحده لا يثبت: المستوى يُشتقّ من الإنفاق التراكمي عند كل فاتورة
- * مسدَّدة — صعوداً وهبوطاً معاً — فأيُّ مستوى يخالف ما يبلغه إنفاقُ العميل
- * يُنقَض عند أول اكتساب. لذلك يقبل هذا الإجراء تصحيحاً اختيارياً للإنفاق
- * التراكمي يُمرَّر معه، وهو ما يجعل التعديل نهائياً.
+ * The override alone does not hold: the tier is derived from cumulative spend on every paid invoice
+ * — both up and down — so any tier that disagrees with the customer's spend is undone at the first
+ * earning. That is why this action accepts an optional cumulative spend correction alongside it,
+ * which is what makes the override final.
  *
- * السبب إلزامي ويُحفظ في سجلّ النشاط، فلكل تعديلٍ يدويٍّ على مالٍ يستحقه العميل
- * أثرٌ يُراجَع.
+ * The reason is mandatory and kept in the activity log, so every manual change to money a customer
+ * is entitled to leaves a reviewable trace.
  */
 class OverrideCustomerTierAction
 {

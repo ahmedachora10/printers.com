@@ -30,7 +30,7 @@ const EMPTY_STATE = <span className="text-muted-foreground">لا توجد حرك
 
 const dash = <span className="text-muted-foreground">—</span>;
 
-/** الكمية بوحدتها، بلا أصفار عائدة. */
+/** The quantity with its unit, without trailing zeros. */
 const qtyWithUnit = (qty: number, unitName: string | null) => (
     <span className="tabular-nums" dir="ltr">
         {formatQty(qty)}
@@ -80,7 +80,7 @@ interface Props {
     byDay: MaterialsReportDayRow[];
     movements: MaterialsReportRow[];
     filters: MaterialsReportFilters;
-    /** اليوم — القيمة «المُفرَّغة» لحقلي التاريخ، فالتقرير يفتح على اليوم */
+    /** Today — the "emptied" value of the two date fields, so the report opens on today */
     defaultDate: string;
     branches: { id: number; name: string }[];
     products: { id: number; name: string }[];
@@ -89,12 +89,13 @@ interface Props {
 }
 
 /**
- * ما خرج من المخزون وما أعادته المرتجعات إليه — من الخدمات المعتمَدة ومن البيع
- * المباشر بفواتير المنتجات المسدَّدة معاً.
+ * What left stock and what returns brought back to it — from approved services and from direct
+ * sales with settled product invoices together.
  *
- * كل الأرقام **صافية**: حركة الإرجاع تُطرح من حركة الصرف، فيوم فيه فاتورة اعتُمدت
- * ثم استُرجعت يقرأ صفراً لا ضِعفاً. والتكلفة من سعر التكلفة المخزَّن على الحركة،
- * فلا يُعيد تعديلُ سعر المنتج اليوم كتابةَ تكلفة الأمس.
+ * All figures are **net**: the return movement is subtracted from the outgoing one, so a day with
+ * an invoice that was approved and then returned reads zero, not double. The cost comes from the
+ * cost price stored on the movement, so editing the product's price today does not rewrite
+ * yesterday's cost.
  */
 export default function MaterialsReportIndex({
     totals,

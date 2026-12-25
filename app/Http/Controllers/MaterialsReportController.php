@@ -27,21 +27,25 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * تقرير استهلاك الخامات: ما خرج من المخزون فعلاً وما أعادته المرتجعات إليه، وبكم.
+ * Materials consumption report: what actually left stock, what refunds returned to it, and for how
+ * much.
  *
- * وله مصدران، لأن الخامة تخرج من الرفّ بطريقتين:
- *   1. **خدمةٌ استهلكتها** — وصفة الخدمة تُخصم عند اعتماد فاتورتها.
- *   2. **بيعٌ مباشر** — فاتورة منتجات يبيع فيها المركزُ الخامةَ نفسها للعميل.
- * كل ما في المخزون خامة، فالمصدران يقرآن الشيء نفسه: كمّاً غادر الرفّ. ولا شأن
- * للتقرير بربح البيع — هو تقرير استهلاك لا تقرير تكلفة بضاعة مباعة.
+ * It has two sources, because a material leaves the shelf in two ways:
+ *   1. **a service consumed it** — the service recipe is deducted when its invoice is approved.
+ *   2. **a direct sale** — a product invoice in which the center sells the material itself to the
+ *      customer.
+ * Everything in stock is a material, so both sources read the same thing: a quantity that left the
+ * shelf. The report has nothing to do with sales profit — it is a consumption report, not a
+ * cost-of-goods-sold report.
  *
- * المصدر هو سجلّ المخزون نفسه لا وصفاتُ الخدمات: الحركة المكتوبة هي ما وقع فعلاً،
- * فوصفةٌ عُدّلت بعد البيع لا تعيد كتابة تاريخ الاستهلاك. ولهذا **الصافي هو مجموع
- * `qty` الموقَّع مقلوبَ الإشارة** — الصرف سالبٌ في السجلّ والإرجاع موجب، فتُطرح
- * المرتجعات وحدها دون حساب موازٍ. والتكلفة من `unit_cost` المخزَّن لحظةَ الحركة،
- * لا من سعر تكلفة المنتج اليوم.
+ * The source is the stock ledger itself, not the service recipes: a written movement is what
+ * actually happened, so a recipe edited after the sale does not rewrite consumption history. Hence
+ * **the net is the sum of the signed `qty` with its sign inverted** — issues are negative in the
+ * ledger and returns positive, so refunds subtract themselves without a parallel computation. The
+ * cost comes from the `unit_cost` stored at the moment of the movement, not from the product's cost
+ * today.
  *
- * جمهوره وحدود فرعه نفس تقرير المصروفات، عبر ResolveReportScope.
+ * Its audience and branch limits are those of the expenses report, through ResolveReportScope.
  */
 class MaterialsReportController extends Controller
 {
@@ -85,9 +89,9 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * النطاق المشترك زائد مرشِّحَي هذا التقرير: خامةٌ بعينها أو خدمةٌ بعينها.
+     * The shared scope plus this report's two filters: a specific material or a specific service.
      *
-     * تاسك 246: الفرع والخامة والخدمة قوائم («3,7»)، فارغة = الكل.
+     * Task 246: branch, material and service are lists ("3,7"), empty = all.
      *
      * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, productIds: list<int>, serviceIds: list<int>, from: Carbon, to: Carbon}
      */
@@ -101,11 +105,11 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * حركاتُ الاستهلاك داخل النطاق — صرفاً وإرجاعاً، من المصدرين معاً.
+     * Consumption movements within the scope — issues and returns, from both sources.
      *
-     * الوصلُ بسطر الخدمة يساري (LEFT): حركاتُ ما قبل إضافة العمود لا سطر لها،
-     * وحركاتُ البيع المباشر لا سطر خدمة لها أصلاً، وإسقاطُ أيّهما كان سيُنقص
-     * التقرير صامتاً.
+     * The join to the service line is a LEFT join: movements from before the column was added have
+     * no line, and direct sale movements never have a service line, so dropping either would
+     * silently understate the report.
      *
      * @param  array<string, mixed>  $scope
      */
@@ -114,28 +118,29 @@ class MaterialsReportController extends Controller
         return DB::table('stock_movements')
             ->leftJoin('service_invoice_lines', 'service_invoice_lines.id', '=', 'stock_movements.service_invoice_line_id')
             ->where(fn (Builder $q) => $q
-                // خامات الخدمات: لا قيد حالةٍ عليها، فالحركة نفسها لا تُكتب إلا
-                // لحظة الاعتماد، والإرجاع يكتب حركةً مقابلة تحت الفاتورة ذاتها.
+                // Service materials: no status condition on them, since the movement itself is only
+                // written at approval, and a return writes an opposite movement under the same
+                // invoice.
                 ->where(fn (Builder $s) => $s
                     ->where('stock_movements.reference_type', ServiceInvoice::class)
                     ->whereIn('stock_movements.type', [
                         StockMovementTypeEnum::SALE_OUT->value,
                         StockMovementTypeEnum::RETURN_IN->value,
                     ]))
-                // البيع المباشر: فاتورة المنتجات تخصم المخزون فور إنشائها ولو
-                // كانت آجلة، فيُقيَّد التقرير هنا بالمسدَّدة وحدها ليقرأ ما تقرؤه
-                // الخدمات — الاستهلاك لا يُعدّ إلا بعد اعتماد الفاتورة.
+                // Direct sale: a product invoice deducts stock as soon as it is created even if
+                // due, so the report is limited here to paid ones, to read what services read —
+                // consumption only counts after the invoice is approved.
                 ->orWhere(fn (Builder $p) => $p
                     ->where('stock_movements.reference_type', ProductInvoice::class)
-                    // والإرجاع تحت الفاتورة نفسها: تعديلٌ أنقص كميتها.
+                    // And returns under the same invoice: an edit that reduced its quantity.
                     ->whereIn('stock_movements.type', [
                         StockMovementTypeEnum::SALE_OUT->value,
                         StockMovementTypeEnum::RETURN_IN->value,
                     ])
                     ->whereIn('stock_movements.reference_id', $this->settledProductInvoices()))
-                // ومرتجعاتها — وهي مكتوبة تحت Refund لا تحت الفاتورة — مقيَّدةً
-                // بنفس مجموعة الفواتير: لولا ذلك لظهر إرجاعٌ يتيم بلا صرفٍ يقابله
-                // فطُرح مرتين، وهو الخطأ نفسه الذي وقع في التقرير اليومي سابقاً.
+                // And their refunds — written under Refund rather than the invoice — limited to the
+                // same set of invoices: otherwise an orphan return with no matching issue would
+                // appear and be subtracted twice, the very mistake the daily report once made.
                 ->orWhere(fn (Builder $r) => $r
                     ->where('stock_movements.reference_type', Refund::class)
                     ->where('stock_movements.type', StockMovementTypeEnum::RETURN_IN->value)
@@ -143,16 +148,17 @@ class MaterialsReportController extends Controller
             )
             ->when($scope['branchIds'], fn ($q) => $q->whereIn('stock_movements.branch_id', $scope['branchIds']))
             ->when($scope['productIds'], fn ($q) => $q->whereIn('stock_movements.product_id', $scope['productIds']))
-            // مرشِّح الخدمة يقصر التقرير على استهلاك الخدمات وحدها — والبيع المباشر
-            // لا خدمة له، فيسقط من تلقاء نفسه.
+            // The service filter limits the report to service consumption — and a direct sale has
+            // no service, so it drops out by itself.
             ->when($scope['serviceIds'], fn ($q) => $q->whereIn('service_invoice_lines.branch_service_id', $scope['serviceIds']))
             ->when($scope['from'], fn ($q) => $q->where('stock_movements.created_at', '>=', $scope['from']))
             ->when($scope['to'], fn ($q) => $q->where('stock_movements.created_at', '<=', $scope['to']));
     }
 
     /**
-     * فواتير المنتجات المسدَّدة بالكامل — نظيرةُ «الفاتورة المعتمَدة» في الخدمات:
-     * الخامات تُستهلك هناك لحظةَ صيرورة الحالة PAID، والمدفوعةُ جزئياً لا تستهلك.
+     * Fully paid product invoices — the counterpart of an "approved invoice" for services: there
+     * materials are consumed the moment the status becomes PAID, and a partially paid one consumes
+     * nothing.
      */
     private function settledProductInvoices(): Closure
     {
@@ -163,7 +169,7 @@ class MaterialsReportController extends Controller
             ->whereNull('deleted_at');
     }
 
-    /** مرتجعاتُ تلك الفواتير وحدها، فيتقابل كل إرجاعٍ مع صرفه. */
+    /** The refunds of those invoices only, so every return faces its issue. */
     private function settledProductRefunds(): Closure
     {
         return fn (Builder $q) => $q
@@ -175,17 +181,18 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * البطاقات: الكمية الصافية المستهلكة، وتكلفتها، وكم خامةً وكم فاتورةً وراءها.
+     * The cards: net quantity consumed, its cost, and how many materials and invoices are behind
+     * it.
      *
      * @param  array<string, mixed>  $scope
      * @return array<string, float|int>
      */
     private function totals(array $scope): array
     {
-        // عدّ الفواتير يفصل النوعين: `reference_id` معرِّفٌ داخل جدوله لا عبره،
-        // فالفاتورة رقم ٧ من الخدمات غير رقم ٧ من المنتجات، وجمعُهما في COUNT
-        // DISTINCT واحد كان سيَعدّهما فاتورةً واحدة. وصفوفُ المرتجع لا تُعدّ فاتورةً
-        // ثالثة — فاتورتها معدودةٌ أصلاً في صرفها.
+        // Counting invoices separates the two types: `reference_id` identifies within its table,
+        // not across, so service invoice 7 is not product invoice 7, and putting both in one COUNT
+        // DISTINCT would count them as a single invoice. Refund rows do not count as a third
+        // invoice — theirs is already counted in its issue.
         $row = $this->baseQuery($scope)
             ->selectRaw('COALESCE(SUM(-stock_movements.qty), 0) as net_qty')
             ->selectRaw('COALESCE(SUM(-stock_movements.qty * COALESCE(stock_movements.unit_cost, 0)), 0) as net_cost')
@@ -206,7 +213,7 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * الاستهلاك لكل خامة، أغلاها أولاً.
+     * Consumption per material, most expensive first.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array<string, mixed>>
@@ -238,14 +245,14 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * الاستهلاك لكل مصدر: صفٌّ لكل خدمة، وصفٌّ واحد يجمع البيع المباشر كلَّه.
+     * Consumption per source: a row for each service, and a single row for all direct sales.
      *
-     * البيع المباشر لا يُفصَّل هنا بأسماء المنتجات عمداً — جدولُ «حسب الخامة» أعلاه
-     * يقولها كلها، فتكرارُها هنا ضجيجٌ لا معلومة. وهذا الجدول يجيب عن سؤالٍ آخر:
-     * أين ذهبت الخامة، لا أيّ خامةٍ ذهبت.
+     * Direct sales are deliberately not broken down here by product name — the "by material" table
+     * above says it all, so repeating it here is noise rather than information. This table answers
+     * another question: where the material went, not which material went.
      *
-     * وحركاتُ ما قبل إضافة عمود سطر الخدمة لا خدمة لها، فتبقى في صفِّها الصريح
-     * بدل أن تختفي من التقرير أو تختلط بالبيع المباشر.
+     * Movements from before the service line column was added have no service, so they stay in
+     * their own explicit row instead of disappearing from the report or mixing with direct sales.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array<string, mixed>>
@@ -288,8 +295,8 @@ class MaterialsReportController extends Controller
             $direct['netQty'] += (float) $row->net_qty;
             $direct['netCost'] += (float) $row->net_cost;
 
-            // عدد الفواتير من صفّ الصرف وحده: صفُّ المرتجع معرِّفاته معرِّفاتُ
-            // مرتجعات لا فواتير، فجمعُ العدَّين كان سيضاعف فاتورةً استُرجعت.
+            // The invoice count comes from the issue row alone: a refund row's ids are refund ids,
+            // not invoice ids, so adding the two counts would double a refunded invoice.
             if ($row->reference_type === ProductInvoice::class) {
                 $direct['invoiceCount'] += (int) $row->invoices;
             }
@@ -312,7 +319,7 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * الاستهلاك لكل يوم، بأيامه الصامتة، فيقرأ الجدول تقويمه كاملاً.
+     * Consumption per day, silent days included, so the table reads as a full calendar.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array<string, mixed>>
@@ -348,8 +355,8 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * التفصيل: حركة في كل صف، الأحدث أولاً. تغذّي الجدول والتصدير معاً فلا تختلف
-     * الورقة عن الشاشة.
+     * The detail: one movement per row, newest first. Feeds both the table and the export, so the
+     * sheet never differs from the screen.
      *
      * @param  array<string, mixed>  $scope
      * @return Collection<int, array<string, mixed>>
@@ -359,16 +366,17 @@ class MaterialsReportController extends Controller
         return $this->baseQuery($scope)
             ->leftJoin('products', 'products.id', '=', 'stock_movements.product_id')
             ->leftJoin('product_units', 'product_units.id', '=', 'products.unit_id')
-            // كل وصلٍ مشروطٌ بنوع المرجع: `reference_id` معرِّفٌ داخل جدوله لا عبره،
-            // فوصلٌ غير مشروط كان سينسب حركةَ فاتورة منتجات رقم ٧ إلى فاتورة خدمة
-            // رقم ٧ ويطبع رقمها الخطأ.
+            // Every join is conditioned on the reference type: `reference_id` identifies within its
+            // table, not across, so an unconditional join would attribute the movement of product
+            // invoice 7 to service invoice 7 and print the wrong number.
             ->leftJoin('service_invoices', fn ($join) => $join
                 ->on('service_invoices.id', '=', 'stock_movements.reference_id')
                 ->where('stock_movements.reference_type', '=', ServiceInvoice::class))
             ->leftJoin('product_invoices', fn ($join) => $join
                 ->on('product_invoices.id', '=', 'stock_movements.reference_id')
                 ->where('stock_movements.reference_type', '=', ProductInvoice::class))
-            // حركةُ المرتجع مرجعُها المرتجعُ نفسه، وفاتورتها خلفه بوصلةٍ ثانية.
+            // A refund movement references the refund itself, with its invoice behind it through a
+            // second join.
             ->leftJoin('refunds', fn ($join) => $join
                 ->on('refunds.id', '=', 'stock_movements.reference_id')
                 ->where('stock_movements.reference_type', '=', Refund::class))
@@ -405,13 +413,14 @@ class MaterialsReportController extends Controller
                     'directionLabel' => $type === StockMovementTypeEnum::RETURN_IN ? 'إرجاع' : 'صرف',
                     'productName' => $row->product_name ?? 'خامة محذوفة',
                     'unitName' => $row->pricing_type === 'sqm' ? 'متر مربع' : $row->unit_name,
-                    // الكمية تُعرض موجبةً واتجاهُها في العمود المجاور — أما التكلفة
-                    // فموقَّعة، فيقرأ مجموعُ العمود الصافيَ مباشرةً.
+                    // The quantity is shown positive with its direction in the adjacent column —
+                    // the cost, however, is signed, so the column's sum reads as the net directly.
                     'qty' => round(abs($qty), 2),
                     'unitCost' => round($unitCost, 2),
                     'cost' => round(-$qty * $unitCost, 2),
-                    // مصدرُ السطر: اسمُ الخدمة التي سحبته، أو «بيع مباشر» لما خرج
-                    // بفاتورة منتجات — واسمُ المنتج في عموده المجاور فلا يُكرَّر.
+                    // The row's source: the name of the service that drew it, or "direct sale" for
+                    // what left through a product invoice — the product name is in the adjacent
+                    // column, so it is not repeated.
                     'serviceName' => $row->reference_type === ServiceInvoice::class
                         ? $row->service_name
                         : 'بيع مباشر',
@@ -425,8 +434,8 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * الخامات التي لها استهلاكٌ يُرشَّح عليه: ما عُرِّف على خدمةٍ أو بيع مباشرةً
-     * بفاتورة مسدَّدة — لا كلُّ منتجات المخزون، فمنتجٌ لم يتحرك قطُّ صفٌّ فارغ.
+     * Materials that have consumption to filter by: those defined on a service or sold directly on
+     * a paid invoice — not every stock product, since one that never moved is an empty row.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array<string, mixed>>
@@ -448,7 +457,7 @@ class MaterialsReportController extends Controller
     }
 
     /**
-     * الخدمات التي عُرِّفت لها خامات.
+     * Services that have materials defined.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array<string, mixed>>

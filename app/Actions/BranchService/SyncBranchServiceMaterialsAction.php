@@ -6,9 +6,10 @@ use App\Models\BranchService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * يضبط خامات المخزون لخدمة فرع على القائمة المرسلة بالضبط (تاسك 50): ما وصل
- * يُحدَّث أو يُنشأ، وما لم يصل يُحذف. الحذف هنا لا يمسّ حركات المخزون المكتوبة —
- * تلك جدول إدراج فقط، وما استُهلك بالأمس يبقى مسجَّلاً كما وقع.
+ * Sets a branch service's stock materials to exactly the submitted list (Task 50): what arrives is
+ * updated or created, what does not is deleted. Deleting here never touches the stock movements
+ * already written — that table is insert-only, and what was consumed yesterday stays recorded as it
+ * happened.
  */
 class SyncBranchServiceMaterialsAction
 {

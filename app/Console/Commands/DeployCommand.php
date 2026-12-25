@@ -53,7 +53,7 @@ class DeployCommand extends Command
     private array $notes = [];
 
     /**
-     * ما يُتراجع عنه إن سقطت خطوة، مرتّباً كما وقع؛ ويُنفَّذ معكوساً.
+     * What to roll back if a step fails, in the order it happened; executed in reverse.
      *
      * @var list<array{label: string, undo: callable(): void}>
      */
@@ -66,8 +66,8 @@ class DeployCommand extends Command
     private bool $codeReverted = false;
 
     /**
-     * هل ثُبّتت حزم التطوير في هذه النشرة؟ إن كان، فالزارع يُشغَّل في عملية
-     * جديدة: هذه العملية أقلعت وfaker غائبة، ولا تُعرَّف fake() بعد الإقلاع.
+     * Were dev packages installed in this deployment? If so, the seeder runs in a new process: this
+     * one booted without faker, and fake() is not defined after boot.
      */
     private bool $devDependenciesInstalled = false;
 
@@ -79,8 +79,8 @@ class DeployCommand extends Command
 
         $problems = $this->preflight();
 
-        // في العرض المجرّد نُبلّغ بالعوائق ولا نتوقف عندها، فالمقصود أن يرى
-        // المُشغِّل الصورة كاملة: ما سيجري وما يعترضه.
+        // In a dry run we report the blockers without stopping at them, since the point is for the
+        // operator to see the whole picture: what will run and what stands in its way.
         if ($this->option('dry-run')) {
             foreach ($problems as $problem) {
                 $this->components->warn($problem);
@@ -140,7 +140,7 @@ class DeployCommand extends Command
         return $failure === null && $healthy ? self::SUCCESS : self::FAILURE;
     }
 
-    // ── الخطوات ──────────────────────────────────────────────────────────
+    // ── Steps ─────────────────────────────────────────────────────────────
 
     private function pullCode(): void
     {
@@ -203,8 +203,8 @@ class DeployCommand extends Command
             return;
         }
 
-        // زارعُ البيانات التجريبية يحتاج faker، وهي حزمة تطوير. فإن طُلب
-        // زارعٌ منها ثُبّتت حزم التطوير في هذه النشرة وحدها.
+        // The demo data seeder needs faker, a dev package. If one of those seeders is requested,
+        // dev packages are installed in this deployment only.
         $withDev = ! $this->option('skip-seed') && DeploySeeders::needsDevInstall($this->seederNames());
 
         $this->step('حزم composer', function () use ($composer, $withDev): string {
@@ -304,12 +304,12 @@ class DeployCommand extends Command
     }
 
     /**
-     * الزارعات المطلوبة بعد الهجرات. الافتراض زارع الأدوار والصلاحيات وحده:
-     * الإصدار الجديد قد يأتي بصلاحيةٍ لم تُخلق بعد، فتبقى شاشتها مقفلةً في
-     * وجه من يملكها، وهو firstOrCreate فلا يمسّ ما عدّله المدير.
+     * Seeders requested after the migrations. The default is the roles and permissions seeder
+     * alone: a new release may bring a permission not created yet, leaving its screen locked for
+     * those entitled to it, and it is firstOrCreate so it does not touch what the admin changed.
      *
-     * وما سواه يُطلب صراحةً بـ ‎--seeders=‎، وكلٌّ يُعدّ خطوةً على حدة ليُقرأ
-     * في الجدول أيُّها جرى وأيُّها سقط.
+     * Any other is requested explicitly with --seeders=, and each counts as a separate step so the
+     * table shows which ran and which failed.
      */
     private function runSeeders(): void
     {
@@ -320,8 +320,8 @@ class DeployCommand extends Command
         }
 
         foreach (DeploySeeders::resolve($this->seederNames()) as $seeder) {
-            // التحقّق المسبق يمنع هذا أصلاً؛ وهذا سياجٌ ثانٍ، فالسقوط هنا
-            // يقع بعد الهجرات حيث لا تراجع.
+            // The pre-check prevents this already; this is a second fence, since failing here
+            // happens after the migrations, where there is no rollback.
             if (! $seeder['runnable']) {
                 $this->skipped('زرع: '.$seeder['label'], DeploySeeders::unavailableReason());
 
@@ -339,13 +339,12 @@ class DeployCommand extends Command
     }
 
     /**
-     * تشغيل الزارع. الأصل أن يُنادى في هذه العملية، إلا أن تكون حزم التطوير
-     * قد ثُبّتت قبل قليل: هذه العملية أقلعت وfaker غائبة، ودالّة fake() لا
-     * تُعرَّف إلا عند الإقلاع وبشرط وجود ‎\Faker\Factory‎ — فلا يُصلحها
-     * تثبيتٌ بعده، ولا يرى مُحمِّلُها الملفات الجديدة. فيُفتح لها مُفسِّرٌ
-     * جديد يقرأ vendor كما صار.
+     * Run the seeder. It is normally called in this process, unless dev packages were installed a
+     * moment ago: this process booted without faker, and fake() is defined only at boot and only if
+     * \Faker\Factory exists — so installing it later does not fix it, nor does the autoloader see
+     * the new files. A new interpreter is opened for it that reads vendor as it now stands.
      *
-     * @return bool هل جرى في عمليةٍ جديدة؟
+     * @return bool Whether it ran in a new process
      */
     private function seedInFreshProcess(string $class): bool
     {
@@ -361,8 +360,8 @@ class DeployCommand extends Command
     }
 
     /**
-     * إعادة تركيب الأمر بخياراته كما كُتبت، ليُنسخ السطر كما هو بدل أن
-     * يُعاد تذكّر ما مُرِّر. الخيارات العامة تُطرح، فهي ليست من الطلب.
+     * Rebuild the command with its options as typed, so the line can be copied as is instead of
+     * recalling what was passed. Global options are dropped; they are not part of the request.
      */
     private function reinvocation(): string
     {
@@ -432,14 +431,14 @@ class DeployCommand extends Command
                 try {
                     $this->callSilent('storage:link');
                 } catch (Throwable) {
-                    // الرابط الرمزي ممنوعٌ على بعض الاستضافات، والملفات هنا خاصة أصلاً.
+                    // Symlinks are forbidden on some hosts, and the files here are private anyway.
                 }
             }
 
             $this->callSilent('optimize');
 
-            // جدولُ المسارات الجديد على القرص لا ينفع وفي ذاكرة الخادم نسخةٌ
-            // مُصرَّفة من القديم: يبقى المسار المُضاف حديثاً 404 حتى تُبطَل.
+            // The new route table on disk is useless while the server's memory holds a compiled
+            // copy of the old one: a newly added route stays 404 until it is invalidated.
             $flushed = Bytecode::flush();
 
             return 'config، routes، views، events'.($flushed ? ' — وأُبطلت الشفرة المُصرَّفة' : '');
@@ -455,13 +454,13 @@ class DeployCommand extends Command
         });
     }
 
-    // ── التراجع والفحص ───────────────────────────────────────────────────
+    // ── Rollback and checks ───────────────────────────────────────────────
 
     /**
-     * إعادة ما يمكن ردّه: الأصول ثم الكود، معكوساً كما وقع. وما لا يُردّ —
-     * الهجرات — يُقال فيه الحق: هنا نسختك، وهذا أمر استعادتها، والقرار لك.
-     * استعادةٌ تلقائية لقاعدةٍ عاشت دقائق تحت الإصدار الجديد قد تمحو بيعاً
-     * جرى فيها، وذاك أفدح من عطلٍ يُصلَح بيد.
+     * Restore what can be restored: assets, then code, in reverse order. For what cannot —
+     * migrations — the truth is told: here is your backup, this is the command to restore it, and
+     * the decision is yours. Automatically restoring a database that lived for minutes under the
+     * new release might erase a sale made in them, which is worse than a fault fixed by hand.
      */
     private function rollback(): void
     {
@@ -490,7 +489,8 @@ class DeployCommand extends Command
             }
         }
 
-        // رجع الكود إلى إصداره السابق، وvendor ما زال على قفل الإصدار الجديد.
+        // The code went back to its previous release while vendor is still on the new release's
+        // lock.
         if ($this->codeReverted && $this->composerBinary !== null) {
             try {
                 $this->composerInstall($this->composerBinary);
@@ -501,7 +501,7 @@ class DeployCommand extends Command
             }
         }
 
-        // الذاكرة المؤقتة بُنيت — أو لم تُبنَ — على كودٍ غير الذي على القرص الآن.
+        // The cache was built — or not — on code other than what is on disk now.
         try {
             $this->callSilent('optimize:clear');
             $this->callSilent('optimize');
@@ -517,8 +517,9 @@ class DeployCommand extends Command
     }
 
     /**
-     * فحصٌ بعد الفتح: قاعدةٌ تُجيب وصفحةٌ تردّ 200. تعذُّر الوصول من الخادم
-     * إلى عنوانه العام شائعٌ على الاستضافات المشتركة، فذاك تنبيهٌ لا حكم.
+     * A check after reopening: a database that answers and a page that returns 200. The server
+     * being unable to reach its own public address is common on shared hosting, so that is a
+     * warning, not a verdict.
      */
     private function healthCheck(): bool
     {
@@ -562,7 +563,7 @@ class DeployCommand extends Command
         return false;
     }
 
-    // ── التحقق قبل البدء ─────────────────────────────────────────────────
+    // ── Pre-flight checks ─────────────────────────────────────────────────
 
     /**
      * @return list<string>
@@ -593,9 +594,9 @@ class DeployCommand extends Command
             $problems[] = 'لا توجد أصول مبنية في public/build — مرّر ‎--assets=‎ لملف build.zip من GitHub Actions.';
         }
 
-        // زارعُ بياناتٍ تجريبية على فرعٍ عامل يخلق عملاء وفواتير وهمية بين
-        // الحقيقية، ولا يُميَّز بعدها. فلا يمرّ إلا بطلبٍ صريح، ويُقال في
-        // العرض المجرّد قبل أن يُنفَّذ.
+        // A demo data seeder on a working branch creates fake customers and invoices among the real
+        // ones, indistinguishable afterwards. So it only passes on an explicit request, and a dry
+        // run says so before it is executed.
         if (! $this->option('skip-seed')) {
             try {
                 $demo = collect(DeploySeeders::resolve($this->seederNames()))
@@ -606,10 +607,10 @@ class DeployCommand extends Command
                     $problems[] = 'زارعات بياناتٍ تجريبية مطلوبة ('.$demo->implode('، ').') — أضف ‎--allow-demo-seeders‎ إن كنت تقصدها فعلاً.';
                 }
 
-                // ولو أذِن بها: لا مصانع بلا faker. وغيابها يُعالَج بتثبيت
-                // حزم التطوير، فالمانع أن يتعذّر التثبيت نفسه — تخطّي خطوة
-                // composer أو غيابه عن الخادم. والوقوف هنا قبل أن يُغلق
-                // الموقع أرحم من الفشل بعد الهجرات.
+                // Even if allowed: no factories without faker. Its absence is solved by installing
+                // dev packages, so the blocker is when that installation itself is impossible — the
+                // composer step skipped or composer missing from the server. Stopping here before
+                // the site is taken down is kinder than failing after the migrations.
                 $canInstall = ! $this->option('skip-composer') && ComposerBinary::available();
                 $blocked = DeploySeeders::blocked($this->seederNames(), $canInstall);
 
@@ -648,8 +649,8 @@ class DeployCommand extends Command
 
         $php = PhpBinary::describe();
 
-        // نُظهر المُفسِّر المختار حين يخالف الذي يعمل الآن، فذاك موضع اللبس:
-        // أمرٌ يعمل على نسخة ويُشغِّل composer بأخرى.
+        // Show the chosen interpreter when it differs from the running one, since that is where
+        // confusion arises: a command running on one version and calling composer with another.
         if ($php['path'] !== PHP_BINARY) {
             $this->components->twoColumnDetail(
                 'مُفسِّر العمليات الفرعية',
@@ -687,7 +688,7 @@ class DeployCommand extends Command
         }
     }
 
-    // ── أدوات مساعدة ─────────────────────────────────────────────────────
+    // ── Helpers ───────────────────────────────────────────────────────────
 
     private function step(string $title, callable $callback): void
     {
@@ -713,8 +714,9 @@ class DeployCommand extends Command
     }
 
     /**
-     * تنحية public/build القائم إلى build.previous، وتسجيل ردّه إن سقط النشر.
-     * ننحّيه ولا نحذفه، فهو النسخة العاملة الوحيدة حتى تنجح التي بعدها.
+     * Move the existing public/build aside to build.previous, and register putting it back if the
+     * deployment fails. We move it rather than delete it: it is the only working copy until the
+     * next one succeeds.
      */
     private function stashBuild(): void
     {
@@ -802,8 +804,9 @@ class DeployCommand extends Command
     }
 
     /**
-     * أثرٌ باقٍ في storage/logs: المخرجات تُطبع لمن أطلق النشر ثم تذهب، وأول
-     * ما يُسأل عنه بعد عطلٍ هو متى نُشر وما الذي جرى فيه.
+     * A lasting trace in storage/logs: the output is printed for whoever launched the deployment
+     * and then gone, and the first question after a fault is when it was deployed and what happened
+     * in it.
      */
     private function log(float $started, ?Throwable $failure, bool $healthy): void
     {

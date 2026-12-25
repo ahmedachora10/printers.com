@@ -82,7 +82,8 @@ describe('Agent Payments', function () {
     });
 
     it('lets the accountant disburse the rebate of an agent of their own branch', function () {
-        // تاسك 41: المحاسب هو من يصرف — وهو ممنوع من سجلّ المندوب نفسه (تاسك 40).
+        // Task 41: the accountant is the one who pays — and is barred from the agent's own record
+        // (Task 40).
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);
         $this->actingAs($accountant);
@@ -100,7 +101,7 @@ describe('Agent Payments', function () {
 
         expect(AgentPayment::where('agent_id', $this->agent->id)->count())->toBe(1);
 
-        // ولا يزال ممنوعاً من بيانات المندوب نفسها (تاسك 40) — هذا هو التبادل.
+        // They are still barred from the agent's own data (Task 40) — this is the swap.
         $this->get(route('agents.index'))->assertForbidden();
     });
 
@@ -169,7 +170,7 @@ describe('Agent Payments', function () {
         expect(AgentPayment::count())->toBe(1);
     });
 
-    // تاسك 217: الفترة على تاريخ التحصيل لا تاريخ الإنشاء.
+    // Task 217: the period is on the collection date, not the creation date.
     it('excludes what was collected outside the chosen period', function () {
         rebateInvoice($this->branch->id, $this->agent->id, 10, ['paid_at' => now()->subMonths(2)]);
 
@@ -303,9 +304,9 @@ describe('Agent Payments', function () {
         expect(AgentPayment::count())->toBe(0);
     });
 
-    // ── تاسك 57: مدى تاريخي وفرز لسجل الدفعات ──────────────────────
+    // ── Task 57: a date range and sorting for the payouts log ─────────
 
-    // تاسك 164: المدى يصفّي على الفترة المدفوع عنها (تداخل)، لا على يوم الصرف.
+    // Task 164: the range filters on the period paid for (overlap), not on the payout day.
     it('filters the payment log by the paid-for period, not the payout date', function () {
         $pay = fn (string $start, string $end, float $total) => AgentPayment::factory()->create([
             'agent_id' => $this->agent->id, 'branch_id' => $this->branch->id, 'paid_by' => $this->branchAdmin->id,
@@ -326,7 +327,8 @@ describe('Agent Payments', function () {
     });
 
     it('leaves the outstanding balance untouched whatever the range is', function () {
-        // «العمولات المستحقة» رصيد قائم لا حركة فترة — مدى بعيد لا يُصفّره.
+        // Due commissions are a standing balance, not a period's movement — a distant range does
+        // not zero them.
         rebateInvoice($this->branch->id, $this->agent->id, 25);
 
         $this->get(route('agent-payments.index', [
@@ -339,7 +341,7 @@ describe('Agent Payments', function () {
                 ->where('agents.0.outstandingInvoices', 1));
     });
 
-    // ── تاسك 232: فلاتر «العمولات المستحقة» وتاريخ الصرف ────────────
+    // ── Task 232: the due commissions filters and the payout date ─────
 
     it('narrows the outstanding card to a period, a branch and an amount order', function () {
         $october = ['paid_at' => '2026-10-10 10:00:00'];
@@ -351,7 +353,7 @@ describe('Agent Payments', function () {
 
         $row = fn ($page, int $agentId) => collect($page->toArray()['props']['agents'])->firstWhere('id', $agentId);
 
-        // بلا مدى: الرصيد القائم.
+        // Without a range: the standing balance.
         $this->get(route('agent-payments.index'))
             ->assertInertia(fn ($page) => expect($row($page, $this->agent->id)['outstandingRebate'])->toEqual(42));
 
@@ -362,11 +364,11 @@ describe('Agent Payments', function () {
                 ->where('agents.1.outstandingInvoices', 1)
                 ->where('filters.due_from', '2026-10-01'));
 
-        // مدير الفرع يرسل فرعاً آخر ⇒ يبقى على فرعه.
+        // The branch manager sends another branch ⇒ stays on their own.
         $this->get(route('agent-payments.index', ['due_branch' => Branch::factory()->create()->id]))
             ->assertInertia(fn ($page) => $page->has('agents', 2)->where('filters.due_branch', null));
 
-        // ما يُعرض للفترة هو ما يُصرف لها.
+        // What is shown for the period is what is paid for it.
         $this->post(route('agent-payments.store'), [
             'agent_id' => $this->agent->id, 'period_start' => '2026-10-01', 'period_end' => '2026-10-31',
         ])->assertSessionHasNoErrors();
@@ -384,7 +386,7 @@ describe('Agent Payments', function () {
             ->assertInertia(fn ($page) => $page->has('agents', 1)->where('agents.0.branchId', $this->branch->id));
     });
 
-    // ── تاسك 245: فروع متعددة + تصفية بالمندوب ───────────────────────
+    // ── Task 245: several branches + filtering by agent ───────────────
 
     it('lets the super-admin pick several branches for the outstanding card', function () {
         $superAdmin = User::factory()->create();
@@ -492,7 +494,8 @@ describe('Agent Payments', function () {
             ->assertSessionHasErrors('sort');
     });
 
-    // تاسك 217 — عمولة المندوب بتاريخ السداد الفعلي، والجزئية بقدر كل دفعة.
+    // Task 217 — the agent's commission at the actual settlement date, and for a partial one by
+    // each payment's amount.
     it('dates the agent commission by the payment that settled the invoice, not its creation', function () {
         $this->travelTo('2026-10-15 10:00');
         $invoice = rebateInvoice($this->branch->id, $this->agent->id, 20, ['status' => 'due', 'paid_at' => null]);

@@ -22,8 +22,8 @@ class StoreProductRequest extends FormRequest
     }
 
     /**
-     * الفروع التي يُنشأ فيها المنتج — صفٌّ لكل فرع. السوبر أدمن لا فرع له فيختار
-     * فرعاً أو أكثر؛ ومدير الفرع مثبَّتٌ على فرعه.
+     * The branches the product is created in — one row per branch. The super admin has no branch
+     * and picks one or more; a branch manager is pinned to theirs.
      *
      * @return array<int, int>
      */
@@ -42,32 +42,34 @@ class StoreProductRequest extends FormRequest
         $branchIds = $this->branchIds();
 
         return [
-            // مدير الفرع لا يرسلها، وإن أرسلها تُتجاهل — branchIds() تثبّته على فرعه.
+            // A branch manager does not send it, and it is ignored if they do — branchIds() pins
+            // them to their branch.
             'branch_ids' => [Rule::requiredIf((bool) $this->user()->roleName?->isSuperAdmin()), 'array'],
             'branch_ids.*' => ['integer', 'distinct', 'exists:branches,id'],
-            // رمزٌ واحد للمنتج في كل الفروع: فريدٌ على البطاقات الرئيسية.
+            // One SKU for the product across all branches: unique on the master cards.
             'sku' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'sku')->withoutTrashed()],
             'name' => ['required', 'string', 'max:255', self::uniqueMasterName()],
-            // تاسك 237: فئةٌ يراها كل فرعٍ مختار (عامة أو تشمله).
+            // Task 237: a category every chosen branch can see (general or covering it).
             'category_id' => ['required', 'integer', ...array_map(
                 fn (?int $id) => new VisibleToBranch(ProductCategory::class, $id),
                 $branchIds ?: [null],
             ), function (string $attribute, mixed $value, \Closure $fail) use ($branchIds): void {
-                // تاسك 262(ب): الموقوفة في فرعٍ لا يُضاف عليها منتجٌ جديد فيه.
+                // Task 262(b): no new product is added under a category stopped in a branch, in
+                // that branch.
                 if (ProductCategory::query()->whereKey((int) $value)->whereHas('stoppedBranches', fn ($q) => $q->whereKey($branchIds))->exists()) {
                     $fail('الفئة موقوفة في أحد الفروع المختارة.');
                 }
             }],
             'unit_id' => ['required', 'integer', 'exists:product_units,id'],
-            // تاسك 51: منتج بالمتر المربع أو الطولي — سعره سعرُ المتر، ونقطة البيع
-            // تطلب مقاسه لتشتقّ الكمية التي تُخصم من المخزون.
+            // Task 51: a square- or linear-meter product — its price is per meter, and the POS asks
+            // for its dimensions to derive the quantity deducted from stock.
             'pricing_type' => ['sometimes', Rule::enum(ServicePricingTypeEnum::class)],
-            // وحدة شراء واحدة بمعامل: كم وحدةَ مخزون فيها (كرتون = 12 قطعة).
+            // One purchase unit with a factor: how many stock units it holds (carton = 12 pieces).
             'purchase_unit_id' => ['nullable', 'integer', 'exists:product_units,id'],
             'purchase_unit_factor' => ['nullable', 'required_with:purchase_unit_id', 'numeric', 'gt:0', 'max:99999'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
-            // تاسك 241: شرائح السعر حسب الكمية.
+            // Task 241: price tiers by quantity.
             ...$this->priceTierRules(),
             'min_stock_level' => ['nullable', 'numeric', 'min:0'],
             'barcode' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'barcode')->withoutTrashed()],
@@ -76,8 +78,9 @@ class StoreProductRequest extends FormRequest
     }
 
     /**
-     * منع التكرار (أجوبة 10 ديسمبر): اسمٌ يطابق بطاقةً قائمة بعد التطبيع يُرفض،
-     * ويُدلّ صاحبه على ربطها بفرعه بدل إنشائها مرة أخرى.
+     * Preventing duplicates (answers 10 December): a name matching an existing card after
+     * normalization is refused, and the user is pointed to linking it to their branch instead of
+     * creating it again.
      */
     public static function uniqueMasterName(?int $ignoreId = null): \Closure
     {

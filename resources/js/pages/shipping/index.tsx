@@ -250,8 +250,8 @@ export default function ShippingIndex({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
-                        {/* تاسك 93: كشف المتابعة اليومية — قريباً من إدارة السائقين
-                            الذين يظهرون فيه. */}
+                        {/* Task 93: the daily follow-up statement — close to managing the drivers
+                            who appear in it. */}
                         <Button variant="outline" asChild>
                             <Link href={deliveriesIndex.url()}>
                                 <ClipboardList className="size-4" /> كشف التوصيل

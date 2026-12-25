@@ -24,7 +24,7 @@ class UserService extends Pivot
         'user_id',
         'branch_service_id',
         'commission_override_pct',
-        // أجوبة العميل (السؤال 5): مبلغٌ ثابت للوحدة يحلّ محلّ النسبة.
+        // Client answers (question 5): a fixed amount per unit that replaces the percentage.
         'commission_amount',
     ];
 

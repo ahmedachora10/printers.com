@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** فاتورة خدمات مسدَّدة: خدماتٌ بـ100 + توصيلٌ بـ20 = 120. */
+/** A settled service invoice: services of 100 + a delivery of 20 = 120. */
 function shippedSale(Branch $branch, User $user, float $shipping = 20): ServiceInvoice
 {
     $provider = DeliveryProvider::factory()->create(['branch_id' => $branch->id]);
@@ -48,7 +48,7 @@ describe('Shipping stands apart in the reports', function () {
         $this->actingAs($this->admin);
     });
 
-    // ── تقرير المبيعات ────────────────────────────────────────────
+    // ── The sales report ────────────────────────────────────────────
 
     it('reports the shipping apart from the revenue', function () {
         shippedSale($this->branch, $this->admin);
@@ -56,7 +56,7 @@ describe('Shipping stands apart in the reports', function () {
         $this->get(route('reports.sales'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                // الإجمالي ما دفعه العميل، والشحن منه مبيَّنٌ على حدة.
+                // The total is what the customer paid, and the shipping in it is shown separately.
                 ->where('totals.total', 120)
                 ->where('totals.shipping', 20));
     });
@@ -64,8 +64,9 @@ describe('Shipping stands apart in the reports', function () {
     it('keeps the union intact when a product invoice joins in', function () {
         shippedSale($this->branch, $this->admin);
 
-        // ⚠️ التقرير اتحادٌ بين جدولَي الفواتير، وجدول المنتجات بلا عمود شحن:
-        // بغير `0` صريحة على فرعه ينكسر الاتحاد بخطأ SQL لا برقمٍ خاطئ.
+        // ⚠️ The report is a union of the two invoice tables, and the products table has no
+        // shipping column: without an explicit `0` on its branch the union breaks with an SQL
+        // error, not with a wrong figure.
         ProductInvoice::create([
             'invoice_number' => 'INV-001-00001',
             'branch_id' => $this->branch->id,
@@ -83,7 +84,7 @@ describe('Shipping stands apart in the reports', function () {
             ->assertInertia(fn ($page) => $page
                 ->where('totals.total', 170)
                 ->where('totals.shipping', 20)
-                // وصفّ المنتجات يقرأ شحناً صفراً لا خطأً.
+                // And the products row reads zero shipping, not an error.
                 ->where('byType.0.shipping', 0)
                 ->where('byType.1.shipping', 20));
     });
@@ -107,7 +108,8 @@ describe('Shipping stands apart in the reports', function () {
             'refund_shipping' => true,
         ])->assertRedirect();
 
-        // رُدّ الشحن كاملاً فسقطت جملته؛ ولو لم يُردّ لبقيت 20 (الاختبار التالي).
+        // The shipping was refunded in full so its sum dropped; had it not been refunded, 20 would
+        // have remained (the next test).
         $this->get(route('reports.sales'))
             ->assertInertia(fn ($page) => $page->where('totals.shipping', 0));
     });
@@ -123,14 +125,15 @@ describe('Shipping stands apart in the reports', function () {
             'reason' => 'مرتجع بضاعة — السائق ذهب فعلاً',
         ])->assertRedirect();
 
-        // مرتجعٌ جزئي عمداً: المرتجع الكامل يقلب الفاتورة إلى «مرتجعة» فتسقط من
-        // التقرير كلّها. والمرتجع لا يُنقص جملة الشحن ما لم يقرّر المحاسب ردّه —
-        // القرار مكتوبٌ على صفّ المرتجع، فلا يُستنتج نسبياً من المبلغ.
+        // A partial refund on purpose: a full refund turns the invoice into "returned", so it drops
+        // out of the report altogether. The refund does not reduce the shipping sum unless the
+        // accountant decides to refund it — the decision is written on the refund row, so it is not
+        // inferred proportionally from the amount.
         $this->get(route('reports.sales'))
             ->assertInertia(fn ($page) => $page->where('totals.shipping', 20));
     });
 
-    // ── التقرير اليومي ────────────────────────────────────────────
+    // ── The daily report ────────────────────────────────────────────
 
     it('keeps the shipping out of the daily services column', function () {
         shippedSale($this->branch, $this->admin);
@@ -138,8 +141,8 @@ describe('Shipping stands apart in the reports', function () {
         $this->get(route('reports.daily'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                // الخدمات 100 لا 120، والشحن في عموده، والإجمالي يجمعهما —
-                // فيبقى مطابقاً لما دفعه العميل ولعمود «المحصَّل».
+                // Services are 100, not 120, shipping is in its column, and the total adds them up
+                // — so it stays matching what the customer paid and the "collected" column.
                 ->where('totals.services', 100)
                 ->where('totals.shipping', 20)
                 ->where('totals.total', 120));

@@ -7,17 +7,17 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 abstract class TestCase extends BaseTestCase
 {
     /**
-     * حاجز قاعدة بيانات الاختبارات.
+     * The test database guard.
      *
-     * `phpunit.xml` يوجّه الاختبارات إلى sqlite في الذاكرة (`:memory:`)، لكن
-     * `RefreshDatabase` ينفّذ `migrate:fresh` على أي قاعدة يجدها. فلو بقي
-     * `bootstrap/cache/config.php` قديماً — أو ظهر `.env.testing` يشير إلى ملف —
-     * فستُمسح قاعدة التطوير `database/database.sqlite` بلا إنذار.
+     * `phpunit.xml` points the tests at an in-memory sqlite (`:memory:`), but `RefreshDatabase`
+     * runs `migrate:fresh` on whatever database it finds. So if `bootstrap/cache/config.php` stayed
+     * stale — or an `.env.testing` pointing at a file appeared — the development database
+     * `database/database.sqlite` would be wiped without warning.
      *
-     * والفحص هنا لا في `tests/Pest.php`: ذاك يُحمَّل قبل أن يطبّق PHPUnit عناصر
-     * `<env>`، فلا يرى القاعدة الفعلية بل NULL فيوقف كل تشغيل. وهذه الدالة
-     * تُستدعى بعد بناء التطبيق وقبل `setUpTraits()`، أي قبل `RefreshDatabase`
-     * بالضبط.
+     * The check is here, not in `tests/Pest.php`: that one is loaded before PHPUnit applies the
+     * `<env>` elements, so it would see NULL instead of the actual database and stop every run.
+     * This function is called after the application is built and before `setUpTraits()`, that is,
+     * right before `RefreshDatabase`.
      */
     protected function refreshApplication()
     {

@@ -16,8 +16,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 111 — «تسليم مبلغ التوصيل»: مصروفٌ معتمد مربوطٌ بالطلب وسائقه. النقدي
- * يُطرح من نقد الدرج والتحويل لا يمسّه، وحالة الفاتورة لا تتغيّر.
+ * Task 111 — "handing over the delivery amount": an approved expense linked to the delivery and its
+ * driver. Cash is subtracted from the drawer's cash and a transfer does not touch it, and the
+ * invoice status does not change.
  */
 describe('Delivery settlement', function () {
     beforeEach(function () {
@@ -35,7 +36,8 @@ describe('Delivery settlement', function () {
         $this->driver = DeliveryProvider::factory()->create(['branch_id' => $this->branch->id, 'name' => 'أبو محمد']);
         $this->category = ExpenseCategory::factory()->create(['name' => 'توصيل']);
 
-        // طلبٌ مسدَّد بأجر 25 — تاسك 193: لا تسوية قبل سداد الفاتورة.
+        // A settled delivery with a wage of 25 — Task 193: no settlement before the invoice is
+        // paid.
         $this->invoice = ServiceInvoice::create([
             'invoice_number' => 'SINV-018-00025',
             'branch_id' => $this->branch->id,
@@ -51,7 +53,7 @@ describe('Delivery settlement', function () {
         ]);
         $this->shipment = $this->invoice->shipments()->create(['provider_id' => $this->driver->id, 'fee' => 25]);
 
-        // تاسك 187: التحويل من حساب الفرع البنكي.
+        // Task 187: a transfer from the branch's bank account.
         $this->bankAccount = BankAccount::create(['branch_id' => $this->branch->id, 'name' => 'الحساب الرئيسي']);
         $this->settle = fn (string $source, $amount = 25) => $this->actingAs($this->admin)
             ->post(route('shipping.deliveries.settle', $this->shipment), [
@@ -89,7 +91,7 @@ describe('Delivery settlement', function () {
             ->assertInertia(fn ($page) => $page->where('totals.expenses', 25)->where('totals.cashExpenses', 0));
     });
 
-    // تاسك 193 — الزرّ في الفاتورة وكشف التوصيل يمرّان بالحارس نفسه.
+    // Task 193 — the button on the invoice and the delivery statement go through the same guard.
     it('refuses to settle before the invoice is fully paid', function () {
         $this->invoice->update(['status' => InvoiceStatusEnum::DUE, 'paid_at' => null]);
 
@@ -112,7 +114,8 @@ describe('Delivery settlement', function () {
         expect(Expense::count())->toBe(1);
     });
 
-    // تاسك 170 — فاتورةٌ بسائقين: كلٌّ يُسوّى على حدة، وتسوية أحدهما لا تُقفل الآخر.
+    // Task 170 — an invoice with two drivers: each is settled separately, and settling one does not
+    // lock the other.
     it('settles each shipment of one invoice with its own driver', function () {
         $other = DeliveryProvider::factory()->create(['branch_id' => $this->branch->id, 'name' => 'شركة ثريا']);
         $second = $this->invoice->shipments()->create(['provider_id' => $other->id, 'fee' => 0]);
@@ -130,7 +133,8 @@ describe('Delivery settlement', function () {
             ->toBe([[$this->shipment->id, $this->driver->id, 25.0], [$second->id, $other->id, 40.0]]);
     });
 
-    // تاسك 198 — مدير الفرع يعدّل التسوية من /expenses مباشرةً، والمحاسب يعرض فقط.
+    // Task 198 — the branch manager edits the settlement from /expenses directly, and the
+    // accountant only views.
     it('lets the branch admin edit the settlement expense, driver included, without touching its link', function () {
         ($this->settle)('cash_drawer');
         $expense = Expense::firstOrFail();
@@ -142,7 +146,7 @@ describe('Delivery settlement', function () {
             'paid_from' => 'company_transfer',
             'bank_account_id' => $this->bankAccount->id,
             'delivery_provider_id' => $otherDriver->id,
-            // الربط ثابت: ما يُرسل هنا يُتجاهل.
+            // The link is fixed: what is sent here is ignored.
             'invoices' => [],
             'date' => $expense->date->toDateString(),
         ];
@@ -160,7 +164,7 @@ describe('Delivery settlement', function () {
             ->and($expense->service_invoice_shipment_id)->toBe($this->shipment->id)
             ->and($expense->invoices->pluck('id')->all())->toBe([$this->invoice->id]);
 
-        // لا يُفرَّغ السائق، ولا يصير مصروفٌ عادي تسويةً.
+        // The driver is not emptied, and a regular expense does not become a settlement.
         $this->actingAs($this->admin)->put(route('expenses.update', $expense), [...$payload, 'delivery_provider_id' => null])
             ->assertSessionHasErrors('delivery_provider_id');
         $plain = Expense::factory()->create(['branch_id' => $this->branch->id, 'expense_category_id' => $this->category->id]);
@@ -172,7 +176,8 @@ describe('Delivery settlement', function () {
         ($this->settle)('cash_drawer');
         $expense = Expense::firstOrFail();
 
-        // الحذف من /expenses يمرّ بإلغاء التسوية (بسبب) لا بالحذف العادي.
+        // Deleting from /expenses goes through cancelling the settlement (with a reason), not
+        // through the regular delete.
         $this->actingAs($this->admin)->delete(route('expenses.destroy', $expense))->assertForbidden();
 
         $this->actingAs($this->admin)
@@ -183,7 +188,7 @@ describe('Delivery settlement', function () {
         ($this->settle)('cash_drawer', 30)->assertSessionHasNoErrors();
     });
 
-    // تاسك 152 — «تسليم مبلغ التوصيل» عند المحاسب، على فرعه فقط.
+    // Task 152 — "handing over the delivery amount" by the accountant, for their branch only.
     it('lets the branch accountant settle and cancel a delivery', function () {
         $this->actingAs($this->accountant)
             ->post(route('shipping.deliveries.settle', $this->shipment), [
@@ -205,7 +210,8 @@ describe('Delivery settlement', function () {
         $this->assertSoftDeleted($expense);
     });
 
-    // المحاسب لا يعدّل مبلغ التوصيل — يُسلَّم أجر الطلب، والمجاني يسوّيه المدير.
+    // The accountant does not change the delivery amount — the delivery's wage is handed over, and
+    // a free one is settled by the manager.
     it('locks the accountant to the shipment fee', function () {
         $payload = ['amount' => 999, 'paid_from' => 'cash_drawer', 'expense_category_id' => $this->category->id];
 
@@ -265,7 +271,7 @@ describe('Delivery settlement', function () {
         $this->get($invoiceUrl)
             ->assertInertia(fn ($page) => $page->where('invoice.shipments.0.settlement.amount', 25));
 
-        // صاحب الفاتورة يراها بلا زرّ التسوية ولا مبلغها.
+        // The invoice owner sees it without the settlement button or its amount.
         $employee = User::factory()->create(['branch_id' => $this->branch->id]);
         $employee->addRole(Roles::EMPLOYEE->value);
         $this->invoice->update(['user_id' => $employee->id]);

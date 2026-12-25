@@ -12,14 +12,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * الخطوة 2 — المرسل يعتمد ويسلّم بالكميات المتوفرة (قد تقلّ عن المطلوب): تخرج
- * من مخزونه بتكلفته وتصير «قيد النقل» — لا تدخل رصيد المستلم حتى يعتمد استلامها.
+ * Step 2 — the sender approves and ships the quantities available (possibly less than requested):
+ * they leave its stock at its cost and become "in transit" — not entering the receiver's balance
+ * until receipt is approved.
  */
 class ShipStockTransferAction
 {
     public function __construct(private readonly RecordStockMovementAction $record) {}
 
-    /** @param  array<int, float>  $shippedById  line id => الكمية المسلَّمة */
+    /** @param  array<int, float>  $shippedById  line id => shipped quantity */
     public function handle(StockTransfer $transfer, array $shippedById, int $userId): void
     {
         DB::transaction(function () use ($transfer, $shippedById, $userId) {

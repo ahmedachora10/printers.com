@@ -45,15 +45,18 @@ interface Props {
     invoice: Invoice;
     paymentMethodOptions: PaymentMethodOption[];
     paymentMethodHistory: PaymentMethodChange[];
-    /** تاسك 100: فاتورة خدمات ولمن يرى محادثتها */
+    /** Task 100: a service invoice, for whoever sees its thread */
     hasThread: boolean;
-    /** تاسك 219: fromMessages = التنقّل على خيوط قائمة الملاحظات. */
+    /** Task 219: fromMessages = navigating over the notes list's threads. */
     neighbours: { prevId: number | null; nextId: number | null; fromMessages?: boolean };
-    /** تاسك 149: لمن يسجّل المصروفات، وفي فاتورة الخدمات وحدها. */
+    /** Task 149: for whoever records expenses, and on a service invoice alone. */
     expenseForm: Pick<ComponentProps<typeof ExpenseFormModal>, 'categories' | 'bankAccounts' | 'branches' | 'isRequest'> | null;
-    /** توصيلٌ بعد اعتماد الفاتورة — لمن يملك طلبه. */
+    /** Delivery after the invoice is approved — for whoever may request it. */
     shipmentForm: ShipmentRequestForm | null;
-    /** تاسك 190: لمن يسوّي أجر السائق — فئات مصروف التسوية في فرع الفاتورة. */
+    /**
+     * Task 190: for whoever settles the driver's wage — the settlement expense's categories in the
+     * invoice's branch.
+     */
     settleForm: { categories: { id: number; name: string }[]; bankAccounts: BankAccountOption[] } | null;
     thread?: InvoiceThreadData | null;
 }
@@ -139,7 +142,8 @@ function TotalRow({ label, value, strong = false }: { label: string; value: stri
 
 export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMethodHistory, hasThread, thread, neighbours, expenseForm, shipmentForm, settleForm }: Props) {
     const { props } = usePage<SharedData>();
-    // تاسك 125: مراجع الحسابات يطّلع على الشاشة ولا يطبع — ومسارات الطباعة خارج مجموعته.
+    // Task 125: the auditor views the screen and does not print — the print routes are outside
+    // their group.
     const canPrint = props.auth.role !== 'auditor';
     const [refundOpen, setRefundOpen] = useState(false);
     const [refundRevision, setRefundRevision] = useState<RefundRevision | null>(null);
@@ -147,32 +151,34 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
     const [shipmentOpen, setShipmentOpen] = useState(false);
     const [paymentMode, setPaymentMode] = useState<'payment' | 'discount' | null>(null);
     const [approveOpen, setApproveOpen] = useState(false);
-    // نص عجز الخامات كما ردّه الخادم — وجودُه يفتح حوار الإقرار.
+    // The materials shortage text as the server returned it — its presence opens the
+    // acknowledgement dialog.
     const [materialsShortage, setMaterialsShortage] = useState<string | null>(null);
     const [approving, setApproving] = useState(false);
     const [returnOpen, setReturnOpen] = useState(false);
-    // إلغاء الآجلة — انتقل إلى هنا من طابور الاعتماد حين دُمج في قائمة الفواتير.
+    // Cancelling a due one — moved here from the approval queue when it was merged into the invoice
+    // list.
     const [cancelOpen, setCancelOpen] = useState(false);
     const [cancelReason, setCancelReason] = useState('');
     const [cancelError, setCancelError] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
     const [returnReason, setReturnReason] = useState('');
     const [returning, setReturning] = useState(false);
-    // تاسك 185: قرار طلب الاسترجاع من الفاتورة نفسها.
+    // Task 185: deciding the return request from the invoice itself.
     const [returnDecision, setReturnDecision] = useState<'approve' | 'reject' | null>(null);
-    // تاسك 190: تسوية أجر سائق طلبٍ من الفاتورة، أو إلغاؤها.
+    // Task 190: settling a delivery's driver wage from the invoice, or cancelling it.
     const [settlement, setSettlement] = useState<{ target: SettleTarget; cancel: boolean } | null>(null);
     const [deliverOpen, setDeliverOpen] = useState(false);
     const [delivering, setDelivering] = useState(false);
-    // بيانات العميل وطريقة الدفع: ما يملك المحاسب تصحيحه على فاتورة الموظف —
-    // شاشة التعديل الكاملة ليست له، فالنافذتان هما بابه الوحيد إليهما.
+    // The customer's data and the payment method: what the accountant may correct on an employee's
+    // invoice — the full edit screen is not theirs, so the two dialogs are their only door to them.
     const [customerOpen, setCustomerOpen] = useState(false);
     const [customerForm, setCustomerForm] = useState({ full_name: '', phone: '', tax_number: '' });
     const [customerErrors, setCustomerErrors] = useState<Record<string, string | undefined>>({});
     const [savingCustomer, setSavingCustomer] = useState(false);
     const [methodOpen, setMethodOpen] = useState(false);
-    // تاسك 99: النافذة نفسها تعدّل طريقة الفاتورة أو طريقة دفعةٍ منها — null هنا
-    // يعني الفاتورة.
+    // Task 99: the same dialog edits the invoice's method or that of one of its payments — null
+    // here means the invoice.
     const [methodPayment, setMethodPayment] = useState<InvoicePayment | null>(null);
     const [methodId, setMethodId] = useState<number | null>(invoice.paymentMethodId);
     const [savingMethod, setSavingMethod] = useState(false);
@@ -182,8 +188,9 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
     const methodCurrentId = methodPayment ? methodPayment.paymentMethodId : invoice.paymentMethodId;
     const methodExistingReceipts = methodPayment ? methodPayment.receipts : invoice.receipts;
 
-    // طريقةُ تحويلٍ اختيرت ولمّا يحمل الهدف إيصالاً: النافذة تطلبه قبل الحفظ،
-    // والخادم يرفض بدونه — فلا تُعتمد فاتورة تحويل بلا إثبات.
+    // A transfer method was chosen and the target carries no receipt yet: the dialog asks for it
+    // before saving, and the server refuses without it — so no transfer invoice is approved without
+    // proof.
     const methodNeedsReceipt = paymentMethodOptions.find((m) => m.id === methodId)?.requiresAttachment === true;
     const methodReceiptMissing = methodNeedsReceipt && methodExistingReceipts.length === 0 && methodReceipts.length === 0;
 
@@ -195,9 +202,9 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
         setMethodOpen(true);
     }
 
-    // نفس القاعدة عند الاعتماد، مقيسةً بطريقة الفاتورة المحفوظة لا بالمختارة في
-    // النافذة: الزرّ يُعطَّل والخادم يرفض. paymentMethodId لا paymentMethod —
-    // الثاني اسمٌ للعرض قد يأتي من الدفعات.
+    // The same rule at approval, measured by the invoice's saved method rather than the one chosen
+    // in the dialog: the button is disabled and the server refuses. paymentMethodId, not
+    // paymentMethod — the latter is a display name that may come from the payments.
     const receiptMissingForApproval =
         paymentMethodOptions.find((m) => m.id === invoice.paymentMethodId)?.requiresAttachment === true && invoice.receipts.length === 0;
     const canApprove = invoice.paymentMethodId !== null && !receiptMissingForApproval;
@@ -209,8 +216,8 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
           ? 'أرفق إيصال التحويل قبل اعتماد الفاتورة'
           : 'اعتماد الفاتورة';
 
-    // الأسعار المُدخلة شاملة للضريبة، فالمجموع الفرعي والخصومات تُعرض صافيةً منها
-    // ويبقى الإجمالي هو ما يدفعه العميل — نفس اشتقاق صفحة الطباعة.
+    // The prices entered include VAT, so the subtotal and the discounts are shown net of it and the
+    // total remains what the customer pays — the same derivation as the print page.
     const totals = invoiceTotals({
         vatPct: invoice.vatPct,
         vatAmount: invoice.vatAmount,
@@ -231,7 +238,8 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
         setApproving(true);
         router.patch(serviceInvoice.pay(invoice.id).url, confirmedShortage ? { confirm_materials_shortage: true } : {}, {
             preserveScroll: true,
-            // العجز يرجع مرة واحدة على هذا المفتاح؛ الحوار يعيد الإرسال مُقِرّاً.
+            // The shortage comes back once under this key; the dialog resubmits with the
+            // acknowledgement.
             onError: (errors) => setMaterialsShortage(errors.materials_shortage ?? null),
             onSuccess: () => setMaterialsShortage(null),
             onFinish: () => {
@@ -241,8 +249,8 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
         });
     }
 
-    // «تم تسليم العمل» (تاسك 31): ختم لا يمسّ مبلغ الفاتورة ولا حالتها المالية —
-    // الفاتورة الآجلة تبقى آجلة بعد تسليم عملها.
+    // "Work delivered" (Task 31): a stamp that touches neither the invoice's amount nor its
+    // financial status — a due invoice stays due after its work is delivered.
     function confirmDeliver() {
         setDelivering(true);
         router.post(
@@ -269,8 +277,9 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
         setCustomerOpen(true);
     }
 
-    // فاتورةٌ بلا عميل يسجَّل لها واحد بالجوال، وفاتورةٌ لها عميل تُصحَّح بياناته
-    // في سجلّه المشترك — كلاهما على المسار نفسه، والخادم يفرّق بينهما.
+    // An invoice without a customer has one registered for it by mobile number, and an invoice with
+    // a customer has their data corrected in their shared record — both on the same route, and the
+    // server tells them apart.
     function saveCustomer() {
         setSavingCustomer(true);
         router.patch(
@@ -293,7 +302,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
         if (!methodId || methodReceiptMissing) return;
         setSavingMethod(true);
         setMethodErrors({});
-        // POST مع `_method` لأن رفع ملف عبر PATCH لا يمرّ في multipart.
+        // A POST with `_method` because uploading a file through PATCH does not work in multipart.
         router.post(
             methodPayment
                 ? updatePaymentRowMethod(methodPayment.id).url
@@ -417,7 +426,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                     طلب استرجاع — {invoice.returnRequest.statusLabel}
                                 </Badge>
                             )}
-                            {/* رسم توصيلٍ اعتُمد بعد اعتماد الفاتورة ولم يُحصَّل بعد. */}
+                            {/* A delivery fee approved after the invoice's approval and not collected yet. */}
                             {invoice.status === 'paid' && invoice.paymentRemaining > 0 && (
                                 <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700">
                                     متبقٍّ {formatCurrency(invoice.paymentRemaining)}
@@ -433,13 +442,13 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                     </div>
                     {/* Full-width pairs on a phone; a single inline row once there is room. */}
                     <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-                        {/* تاسك 147 — التنقّل بين فواتير النوع نفسه بترتيب الإنشاء. */}
+                        {/* Task 147 — navigating between invoices of the same type in creation order. */}
                         {neighbourButton(neighbours.prevId, <><ChevronRight className="size-4" /> {neighbours.fromMessages ? 'الملاحظة السابقة' : 'الفاتورة السابقة'}</>)}
                         {neighbourButton(neighbours.nextId, <>{neighbours.fromMessages ? 'الملاحظة التالية' : 'الفاتورة التالية'} <ChevronLeft className="size-4" /></>)}
-                        {/* تاسك 59: لا اعتماد بلا طريقة دفع، ولا اعتماد لطريقة
-                            تشترط مرفقاً بلا إيصالها. الخادم يرفض الاثنين أيضاً،
-                            فالتعطيل هنا توضيحٌ لا حارس — وكلاهما يُستدرك من
-                            نافذة «طريقة الدفع». */}
+                        {/* Task 59: no approval without a payment method, and none for a method that
+                            requires an attachment without its receipt. The server refuses both too,
+                            so disabling here is clarification, not a guard — and both are remedied
+                            from the payment method dialog. */}
                         {invoice.canApprovePayment && (
                             <Button
                                 className="bg-emerald-600 text-white hover:bg-emerald-700"
@@ -509,8 +518,9 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                         )}
                         {canPrint && invoice.status !== 'cancelled' && (
                             <>
-                                {/* تاسك 93: بيان السائق بزرٍّ مستقلّ لا يُطبع تلقائياً
-                                    مع الفاتورة. تاسك 170: بيانٌ لكل طلبٍ له سائق. */}
+                                {/* Task 93: the driver's note has its own button and is not printed
+                                    automatically with the invoice. Task 170: a note per delivery
+                                    that has a driver. */}
                                 {invoice.shipments.map(
                                     (shipment, i) =>
                                         shipment.providerName && (
@@ -520,14 +530,14 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                                     target="_blank"
                                                     rel="noreferrer"
                                                 >
-                                                    {/* الرقم يطابق «التوصيل N» في بطاقة التفاصيل — السائق قد يتكرّر. */}
+                                                    {/* The number matches "delivery N" in the details card — a driver may repeat. */}
                                                     <Bike className="size-4" /> بيان توصيل
                                                     {invoice.shipments.length > 1 && ` ${i + 1} — ${shipment.providerName}`}
                                                 </a>
                                             </Button>
                                         ),
                                 )}
-                                {/* تاسك 190: بعد «بيان توصيل» وقبل «إيصال حراري» — كزرّ كشف التوصيل. */}
+                                {/* Task 190: after the delivery note and before the thermal receipt — like the delivery statement's button. */}
                                 {settleForm &&
                                     invoice.shipments.map((shipment, i) => {
                                         if (!shipment.providerName) return null;
@@ -544,8 +554,9 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                                 <HandCoins className="size-4" /> مسوّاة{suffix} — {formatCurrency(shipment.settlement.amount)}
                                             </Button>
                                         ) : (
-                                            // تاسك 193: ظاهرٌ لكن معطّل حتى تُسدَّد الفاتورة؛ التلميح على الغلاف لأن
-                                            // الزرّ المعطّل pointer-events-none.
+                                            // Task 193: visible but disabled until the invoice is
+                                            // settled; the tooltip is on the wrapper because a
+                                            // disabled button is pointer-events-none.
                                             <span key={`settle-${shipment.id}`} title={invoice.paymentRemaining > 0 ? 'بانتظار سداد الفاتورة' : undefined}>
                                                 <Button
                                                     variant="outline"
@@ -569,7 +580,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                 </Button>
                             </>
                         )}
-                        {/* تاسك 185: نفس زرّي صفّ «طلبات الاسترجاع». */}
+                        {/* Task 185: the same two buttons as a "return requests" row. */}
                         {invoice.returnRequest?.canDecide && (
                             <>
                                 <Button className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => setReturnDecision('approve')}>
@@ -585,7 +596,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
 
                 <PendingShipments invoice={invoice} />
 
-                {/* تاسك 135: سبب رفض طلب الاسترجاع يصل الموظف. */}
+                {/* Task 135: the reason the return request was rejected reaches the employee. */}
                 {invoice.returnRequest?.status === 'rejected' && invoice.status !== 'returned' && (
                     <div
                         role="alert"
@@ -599,9 +610,9 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                     </div>
                 )}
 
-                {/* Why the reviewer rejected the invoice — shown to everyone who may
-                    view it, the employee who raised it above all (تاسك 18).
-                    تاسك 225: والشريط نفسه يحمل سبب الاسترجاع. */}
+                {/* Why the reviewer rejected the invoice — shown to everyone who may view it, the
+                    employee who raised it above all (Task 18). Task 225: the same bar carries the
+                    return reason. */}
                 {(returned || invoice.status === 'cancelled') && statusReason && (
                     <div
                         role="alert"
@@ -622,8 +633,8 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                     </div>
                 )}
 
-                {/* الدفعات: العربون وما تلاه، وما بقي على العميل. تُعرض متى وُجدت
-                    دفعة أو كانت الفاتورة ما تزال تقبل تحصيلاً. */}
+                {/* The payments: the deposit and those after it, and what the customer still owes.
+                    Shown whenever there is a payment or the invoice still accepts collection. */}
                 {(hasPayments || invoice.canRecordPayment) && (
                     <Card className="mb-6">
                         <CardHeader className="pb-3">
@@ -660,12 +671,13 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                                 <span className="text-muted-foreground tabular-nums" dir="ltr">
                                                     {payment.paidAt ? formatDateTime(payment.paidAt) : '—'}
                                                 </span>
-                                                {/* الدفعات القديمة قد لا تحمل طريقة دفع — تُعرض «غير محدّدة»
-                                                    ولا تُجبر على التصحيح، فالجدول للإضافة فقط. */}
+                                                {/* Old payments may carry no payment method — they
+                                                    are shown as "unspecified" and not forced to be
+                                                    corrected, since the table is insert-only. */}
                                                 <span className={payment.paymentMethod ? 'text-muted-foreground' : 'text-muted-foreground/70 italic'}>
                                                     {payment.paymentMethod ?? 'غير محدّدة'}
                                                 </span>
-                                                {/* تاسك 99: الطريقة وحدها تُصحَّح — المبلغ والتاريخ لا. */}
+                                                {/* Task 99: the method alone is corrected — not the amount or date. */}
                                                 {invoice.canEditPaymentRows && (
                                                     <Button
                                                         variant="ghost"
@@ -813,8 +825,8 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                 {totals.discounts[2] > 0 && <TotalRow label="خصم المندوب" value={`−${formatCurrency(totals.discounts[2])}`} />}
                                 {totals.discounts[3] > 0 && <TotalRow label="خصم النقاط" value={`−${formatCurrency(totals.discounts[3])}`} />}
                                 {totals.discounts[4] > 0 && <TotalRow label="خصم إضافي" value={`−${formatCurrency(totals.discounts[4])}`} />}
-                                {/* تاسك 93: التوصيل سطرٌ مستقلٌّ واضح فوق الإجمالي —
-                                    إضافةٌ لا خصم، ويظهر ولو كان مجّانياً. */}
+                                {/* Task 93: delivery is a clear separate line above the total — an
+                                    addition, not a discount, and shown even when free. */}
                                 {invoice.shippingFee !== null && invoice.shippingFee !== undefined && (
                                     <TotalRow
                                         label={invoice.shippingProviderName ? `التوصيل — ${invoice.shippingProviderName}` : 'التوصيل'}
@@ -858,8 +870,8 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                 <MetaRow label="الرقم الضريبي للعميل" value={<span dir="ltr">{invoice.customerTaxNumber}</span>} />
                             )}
                             <MetaRow label="طريقة الدفع" value={invoice.paymentMethod ?? '—'} />
-                            {/* تاسك 99: التغيير بعد الاعتماد يعيد كتابة نقد يومٍ مضى، فأثره
-                                ظاهرٌ هنا لا في السجلّ وحده. */}
+                            {/* Task 99: a change after approval rewrites a past day's cash, so its
+                                trace is visible here and not in the log alone. */}
                             {paymentMethodHistory.length > 0 && (
                                 <ul className="text-muted-foreground mb-1 space-y-0.5 text-xs">
                                     {paymentMethodHistory.map((change) => (
@@ -896,12 +908,12 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                     }
                                 />
                             )}
-                            {/* وسمٌ عارٍ لا Link: الوجهة ملفٌ يُبَثّ من القرص الخاص لا
-                                صفحةَ Inertia، وLink يعترض النقرة ويطلبها طلبَ Inertia
-                                (ولا يحترم target) فلا يُفتح شيء — كرابط إيصال الدفعة
-                                في جدول الدفعات أعلاه. */}
+                            {/* A bare tag, not Link: the destination is a file streamed from the
+                                private disk, not an Inertia page, and Link intercepts the click and
+                                requests it as an Inertia request (ignoring target), so nothing opens
+                                — like the payment receipt link in the payments table above. */}
                             {invoice.receipts.length > 0 && <MetaRow label="إيصال التحويل" value={<ReceiptLinks receipts={invoice.receipts} />} />}
-                            {/* تاسك 109: بيانات التوصيل — طلبٌ لكل كتلة (تاسك 170). */}
+                            {/* Task 109: the delivery data — one delivery per block (Task 170). */}
                             {invoice.shipments.map((shipment, i) => (
                                 <div key={shipment.id}>
                                     <Separator className="my-3" />
@@ -956,7 +968,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                             </span>
                                         }
                                     />
-                                    {/* تاسك 200: من أين جاءت عمولته — حصّته (نسبة أم مبلغ ثابت) ونسبة عمولته عليها. */}
+                                    {/* Task 200: where their commission came from — their share (a percentage or a fixed amount) and their commission rate on it. */}
                                     <p className="text-muted-foreground pb-1 text-xs">
                                         الحصّة:{' '}
                                         {helper.shareType === 'percentage' ? (
@@ -983,15 +995,15 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                     </Card>
                 </div>
 
-                {/* تاسك 112: المصروفات المربوطة بالطلب — لمن يدير المصروفات، وللموظف صاحب الفاتورة قراءةً (تاسك 254). */}
+                {/* Task 112: the expenses linked to the order — for whoever manages expenses, and for the employee owning the invoice, read-only (Task 254). */}
                 {invoice.linkedExpenses.length > 0 && (
                     <Card className="mt-6">
                         <CardHeader>
                             <CardTitle className="flex items-center justify-between gap-2 text-base">
                                 <span>مصروفات مرتبطة</span>
                                 <span className="text-amber-600" dir="ltr">
-                                    {/* تاسك 157: طلبٌ لم يُقبل خارج المجموع. */}
-                                    {/* تاسك 187: حصّة هذه الفاتورة من كل مصروف. */}
+                                    {/* Task 157: a request not accepted is outside the total. */}
+                                    {/* Task 187: this invoice's share of each expense. */}
                                     {formatCurrency(invoice.linkedExpenses.reduce((sum, e) => sum + (e.pendingRequest ? 0 : e.amount), 0))}
                                 </span>
                             </CardTitle>
@@ -1052,13 +1064,14 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                     </Card>
                 )}
 
-                {/* تاسك 100: المحادثة الداخلية — مؤجَّلة فلا تنتظرها الصفحة.
-                    تاسك 130: الشرط `thread ?` ليس زائداً فوق `<Deferred>`. زيارةٌ بـ
-                    preserveState (وهو **افتراض** router.patch/post/delete — الاعتماد
-                    والتسليم وتعديل العميل كلُّها كذلك) تُعيد تصيير الصفحة بلا إعادة
-                    تركيبها، فيحتفظ `<Deferred>` بحالته «وصلت» بينما ردُّ الخادم الكامل
-                    لا يحمل الخاصية المؤجَّلة — فيُصيَّر الابن والخاصية undefined. وهي
-                    تعود بعدها مباشرةً لأن كل ضبطٍ للصفحة يعيد طلب المؤجَّلات. */}
+                {/* Task 100: the internal thread — deferred, so the page does not wait for it. Task
+                    130: the `thread ?` condition is not redundant on top of `<Deferred>`. A visit
+                    with preserveState (which is the **default** of router.patch/post/delete —
+                    approving, delivering and editing the customer are all so) re-renders the page
+                    without remounting it, so `<Deferred>` keeps its "arrived" state while the
+                    server's full response does not carry the deferred prop — and the child is
+                    rendered with the prop undefined. It comes back right afterwards, because every
+                    setting of the page requests the deferred ones again. */}
                 {hasThread && (
                     <Deferred data="thread" fallback={THREAD_SKELETON}>
                         {thread ? <InvoiceThread invoiceId={invoice.id} thread={thread} /> : THREAD_SKELETON}
@@ -1091,7 +1104,8 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                     bankAccounts={expenseForm.bankAccounts}
                     branches={expenseForm.branches}
                     isRequest={expenseForm.isRequest}
-                    // تاسك 149: سعر الوحدة = تكلفة خامات الفاتورة (فارغٌ إن لم تكن)، والفاتورة مربوطة.
+                    // Task 149: the unit price = the invoice's materials cost (empty if none), and
+                    // the invoice is linked.
                     defaults={{
                         unit_price: materialsTotal > 0 ? materialsTotal.toFixed(2) : '',
                         invoice: { id: String(invoice.id), label: invoice.invoiceNumber, amount: '' },
@@ -1132,7 +1146,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                 />
             )}
 
-            {/* بيانات العميل — تصحيحٌ للسجلّ المرتبط، أو تسجيلٌ لعميل فاتورةٍ نقدية */}
+            {/* The customer's data — a correction of the linked record, or registering a customer for a cash invoice */}
             <Dialog open={customerOpen} onOpenChange={(open) => !open && !savingCustomer && setCustomerOpen(false)}>
                 <DialogContent>
                     <DialogHeader>
@@ -1187,8 +1201,9 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                 </DialogContent>
             </Dialog>
 
-            {/* طريقة الدفع — لا تُعتمد الفاتورة بلا واحدة، وهذا باب المحاسب إليها.
-                وبعد الاعتماد تصحيحٌ لخطأ الكاشير (تاسك 99)، للفاتورة أو لدفعةٍ منها. */}
+            {/* The payment method — no invoice is approved without one, and this is the accountant's
+                door to it. After approval it is a correction of the cashier's mistake (Task 99), for
+                the invoice or for one of its payments. */}
             <Dialog open={methodOpen} onOpenChange={(open) => !open && !savingMethod && setMethodOpen(false)}>
                 <DialogContent>
                     <DialogHeader>
@@ -1278,7 +1293,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                 onConfirm={() => confirmApprove(true)}
             />
 
-            {/* Delivery confirmation (تاسك 31) */}
+            {/* Delivery confirmation (Task 31) */}
             <Dialog open={deliverOpen} onOpenChange={(open) => !open && !delivering && setDeliverOpen(false)}>
                 <DialogContent>
                     <DialogHeader>

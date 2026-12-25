@@ -14,7 +14,10 @@ class BranchService extends Pivot
 {
     use LogsActivity;
 
-    /** سجل إعدادات البيع والعمولة الأساسية والسعر — كالمنتج (أجوبة العميل، ملاحظة 5). */
+    /**
+     * The log of selling settings, base commission and price — like the product (client answers,
+     * note 5).
+     */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -55,7 +58,7 @@ class BranchService extends Pivot
         'price_per_sqm' => 'decimal:2',
         'agent_commission_per_sqm' => 'decimal:2',
         'note_examples' => 'array',
-        // تاسك 241: [{to, price, min_price, max_price}] — App\Support\PriceTiers.
+        // Task 241: [{to, price, min_price, max_price}] — App\Support\PriceTiers.
         'price_tiers' => 'array',
         'is_tahazir' => 'boolean',
         'has_materials' => 'boolean',
@@ -64,12 +67,14 @@ class BranchService extends Pivot
     ];
 
     /**
-     * تاسك 116 — الخدمة قابلةٌ للبيع بشرطين معاً: صفُّ الفرع نشط **و**قالبها
-     * نشطٌ عند مدير النظام. فتعطيل القالب قاطعٌ علويّ على كل الفروع، وحالة كل
-     * فرعٍ باقيةٌ تحته كما هي — فإعادة التفعيل تُرجع كل فرعٍ إلى ما كان عليه
-     * بلا جدول «حالة سابقة» ولا ترحيل ولا دهسٍ لبيانات.
+     * Task 116 — a service is sellable on two conditions together: the branch row is active **and**
+     * its template is active at the super admin's. Disabling the template is thus an upper breaker
+     * over all branches, and each branch's status stays beneath it as it is — so re-enabling
+     * returns every branch to where it was with no "previous status" table, no migration and no
+     * overwritten data.
      *
-     * والشرط هنا لا في عملية التعطيل، فيسري على أي خدمة تُضاف مستقبلاً.
+     * The condition is here rather than in the disabling operation, so it applies to any service
+     * added in the future.
      *
      * @param  Builder<$this>  $query
      */
@@ -81,7 +86,7 @@ class BranchService extends Pivot
     }
 
     /**
-     * فلاتر شاشة خدمات الفرع — تقرؤها الشاشة والتصدير معاً.
+     * The branch services screen's filters — read by the screen and the export alike.
      *
      * @param  Builder<$this>  $query
      * @param  array<string, mixed>  $filters
@@ -109,8 +114,8 @@ class BranchService extends Pivot
     }
 
     /**
-     * المنتج المبيع كخدمة — سعر هذه الخدمة وتكلفتها وحالتها تُقرأ منه
-     * (SellProductAsServiceAction). null لخدمةٍ عادية.
+     * The product sold as a service — this service's price, cost and status are read from it
+     * (SellProductAsServiceAction). null for an ordinary service.
      *
      * @return BelongsTo<Product, $this>
      */
@@ -119,8 +124,9 @@ class BranchService extends Pivot
         return $this->belongsTo(Product::class);
     }
 
-    // ملاحظة لكل علاقة hasMany هنا: هذا الموديل Pivot، و`AsPivot::getForeignKey()`
-    // يعيد خاصية الـpivot الفارغة لا `branch_service_id` — فالمفتاح يُسمّى صراحةً.
+    // A note for every hasMany relation here: this model is a Pivot, and `AsPivot::getForeignKey()`
+    // returns the empty pivot property rather than `branch_service_id` — so the key is named
+    // explicitly.
 
     /** @return HasMany<UserService, $this> */
     public function userCommissions(): HasMany
@@ -135,9 +141,9 @@ class BranchService extends Pivot
     }
 
     /**
-     * خامات المخزون التي تستهلكها الخدمة (تاسك 50). منفصلة تماماً عن
-     * `materials_cost` — ذاك رقم محاسبي يُخصم من أساس عمولة الموظف (تاسك 7)،
-     * وهذه حركاتٌ فعلية على المخزون. قد تُعرَّف إحداهما دون الأخرى.
+     * The stock materials the service consumes (Task 50). Entirely separate from `materials_cost` —
+     * that is an accounting figure deducted from the employee's commission base (Task 7), while
+     * these are actual movements on stock. Either may be defined without the other.
      *
      * @return HasMany<BranchServiceMaterial, $this>
      */
@@ -147,8 +153,8 @@ class BranchService extends Pivot
     }
 
     /**
-     * خدماتٌ حقيقية فقط — بلا المنتجات المربوطة («بيع كخدمة» والمحوَّلة)، فتلك
-     * تُدار من شاشة المنتجات (أجوبة العميل، 5 ديسمبر 2026).
+     * Real services only — without linked products ("sell as a service" and converted ones), since
+     * those are managed from the products screen (client answers, 5 December 2026).
      *
      * @param  Builder<$this>  $query
      */

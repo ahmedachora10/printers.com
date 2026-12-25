@@ -5,10 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 51: منتج يُباع بالمتر المربع (فينيل، ستيكر، لوحة…). القرار المتفق عليه هو
- * تجربة الخدمة نفسها — «مقاسان يُضربان» لا كمية عشرية حرة: نقطة البيع تطلب العرض
- * والطول وعدد القطع، وتُشتقّ الكمية = (العرض/100)×(الطول/100)×عدد القطع، وتُخزَّن
- * على السطر مع المقاسين. و`selling_price` لمثل هذا المنتج هو **سعر المتر المربع**.
+ * Task 51: a product sold by the square meter (vinyl, stickers, a sign…). The agreed decision is
+ * the service's own experience — "two dimensions multiplied", not a free decimal quantity: the POS
+ * asks for the width, height and piece count, and the quantity is derived =
+ * (width/100)×(height/100)×pieces, and stored on the line with the two dimensions. `selling_price`
+ * for such a product is the **square meter price**.
  */
 return new class extends Migration
 {
@@ -19,8 +20,9 @@ return new class extends Migration
         });
 
         Schema::table('product_invoice_lines', function (Blueprint $table) {
-            // لقطة المقاس وعدد القطع كما بيعت — تُطبع على الفاتورة وتشرح من أين
-            // جاءت الكمية العشرية. تبقى null لسطر المنتج المسعّر بالقطعة.
+            // A snapshot of the dimensions and piece count as sold — printed on the invoice, and
+            // explains where the decimal quantity came from. They stay null for a line of a product
+            // priced by the piece.
             $table->decimal('width_cm', 12, 2)->nullable()->after('qty');
             $table->decimal('height_cm', 12, 2)->nullable()->after('width_cm');
             $table->unsignedInteger('pieces')->nullable()->after('height_cm');

@@ -12,9 +12,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 135 — الاعتماد والتنفيذ نقرةٌ واحدة: المعتمد يختار طريقة الردّ فيجري
- * الاسترجاع القائم نفسه (الحالة returned، المرتجع بطريقته، عكس العمولة غير
- * المدفوعة والولاء والخامات) ويُربط الطلب بمرتجعه.
+ * Task 135 — approval and execution are one click: the approver picks the refund method and the
+ * existing return runs as is (returned status, a refund with its method, reversal of unpaid
+ * commission, loyalty and materials), and the request is linked to its refund.
  */
 class ApproveInvoiceReturnRequestAction
 {
@@ -24,9 +24,9 @@ class ApproveInvoiceReturnRequestAction
     ) {}
 
     /**
-     * $amount أقلّ مما حُصِّل = مرتجع جزئي بمسار مرتجع مدير الفرع نفسه: تبقى
-     * الفاتورة قائمة وتُعكس العمولة والولاء نسبياً ولا تعود الخامات. الفارغ أو
-     * كامل المحصَّل = الاسترجاع الكامل.
+     * $amount below what was collected = a partial refund through the branch manager's own refund
+     * path: the invoice stays in force, commission and loyalty are reversed proportionally and
+     * materials do not return. Empty or the full collected amount = the full return.
      */
     public function handle(InvoiceReturnRequest $request, User $actor, ?int $paymentMethodId, ?float $amount = null, array $receipts = []): InvoiceReturnRequest
     {
@@ -51,10 +51,10 @@ class ApproveInvoiceReturnRequestAction
                 $this->returnInvoice->handle($invoice, $actor, $request->reason, $paymentMethodId);
             }
 
-            // المرتجع الذي كتبه الاسترجاع للتو — null إن لم يبقَ ما يُردّ.
+            // The refund the return has just written — null if there was nothing left to refund.
             $refundId = $refunds->where('id', '>', $lastRefundId)->value('id');
 
-            // تاسك 213: الإيصال على المرتجع الناتج، جزئياً كان أو كاملاً.
+            // Task 213: the receipt goes on the resulting refund, partial or full.
             if ($receipts && $refundId) {
                 Refund::find($refundId)->addReceipts($receipts);
             }

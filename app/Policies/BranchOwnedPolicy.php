@@ -6,8 +6,8 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * صفوفٌ يملكها فرع (أجهزة الشبكة — تاسك 146، الحسابات البنكية — تاسك 187):
- * مدير الفرع يدير صفوف فرعه، والمدير العام صفوف كل الفروع.
+ * Rows owned by a branch (network devices — Task 146, bank accounts — Task 187): the branch manager
+ * manages their branch's rows, and the super admin every branch's.
  */
 class BranchOwnedPolicy
 {

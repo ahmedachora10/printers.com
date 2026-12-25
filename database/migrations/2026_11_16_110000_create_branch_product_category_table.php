@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 237 — فئة المنتج لفرعٍ أو عدّة فروع. بلا صفوف = عامة؛ كل الفئات القائمة تبقى
- * عامة حتى يحصرها السوبر أدمن يدوياً.
+ * Task 237 — a product category for one branch or several. No rows = general; all existing
+ * categories stay general until the super admin restricts them by hand.
  */
 return new class extends Migration
 {

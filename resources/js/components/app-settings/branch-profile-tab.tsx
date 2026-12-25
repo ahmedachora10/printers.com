@@ -30,7 +30,8 @@ export default function BranchProfileTab({ branch, cities }: Props) {
         logo: null,
     });
 
-    // تاسك 244: مدينةٌ ناقصة تُضاف من هنا وتُختار مباشرة — القائمة مشتركة بين الفروع.
+    // Task 244: a missing city is added from here and selected right away — the list is shared
+    // between branches.
     const [newCity, setNewCity] = useState<string | null>(null);
     const [cityError, setCityError] = useState<string | undefined>();
 
@@ -90,8 +91,9 @@ export default function BranchProfileTab({ branch, cities }: Props) {
                         error={errors.logo}
                     />
                     <p className="text-muted-foreground text-xs">PNG بخلفية شفافة، الارتفاع الأمثل 200px، والحد الأقصى للحجم 2 ميجابايت.</p>
-                    {/* الفرع بلا شعار يطبع اسمه نصاً — التنبيه هنا لأن هذا سبب الفراغ
-                        الذي يظهر أعلى يسار الفاتورة المطبوعة. */}
+                    {/* A branch without a logo prints its name as text — the notice is here because
+                        this is the cause of the blank space that shows at the top left of the
+                        printed invoice. */}
                     {!branch.logoUrl && !data.logo && (
                         <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
                             لم يُرفع شعار — سيظهر اسم الفرع نصاً في الفواتير المطبوعة.

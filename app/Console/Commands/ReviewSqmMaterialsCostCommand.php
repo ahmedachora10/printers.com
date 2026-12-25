@@ -7,15 +7,15 @@ use App\Models\BranchService;
 use Illuminate\Console\Command;
 
 /**
- * تاسك 63: قائمة الخدمات التي تغيّر معنى رقمها.
+ * Task 63: the list of services whose number changed meaning.
  *
- * قبل التاسك 63 كان `branch_services.materials_cost` يُضرب في **عدد القطع**
- * دائماً، فأُدخلت قيمه على أنها تكلفةُ قطعة. وبعده صار يُضرب في الوحدات
- * المُفوترة، فقيمةُ خدمةٍ مسعّرة بالمتر المربع تُقرأ الآن تكلفةً **للمتر**.
+ * Before Task 63 `branch_services.materials_cost` was always multiplied by the **piece count**, so
+ * its values were entered as a cost per piece. Since then it is multiplied by the billed units, so
+ * the value of a square-meter service now reads as a cost **per meter**.
  *
- * لا هجرة تصحّح ذلك: لا أحد يعرف التكلفة الصحيحة للمتر إلا صاحب العمل، وأي
- * قسمة آلية على «مساحة متوسطة» تُنتج رقماً مخترَعاً يبدو صحيحاً. فيُطبع الجدول
- * هنا ليُراجَع يدوياً على الشاشة قبل النشر.
+ * No migration corrects that: only the business owner knows the right cost per meter, and any
+ * automatic division by an "average area" yields an invented number that looks right. So the table
+ * is printed here to be reviewed manually on the screen before deployment.
  */
 class ReviewSqmMaterialsCostCommand extends Command
 {

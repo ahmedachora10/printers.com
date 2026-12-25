@@ -7,13 +7,13 @@ use App\Models\ProductInvoice;
 use App\Models\ServiceInvoice;
 
 /**
- * ردّ سعة الكوبون التي استهلكتها فاتورةٌ فُكّ أثرها — إلغاءً أو تعديلاً أو
- * استرجاعاً كاملاً. قاعدةٌ واحدة يستدعيها مسارا الاسترجاع كلاهما (استرجاع الموظف
- * عبر ReversesServiceInvoiceAccruals، ومرتجع المحاسب عبر CreateRefundAction)،
- * ولنوعَي الفاتورة معاً — فاتورة المنتجات تحمل كوبوناً كما تحمله فاتورة الخدمة.
+ * Give back the coupon capacity used by an invoice whose effect was undone — by cancellation, edit
+ * or full refund. One rule called by both refund paths (the employee return through
+ * ReversesServiceInvoiceAccruals and the accountant refund through CreateRefundAction), and for
+ * both invoice types — a product invoice carries a coupon just as a service invoice does.
  *
- * تُكتب كدالة ساكنة لأنّ من يستدعيها سمةٌ (trait) لا تملك حاقن تبعيات، على منوال
- * ExcludeReturnedCommission.
+ * Written as a static function because its caller is a trait with no dependency injection, in the
+ * manner of ExcludeReturnedCommission.
  */
 class ReleaseCouponCapacity
 {

@@ -17,11 +17,12 @@ class OverrideCustomerTierRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // المستوى لكل فرع: السوبر أدمن يختار فرعه حين يكون العميل في أكثر من فرع.
+            // The tier is per branch: the super admin picks the branch when the customer is in more
+            // than one.
             'branch_id' => ['nullable', 'integer'],
             'tier' => ['required', Rule::enum(CustomerTierEnum::class)],
-            // تصحيحٌ اختياري للإنفاق التراكمي يرافق التنزيل: تركُه فارغاً يُبقيه
-            // كما هو، فيعود المحرّك ويرقّي العميل عند أول فاتورة مسدَّدة.
+            // An optional cumulative spend correction accompanying the demotion: leaving it empty
+            // keeps it as is, so the engine promotes the customer again at the first paid invoice.
             'cumulative_spend' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'reason' => ['required', 'string', 'max:500'],
         ];

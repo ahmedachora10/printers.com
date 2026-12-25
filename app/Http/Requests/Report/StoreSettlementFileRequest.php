@@ -4,7 +4,7 @@ namespace App\Http\Requests\Report;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** تاسك 122 — ملف موازنة الشبكة ليومٍ وفرع. */
+/** Task 122 — the network balance file of one day and branch. */
 class StoreSettlementFileRequest extends FormRequest
 {
     public function authorize(): bool
@@ -18,10 +18,11 @@ class StoreSettlementFileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // غير السوبر أدمن يُثبَّت على فرعه في المتحكّم مهما أرسل.
+            // Anyone but a super admin is pinned to their branch in the controller whatever they
+            // send.
             'branch' => ['nullable', 'integer', 'exists:branches,id'],
             'date' => ['required', 'date'],
-            // ملفات البنوك بلا صيغةٍ موحّدة: مستندٌ أو صورةٌ أو جدول.
+            // Bank files have no unified format: a document, an image or a spreadsheet.
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp,xlsx,xls,csv', 'max:10240'],
         ];
     }

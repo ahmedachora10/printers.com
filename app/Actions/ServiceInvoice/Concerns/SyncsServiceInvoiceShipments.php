@@ -8,11 +8,12 @@ use App\Models\ServiceInvoiceShipment;
 use Illuminate\Validation\ValidationException;
 
 /**
- * تاسك 170 — حفظ طلبات التوصيل كما حسبها CalculateServiceInvoiceAction.
+ * Task 170 — save the deliveries as computed by CalculateServiceInvoiceAction.
  *
- * الطلب الذي يعود بمعرّفه يُحدَّث في مكانه، فتبقى تسوية سائقه (تاسك 111) مربوطةً
- * به عبر التعديل؛ وما لم يعد يُحذف — إلا طلباً سُوّي مع سائقه: تلك مالٌ خرج
- * من الصندوق، فتُلغى التسوية أولاً من كشف التوصيل.
+ * A delivery that comes back with its id is updated in place, so its driver settlement (Task 111)
+ * stays linked to it through the edit; one that does not come back is deleted — except a delivery
+ * already settled with its driver: that money left the drawer, so the settlement must first be
+ * cancelled from the delivery log.
  */
 trait SyncsServiceInvoiceShipments
 {
@@ -27,7 +28,7 @@ trait SyncsServiceInvoiceShipments
                 'provider_id', 'zone_id', 'distance_km', 'customer_address_id', 'address', 'fee',
             ])->all();
 
-            // معرّفٌ لا يخصّ هذه الفاتورة يُعامل طلباً جديداً.
+            // An id that does not belong to this invoice is treated as a new delivery.
             $row = $existing->find($shipment['id'] ?? 0);
             $row ? $row->update($attributes) : $row = $invoice->shipments()->create($attributes);
             $kept[] = $row->id;
@@ -49,18 +50,19 @@ trait SyncsServiceInvoiceShipments
     }
 
     /**
-     * تاسك 93 — حفظ عنوان الطلب الجديد في دفتر العميل.
+     * Task 93 — save a new delivery address in the customer's address book.
      *
-     * **إضافةٌ لا استبدال**: عميلٌ طلب توصيلاً لمكتبه مرّةً لا يُدهس عنوان منزله
-     * المحفوظ منذ سنة. ولا يُكتب صفٌّ إلا حين طلب الكاشير ذلك صراحةً، ولعميلٍ له
-     * بطاقة: العميل العابر عنوانه لقطةٌ على الطلب وحده. ولقطة `address` على
-     * الطلب تبقى هي المطبوعة مهما عُدّل الدفتر بعدها.
+     * **Adds, never replaces**: a customer who once asked for delivery to their office does not
+     * have the home address saved a year ago overwritten. A row is written only when the cashier
+     * explicitly asks, and for a customer with a card: a walk-in's address is just a snapshot on
+     * the delivery. The `address` snapshot on the delivery remains the printed one however the book
+     * changes later.
      *
      * @param  array<string, mixed>  $shipment
      */
     private function saveShippingAddress(ServiceInvoice $invoice, ServiceInvoiceShipment $row, array $shipment): void
     {
-        // العنوان المختار من الدفتر أصلاً لا يُنسخ صفّاً ثانياً.
+        // An address already picked from the book is not copied into a second row.
         if (! $shipment['save_address'] || $invoice->customer_id === null || $row->customer_address_id !== null) {
             return;
         }
@@ -71,8 +73,8 @@ trait SyncsServiceInvoiceShipments
             return;
         }
 
-        // العنوان نفسه مرّتين لا يصير صفّين: الكاشير قد يعيد كتابته حرفياً.
-        // دفتر العناوين لكل فرع: شرائح التوصيل وأسعارها خاصّة بالفرع.
+        // The same address twice does not become two rows: the cashier may retype it verbatim. The
+        // address book is per branch: delivery zones and their prices are specific to the branch.
         $book = CustomerAddress::query()
             ->where('customer_id', $invoice->customer_id)
             ->where('branch_id', $invoice->branch_id);
@@ -86,7 +88,8 @@ trait SyncsServiceInvoiceShipments
             'address' => $address,
             'location_url' => $this->trimmedOrNull($shipment['location_url']),
             'delivery_zone_id' => $row->zone_id,
-            // أوّل عنوانٍ للعميل هو افتراضيّه؛ وما بعده لا يزيح افتراضياً قائماً.
+            // A customer's first address is their default; later ones do not displace an existing
+            // default.
             'is_default' => ! $book->exists(),
         ]);
 

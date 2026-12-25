@@ -11,17 +11,17 @@ use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * تاسك 72: منتجات فرعٍ واحد — أو كل الفروع للسوبر أدمن حين لا يختار فرعاً —
- * في ورقةٍ تعود بالاستيراد كما خرجت: المفتاح `sku` داخل الفرع، فدورة
- * «تصدير ← تعديل ← استيراد» آمنة.
+ * Task 72: one branch's products — or all branches for a super admin who picks none — in a sheet
+ * that imports back as it was exported: the key is `sku` within the branch, so the "export → edit →
+ * import" cycle is safe.
  *
- * ⚠️ «المخزون الحالي» عمودٌ **للقراءة وحده**: `products.current_stock` محسوب من
- * `stock_movements` ولا يُكتب إلا من `recalculateStock()`. يُصدَّر ليقرأه صاحب
- * الملف، ويتجاهله الاستيراد صراحةً ويقول ذلك في تقرير المعاينة.
+ * ⚠️ "Current stock" is a **read-only** column: `products.current_stock` is computed from
+ * `stock_movements` and written only by `recalculateStock()`. It is exported for the file's owner
+ * to read, and the import explicitly ignores it and says so in the preview report.
  */
 class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles
 {
-    /** @param  array<string, mixed>  $filters  فلاتر الشاشة — Product::scopeFilteredBy() */
+    /** @param  array<string, mixed>  $filters  Screen filters — Product::scopeFilteredBy() */
     public function __construct(
         private readonly ?int $branchId = null,
         private readonly array $filters = [],

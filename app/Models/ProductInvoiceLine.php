@@ -22,7 +22,8 @@ class ProductInvoiceLine extends Model
     ];
 
     protected $casts = [
-        // كمية عشرية: سطر المنتج المسعّر بالمتر المربع يحمل مساحته لا عدد قطعه.
+        // A decimal quantity: a line of a product priced by the square meter carries its area, not
+        // its piece count.
         'qty' => 'float',
         'width_cm' => 'decimal:2',
         'height_cm' => 'decimal:2',

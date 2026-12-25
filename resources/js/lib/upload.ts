@@ -83,7 +83,10 @@ export async function postFormData<T>(
     });
 }
 
-/** تاسك 273: JSON POST لمعاينةٍ تعود بيانات لا صفحة — أخطاء 422 كما في postFormData. */
+/**
+ * Task 273: a JSON POST for a preview that returns data rather than a page — 422 errors as in
+ * postFormData.
+ */
 export async function postJson<T>(url: string, data: unknown): Promise<T> {
     const res = await fetch(url, {
         method: 'POST',

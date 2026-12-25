@@ -10,21 +10,23 @@ use Inertia\Inertia;
 /**
  * Fold role restrictions into the raw request filters for any report.
  *
- * Branch-admins and accountants are pinned to their own branch; only
- * super-admin may pick a branch freely. The `$user->branchId` accessor already
- * resolves the branch-admin `owner_id` indirection, so no special-casing here.
+ * Branch-admins and accountants are pinned to their own branch; only super-admin may pick a branch
+ * freely. The `$user->branchId` accessor already resolves the branch-admin `owner_id` indirection,
+ * so no special-casing here.
  *
- * An unfiltered report shows TODAY only — every report opens on the current day
- * and the user widens the range from the filter modal. `from`/`to` are therefore
- * never null, so callers can rely on a bounded window when zero-filling days.
+ * An unfiltered report shows TODAY only — every report opens on the current day and the user widens
+ * the range from the filter modal. `from`/`to` are therefore never null, so callers can rely on a
+ * bounded window when zero-filling days.
  *
- * تاسك 124: `branchIds` — قائمة الفروع المختارة (فارغة = كل الفروع)، يقرؤها تقرير
- * المبيعات ولوحة التحكم (تاسك 128) وعمولات المناديب (تاسك 233). و`branchId` يبقى كما هو لبقيّة التقارير: الفرع حين يكون واحداً، وإلا null.
- * ponytail: بقيّة التقارير على branchId؛ يُنقل إلى branchIds تقريرٌ آخر حين يُطلب له.
+ * Task 124: `branchIds` — the selected branches (empty = all), read by the sales report, the
+ * dashboard (Task 128) and agent commissions (Task 233). `branchId` stays as it was for the other
+ * reports: the branch when there is exactly one, otherwise null.
+ * ponytail: the other reports use branchId; move another one to branchIds when asked for.
  *
- * تاسك 189: المحاسب لا يرى ما قبل آخر 90 يوماً — المدى يُقصّ إلى الحدّ بصمت، والحدّ
- * يُشارَك للصفحة (`reportMinDate`) فيقيّد شريط التاريخ في كل تقريرٍ يمرّ من هنا وحده.
- * ponytail: الحدّ ثابت 90 — إعدادٌ لكل فرع إن طُلب.
+ * Task 189: the accountant sees nothing older than the last 90 days — the range is silently clamped
+ * to the floor, and the floor is shared with the page (`reportMinDate`) so it limits the date bar
+ * in every report that goes through here, and only those.
+ * ponytail: the floor is a constant 90 — make it a per-branch setting if asked.
  */
 class ResolveReportScope
 {
@@ -35,9 +37,10 @@ class ResolveReportScope
     {
         $actor = $request->user();
         $isSuper = $actor->roleName?->isSuperAdmin() ?? false;
-        // بلا فرعٍ لا نطاق له: branchIds الفارغة تعني «كل الفروع»، فلا تُعطى لغير السوبر أدمن.
+        // No branch means no scope: empty branchIds means "all branches", so it is never given to
+        // anyone but a super admin.
         abort_if(! $isSuper && ! $actor->branchId, 403);
-        // غير السوبر أدمن مثبَّتٌ على فرعه مهما أرسل.
+        // Anyone but a super admin is pinned to their own branch whatever they send.
         $branchIds = $isSuper ? IdList::parse($request->input('branch')) : array_filter([$actor->branchId]);
 
         $from = $request->filled('from')
@@ -51,7 +54,8 @@ class ResolveReportScope
             $from = $from->max($floor);
             $to = $to->max($from->copy()->endOfDay());
         }
-        // يُكتب دائماً (null لغير المحاسب) فلا يبقى حدُّ طلبٍ سابق في المشاركة.
+        // Always written (null for non-accountants), so a previous request's floor does not linger
+        // in the shared data.
         Inertia::share('reportMinDate', $floor?->toDateString());
 
         return [

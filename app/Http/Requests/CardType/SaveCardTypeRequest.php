@@ -7,8 +7,9 @@ use App\Models\CardType;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * تاسك 146/243 — إضافة/تعديل نوع بطاقة. مدير الفرع لفرعه وحده؛ السوبر أدمن يختار فرعاً أو
- * عدّة فروع أو لا شيء (عام). الحصر يُرفض إن سجّلت مطابقةُ فرعٍ خارج النطاق مبالغ للنوع.
+ * Task 146/243 — add/edit a card type. A branch manager for their own branch only; the super admin
+ * picks one branch, several, or none (general). Narrowing is refused if a reconciliation of a
+ * branch outside the scope recorded amounts for the type.
  */
 class SaveCardTypeRequest extends FormRequest
 {

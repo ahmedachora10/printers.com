@@ -9,22 +9,22 @@ use App\Models\ServiceInvoiceLine;
 use App\Support\MaterialsRequirement;
 
 /**
- * يحسب ما تحتاجه أسطرُ خدماتٍ من خامات المخزون ويقارنه بالمتاح.
+ * Computes the stock materials that service lines need and compares them with what is available.
  *
- * الصيغة ليست هنا: الكميةُ المحاسَب عليها يقرأها السطرُ من نفسه
- * (`ServiceInvoiceLine::billableQty`)، وكميةَ الخامة يحسبها صفُّ الخامة
- * (`BranchServiceMaterial::consumptionFor`) بهالكها — فما يُعرض هنا هو بعينه ما
- * يخصمه ConsumeServiceMaterialsAction عند الاعتماد، لا حسابٌ موازٍ يوشك أن يتباعد.
+ * The formula is not here: the line reads its own billed quantity
+ * (`ServiceInvoiceLine::billableQty`), and the material row computes its quantity
+ * (`BranchServiceMaterial::consumptionFor`) with its waste — so what is shown here is exactly what
+ * ConsumeServiceMaterialsAction deducts on approval, not a parallel computation bound to drift.
  *
- * المتاح هو `products.current_stock` — عمودٌ حقيقي يحدّثه hook حركةِ المخزون بعد
- * كل كتابة، فلا حاجة إلى SUM فرعي على السجلّ.
+ * Available is `products.current_stock` — a real column updated by the stock movement hook after
+ * every write, so no sub-SUM over the ledger is needed.
  */
 class ResolveMaterialsRequirementAction
 {
     /**
-     * احتياج أسطر فاتورة قائمة — يُستدعى قبل الصرف بما سيصرفه بعينه
-     * (`ConsumeServiceMaterialsAction::pendingLines`)، فسطرٌ صُرف مع العربون لا
-     * يُحسب ثانيةً عند الاعتماد.
+     * The needs of an existing invoice's lines — called before issuing with exactly what will be
+     * issued (`ConsumeServiceMaterialsAction::pendingLines`), so a line issued with the deposit is
+     * not counted again on approval.
      *
      * @param  iterable<ServiceInvoiceLine>  $lines
      */
@@ -46,7 +46,7 @@ class ResolveMaterialsRequirementAction
     }
 
     /**
-     * احتياج سلّةٍ لم تُحفظ بعد: أسطرٌ خامٌ من نقطة البيع.
+     * The needs of a cart not saved yet: raw lines from the POS.
      *
      * @param  list<array{branch_service_id: int, billable_qty: float}>  $lines
      */
@@ -79,8 +79,9 @@ class ResolveMaterialsRequirementAction
     }
 
     /**
-     * يضمّ احتياج خامةٍ واحدة إلى مجموع منتجها. الخامةُ التي حُذف منتجها تُتجاهل
-     * هنا كما يتجاهلها الخصم — الفاتورة سجلُّ بيعٍ لا سجلُّ كتالوج.
+     * Adds one material's need to its product's total. A material whose product was deleted is
+     * ignored here as the deduction ignores it — an invoice is a sales record, not a catalogue
+     * record.
      *
      * @param  array<int, array{product: Product, required: float}>  $demand
      */

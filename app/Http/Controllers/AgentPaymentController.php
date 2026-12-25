@@ -27,10 +27,11 @@ class AgentPaymentController extends Controller
 
         $isSuper = Auth::user()->roleName?->isSuperAdmin() ?? false;
 
-        // تاسك 232: للبطاقة فلاترها (due_*) المستقلّة عن فلاتر السجلّ. بلا مدى =
-        // الرصيد القائم؛ بمدى = مستحق الفترة، وهو ما تصرفه نافذة الدفع للفترة نفسها.
-        // تاسك 245: فروع البطاقة قائمة (فارغة = الكل) للسوبر أدمن؛ غيره مثبَّت على فرعه.
-        // والمناديب قائمة تقصر الصفوف دون أن تمسّ مدى البطاقة أو فروعها.
+        // Task 232: the card has its own filters (due_*), independent of the log's. No range = the
+        // standing balance; with a range = the period's due, which is what the payment dialog pays
+        // for that same period. Task 245: the card's branches are a list (empty = all) for the
+        // super admin; everyone else is pinned to their branch. Agents are a list that narrows the
+        // rows without touching the card's range or branches.
         $dueBranchIds = $branchId ? [$branchId] : ($isSuper ? $request->idList('due_branch') : []);
         $dueAgentIds = $request->idList('due_agents');
         $outstanding = $this->outstandingByAgentBranch($dueBranchIds, $request->input('due_from'), $request->input('due_to'));
@@ -60,18 +61,18 @@ class AgentPaymentController extends Controller
             ->when($request->input('due_sort') === 'amount', fn ($rows) => $rows->sortByDesc('outstandingRebate'))
             ->values();
 
-        // تاسك 57: المدى والمندوب والفرز تخصّ **سجل الدفعات** وحده. الاستعلام
-        // نفسه يغذّي الإجماليات أدناه فلا يفترقان.
-        // تاسك 164: المدى يصفّي على **الفترة المدفوع عنها** (تداخل الفترتين)
-        // لا على يوم الصرف، والمندوب قائمة منسدلة بالـid لا بحثٌ بالاسم.
+        // Task 57: the range, agent and sorting apply to the **payments log** alone. The same query
+        // feeds the totals below so they never diverge. Task 164: the range filters on the **period
+        // paid for** (overlapping periods), not the payment day, and the agent is a dropdown by id,
+        // not a name search.
         $paymentsQuery = AgentPayment::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($request->date('from'), fn ($q, $from) => $q->where('period_end', '>=', $from->toDateString()))
             ->when($request->date('to'), fn ($q, $to) => $q->where('period_start', '<=', $to->toDateString()))
             ->when($request->integer('agent'), fn ($q, $agentId) => $q->where('agent_id', $agentId));
 
-        // الإجماليات تُقرأ من نسخة من الاستعلام قبل التصفّح، فتصف **المدى كله**
-        // لا الصفحة المعروضة.
+        // Totals are read from a copy of the query before pagination, so they describe **the whole
+        // range**, not the displayed page.
         $totals = (clone $paymentsQuery)
             ->selectRaw('COUNT(*) as payments_count, COALESCE(SUM(total_rebate), 0) as paid_total')
             ->first();
@@ -79,15 +80,15 @@ class AgentPaymentController extends Controller
         $payments = $paymentsQuery
             ->with(['agent:id,name', 'branch:id,name', 'paidBy:id,name'])
             ->orderBy($request->sortColumn(), $request->sortDirection())
-            // فارز ثانوي ثابت: صفّان بنفس تاريخ الصرف كانا يتبادلان الترتيب بين
-            // صفحة وأخرى فيتكرّر أحدهما ويسقط الآخر.
+            // A stable secondary sort: two rows with the same payment date used to swap order
+            // between pages, so one repeated and the other went missing.
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
 
         return Inertia::render('agent-payments/index', [
             'agents' => $rows,
-            // خيارات فلتر المناديب (البطاقة وسجلّ الدفعات) قبل تصفية due_agents.
+            // Agent filter options (the card and the payments log) before filtering by due_agents.
             'agentOptions' => $agents->map(fn (Agent $agent) => ['value' => (string) $agent->id, 'label' => $agent->name])->values(),
             // Resource collection => { data, links, meta } shape the page expects.
             'payments' => AgentPaymentResource::collection($payments),
@@ -129,21 +130,22 @@ class AgentPaymentController extends Controller
     }
 
     /**
-     * Sum of unpaid rebate (and invoice count) per agent *per branch*, within
-     * scope, keyed "agentId-branchId".
+     * Sum of unpaid rebate (and invoice count) per agent *per branch*, within scope, keyed
+     * "agentId-branchId".
      *
-     * The branch dimension is not cosmetic: each branch settles its own invoices,
-     * so a figure merged across branches could never be paid in one run.
+     * The branch dimension is not cosmetic: each branch settles its own invoices, so a figure
+     * merged across branches could never be paid in one run.
      *
-     * المدى (تاسك 232) على `earned_at` بحدود GenerateAgentPaymentAction نفسها،
-     * فالمعروض للفترة هو ما يُصرف لها.
+     * The range (Task 232) is on `earned_at` with GenerateAgentPaymentAction's own bounds, so what
+     * is shown for a period is what gets paid for it.
      *
-     * @param  list<int>  $branchIds  فارغة = كل الفروع (تاسك 245)
+     * @param  list<int>  $branchIds  empty = all branches (Task 245)
      * @return array<string, array{rebate: float, count: int}>
      */
     private function outstandingByAgentBranch(array $branchIds, ?string $from, ?string $to): array
     {
-        // تاسك 217: غير المصروف من دفتر المندوب — ما حُصِّل من فواتيره، دفعةً دفعة.
+        // Task 217: the unpaid part of the agent's ledger — what was collected on their invoices,
+        // payment by payment.
         return AgentCommissionEntry::query()
             ->whereNull('agent_payment_id')
             ->when($branchIds, fn ($q) => $q->whereIn('branch_id', $branchIds))

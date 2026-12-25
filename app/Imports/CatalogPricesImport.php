@@ -12,8 +12,8 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
 /**
  * One subcategory's price list, from the sheet CatalogPricesExport writes.
  *
- * Headings are matched through ReadsArabicHeadings — see that trait for why
- * `$row['الاسم']` never matched anything.
+ * Headings are matched through ReadsArabicHeadings — see that trait for why looking a row up by its
+ * Arabic heading never matched anything.
  */
 class CatalogPricesImport implements ToCollection, WithHeadingRow
 {
@@ -43,8 +43,8 @@ class CatalogPricesImport implements ToCollection, WithHeadingRow
     }
 
     /**
-     * Upsert rows on (subcategory_id, branch_id, name) — a null branch writes
-     * the general prices, a branch id writes that branch's own list (تاسك 47).
+     * Upsert rows on (subcategory_id, branch_id, name) — a null branch writes the general prices, a
+     * branch id writes that branch's own list (Task 47).
      *
      * @param  Collection<int, Collection<string, mixed>>  $rows
      */

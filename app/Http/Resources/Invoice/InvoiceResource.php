@@ -25,8 +25,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class InvoiceResource extends JsonResource
 {
     /**
-     * تاسك 94: يُرفع لحمولة الطباعة، فتُحجب أرقام التكلفة الداخلية عن كل دور
-     * بلا استثناء — الورقة تصل العميل.
+     * Task 94: raised for the print payload, withholding internal cost figures from every role
+     * without exception — the sheet reaches the customer.
      */
     private bool $hidesInternalCosts = false;
 
@@ -48,18 +48,20 @@ class InvoiceResource extends JsonResource
             ? round((float) $this->refunds->sum('amount'), 2)
             : 0.0;
 
-        // الدفعات (عربون + دفعات لاحقة): المحصَّل والمتبقي مصدرهما صفوف الدفعات،
-        // بينما total_amount يبقى السعر المتفق عليه.
+        // Payments (deposit + later ones): collected and remaining come from the payment rows,
+        // while total_amount remains the agreed price.
         $paidAmount = $this->resource->paidAmount();
         $paymentRemaining = $this->resource->remainingAmount();
 
-        // القابل للإرجاع يُقاس على ما حُصِّل لا على الإجمالي — سقفُ
-        // CreateRefundAction نفسه، فلا يعرض الزرّ مبلغاً يرفضه الخادم.
+        // The refundable amount is measured on what was collected, not the total —
+        // CreateRefundAction's own ceiling, so the button does not offer an amount the server would
+        // refuse.
         $refundableRemaining = round(max($paidAmount - $refundedTotal, 0), 2);
 
         $user = $request->user();
-        // الفاتورة تُمرَّر إلى الصلاحية: المحاسب يُمنع من مرتجع فاتورة معتمدة
-        // (تاسك 42)، فيختفي الزر تلقائياً بلا شرط مكرَّر في الواجهة.
+        // The invoice is passed to the permission: the accountant may not refund an approved
+        // invoice (Task 42), so the button disappears automatically with no repeated condition in
+        // the UI.
         $canRefund = $user !== null
             && $user->can('create', [Refund::class, $this->resource])
             && ($user->roleName->isSuperAdmin() || $user->branchId === $this->branch_id)
@@ -79,9 +81,9 @@ class InvoiceResource extends JsonResource
         // invoice has been rolled into an agent payment.
         $isServiceInvoice = $this->resource instanceof ServiceInvoice;
 
-        // The agents on the invoice: several via the pivot for a service invoice,
-        // or the single row-level agent for a product invoice.
-        // تاسك 217: «صُرف» من دفتر المندوب — مندوبٌ دخل شيءٌ من مستحقّه دفعةً.
+        // The agents on the invoice: several via the pivot for a service invoice, or the single
+        // row-level agent for a product invoice. Task 217: "paid" comes from the agent's ledger —
+        // an agent with any of their due included in a payout.
         $paidAgentIds = $this->resource->agentCommissionEntries()->whereNotNull('agent_payment_id')->distinct()->pluck('agent_id');
         $agents = $isServiceInvoice
             ? $this->invoiceAgents->map(fn ($a) => [
@@ -105,25 +107,27 @@ class InvoiceResource extends JsonResource
 
         $canRecordPayment = $user !== null && $user->can('recordPayment', $this->resource);
 
-        // «تم تسليم العمل» — الصلاحية وحدها تقرّر، وهي تُسقط المُسلَّمة والملغاة
-        // والمرتجعة، فلا شرط مكرَّر في الواجهة (تاسك 31).
+        // "Work delivered" — the permission alone decides, and it rules out delivered, cancelled
+        // and returned ones, so no condition is repeated in the UI (Task 31).
         $canDeliver = $user !== null && $isServiceInvoice && $user->can('deliver', $this->resource);
 
         $canEdit = $user !== null && $user->can('update', $this->resource);
 
-        // ما بقي للمحاسب على فاتورة الموظف بعد إغلاق شاشة التعديل في وجهه:
-        // بيانات العميل وطريقة الدفع. الزرّان يظهران هنا لمن تسمح له الصلاحية —
-        // فالموظف صاحبُها يراهما كذلك، وهما ما يحتاجه المحاسب قبل الاعتماد.
+        // What is left for the accountant on an employee's invoice after the edit screen was closed
+        // to them: customer data and payment method. Both buttons show here to whoever has the
+        // permission — so the owning employee sees them too, and they are what the accountant needs
+        // before approving.
         $canEditCustomer = $user !== null && $isServiceInvoice && $user->can('updateCustomer', $this->resource);
-        // تاسك 99: قبل الاعتماد وبعده. وفاتورةٌ سُدّدت بدفعات طريقتُها على صفوف
-        // دفعاتها، فالتعديل يُعرض على كل صفّ لا على الفاتورة.
+        // Task 99: before and after approval. An invoice settled by payments has its method on
+        // their rows, so editing is offered on each row rather than on the invoice.
         $canChangePaymentMethod = $user !== null && $user->can('changePaymentMethod', $this->resource);
         $hasPaymentRows = $this->relationLoaded('payments') && $this->payments->isNotEmpty();
         $canEditPaymentMethod = $canChangePaymentMethod && ! $hasPaymentRows;
-        // تاسك 125: مراجع الحسابات يطّلع على الفاتورة ولا ينزّل إيصالاتها —
-        // ومساراتها خارج مجموعته أصلاً، فلا يُعرض له رابطٌ يردّ 403.
+        // Task 125: the auditor views the invoice but does not download its receipts — those routes
+        // are outside their group anyway, so no link that answers 403 is shown.
         $showsReceipts = ! ($user?->roleName?->isAuditor() ?? false);
-        // تاسك 254: الموظف صاحب الفاتورة يفتح مرفقات مصروفاتها (ExpensePolicy::viewAttachment).
+        // Task 254: the employee owning the invoice opens its expenses' attachments
+        // (ExpensePolicy::viewAttachment).
         $showsExpenseAttachments = $user !== null && $user->roleName?->isEmployee() && $this->user_id === $user->id;
 
         $canReturn = $user !== null
@@ -140,17 +144,18 @@ class InvoiceResource extends JsonResource
             'paidAt' => $this->paid_at?->toIso8601String(),
             'status' => $this->status->value,
             'statusLabel' => $this->status->label(),
-            // Why the invoice was rejected, for everyone who may view it — the
-            // employee who raised it above all (تاسك 18). Product invoices have
-            // no cancellation flow, hence no reason to carry.
+            // Why the invoice was rejected, for everyone who may view it — the employee who raised
+            // it above all (Task 18). Product invoices have no cancellation flow, hence no reason
+            // to carry.
             'cancellationReason' => $isServiceInvoice ? $this->resource->cancellation_reason : null,
             'cancelledByName' => $isServiceInvoice ? $this->resource->cancelledBy?->name : null,
             'cancelledAt' => $isServiceInvoice ? $this->resource->cancelled_at?->toIso8601String() : null,
             'returnReason' => $isServiceInvoice ? $this->resource->return_reason : null,
-            // موعد تسليم العمل للعميل — لفواتير الخدمات وحدها؛ تسليم المنتجات فوري.
+            // The date the work is due to the customer — for service invoices alone; products are
+            // handed over immediately.
             'deliveryAt' => $isServiceInvoice ? $this->resource->delivery_at?->toIso8601String() : null,
             'deliveryStatus' => $isServiceInvoice ? $this->resource->deliveryStatus()?->value : null,
-            // ختم التسليم الفعلي ومَن سلّمه (تاسك 31).
+            // The actual delivery stamp and who delivered it (Task 31).
             'deliveredAt' => $isServiceInvoice ? $this->resource->delivered_at?->toIso8601String() : null,
             'deliveredByName' => $isServiceInvoice ? $this->resource->deliveredBy?->name : null,
             'canDeliver' => $canDeliver,
@@ -166,16 +171,17 @@ class InvoiceResource extends JsonResource
             'vatPct' => (float) $this->vat_pct,
             'vatAmount' => (float) $this->vat_amount,
             'totalAmount' => (float) $this->total_amount,
-            // تاسك 93 — التوصيل. المورد متعدّد الأشكال يخدم فاتورة المنتجات
-            // أيضاً وهي بلا أعمدة شحن، فيُحرس كلُّ حقلٍ بنوع الفاتورة و`null`
-            // فيها يعني «لا شحن» فلا يُطبع له سطر — ولا على فاتورة خدمات بلا
-            // توصيل: shipping_fee افتراضيّه 0 لا NULL (تاسك 109).
+            // Task 93 — delivery. The polymorphic resource also serves product invoices, which have
+            // no shipping columns, so every field is guarded by the invoice type and `null` means
+            // "no shipping" with no row printed — nor on a service invoice without delivery:
+            // shipping_fee defaults to 0, not NULL (Task 109).
             'shippingFee' => $isServiceInvoice && $this->resource->hasShipping() ? (float) $this->resource->shipping_fee : null,
-            // سطر «التوصيل — …» في الإجماليات: أسماء سائقي الطلبات كلّها (تاسك 170).
+            // The "delivery — …" row in the totals: the names of all the deliveries' drivers (Task
+            // 170).
             'shippingProviderName' => $isServiceInvoice
                 ? ($this->resource->shipments->map(fn ($s) => $s->provider?->name)->filter()->unique()->implode('، ') ?: null)
                 : null,
-            // تاسك 109: بيانات التوصيل في بطاقة «التفاصيل» — طلبٌ لكل صف (تاسك 170).
+            // Task 109: delivery data in the "details" card — one delivery per row (Task 170).
             'shipments' => $isServiceInvoice ? $this->resource->shipments->map(fn ($s) => [
                 'id' => $s->id,
                 'providerName' => $s->provider?->name,
@@ -184,10 +190,12 @@ class InvoiceResource extends JsonResource
                 'distanceKm' => $s->distance_km !== null ? (float) $s->distance_km : null,
                 'address' => $s->address,
                 'fee' => (float) $s->fee,
-                // تاسك 190: تُحمَّل لمن يسوّي أجر السائق وحده (InvoiceController::show).
+                // Task 190: loaded only for whoever settles the driver's wage
+                // (InvoiceController::show).
                 'settlement' => $s->relationLoaded('settlement') ? $s->settlementSummary() : null,
             ])->values() : [],
-            // توصيلٌ طُلب بعد اعتماد الفاتورة ولم يعتمده المحاسب — خارج الإجمالي.
+            // A delivery requested after the invoice was approved and not approved by the
+            // accountant yet — outside the total.
             'pendingShipments' => $isServiceInvoice && $this->resource->relationLoaded('pendingShipments')
                 ? $this->resource->pendingShipments->map(fn ($s) => [
                     'id' => $s->id,
@@ -208,7 +216,7 @@ class InvoiceResource extends JsonResource
                 ? $this->resource->helpers->map(fn ($h) => [
                     'name' => $h->user?->name,
                     'serviceName' => $h->service_name,
-                    // تاسك 200: كيف احتُسبت حصّته وعمولته.
+                    // Task 200: how their share and commission were computed.
                     'shareType' => $h->share_type,
                     'shareValue' => (float) $h->share_value,
                     'shareNet' => (float) $h->share_net,
@@ -216,8 +224,8 @@ class InvoiceResource extends JsonResource
                     'commission' => $this->seesCommissionOf($user, (int) $h->user_id) ? (float) $h->commission_amount : null,
                 ])->values()
                 : [],
-            // الموظف صاحب الفاتورة — مَن أنشأها لا مَن يطبعها، فيبقى الاسم واحداً
-            // مهما تغيّر الطابع.
+            // The employee owning the invoice — whoever created it, not whoever prints it, so the
+            // name stays the same whoever prints.
             'userName' => $this->user?->name,
             'customerName' => $this->customer?->full_name,
             'customerPhone' => $this->customer?->phone,
@@ -225,46 +233,48 @@ class InvoiceResource extends JsonResource
             'paymentMethod' => $this->relationLoaded('payments')
                 ? InvoicePayment::methodLabel($this->payments->map(fn (InvoicePayment $p) => $p->paymentMethod?->name), $this->paymentMethod?->name)
                 : $this->paymentMethod?->name,
-            // يسبق اختيارَ نافذة «طريقة الدفع» في شاشة الفاتورة، ويحرس زرّ
-            // الاعتماد — طريقة الفاتورة نفسها لا طريقة دفعاتها.
+            // Preselects the "payment method" dialog on the invoice screen and guards the approve
+            // button — the invoice's own method, not its payments'.
             'paymentMethodId' => $this->payment_method_id,
             // Invoice-level remark for the customer — distinct from the
             // per-line detail carried on InvoiceLineResource::notes.
             'notes' => $this->notes,
-            // تاسك 95: الملاحظة الداخلية — تعليمات تنفيذ أو تنبيه، لا يراها
-            // العميل. تُحجب عمّن لا يملكها بنفس قاعدة أرقام التكلفة، وتُحذف
-            // من حمولة الطباعة كاملةً عبر withoutInternalCosts().
-            // تاسك 100: فاتورة الخدمات تركت الحقل إلى المحادثة الداخلية (prop
-            // `thread` مستقلّ على شاشة الفاتورة)، فيبقى للمنتجات وحدها.
+            // Task 95: the internal note — execution instructions or an alert, not seen by the
+            // customer. Withheld from those not entitled to it by the same rule as the cost
+            // figures, and removed from the print payload entirely through withoutInternalCosts().
+            // Task 100: service invoices left the field for the internal thread (a separate
+            // `thread` prop on the invoice screen), so it remains for products only.
             'internalNotes' => ! $isServiceInvoice && $this->showsInternalCostsTo($request) ? $this->internal_notes : null,
             'canEditInternalNotes' => ! $isServiceInvoice && $this->canEditInternalNotes($request),
-            // تاسك 229: كل الإيصالات بروابطها المحميّة.
+            // Task 229: all receipts with their protected links.
             'receipts' => $showsReceipts ? $this->receiptUrls() : [],
-            // تاسك 94: أرقام السطر الداخلية (تكلفة الخامات، عمولة الموظف،
-            // الشريحة) تُحجب عمّن لا يملكها — قرارٌ واحد يُتخذ هنا ويُمرَّر
-            // لكل سطر، فلا يقرأ كل سطر الفاتورة الأم من جديد.
+            // Task 94: the line's internal figures (materials cost, employee commission, tier) are
+            // withheld from those not entitled to them — one decision made here and passed to every
+            // line, so no line reads its parent invoice again.
             'lines' => $this->whenLoaded('lines', fn () => $this->lines->map(
                 fn ($line) => (new InvoiceLineResource($line))->showingInternalCosts($this->showsInternalCostsTo($request), $this->seesCommissionOf($user, (int) $this->user_id)),
             )->values()),
-            // تاسك 112: تُحمَّل في InvoiceController::show() لمن يدير المصروفات
-            // وحده، ولا تصل الطباعة.
+            // Task 112: loaded in InvoiceController::show() only for whoever manages expenses, and
+            // never reaches printing.
             'linkedExpenses' => ! $this->hidesInternalCosts && $this->relationLoaded('expenses')
                 ? $this->expenses->map(fn (Expense $expense) => [
                     'id' => $expense->id,
                     'categoryName' => $expense->category?->name,
                     'total' => (float) $expense->total,
-                    // تاسك 187: حصّة هذه الفاتورة من المصروف (تساوي الإجمالي حين لا توزيع).
+                    // Task 187: this invoice's share of the expense (equals the total when there is
+                    // no split).
                     'amount' => (float) $expense->pivot->amount,
                     'date' => $expense->date->format('d/m/Y'),
                     'paidFromLabel' => $expense->paid_from->label(),
-                    // تاسك 157: طلب موظفٍ لم يُقبل — يُعرض ولا يدخل المجموع.
+                    // Task 157: an employee request not accepted yet — shown but not part of the
+                    // total.
                     'pendingRequest' => $expense->isPendingRequest(),
-                    // تاسك 224: يُعتمد من هنا كما من قائمة المصروفات.
+                    // Task 224: approved from here as from the expenses list.
                     'canApprove' => (bool) $request->user()?->can('approve', $expense),
-                    // تاسك 256: وإلغاء الاعتماد كذلك.
+                    // Task 256: and so is unapproving.
                     'canUnapprove' => (bool) $request->user()?->can('unapprove', $expense),
-                    // تاسك 254: والموظف صاحب الفاتورة يفتحها — شرط viewAttachment نفسه
-                    // بلا استعلامٍ لكل مصروف، فالفاتورة هي الرابط.
+                    // Task 254: and the employee owning the invoice opens them — viewAttachment's
+                    // own condition without a query per expense, since the invoice is the link.
                     'attachments' => $showsExpenseAttachments || $request->user()?->can('view', $expense) ? ExpenseResource::attachmentLinks($expense) : [],
                 ])->all()
                 : [],
@@ -273,7 +283,7 @@ class InvoiceResource extends JsonResource
             'isFullyRefunded' => $refundedTotal > 0 && $refundableRemaining <= 0,
             'paidAmount' => $paidAmount,
             'paymentRemaining' => $paymentRemaining,
-            // تاسك 182: أقلّ دفعة جزئية مقبولة (فواتير الخدمات)، أو null.
+            // Task 182: the smallest partial payment accepted (service invoices), or null.
             'minPayment' => $this->resource instanceof ServiceInvoice ? $this->resource->minimumPayment() : null,
             'discountBase' => $this->resource->discountBase(),
             'canRecordPayment' => $canRecordPayment,
@@ -290,18 +300,19 @@ class InvoiceResource extends JsonResource
                     'notes' => $payment->notes,
                     'receipts' => $showsReceipts ? $payment->receiptUrls() : [],
                 ])->values()->all()),
-            // تاسك 99: تعديل طريقة كل دفعة — المبلغ والتاريخ لا يُمسّان.
+            // Task 99: editing each payment's method — amount and date are untouched.
             'canEditPaymentRows' => $canChangePaymentMethod && $hasPaymentRows,
             'canRefund' => $canRefund,
             'canApprovePayment' => $canApprovePayment,
-            // تحويلٌ من عرض سعر — مرجعه يُعرض على صفحة الفاتورة.
+            // Converted from a quotation — its reference is shown on the invoice page.
             'quotationNumber' => $this->resource->quotation?->quotation_number,
             'canEdit' => $canEdit,
             'canEditCustomer' => $canEditCustomer,
             'canEditPaymentMethod' => $canEditPaymentMethod,
             'canReturn' => $canReturn,
-            // تاسك 135: آخر طلب استرجاع للموظف — شارة الحالة وسبب الرفض؛
-            // وتاسك 185: بشكل صفّ «طلبات الاسترجاع» ليُعتمد من الفاتورة نفسها.
+            // Task 135: the employee's last return request — the status badge and rejection reason;
+            // Task 185: in the shape of a "return requests" row, to be approved from the invoice
+            // itself.
             'returnRequest' => $isServiceInvoice && ($returnRequest = $this->resource->returnRequests()->first())
                 ? (new InvoiceReturnRequestResource($returnRequest->setRelation('invoice', $this->resource)))->resolve($request)
                 : null,
@@ -312,10 +323,10 @@ class InvoiceResource extends JsonResource
                     'reason' => $refund->reason,
                     'stockReversed' => (bool) $refund->stock_reversed,
                     'userName' => $refund->user?->name,
-                    // تاسك 140: طريقة ردّ المبلغ — null للمرتجعات السابقة لتاسك 131.
+                    // Task 140: the refund method — null for refunds from before Task 131.
                     'paymentMethodName' => $refund->paymentMethod?->name,
                     'createdAt' => $refund->created_at?->toIso8601String(),
-                    // عاجل: تعديله أو التراجع عنه — مدير النظام ومدير الفرع.
+                    // Urgent: editing or undoing it — super admin and branch manager.
                     'canRevise' => (bool) $user?->can('revise', $refund),
                     'paymentMethodId' => $refund->payment_method_id,
                     'hasReceipt' => $refund->receipt() !== null,
@@ -325,23 +336,23 @@ class InvoiceResource extends JsonResource
     }
 
     /**
-     * تاسك 94 — من يرى أرقام التكلفة الداخلية على سطور الفاتورة؟
+     * Task 94 — who sees the internal cost figures on the invoice lines?
      *
-     * المراجعون (سوبر أدمن، مدير فرع، محاسب) دائماً، وصاحبُ الفاتورة الموظف
-     * على فاتورته وحدها: هو من قد يكتب تكلفة الخامة منذ تاسك 77، وهي تُخصم من
-     * أساس عمولته منذ تاسك 7 — فمن حقّه أن يرى ما خُصم. ولا أحد غيرهما،
-     * وبوابة المندوب لا تراها بحال.
+     * Reviewers (super admin, branch manager, accountant) always, and the employee owning the
+     * invoice on their own only: they may be the one who typed the material cost since Task 77, and
+     * it has come off their commission base since Task 7 — so they are entitled to see what was
+     * deducted. No one else, and the agent portal never sees them.
      *
-     * ولا تُطبع لأحد إطلاقاً: InvoiceController::print() يحذفها من الحمولة.
+     * They are never printed for anyone: InvoiceController::print() removes them from the payload.
      */
     /**
-     * ملاحظات 30/10/2026 — عمولة موظفٍ (نسبتها ومبلغها) لا يراها إلا هو، ومدير
-     * الفرع والسوبر أدمن. المحاسب ومراجع الحسابات وصاحب الفاتورة يرون حصّة
-     * المساعد دون عمولته.
+     * Notes 30/10/2026 — an employee's commission (rate and amount) is seen only by themselves, the
+     * branch manager and the super admin. The accountant, the auditor and the invoice owner see a
+     * helper's share but not their commission.
      */
     private function seesCommissionOf(?User $user, int $earnerId): bool
     {
-        // ولا تُطبع لأحد، كالتكلفة الداخلية.
+        // Nor printed for anyone, like the internal cost.
         return ! $this->hidesInternalCosts && $user !== null
             && ($user->roleName?->isSuperAdmin() || $user->roleName?->isBranchAdmin() || $user->id === $earnerId);
     }
@@ -356,7 +367,7 @@ class InvoiceResource extends JsonResource
 
         $role = $user->roleName;
 
-        // تاسك 125: ومراجع الحسابات يرى ما يراه المحاسب — قراءةً لا تعديلاً.
+        // Task 125: and the auditor sees what the accountant sees — reading, not editing.
         if ($role?->seesInternalCosts()) {
             return true;
         }
@@ -365,10 +376,10 @@ class InvoiceResource extends JsonResource
     }
 
     /**
-     * تاسك 95 — من يكتب الملاحظة الداخلية أو يصحّحها؟ من يراها: المراجعون
-     * وصاحبُ الفاتورة. وتبقى قابلة للتعديل **بعد الاعتماد** — فهي تعليمات
-     * تنفيذٍ لا رقمٌ مالي، ولا تغيّر شيئاً في مبلغ الفاتورة ولا في حالتها.
-     * والملغاة والمرتجعة أُغلقت قصّتها فلا تُعدَّل. الحكم النهائي في السياسة.
+     * Task 95 — who writes or corrects the internal note? Whoever sees it: the reviewers and the
+     * invoice owner. It stays editable **after approval** — being execution instructions rather
+     * than a financial figure, it changes nothing in the invoice's amount or status. Cancelled and
+     * returned ones are closed and not edited. The final word is in the policy.
      */
     private function canEditInternalNotes(Request $request): bool
     {

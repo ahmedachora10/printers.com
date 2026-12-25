@@ -50,8 +50,9 @@ class UpdateServiceInvoiceAction
             ]);
         }
 
-        // عمولةٌ صُرفت للموظف لا يُعكس صفّها (reverseUnpaidCommission يتخطّاه)،
-        // فإعادة كتابة العمولة فوقه تدفعها له مرتين.
+        // Commission already paid to the employee does not have its row reversed
+        // (reverseUnpaidCommission skips it), so writing commission again on top would pay it
+        // twice.
         if ($invoice->ledgerEntries()->whereNotNull('paid_at')->exists()) {
             throw ValidationException::withMessages([
                 'invoice' => 'لا يمكن تعديل فاتورة صُرفت عمولتها للموظف أو لأحد مساعديه.',
@@ -59,13 +60,14 @@ class UpdateServiceInvoiceAction
         }
 
         $branchId = (int) $invoice->branch_id;
-        // المعتمَدة طُبعت ضريبيةً بنسبتها، فتبقى عليها وإن تغيّرت نسبة الفرع.
+        // An approved invoice was printed as a tax invoice with its rate, so it keeps it even if
+        // the branch rate changed.
         $vatPct = $invoice->status === InvoiceStatusEnum::DUE
             ? (float) Branch::findOrFail($branchId)->vat_rate_override
             : (float) $invoice->vat_pct;
 
         return DB::transaction(function () use ($invoice, $data, $receipts, $branchId, $vatPct) {
-            // قفلٌ يمنع مرتجعاً يُسجَّل أثناء التعديل.
+            // A lock preventing a refund from being recorded during the edit.
             ServiceInvoice::query()->whereKey($invoice->id)->lockForUpdate()->first();
 
             // Unwind the current invoice before recomputing. Restoring the
@@ -77,13 +79,14 @@ class UpdateServiceInvoiceAction
             $this->restoreRedeemedPoints($invoice);
             $this->clawBackEarnedPoints($invoice);
             $this->releaseCoupon($invoice);
-            // قبل حذف الأسطر: حركات الإرجاع تحمل رقم السطر الذي صُرفت له.
+            // Before deleting the lines: return movements carry the number of the line they were
+            // issued for.
             $this->consumeMaterials->restore($invoice, (int) auth()->id());
             $invoice->lines()->delete();
             $invoice->helpers()->delete();
 
-            // الفاتورة نفسها تُستثنى من حساب النقاط المحجوزة، فإعادة إرسال العدد
-            // نفسه لا تصطدم بحجزها هي.
+            // The invoice itself is excluded from the reserved points calculation, so resubmitting
+            // the same number does not collide with its own reservation.
             $calc = $this->calculator->handle($data, $invoice->user, $branchId, $vatPct, $invoice);
 
             $previousTotal = (float) $invoice->total_amount;
@@ -91,8 +94,8 @@ class UpdateServiceInvoiceAction
             $invoice->settleAfterEdit((int) auth()->id(), $previousTotal);
             $invoice->assertEditKeepsRefunds();
 
-            // تاسك 100: ما يُكتب في الخانة عند التعديل رسالةٌ جديدة ممّن يعدّل —
-            // لا استبدالٌ لما قيل قبلها.
+            // Task 100: what is typed in the field on edit is a new message from the editor — not a
+            // replacement of what was said before.
             if (filled($data['internal_notes'] ?? null)) {
                 $this->postMessage->handle($invoice, auth()->user(), $data['internal_notes']);
             }
@@ -110,18 +113,20 @@ class UpdateServiceInvoiceAction
                 $calc['coupon']->increment('used_count');
             }
 
-            // الآجلة والمدفوعة جزئياً: لا عمولة ولا نقاط مخصومة ولا خامات بعد —
-            // تنتظر الاعتماد. المدفوعة يُعاد عليها ما كتبه اعتمادها.
+            // Due and partially paid: no commission, deducted points or materials yet — they await
+            // approval. A paid one has what its approval wrote reapplied.
             if ($invoice->status === InvoiceStatusEnum::PAID) {
                 $this->markPaid->realise($invoice);
-                // تاسك 285: العمولة والحوافز تطرح المرتجعات من نفسها، والنقاط لا.
+                // Task 285: commission and incentives subtract refunds by themselves; points do
+                // not.
                 $this->reverseLoyalty->reapply($invoice);
             } elseif ($invoice->status === InvoiceStatusEnum::PARTIALLY_PAID) {
-                // تاسك 191: العمولة المعكوسة أعلاه تُكتب بأرقام التعديل بنسبة المحصَّل،
-                // كلُّ دفعةٍ بتاريخها.
+                // Task 191: the commission reversed above is written with the edited figures at the
+                // collected ratio, each payment on its date.
                 $this->syncCommissionLedger($invoice, now());
 
-                // سطر المنتج صُرف مع العربون وأُرجع أعلاه — يُصرف بأسطر التعديل.
+                // The product line was issued with the deposit and returned above — it is issued
+                // with the edited lines.
                 $this->consumeMaterials->consume($invoice, (int) auth()->id(), productLinesOnly: true);
 
                 $this->recalculateIncentive->refreshForInvoice($invoice);

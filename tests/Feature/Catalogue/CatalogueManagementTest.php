@@ -202,7 +202,7 @@ describe('Full catalogue export/import (M20)', function () {
         expect(CatalogCategory::where('name_ar', 'طباعة')->count())->toBe(1)
             ->and(CatalogPrice::where('name', 'كرت شخصي')->value('base_price'))->toEqual('15.00');
 
-        // Re-import the same tree with an updated price for "كرت شخصي".
+        // Re-import the same tree with an updated price for the business card.
         $csvV2 = "category,subcategory,price_name,min,max,base,active\n"
             ."طباعة,كروت,كرت شخصي,12,30,20,1\n"
             ."طباعة,كروت,كرت فاخر,30,60,45,1\n";

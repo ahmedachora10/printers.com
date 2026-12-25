@@ -10,14 +10,12 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Shared payment-schedule handling for the two invoice models: an invoice may
- * be settled by a deposit (عربون) plus later payments instead of one payment
- * at the till.
+ * Shared payment-schedule handling for the two invoice models: an invoice may be settled by a
+ * deposit plus later payments instead of one payment at the till.
  *
- * The payment rows are the source of truth for what has actually been
- * collected; `total_amount` stays the agreed price of the invoice. An invoice
- * settled directly at the POS carries no payment rows at all — for it, the
- * collected amount is the whole total.
+ * The payment rows are the source of truth for what has actually been collected; `total_amount`
+ * stays the agreed price of the invoice. An invoice settled directly at the POS carries no payment
+ * rows at all — for it, the collected amount is the whole total.
  */
 trait HasInvoicePayments
 {
@@ -27,25 +25,28 @@ trait HasInvoicePayments
         return $this->morphMany(InvoicePayment::class, 'invoice');
     }
 
-    /** تاسك 217 — دفتر المندوب على هذه الفاتورة. @return MorphMany<AgentCommissionEntry, $this> */
+    /** Task 217 — the agent's ledger on this invoice. @return MorphMany<AgentCommissionEntry, $this> */
     public function agentCommissionEntries(): MorphMany
     {
         return $this->morphMany(AgentCommissionEntry::class, 'invoice');
     }
 
-    /** دخل شيءٌ من مستحقّ مندوبها دفعةَ مندوب — فلا يُعاد تسعيرها ولا تُسترجع ولا تُعدَّل. */
+    /**
+     * Some of its agent's due went into an agent payout — so it is not repriced, returned or
+     * edited.
+     */
     public function hasPaidAgentCommission(): bool
     {
         return $this->agentCommissionEntries()->whereNotNull('agent_payment_id')->exists();
     }
 
     /**
-     * تاسكات 191/217 — التحصيل خطوةً خطوة، تُكتب عليه العمولة (دفتر الموظف ودفتر
-     * المندوب): بعد كل دفعة بتاريخها نسبةُ ما حُصِّل حتى الآن من الإجمالي، ثم خطوةٌ
-     * أخيرة بتاريخ $at على الصافي — المعتمدة محصَّلها إجماليُّها، والمرتجعات تُطرح.
-     * لا تتجاوز نسبةُ خطوةٍ الصافي.
+     * Tasks 191/217 — collection step by step, on which commission is written (the employee's
+     * ledger and the agent's): after each payment, at its date, the ratio collected so far to the
+     * total, then a final step dated $at on the net — an approved invoice's collected amount is its
+     * total, and refunds are subtracted. No step's ratio exceeds the net.
      *
-     * @return list<array{0: CarbonInterface, 1: float}> [التاريخ، النسبة بين 0 و1]
+     * @return list<array{0: CarbonInterface, 1: float}> [date, ratio between 0 and 1]
      */
     public function collectionSteps(CarbonInterface $at): array
     {
@@ -66,8 +67,9 @@ trait HasInvoicePayments
     }
 
     /**
-     * ما حُصِّل فعلاً من الفاتورة. الدفعات المسجَّلة هي المرجع؛ فإن لم تكن هناك
-     * دفعات فالفاتورة إما سُدِّدت كاملة عند البيع (الإجمالي) أو لم يُقبض منها شيء.
+     * What was actually collected on the invoice. The recorded payments are the reference; if there
+     * are none, the invoice was either settled in full at the sale (the total) or nothing was
+     * received on it.
      */
     public function paidAmount(): float
     {
@@ -83,16 +85,16 @@ trait HasInvoicePayments
     }
 
     /**
-     * تاسك 249 — طريقة الدفع المحفوظة للفاتورة: طريقتها، وإلا طريقة آخر دفعة.
-     * الموظف يحفظ فاتورته بلا طريقة ويسجّل العربون بطريقته على الدفعة، فلولا
-     * هذا لفتحها المدير فارغةً وطُلب منه اختيارها من جديد.
+     * Task 249 — the invoice's saved payment method: its own, otherwise the last payment's. The
+     * employee saves their invoice without a method and records the deposit with its method on the
+     * payment, so without this the manager would open it empty and be asked to choose it again.
      */
     public function savedPaymentMethodId(): ?int
     {
         return $this->payment_method_id ?? $this->lastMethodPayment()?->payment_method_id;
     }
 
-    /** إيصال الطريقة المحفوظة: على الفاتورة، أو على الدفعة التي جاءت منها الطريقة. */
+    /** The saved method's receipt: on the invoice, or on the payment the method came from. */
     public function hasSavedReceipt(): bool
     {
         return $this->hasReceipt()
@@ -105,8 +107,8 @@ trait HasInvoicePayments
     }
 
     /**
-     * ما يقع عليه الخصم الإضافي: الإجمالي قبله، بلا التوصيل — الشحن خارج كل
-     * خصم (تاسك 93). فاتورة المنتجات بلا عمود شحن، فيُقرأ صفراً.
+     * What the extra discount falls on: the total before it, without delivery — shipping is outside
+     * every discount (Task 93). A product invoice has no shipping column, so it reads as zero.
      */
     public function discountBase(): float
     {
@@ -114,14 +116,16 @@ trait HasInvoicePayments
     }
 
     /**
-     * بعد تعديل فاتورةٍ معتمدة، والإجمالي الجديد محفوظ: التحصيل يتبعه. المسدَّدة
-     * عند البيع بلا صفوف دفعات محصَّلُها إجماليُّها من تلقاء نفسه، والمسدَّدة
-     * بدفعات تُكتب لها دفعة تسوية بالفرق (موجبة أو سالبة) ولا تُمسّ دفعاتها
-     * السابقة. والمدفوعة جزئياً لا ينزل إجماليها تحت ما حُصِّل، فإن ساواه اكتمل
-     * سدادها — والمتصل يقرأ الحالة بعدها ليكتب أثر الاعتماد.
+     * After editing an approved invoice, with the new total saved: collection follows it. One
+     * settled at the sale with no payment rows has its total as its collected amount automatically,
+     * while one settled by payments gets an adjustment payment written for the difference (positive
+     * or negative) and its earlier payments are untouched. A partially paid one's total does not go
+     * below what was collected; if it equals it, its settlement is complete — and the caller reads
+     * the status afterwards to write the approval effects.
      *
-     * دفعة التسوية = الإجمالي الجديد − السابق، لا − المحصَّل: المدفوعة قد يبقى
-     * عليها رسم توصيلٍ طُلب بعد اعتمادها ولم يُحصَّل، فلا يُكتب محصَّلاً بتعديلٍ.
+     * The adjustment payment = the new total − the previous one, not − the collected amount: a paid
+     * invoice may still owe a delivery fee requested after its approval and not collected, so an
+     * edit must not write it as collected.
      */
     public function settleAfterEdit(int $actorId, float $previousTotal): void
     {
@@ -155,10 +159,11 @@ trait HasInvoicePayments
     }
 
     /**
-     * تاسك 285 — تعديل فاتورةٍ عليها مرتجعٌ جزئي، بعد settleAfterEdit: المرتجع واقعةٌ
-     * لا تُمسّ، فلا ينزل المحصَّل إليه (ذلك مرتجعٌ كامل، وطريقه شاشة المرتجعات) ولا
-     * رسمُ التوصيل تحت ما رُدّ منه. ومرتجعٌ أعاد المخزون يُتراجع عنه أولاً: التعديل
-     * يصرف الأسطر أو يعيدها بلا علمٍ بأن بضاعتها رجعت. داخل معاملة المتصل.
+     * Task 285 — editing an invoice that has a partial refund, after settleAfterEdit: the refund is
+     * a fact that is not touched, so neither does the collected amount drop to it (that is a full
+     * refund, whose path is the refunds screen) nor the delivery fee below what was refunded of it.
+     * A refund that restored stock is undone first: the edit draws or restores the lines without
+     * knowing their goods came back. Inside the caller's transaction.
      */
     public function assertEditKeepsRefunds(): void
     {
@@ -183,15 +188,16 @@ trait HasInvoicePayments
     }
 
     /**
-     * مدفوعةٌ وعليها متبقٍّ: رسم توصيلٍ اعتُمد بعد اعتمادها ولم يُحصَّل. تقبل دفعته
-     * وتبقى «مدفوعة» — أثر اعتمادها (عمولة، نقاط، خامات) كُتب ولا يُعاد.
+     * Paid with a remainder: a delivery fee approved after the invoice's approval and not
+     * collected. It accepts that payment and stays "paid" — its approval effects (commission,
+     * points, materials) were written and are not repeated.
      */
     public function owesAfterApproval(): bool
     {
         return $this->status === InvoiceStatusEnum::PAID && $this->remainingAmount() > 0;
     }
 
-    /** المتبقي على العميل — لا ينزل تحت الصفر. */
+    /** What the customer still owes — never below zero. */
     public function remainingAmount(): float
     {
         return round(max((float) $this->total_amount - $this->paidAmount(), 0), 2);

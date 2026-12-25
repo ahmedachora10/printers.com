@@ -15,18 +15,21 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
- * البطاقة الرئيسية للمنتج — مشتركةٌ بين الفروع، يعدّلها مدير النظام. كل فرعٍ
- * مربوط له صفٌّ في `products` تُكتب عليه الحقول المشتركة ({@see SHARED}) عند
- * كل حفظ، فيبقى كل قارئٍ لـ`products` كما هو.
+ * The product's master card — shared between branches, edited by the super admin. Each linked
+ * branch has a row in `products` on which the shared fields ({@see SHARED}) are written at every
+ * save, so every reader of `products` stays as it is.
  */
 class ProductMaster extends Model implements HasMedia
 {
     use InteractsWithMedia, LogsActivity, SoftDeletes;
 
-    /** ما يُنسخ من البطاقة إلى صفّ كل فرع — والباقي (السعر، الحد الأدنى، التفعيل، التكلفة) ملك الفرع. */
+    /**
+     * What is copied from the card to each branch's row — the rest (price, minimum, active state,
+     * cost) belongs to the branch.
+     */
     public const SHARED = ['name', 'sku', 'barcode', 'category_id', 'unit_id', 'pricing_type', 'purchase_unit_id', 'purchase_unit_factor'];
 
-    /** ما يرثه المتغيّر من أبيه عند كل تعديل. */
+    /** What a variant inherits from its parent at every edit. */
     public const INHERITED = ['category_id', 'unit_id', 'pricing_type', 'purchase_unit_id', 'purchase_unit_factor'];
 
     protected $fillable = [
@@ -72,7 +75,7 @@ class ProductMaster extends Model implements HasMedia
             $master->sku = filled($master->sku) ? strtoupper(trim($master->sku)) : null;
         });
 
-        // رمزٌ واحد للمنتج في كل الفروع: يُولَّد مرة للبطاقة إن لم يُدخل.
+        // One SKU for the product in all branches: generated once for the card if not entered.
         static::created(function (ProductMaster $master): void {
             if ($master->sku === null) {
                 $master->sku = $master->variant_of_id !== null
@@ -96,14 +99,17 @@ class ProductMaster extends Model implements HasMedia
         });
     }
 
-    /** يكتب الحقول المشتركة على صفوف كل الفروع — بأحداثها، فتتبعها خدمة المنتج المباع كخدمة. */
+    /**
+     * Writes the shared fields on every branch's row — with their events, so the service of a
+     * product sold as a service follows.
+     */
     public function pushToBranches(): void
     {
         Product::fromMaster(fn () => $this->products()->withTrashed()->get()
             ->each(fn (Product $product) => $product->fill($this->only(self::SHARED))->save()));
     }
 
-    /** «تيشيرت — أحمر — L» */
+    /** "T-shirt — Red — L" */
     public function variantName(?ProductMaster $parent = null): string
     {
         $parent ??= $this->variantOf;
@@ -112,8 +118,8 @@ class ProductMaster extends Model implements HasMedia
     }
 
     /**
-     * بطاقة صفٍّ جديد في `products`: بالرمز إن وُجد، وإلا بالاسم المطبَّع (منع
-     * التكرار)، وإلا بطاقةٌ جديدة من بيانات الصف نفسه.
+     * The card of a new row in `products`: by SKU if any, otherwise by the normalized name
+     * (preventing duplicates), otherwise a new card from the row's own data.
      */
     public static function resolveFor(Product $product): self
     {
@@ -184,7 +190,7 @@ class ProductMaster extends Model implements HasMedia
                 ->where('name', 'like', '%'.$search.'%')
                 ->orWhere('sku', 'like', '%'.$search.'%')
                 ->orWhere('barcode', 'like', '%'.$search.'%')
-                // الأب يظهر إن طابق أحدُ متغيّراته.
+                // The parent shows if one of its variants matches.
                 ->orWhereHas('variants', fn ($q) => $q->where('sku', 'like', '%'.$search.'%')->orWhere('barcode', 'like', '%'.$search.'%'))))
             ->when(filled($filters['category_id'] ?? null), fn ($q) => $q->where('category_id', (int) $filters['category_id']));
     }

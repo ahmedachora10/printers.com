@@ -21,7 +21,7 @@ export interface Branch {
     taxNumber: string | null;
     vatRateOverride: number;
     isActive: boolean;
-    /** تاسك 228 — تواريخ Y-m-d، null بلا اشتراك محدَّد. */
+    /** Task 228 — Y-m-d dates, null with no subscription set. */
     subscriptionStartsAt: string | null;
     subscriptionEndsAt: string | null;
     subscriptionGraceUntil: string | null;

@@ -37,12 +37,13 @@ class ApplyLoyaltyDiscountsAction
     }
 
     /**
-     * Validate and value a points-redemption request against the running base.
-     * redemption_rate is the number of points needed for 1 ر.س of discount.
+     * Validate and value a points-redemption request against the running base. redemption_rate is
+     * the number of points needed for 1 SAR of discount.
      *
-     * @param  int|null  $availablePoints  الرصيد المتاح بعد طرح النقاط المحجوزة على
-     *                                     فواتير العميل غير المعتمدة (ResolveAvailablePointsAction).
-     *                                     يقع على الرصيد المسجَّل حين لا يُمرَّر.
+     * @param  int|null  $availablePoints  The balance available after subtracting the points reserved on the
+     *                                     customer's unapproved invoices
+     *                                     (ResolveAvailablePointsAction).
+     *                                     Falls back to the recorded balance when not passed.
      * @return array{0: int, 1: float} [pointsRedeemed, discountAmount]
      */
     public function redemption(?CustomerBranch $account, bool $eligible, LoyaltyConfig $config, int $requestedPoints, float $base, ?int $availablePoints = null): array
@@ -63,8 +64,8 @@ class ApplyLoyaltyDiscountsAction
             ]);
         }
 
-        // المتاح لا الرصيد: نقاطٌ محجوزة على فاتورة أخرى تنتظر الاعتماد لا تُستبدل
-        // مرة ثانية، وإن كانت ما زالت ظاهرةً في الرصيد.
+        // The available points, not the balance: points reserved on another invoice awaiting
+        // approval are not redeemed twice, even though they still show in the balance.
         $available = $availablePoints ?? (int) $account->points_balance;
 
         if ($requestedPoints > $available) {

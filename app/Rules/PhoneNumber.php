@@ -6,9 +6,9 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
- * جوال سعودي 05XXXXXXXX أو رقم دولي برمز دولته (+923029216123) — بلا مسافات.
- * الطلب يمرّر القيمة على Customer::normalizePhone() قبل التحقق، فالمسافات و+966
- * و00 مقبولة عند الإدخال.
+ * A Saudi mobile 05XXXXXXXX or an international number with its country code (+923029216123) —
+ * without spaces. The request passes the value through Customer::normalizePhone() before
+ * validation, so spaces, +966 and 00 are accepted on input.
  */
 class PhoneNumber implements ValidationRule
 {

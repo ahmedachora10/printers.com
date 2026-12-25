@@ -5,13 +5,14 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * البطاقة الرئيسية للمنتج (أجوبة العميل 10 ديسمبر): ما يشترك فيه المنتج بين
- * الفروع — الاسم والرمز والفئة والوحدة والصور والوصف والمتغيّرات — يعدّله مدير
- * النظام. وصفُّ `products` يبقى نسخةَ الفرع بمفاتيحها الأجنبية كلها، يملك الفرعُ
- * فيه سعره وحدّه الأدنى وتفعيله ورصيده، وتُكتب عليه الحقول المشتركة من البطاقة.
+ * The product's master card (client answers, 10 December): what a product shares between branches —
+ * name, SKU, category, unit, images, description and variants — is edited by the super admin. The
+ * `products` row stays the branch's copy with all its foreign keys; the branch owns its price,
+ * minimum, active state and balance in it, and the shared fields are written on it from the card.
  *
- * `product_master_id` يبقى nullable: الصفوف القائمة تُجمع في بطاقات بأمر
- * `inventory:build-masters` بعد مراجعة تقريره، وكل صفٍّ جديد يأخذ بطاقته عند إنشائه.
+ * `product_master_id` stays nullable: existing rows are gathered into cards by the
+ * `inventory:build-masters` command after reviewing its report, and each new row takes its card on
+ * creation.
  */
 return new class extends Migration
 {
@@ -19,10 +20,11 @@ return new class extends Migration
     {
         Schema::create('product_masters', function (Blueprint $table) {
             $table->id();
-            // المتغيّر (لون/مقاس) بطاقةٌ برمزها ورصيدها، أبوها يجمعها.
+            // A variant (color/size) is a card with its own SKU and balance, gathered by its
+            // parent.
             $table->foreignId('variant_of_id')->nullable()->constrained('product_masters')->nullOnDelete();
             $table->string('name');
-            // الاسم مطبَّعاً (App\Support\ArabicName) — مفتاح منع التكرار.
+            // The normalized name (App\Support\ArabicName) — the key that prevents duplicates.
             $table->string('name_key')->index();
             $table->string('sku', 100)->nullable()->unique();
             $table->string('barcode', 100)->nullable()->index();

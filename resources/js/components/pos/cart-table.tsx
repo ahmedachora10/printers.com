@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn, formatCurrency } from '@/lib/utils';
-import { ChevronDown, FileText, Minus, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Copy, FileText, Minus, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 export interface PosCartLineBase {
@@ -15,8 +15,8 @@ export interface PosCartLineBase {
 }
 
 /**
- * خطأ سعر السطر: `text` سطرٌ قصير يُقرأ تحت الحقل، و`detail` شرحه الكامل يظهر
- * عند المرور بالمؤشّر (تاسك 81) — النصّ يُختصر ولا تُتلف معلومته.
+ * The line price error: `text` is a short line read under the field, and `detail` is its full
+ * explanation shown on hover (Task 81) — the text is shortened without losing its information.
  */
 export interface PosPriceError {
     text: string;
@@ -25,7 +25,7 @@ export interface PosPriceError {
 
 interface PosCartTableProps<T extends PosCartLineBase> {
     lines: T[];
-    /** header label for the first column, e.g. "الخدمة" / "المنتج" */
+    /** header label for the first column, e.g. "Service" / "Product" */
     itemLabel: string;
     /** hint shown in the empty state */
     emptyHint: string;
@@ -37,38 +37,42 @@ interface PosCartTableProps<T extends PosCartLineBase> {
     renderLineSelect: (line: T) => ReactNode;
     /** sub-text under the name, e.g. commission % or SKU */
     renderLineMeta: (line: T) => ReactNode;
-    /** تاسك 281: صورة مصغّرة قبل الاسم، تُفتح كاملةً بالضغط — null بلا صورة */
+    /** Task 281: a thumbnail before the name, opened in full on click — null without an image */
     getLineImage?: (line: T) => string | null;
     /** whether the unit price is editable (otherwise displayed read-only) */
     isPriceEditable: (line: T) => boolean;
     /**
-     * رسالة خطأ على سعر السطر — تُلوّن الحقل وتُكتب تحته، ويمنعها المستدعي من
-     * الحفظ. تُعاد null حين لا شيء عليه (وهو الشائع).
+     * An error message on the line's price — it colors the field and is written under it, and the
+     * caller blocks saving because of it. Returns null when nothing is wrong (the common case).
      */
     getPriceError?: (line: T) => PosPriceError | null;
-    /** تنويه صغير أسفل حقل السعر — وحدة القياس مثلاً: «ر.س/م²». */
+    /** A small hint below the price field — the measuring unit, for example: "SAR/m²". */
     getPriceHint?: (line: T) => string | null;
     /** max allowed discount % for the line */
     getMaxDiscount: (line: T) => number;
     getLineTotal: (line: T) => number;
     /**
-     * الاتجاه العكسي لحساب السطر: الكاشير يكتب المبلغ المتّفق عليه في خانة
-     * الإجمالي فيُشتقّ منه السعر بدل أن يُشتقّ الإجمالي من السعر. القسمة عند
-     * المستدعي وحده لأنه من يعرف وحدات السطر — قطعاً كانت أم أمتاراً — وما إذا
-     * كان خصمٌ مطروحاً منه. بلا هذه الدالّة يبقى العمود قراءةً فقط كما كان.
+     * The reverse direction of the line computation: the cashier types the agreed amount in the
+     * total field, so the price is derived from it instead of the total being derived from the
+     * price. The division is the caller's alone, as it is the one that knows the line's units —
+     * pieces or meters — and whether a discount is taken off it. Without this function the column
+     * stays read-only as before.
      */
     onTotalChange?: (line: T, total: number) => void;
-    /** أي الأسطر يُحرَّر إجماليها — الافتراضي: ما يُحرَّر سعره. */
+    /** Which lines have an editable total — by default: those with an editable price. */
     isTotalEditable?: (line: T) => boolean;
     /**
-     * يحلّ محلّ مِعداد الكمية لسطرٍ كميتُه مشتقّة لا مكتوبة — كسطر المنتج المسعّر
-     * بالمتر المربع، مساحتُه تأتي من المقاس داخل تفاصيل السطر (تاسك 51).
+     * Replaces the quantity stepper for a line whose quantity is derived rather than typed — like a
+     * line of a product priced by the square meter, whose area comes from the dimensions inside the
+     * line's details (Task 51).
      */
     renderQtyControl?: (line: T) => ReactNode;
     onQtyChange: (line: T, delta: number) => void;
     onPriceChange: (line: T, price: number) => void;
     onDiscountChange: (line: T, value: number) => void;
     onRemove: (key: string) => void;
+    /** Task 286: repeats the line for another size — no button without it */
+    onDuplicate?: (line: T) => void;
     onAddManual: () => void;
     /** optional collapsible detail panel rendered under a line (dimensions, commission owner …) */
     renderLineDetails?: (line: T) => ReactNode;
@@ -79,16 +83,17 @@ interface PosCartTableProps<T extends PosCartLineBase> {
 }
 
 /**
- * ارتفاع كل عنصر تحكّم في صفّ السلة — المِعداد وحقل السعر وحقل الخصم والإجمالي.
- * واحدٌ لها جميعاً كي تقف على خط أفقي واحد (تاسك 61): بلا هذا يعلو المِعداد
- * بارتفاع حدوده عن الحقول المجاورة له.
+ * The height of every control in the cart row — the stepper, the price field, the discount field
+ * and the total. One for all of them so they stand on a single horizontal line (Task 61): without
+ * this the stepper rises above its neighbouring fields by the height of its borders.
  */
 const CONTROL_HEIGHT = 'h-11 md:h-8';
 
 /**
- * الكمية تُكتب مباشرة أيضاً (تاسك 151): مسوّدة أثناء الكتابة، وعند المغادرة أو
- * Enter تُسلَّم فرقاً عن الكمية الحالية — فيبقى عقد الدلتا وحدود المستدعي
- * (حدّ المخزون في نقطة المنتجات) كما هي. قيمة غير صالحة تعود للسابقة.
+ * The quantity can also be typed directly (Task 151): a draft while typing, and on blur or Enter it
+ * is delivered as a difference from the current quantity — so the delta contract and the caller's
+ * limits (the stock limit in the product POS) stay as they are. An invalid value goes back to the
+ * previous one.
  */
 function QuantityStepper({ qty, onChange }: { qty: number; onChange: (delta: number) => void }) {
     const [draft, setDraft] = useState<string | null>(null);
@@ -145,11 +150,12 @@ function QuantityStepper({ qty, onChange }: { qty: number; onChange: (delta: num
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /**
- * الإجمالي مكتوباً لا معروضاً فقط: يتبع الحسابَ ما لم يكن الكاشير يكتب فيه الآن،
- * فإن غادر الحقل — أو ضغط Enter — سُلّم رقمه للمستدعي ليشتقّ منه سعر الوحدة.
- * الاشتقاق عند المغادرة لا مع كل ضغطة مفتاح، وإلا قفز السعر مع كل رقمٍ نصفِ
- * مكتوب. وتُمحى المسوّدة عند التسليم فيعود الحقل تابعاً للحساب، ومنه يظهر أثر
- * التقريب فوراً: 10 على كمية 3 سعرُها 3.33 وإجماليها 9.99.
+ * The total typed, not just displayed: it follows the computation unless the cashier is typing in
+ * it now, and when they leave the field — or press Enter — its number is delivered to the caller to
+ * derive the unit price from. The derivation is on blur, not on every keystroke, or the price would
+ * jump with every half-typed number. The draft is cleared on delivery, so the field goes back to
+ * following the computation, and the effect of rounding shows at once: 10 over a quantity of 3 has
+ * a price of 3.33 and a total of 9.99.
  */
 function EditableTotal({ total, onCommit }: { total: number; onCommit: (total: number) => void }) {
     const [draft, setDraft] = useState<string | null>(null);
@@ -184,9 +190,9 @@ function EditableTotal({ total, onCommit }: { total: number; onCommit: (total: n
 }
 
 /**
- * تاسك 154 — حقل رقمي يقبل المسح: الصفر يُعرض فارغاً (placeholder «0»)، وما
- * يُكتب يبقى نصّاً حتى الخروج من الحقل فلا يرتدّ «0.» أو الفراغ إلى صفر أثناء
- * الكتابة. القيمة تُرسل حيّةً مع كل حرف، والفراغ = 0.
+ * Task 154 — a number field that can be cleared: zero is shown empty (placeholder "0"), and what is
+ * typed stays text until leaving the field, so "0." or an empty value does not bounce back to zero
+ * while typing. The value is sent live with every character, and empty = 0.
  */
 export function DraftNumberInput({
     value,
@@ -258,13 +264,14 @@ export function LineReadout({ children, tone = 'neutral' }: { children: ReactNod
 }
 
 /**
- * لون نصوص المساعدة داخل تفاصيل السطر (تاسك 62). أفتحُ بوضوح من
- * `text-muted-foreground` لأن أكثرها أرقامٌ توضيحية — «المساحة 1 م² × 5.00 =
- * 5.00 للقطعة» — فبلونٍ داكن تُقرأ قيمةً بين القيم لا شرحاً لها. النسبة 75%
- * تُبقي التباين فوق 4.5:1 في الوضع الفاتح فلا يصير الشرح غير مقروء.
+ * The color of the helper texts inside the line details (Task 62). Clearly lighter than
+ * `text-muted-foreground` because most of them are illustrative numbers — "area 1 m² × 5.00 = 5.00
+ * per piece" — so in a dark color they read as one value among others rather than an explanation of
+ * them. 75% keeps the contrast above 4.5:1 in light mode so the explanation does not become
+ * unreadable.
  *
- * على العنصر نفسه لا على أبٍ يلفّه: الشفافية على الأب تُبهت معها الأزرار
- * والروابط الداخلة فيه («استعادة سعر الخدمة»)، وهي إجراءات لا شروح.
+ * On the element itself, not on a parent wrapping it: opacity on the parent would also fade the
+ * buttons and links inside it ("restore the service's price"), which are actions, not explanations.
  */
 export const LINE_HINT_CLASS = 'text-muted-foreground/75';
 
@@ -307,12 +314,13 @@ export function PosCartTable<T extends PosCartLineBase>({
     onPriceChange,
     onDiscountChange,
     onRemove,
+    onDuplicate,
     onAddManual,
     renderLineDetails,
     renderLineSummary,
     isLineDetailsInitiallyOpen,
 }: PosCartTableProps<T>) {
-    // الجدول ستة أعمدة ثابتة — «صاحب العمولة» انتقل إلى القائمة السفلية (تاسك 56).
+    // The table has six fixed columns — the commission owner moved to the list below (Task 56).
     const detailsColSpan = 6;
 
     // Panels stay closed so the cart reads as one list; the caller may ask for a
@@ -355,11 +363,25 @@ export function PosCartTable<T extends PosCartLineBase>({
                     <p className="truncate text-sm font-medium">{line.name}</p>
                     <p className="text-muted-foreground text-xs">{renderLineMeta(line)}</p>
                 </div>
+                {onDuplicate && (
+                    <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className={cn('text-muted-foreground hover:text-primary w-11 shrink-0 md:w-7', CONTROL_HEIGHT)}
+                        onClick={() => onDuplicate(line)}
+                        title="تكرار البند"
+                        aria-label={`تكرار ${line.name || itemLabel}`}
+                    >
+                        <Copy className="size-4" />
+                    </Button>
+                )}
             </div>
         );
 
-    // تنويه السعر وخطؤه يُكتبان **تحت** الحقل بلا أن يزيحاه: الخلايا الثلاث
-    // مُحاذاة للأعلى (align-top) فيبقى الحقل نفسه على خط جاريه مهما طال ذيله.
+    // The price hint and error are written **under** the field without shifting it: the three cells
+    // are top-aligned (align-top), so the field itself stays on its neighbours' line however long
+    // its tail is.
     const priceControl = (line: T) => {
         const priceError = getPriceError?.(line) ?? null;
         const priceHint = getPriceHint?.(line) ?? null;
@@ -404,8 +426,9 @@ export function PosCartTable<T extends PosCartLineBase>({
         />
     );
 
-    // الإجمالي يُحرَّر حيث يُحرَّر السعر — لأن تحريره تحريرٌ للسعر بطريقٍ آخر —
-    // ما لم يضيّق المستدعي ذلك أكثر (سطرٌ بلا مقاسٍ بعد، فلا وحدات تُقسم عليها).
+    // The total is editable where the price is — because editing it is editing the price by another
+    // route — unless the caller narrows that further (a line without dimensions yet, so no units to
+    // divide by).
     const totalControl = (line: T, className?: string) => {
         const total = getLineTotal(line);
         const editable = onTotalChange && (isTotalEditable ?? isPriceEditable)(line);
@@ -475,12 +498,13 @@ export function PosCartTable<T extends PosCartLineBase>({
                     <div className="hidden overflow-hidden rounded-lg border md:block">
                         <Table>
                             <TableHeader>
-                                {/* الرؤوس مُحاذاة للأعلى فتقف مسمّياتها الخمسة على سطر واحد،
-                                    ويتدلّى تنويه «شامل الضريبة» تحت «السعر» بلا أن يزيحه. */}
+                                {/* The headers are top-aligned, so their five labels stand on one
+                                    line, and the "including VAT" hint hangs under "price" without
+                                    shifting it. */}
                                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                                     <TableHead className="h-9 pt-2 text-right align-top">{itemLabel}</TableHead>
                                     <TableHead className="h-9 w-[8rem] pt-2 text-center align-top">الكمية</TableHead>
-                                    {/* الأسعار المُدخلة شاملة للضريبة — التنويه هنا لأن هذا هو الحقل الذي يكتب فيه الموظف. */}
+                                    {/* The prices entered include VAT — the hint is here because this is the field the employee types in. */}
                                     <TableHead className="h-9 w-[7rem] pt-2 text-center align-top leading-tight">
                                         السعر
                                         <span className="text-muted-foreground block text-[10px] font-normal">شامل الضريبة</span>
@@ -496,9 +520,11 @@ export function PosCartTable<T extends PosCartLineBase>({
 
                                     return (
                                         <Fragment key={line.key}>
-                                            {/* كل خلايا الصفّ مُحاذاة للأعلى: عناصر التحكّم بارتفاع
-                                                واحد (CONTROL_HEIGHT) فتقف على خط أفقي واحد، وما يتدلّى
-                                                تحت السعر من تنويه أو خطأ لا يزيح جاريه (تاسك 61). */}
+                                            {/* All the row's cells are top-aligned: the controls
+                                                have one height (CONTROL_HEIGHT), so they stand on a
+                                                single horizontal line, and a hint or error hanging
+                                                under the price does not shift its neighbours (Task
+                                                61). */}
                                             <TableRow className={cn(details && 'border-b-0 hover:bg-transparent')}>
                                                 <TableCell className="p-2 align-top">{nameControl(line)}</TableCell>
 

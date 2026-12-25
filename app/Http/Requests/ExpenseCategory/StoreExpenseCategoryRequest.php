@@ -7,9 +7,9 @@ use App\Models\ExpenseCategory;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * إنشاء فئة المصروف وتعديلها (تاسك 102/231/238): مدير الفرع يكتب لفرعه وحده؛ السوبر
- * أدمن يختار فرعاً أو عدّة فروع، أو لا شيء فتكون عامة. الحصر يُرفض إن كانت للفئة
- * مصروفات في فرعٍ خارج النطاق الجديد.
+ * Creating and editing an expense category (Tasks 102/231/238): a branch manager writes for their
+ * branch alone; the super admin picks one branch, several, or none, making it general. Narrowing is
+ * refused if the category has expenses in a branch outside the new scope.
  */
 class StoreExpenseCategoryRequest extends FormRequest
 {
@@ -27,7 +27,8 @@ class StoreExpenseCategoryRequest extends FormRequest
     {
         return [
             ...$this->branchScopeRules(),
-            // فريد بين ما يراه أيّ فرعٍ من النطاق. فرعان منفصلان يسمّيان «كهرباء» معاً.
+            // Unique among what any branch in the scope sees. Two separate branches may both name
+            // one "Electricity".
             'name' => ['required', 'string', 'max:255', $this->uniqueNameInScope('يوجد فئة مصروف بهذا الاسم متاحة لهذا الفرع بالفعل.')],
             'is_active' => ['boolean'],
         ];

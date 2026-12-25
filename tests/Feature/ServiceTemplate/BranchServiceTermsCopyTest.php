@@ -11,9 +11,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 79: نسخ شروط الربط من فرعٍ مربوط. النسخ نفسه عملٌ في الواجهة، فما
- * يُختبر هنا هو شرطه: أن تصل **كل** الشروط مع كل رابط في `template.branches`
- * — فما لا يصل لا يُنسخ، وأرضية السعر كانت ساقطة من أعمدة الـpivot.
+ * Task 79: copying the linking terms from a linked branch. The copying itself is the UI's work, so
+ * what is tested here is its condition: that **all** the terms arrive with each link in
+ * `template.branches` — what does not arrive is not copied, and the price floor had been missing
+ * from the pivot columns.
  */
 describe('Copying branch-service terms', function () {
     beforeEach(function () {
@@ -48,12 +49,13 @@ describe('Copying branch-service terms', function () {
         $this->get(route('service-templates.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                // الأرقام الصحيحة تصل بلا كسر عبر Inertia، فتُقارن كذلك.
+                // Whole numbers arrive without a fraction through Inertia, so they are compared as
+                // such.
                 ->where('templates.data.0.branches.0.branchId', $branch->id)
                 ->where('templates.data.0.branches.0.baseCommissionPct', 12.5)
                 ->where('templates.data.0.branches.0.maxDiscountPct', 5)
                 ->where('templates.data.0.branches.0.maxSellingPrice', 300)
-                // أرضية السعر: كانت ساقطة من withPivot فتصل null دائماً.
+                // The price floor: it was missing from withPivot, so it always arrived as null.
                 ->where('templates.data.0.branches.0.minSellingPrice', 180)
                 ->where('templates.data.0.branches.0.pricingType', 'sqm')
                 ->where('templates.data.0.branches.0.pricePerSqm', 215)
@@ -81,7 +83,8 @@ describe('Copying branch-service terms', function () {
             'is_active' => true,
         ]);
 
-        // ما ترسله الواجهة بعد النسخ، وقد عدّل المستخدم سعر المتر قبل الحفظ.
+        // What the UI sends after copying, with the user having changed the meter price before
+        // saving.
         $this->post(route('branch-services.store'), [
             'service_template_id' => $template->id,
             'branch_id' => $second->id,
@@ -102,7 +105,7 @@ describe('Copying branch-service terms', function () {
             'materials_cost' => 45,
         ]);
 
-        // تعديل خانة قبل الحفظ لا يمسّ الفرع الأول.
+        // Editing a field before saving does not touch the first branch.
         $this->assertDatabaseHas('branch_services', [
             'branch_id' => $first->id,
             'service_template_id' => $template->id,

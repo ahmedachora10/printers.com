@@ -25,7 +25,7 @@ class DueInvoiceNotification extends Notification
     {
         $total = number_format($this->total, 2);
 
-        // الاعتماد والإلغاء من صفحة الفاتورة نفسها.
+        // Approving and cancelling are done from the invoice page itself.
         $url = route('invoices.show', ['type' => $this->invoiceType->value, 'id' => $this->invoiceId]);
 
         return [

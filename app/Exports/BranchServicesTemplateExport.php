@@ -5,9 +5,10 @@ namespace App\Exports;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
- * نموذج استيراد خدمات الفرع: أوراق التصدير نفسها فارغةً، وفي كلٍّ صفُّ مثال.
+ * The branch services import template: the export's own sheets, empty, each with an example row.
  *
- * العناوين تُطلب من BranchServicesExport لا تُكتب هنا، فنموذجٌ يخالف التصدير فخّ.
+ * The headings are taken from BranchServicesExport rather than written here, since a template that
+ * disagrees with the export is a trap.
  */
 class BranchServicesTemplateExport implements WithMultipleSheets
 {

@@ -18,7 +18,7 @@ class ExpenseCategoryResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'isActive' => $this->is_active,
-            // تاسك 238: فارغة = فئة عامة.
+            // Task 238: empty = a general category.
             'branches' => $this->whenLoaded('branches', fn () => $this->branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values()),
             'canEdit' => $request->user()?->can('update', $this->resource) ?? false,
         ];

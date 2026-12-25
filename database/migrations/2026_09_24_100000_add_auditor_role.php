@@ -4,8 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 125 — دور «مراجع الحسابات». `app:deploy` يشغّل migrate لا seed، فالصف
- * يُكتب هنا، والسيدر يكرّره بـ firstOrCreate لقواعد البيانات الجديدة.
+ * Task 125 — the "auditor" role. `app:deploy` runs migrate, not seed, so the row is written here,
+ * and the seeder repeats it with firstOrCreate for fresh databases.
  */
 return new class extends Migration
 {

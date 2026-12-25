@@ -7,15 +7,14 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
 /**
- * تاسك 47: every catalogue row — category, subcategory, price — belongs either
- * to one branch or to the shared catalogue. The owner is decided on the server
- * and never read from the form: a branch admin always writes into their own
- * branch, and only the super admin may author a general row or one for another
- * branch. Restricting this on the screen alone would be walked around with a
+ * Task 47: every catalogue row — category, subcategory, price — belongs either to one branch or to
+ * the shared catalogue. The owner is decided on the server and never read from the form: a branch
+ * admin always writes into their own branch, and only the super admin may author a general row or
+ * one for another branch. Restricting this on the screen alone would be walked around with a
  * hand-rolled request.
  *
- * Used by the Store requests; the Update ones never let a row change owner, so
- * they only borrow the uniqueness helpers.
+ * Used by the Store requests; the Update ones never let a row change owner, so they only borrow the
+ * uniqueness helpers.
  *
  * @mixin FormRequest
  */

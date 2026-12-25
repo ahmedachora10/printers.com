@@ -18,8 +18,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * تاسك 121 — مطابقة الحسابات: صافي النظام مقابل الأجهزة المُدخلة + الطرق المسحوبة تلقائياً.
- * سجلٌّ لكل (فرع + يوم)، والجدول بهيكله من التاسك 122.
+ * Task 121 — account reconciliation: the system net against the devices entered + the methods
+ * pulled automatically. One record per (branch + day), and the table follows the Task 122 layout.
  */
 class AccountReconciliationController extends Controller
 {
@@ -47,14 +47,15 @@ class AccountReconciliationController extends Controller
         $systemNet = $live ? $live['systemNet'] : (float) $reconciliation->system_net;
         $autoTotal = $live ? $live['autoTotal'] : (float) $reconciliation->auto_total;
 
-        // تاسك 144: السجل بمدى تاريخ (افتراضياً الشهر الحالي) منفصلٍ عن يوم المطابقة المفتوحة.
+        // Task 144: the log has its own date range (the current month by default), separate from
+        // the day of the open reconciliation.
         $historyFrom = $request->date('history_from')?->toDateString() ?? today()->startOfMonth()->toDateString();
         $historyTo = $request->date('history_to')?->toDateString() ?? today()->toDateString();
         $historyQuery = AccountReconciliation::query()
             ->where('branch_id', $branchId)
             ->whereBetween('date', [$historyFrom, $historyTo]);
 
-        // المجاميع على المعتمد وحده — غيره بلا فرقٍ مجمَّد.
+        // Totals over approved ones only — the others have no frozen difference.
         $diff = 'devices_total + auto_total - system_net';
         $totals = (clone $historyQuery)->selectRaw(
             "SUM(CASE WHEN approved_at IS NOT NULL AND $diff > 0 THEN $diff ELSE 0 END) AS surplus,
@@ -79,7 +80,8 @@ class AccountReconciliationController extends Controller
                 'pending' => (int) $totals->pending,
             ],
             'branches' => $branches,
-            // تاسك 146: غير المحذوف + ما تشير إليه هذه المطابقة (وإن عُطِّل بعدها) كي لا تفرغ قوائمها.
+            // Task 146: non-deleted ones + those this reconciliation refers to (even if disabled
+            // since), so its lists do not come up empty.
             'networkDevices' => NetworkDevice::withTrashed()
                 ->where('branch_id', $branchId)
                 ->where(fn ($q) => $q->whereNull('deleted_at')
@@ -98,7 +100,8 @@ class AccountReconciliationController extends Controller
                 'autoTotal' => $autoTotal,
                 'autoBreakdown' => $live ? $live['autoBreakdown'] : ($reconciliation->auto_breakdown ?? []),
                 'frozen' => $live === null,
-                // تاسك 283: مرتجعٌ عُدِّل بعد الاعتماد — صافي النظام كما هو الآن، وإلا null.
+                // Task 283: a refund revised after approval — the system net as it stands now,
+                // otherwise null.
                 'changedNet' => $reconciliation?->figures_changed_at ? $figures->handle($branchId, $date)['systemNet'] : null,
             ],
             'reconciliation' => $reconciliation ? [
@@ -106,7 +109,7 @@ class AccountReconciliationController extends Controller
                 'devices' => $reconciliation->devices->map(fn ($d) => [
                     'networkDeviceId' => $d->network_device_id,
                     'cardTypeId' => $d->card_type_id,
-                    // صفوف ما قبل تاسك 146 تُعرض بطريقتها ورقمها النصّي فقط.
+                    // Rows from before Task 146 are shown with their method and text number only.
                     'paymentMethodName' => $d->paymentMethod?->name,
                     'deviceLabel' => $d->device_label,
                     'amount' => (float) $d->amount,
@@ -121,12 +124,14 @@ class AccountReconciliationController extends Controller
                     ? route('reports.sales.settlement-file.show', $reconciliation)
                     : null,
             ] : null,
-            // المعتمَد وحده له فرقٌ مجمَّد؛ غيره يُفتح بتاريخه ليُحسب حيّاً.
+            // Only an approved one has a frozen difference; the others are opened by date to be
+            // computed live.
             'history' => $this->pagedProp($history, fn (AccountReconciliation $r) => [
                 'date' => $r->date,
                 'devicesTotal' => (float) $r->devices_total,
                 'systemNet' => $r->isApproved() ? (float) $r->system_net : null,
-                // تاسك 180: «المطلوب مطابقته» = صافي النظام − المسحوب تلقائياً، كبطاقة اليوم.
+                // Task 180: "amount to reconcile" = system net − automatically pulled, like the
+                // day's card.
                 'networkSystem' => $r->isApproved() ? round((float) $r->system_net - (float) $r->auto_total, 2) : null,
                 'approvedBy' => $r->approvedBy?->name,
                 'difference' => $r->isApproved()

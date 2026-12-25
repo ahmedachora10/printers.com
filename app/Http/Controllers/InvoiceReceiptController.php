@@ -26,7 +26,7 @@ class InvoiceReceiptController extends Controller
         $invoice = $this->resolveInvoice($type, $id);
         Gate::authorize('view', $invoice);
 
-        // تاسك 229: ?media= يختار إيصالاً بعينه من إيصالات هذه الفاتورة وحدها.
+        // Task 229: ?media= picks a specific receipt from this invoice's receipts only.
         $media = $invoice->receipt($request->integer('media') ?: null);
         abort_if($media === null, 404);
 
@@ -62,8 +62,9 @@ class InvoiceReceiptController extends Controller
     }
 
     /**
-     * تاسك 229: حذف إيصالٍ بعينه — لمدير الفرع والسوبر أدمن وحدهما، على ما يرونه.
-     * الحذف يُكتب في سجلّ نشاط الفاتورة: الملف نفسه لا يعود.
+     * Task 229: deleting a specific receipt — for the branch manager and super admin only, on what
+     * they can see. The deletion is written in the invoice's activity log: the file itself does not
+     * come back.
      */
     public function destroy(Media $media, Request $request): RedirectResponse
     {

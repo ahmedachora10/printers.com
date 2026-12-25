@@ -10,7 +10,7 @@ export interface RefundListItem {
     amount: number;
     reason: string;
     stockReversed: boolean;
-    /** تاسك 131 — null للمرتجعات السابقة للحقل */
+    /** Task 131 — null for refunds from before the field */
     paymentMethodName: string | null;
     receipts: ReceiptFile[];
     userName: string | null;
@@ -36,15 +36,18 @@ export interface InvoiceLookupResult {
     typeLabel: string;
     status: string;
     totalAmount: number;
-    /** ما حُصِّل فعلاً من الفاتورة — وهو سقف ما يُردّ، لا الإجمالي */
+    /** What was actually collected on the invoice — it is the cap on what is refunded, not the total */
     collectedAmount: number;
     alreadyRefunded: number;
     refundable: number;
     customerName: string | null;
     hasProducts: boolean;
-    /** فاتورة خدمة خُصمت خاماتها من المخزون فعلاً — أي اعتُمدت */
+    /**
+     * A service invoice whose materials were actually deducted from stock — that is, it was
+     * approved
+     */
     hasMaterials: boolean;
     stockReversed: boolean;
-    /** طرق فرع الفاتورة — لاختيار طريقة ردّ المبلغ (تاسك 131) */
+    /** The invoice branch's methods — for choosing how the amount is refunded (Task 131) */
     paymentMethods: { id: number; name: string; requiresAttachment?: boolean }[];
 }

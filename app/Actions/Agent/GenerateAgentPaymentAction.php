@@ -22,9 +22,10 @@ class GenerateAgentPaymentAction
         $branchId = (int) $data['branch_id'];
 
         return DB::transaction(function () use ($agent, $start, $end, $branchId, $data) {
-            // تاسك 217: ما استحقّه المندوب في الفترة من دفتره — كلُّ قيدٍ بتاريخ
-            // التحصيل الذي كتبه (دفعة، اعتماد، مرتجع)، لا بتاريخ إنشاء الفاتورة.
-            // كل فرعٍ يصرف قيود فواتيره وحده، وما صُرف مختومٌ فلا يُصرف مرتين.
+            // Task 217: what the agent earned in the period, from their ledger — each entry by the
+            // collection date it was written with (payment, approval, refund), not the invoice
+            // creation date. Each branch pays out the entries of its own invoices only, and paid
+            // entries are stamped so they are never paid twice.
             $entries = AgentCommissionEntry::query()
                 ->where('agent_id', $agent->id)
                 ->where('branch_id', $branchId)
@@ -50,7 +51,7 @@ class GenerateAgentPaymentAction
                 'total_invoices' => $entries->unique(fn ($e) => $e->invoice_type.'#'.$e->invoice_id)->count(),
                 'total_rebate' => $total,
                 'paid_by' => Auth::id(),
-                // تاسك 232: اليوم المختار بوقت الآن — فيبقى ترتيب دفعات اليوم الواحد.
+                // Task 232: the chosen day at the current time — keeps same-day payments in order.
                 'paid_at' => Carbon::parse($data['paid_at'] ?? now())->setTimeFrom(now()),
                 'notes' => $data['notes'] ?? null,
             ]);

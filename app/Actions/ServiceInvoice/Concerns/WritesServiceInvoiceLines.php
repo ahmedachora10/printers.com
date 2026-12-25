@@ -44,7 +44,8 @@ trait WritesServiceInvoiceLines
                 'unit_price' => $line['unit_price'],
                 'width_cm' => $line['width_cm'] ?? null,
                 'height_cm' => $line['height_cm'] ?? null,
-                // ما يقيسه unit_price: سعر متر لسطر مسعّر بالمتر، وسعر وحدة لغيره.
+                // What unit_price measures: a meter price for a line priced by the meter, a unit
+                // price otherwise.
                 'unit_price_basis' => $line['unit_price_basis'] ?? null,
                 'discount_pct' => $line['discount_pct'],
                 'subtotal' => $line['subtotal'],
@@ -61,7 +62,8 @@ trait WritesServiceInvoiceLines
     }
 
     /**
-     * المساعدون كما حسبتهم الحاسبة — لقطةٌ يُكتب منها صفّ عمولة كلٍّ منهم عند الاعتماد.
+     * Helpers as the calculator computed them — a snapshot from which each one's commission row is
+     * written on approval.
      *
      * @param  list<array<string, mixed>>  $helpers  rows from CalculateServiceInvoiceAction
      */
@@ -73,20 +75,24 @@ trait WritesServiceInvoiceLines
     }
 
     /**
-     * تاسك 191: العمولة تتبع المحصَّل. لكل سطر (لصاحب الفاتورة) ولكل مساعد الهدفُ =
-     * عمولته × صافي المحصَّل ÷ الإجمالي — وعمولته كاملةً بالضبط متى بلغ الإجمالي —
-     * ويُكتب الفرق عمّا في الدفتر صفّاً غير قابل للتعديل. idempotent: استدعاءٌ ثانٍ
-     * لا يكتب شيئاً، فيمرّ به الجميع (الدفعة، الاعتماد، الخصم، التعديل، المرتجع).
+     * Task 191: commission follows collection. For each line (the invoice owner's) and each helper
+     * the target = their commission × net collected ÷ total — exactly the full commission once the
+     * total is reached — and the difference from the ledger is written as an immutable row.
+     * Idempotent: a second call writes nothing, so everyone goes through it (payment, approval,
+     * discount, edit, refund).
      *
-     * تُمشى الدفعات بترتيب تاريخها فيُؤرَّخ نصيب كلٍّ منها بتاريخها (البند 4)، ثم
-     * خطوةٌ أخيرة بتاريخ $at تُطابق الهدف بالضبط. الفرق السالب يُكتب في الأخيرة
-     * وحدها ولا يتجاوز غير المصروف (M14: ما صُرف لا يُستردّ). المعتمَدة محصَّلها
-     * إجماليُّها، والمرتجعات تُطرح منه. داخل معاملة المتصل.
+     * Payments are walked in date order so each one's share is dated by it (item 4), then a last
+     * step dated $at matches the target exactly. A negative difference is written only in the last
+     * step and never exceeds the unpaid part (M14: what was paid is not clawed back). An approved
+     * invoice's collected amount is its total, and refunds are subtracted from it. Runs inside the
+     * caller's transaction.
      *
-     * تاسك 283: مراجعة مرتجعٍ ($ratioBefore = نسبة المحصَّل قبلها) تكتب الفرق كلّه يوم
-     * المرتجع ($at) لا على أيام الدفعات، فيُلغي قيدَه حيث كُتب. فإن صُرف ذلك اليوم فبتاريخ
-     * الآن: فترتُه أُقفلت، والفرق فيها لا يلتقطه صرفٌ لاحق. وما أنقصته المراجعة نفسها يُرحَّل
-     * إلى الصرف القادم ولو صُرفت العمولة (جواب العميل 24/12)، فيصير غير المصروف سالباً.
+     * Task 283: revising a refund ($ratioBefore = the collected ratio before it) writes the whole
+     * difference on the refund day ($at), not across the payment days, so it cancels the entry
+     * where it was written. If that day was already paid out it is dated now: its period is closed,
+     * and no later payout would pick up a difference in it. What the revision itself took away is
+     * carried to the next payout even if the commission was paid (client answer 24/12), making the
+     * unpaid part negative.
      */
     public function syncCommissionLedger(ServiceInvoice $invoice, CarbonInterface $at, ?float $ratioBefore = null): void
     {
@@ -108,7 +114,7 @@ trait WritesServiceInvoiceLines
         $paidOut = $ratioBefore === null ? [] : collect($owed)->pluck(2)->unique()->filter(function ($userId) use ($entries, $at) {
             $onDay = $entries->filter(fn (CommissionLedger $e) => (int) $e->user_id === (int) $userId && $e->earned_at->isSameDay($at));
 
-            // بلا قيدٍ في ذلك اليوم: أقفلته دفعةُ عمولةٍ شملته؟
+            // No entry on that day: was it closed by a commission payment covering it?
             return $onDay->isNotEmpty()
                 ? $onDay->contains(fn (CommissionLedger $e) => $e->paid_at !== null)
                 : CommissionPayment::query()->where('user_id', $userId)
@@ -130,7 +136,7 @@ trait WritesServiceInvoiceLines
                     $delta = -round(min(-$delta, max($unpaid[$k] ?? 0, $revised, 0)), 2);
                 }
 
-                // سطرٌ بلا عمولة يُكتب صفُّه الصفري مرّة، كما كان الاعتماد يكتبه.
+                // A line without commission gets its zero row written once, as approval used to.
                 if ($delta == 0 && ! ($i === $last && ! isset($written[$k]) && $full == 0)) {
                     continue;
                 }
@@ -152,7 +158,8 @@ trait WritesServiceInvoiceLines
             }
         }
 
-        // تاسك 217: والمندوب على الخطوات نفسها — كل مستدعٍ لهذه الدالة يمرّ بدفتره.
+        // Task 217: and the agent over the same steps — every caller of this function goes through
+        // their ledger.
         app(SyncAgentCommissionAction::class)->handle($invoice, $at, $ratioBefore);
     }
 }

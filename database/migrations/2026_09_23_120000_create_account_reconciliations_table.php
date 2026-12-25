@@ -5,10 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 122 — سجلُّ مطابقة الحسابات ليومٍ وفرع، يحمل ملف موازنة الشبكة.
+ * Task 122 — the account reconciliation record for one day and branch, carrying the network
+ * balancing file.
  *
- * الهيكل وحده: أرقام المطابقة (صافي النظام، الأجهزة، الفرق، الاعتماد) تُضاف
- * مع التاسك 121 على هذا الجدول نفسه.
+ * The structure alone: the reconciliation figures (system net, devices, difference, approval) are
+ * added with Task 121 on this same table.
  */
 return new class extends Migration
 {

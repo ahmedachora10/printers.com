@@ -5,11 +5,12 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ما الذي يقيسه unit_price في هذا السطر؟ صار سعرُ سطرِ الخدمة المسعّرة بالمتر
- * المربع «سعر المتر» لا «سعر القطعة»، والإجمالي = الكمية × المساحة × السعر.
- * الأسطر المحفوظة قبل هذا التغيير تحمل سعر القطعة، ولا تُعاد كتابتها — فالعمود
- * هو ما يميّزها: 'sqm' سعر متر، 'unit' سعر وحدة، و null سطرٌ قديم يُقرأ على
- * المعنى السابق (سعر القطعة للخدمات المسعّرة بالمتر) فتبقى إجمالياته كما طُبعت.
+ * What does unit_price measure on this line? The price on a line of a service priced by the square
+ * meter became "the meter price" rather than "the piece price", and the total = quantity × area ×
+ * price. Lines saved before this change carry the piece price and are not rewritten — so this
+ * column is what tells them apart: 'sqm' a meter price, 'unit' a unit price, and null an old line
+ * read in its previous meaning (a piece price for services priced by the meter), so its totals stay
+ * as printed.
  */
 return new class extends Migration
 {

@@ -118,11 +118,12 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * تاسك 115: الدخول والخروج في سجلّ النشاط. بقيّة السجلّ يكتبه النموذج عند
-     * الحفظ، وهذان حدثان بلا نموذجٍ يُحفظ — فيُلتقطان من حدثَي المصادقة.
+     * Task 115: signing in and out in the activity log. The rest of the log is written by the model
+     * on save, and these two are events with no model being saved — so they are caught from the
+     * authentication events.
      *
-     * الانتحال مستثنى: له سطراه في `security` أصلاً، وتبديلُ الحساب فيه يمرّ
-     * بـ`Auth::login` فيُسجَّل مرّتين بلا هذا الاستثناء.
+     * Impersonation is excepted: it already has its two lines in `security`, and switching accounts
+     * in it goes through `Auth::login`, so it would be logged twice without this exception.
      */
     private function configureAuthLog(): void
     {

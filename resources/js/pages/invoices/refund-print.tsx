@@ -28,8 +28,9 @@ interface Props {
 }
 
 /**
- * تاسك 150 — «إشعار مرتجع» لصفّ مرتجع واحد. ورقة واحدة للمقاسين: ترويسة A4
- * كترويسة الفاتورة (البيانات يميناً والشعار يساراً)، والحراري يضيّق العرض والخط.
+ * Task 150 — a refund note for a single refund row. One sheet for both sizes: the A4 header is like
+ * the invoice's (the data on the right and the logo on the left), and thermal narrows the width and
+ * the font.
  */
 export default function RefundPrint({ notice, format, zatcaQr }: Props) {
     const thermal = format === 'thermal';

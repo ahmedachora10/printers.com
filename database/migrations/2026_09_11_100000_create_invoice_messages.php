@@ -6,14 +6,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 100 — المحادثة الداخلية على فاتورة الخدمات، بدل حقل التاسك 95 الذي
- * يُكتب فوقه. فواتير المنتجات تبقى على حقلها.
+ * Task 100 — the internal thread on a service invoice, replacing Task 95's field, which gets
+ * overwritten. Product invoices stay on their field.
  *
- * - invoice_messages: رسالةٌ لكل صفّ، لا تُستبدل. من عدّلها أو حذفها ونصُّها
- *   القديم في activity_log لا في أعمدة هنا.
- * - invoice_thread_participants: من أرسل أو أُشير إليه أو فتح الخيط، ومعه موضع
- *   قراءته — منه يُشتقّ غير المقروء و«مقروءة»، وهو ما يُدخل الموظفَ المُشار إليه.
- * - الإغلاق عمودان على الفاتورة: جدول threads سيكون 1:1 لعمودين.
+ * - invoice_messages: one message per row, never replaced. Who edited or deleted it and its old
+ *   text are in activity_log, not in columns here.
+ * - invoice_thread_participants: whoever sent, was mentioned or opened the thread, with their read
+ *   position — unread and "read" are derived from it, and it is what lets a mentioned employee in.
+ * - Closing is two columns on the invoice: a threads table would be 1:1 for two columns.
  */
 return new class extends Migration
 {
@@ -22,9 +22,9 @@ return new class extends Migration
         Schema::create('invoice_messages', function (Blueprint $table) {
             $table->id();
             $table->foreignId('service_invoice_id')->constrained()->cascadeOnDelete();
-            // NULL = ملاحظة التاسك 95 المُرحَّلة أدناه، بلا مؤلف معروف.
+            // NULL = the Task 95 note migrated below, with no known author.
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            // فارغ حين تكون الرسالة مرفقاً وحده.
+            // Empty when the message is an attachment alone.
             $table->text('body')->nullable();
             $table->timestamp('actioned_at')->nullable();
             $table->foreignId('actioned_by')->nullable()->constrained('users')->nullOnDelete();
@@ -50,8 +50,9 @@ return new class extends Migration
             $table->foreignId('messages_closed_by')->nullable()->constrained('users')->nullOnDelete();
         });
 
-        // ما كُتب في الحقل القديم يصير أول رسالة في خيط فاتورته، بتاريخ آخر
-        // تحديث لها. العمود نفسه يبقى حتى يُتأكَّد من الترحيل على الإنتاج.
+        // What was written in the old field becomes the first message in its invoice's thread,
+        // dated at the invoice's last update. The column itself stays until the migration is
+        // confirmed in production.
         DB::table('service_invoices')
             ->whereNotNull('internal_notes')
             ->where('internal_notes', '!=', '')

@@ -17,36 +17,42 @@ export interface Product {
     categoryName: string;
     unitId: number;
     unitName: string;
-    /** بالقطعة، أو بالمتر المربع/الطولي — سعره حينها سعرُ المتر (تاسك 51) */
+    /** By the piece, or by the square/linear meter — its price is then the meter price (Task 51) */
     pricingType: ServicePricingType;
-    /** وحدة الشراء الاختيارية ومعاملها: كم وحدةَ مخزون فيها (كرتون = 12 قطعة) */
+    /** The optional purchase unit and its factor: how many stock units it holds (carton = 12 pieces) */
     purchaseUnitId: number | null;
     purchaseUnitName: string | null;
     purchaseUnitFactor: number | null;
     costPrice: number;
     sellingPrice: number;
-    /** تاسك 241: شرائح السعر حسب الكمية */
+    /** Task 241: price tiers by quantity */
     priceTiers: PriceTier[];
     minStockLevel: number;
     currentStock: number;
-    /** النقل بين الفروع: ما سُلِّم إلى هذا الفرع ولم يُستلم — خارج الرصيد */
+    /**
+     * Transfers between branches: what was handed over to this branch and not received — outside
+     * the balance
+     */
     inTransit: number;
-    /** تاسك 269: صافي المباع في المدّة — مع فلتر «الأكثر/الأقل مبيعاً» وحده */
+    /** Task 269: net sold over the period — with the "best/least selling" filter alone */
     soldQty: number | null;
-    /** تاسك 272: مع فلتر «راكدة» — الفرع الأكثر استهلاكاً للبطاقة في المدّة */
+    /** Task 272: with the "stagnant" filter — the branch that consumed the card most over the period */
     topConsumer?: { branchId: number; branch: string; qty: number } | null;
-    /** تاسك 276: محجوز لفواتير خدمات غير مسدّدة، والمطلوب من الموردين، والتالف */
+    /** Task 276: reserved for unsettled service invoices, on order from suppliers, and damaged */
     reserved: number;
     onOrder: number;
     damaged: number;
-    /** البطاقة الرئيسية المشتركة بين الفروع */
+    /** The master card shared between branches */
     productMasterId: number | null;
     barcode: string | null;
     isActive: boolean;
-    /** يُباع أيضاً من شاشة الموظف كخدمة */
+    /** Also sold from the employee screen as a service */
     soldAsService: boolean;
     serviceCommissionPct?: number | null;
-    /** المنتج المربوط بخدمة — تُدار عمولاته وإعدادات بيعه من شاشة المنتجات */
+    /**
+     * The product linked to a service — its commissions and sale settings are managed from the
+     * products screen
+     */
     branchServiceId?: number | null;
     saleSettings?: ProductSaleSettings | null;
     valuation: number;
@@ -64,7 +70,7 @@ export interface ProductMasterBranchRow {
     branchName: string | null;
     sellingPrice: number;
     costPrice: number;
-    /** تاسك 274: البيع قبل الضريبة، وهامش الربح عليه (%) */
+    /** Task 274: the sale before VAT, and the profit margin on it (%) */
     netPrice: number;
     margin: number | null;
     minStockLevel: number;
@@ -78,7 +84,7 @@ export interface Option {
     name: string;
 }
 
-/** البطاقة الرئيسية — مشتركة بين الفروع، ولكل فرعٍ مربوط صفُّه. */
+/** The master card — shared between branches, and each linked branch has its row. */
 export interface ProductMaster {
     id: number;
     variantOfId: number | null;

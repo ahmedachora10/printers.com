@@ -7,7 +7,7 @@ use App\Models\InvoiceReturnRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/** تاسك 135 — الرفض لا يمسّ الفاتورة، وسببه يصل الموظف. */
+/** Task 135 — a rejection does not touch the invoice, and its reason reaches the employee. */
 class RejectInvoiceReturnRequestAction
 {
     public function handle(InvoiceReturnRequest $request, User $actor, string $reason): InvoiceReturnRequest

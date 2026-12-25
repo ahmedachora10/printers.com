@@ -21,7 +21,8 @@ class PayBonusRequest extends FormRequest
 
         return [
             'notes' => ['nullable', 'string', 'max:1000'],
-            // تاسك 252: تاريخ الصرف — فارغ = اليوم؛ لا في المستقبل ولا قبل شهر الخطة.
+            // Task 252: the payment date — empty = today; not in the future nor before the plan's
+            // month.
             'paid_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:'.CarbonImmutable::create($plan->period_year, $plan->period_month, 1)->toDateString()],
         ];
     }

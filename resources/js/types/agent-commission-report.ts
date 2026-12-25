@@ -1,4 +1,4 @@
-/** One مندوب's earnings across the filtered range, both invoice kinds merged. */
+/** One agent's earnings across the filtered range, both invoice kinds merged. */
 export interface AgentCommissionRow {
     agentId: number;
     agentName: string;
@@ -8,7 +8,7 @@ export interface AgentCommissionRow {
     discount: number;
     rebate: number;
     lineCommission: number;
-    /** أجوبة العميل (السؤال 5): ما يخصّ بنود المنتجات من lineCommission */
+    /** Client answers (question 5): the part of lineCommission that concerns product items */
     productLineCommission: number;
     /** rebate + lineCommission. */
     due: number;

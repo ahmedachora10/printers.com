@@ -110,8 +110,8 @@ describe('Loyalty points expiry', function () {
             ->and(account($customer)->points_balance)->toBe(400);
     });
 
-    // شراءٌ جديد يُصفّر عدّاد الخمول ويُنقذ الرصيد كلّه — المدة تُقرأ للعميل لا
-    // لكل دفعة نقاط.
+    // A new purchase resets the inactivity counter and rescues the whole balance — the period is
+    // read per customer, not per batch of points.
     it('spares a customer whose last invoice is recent even if the points are old', function () {
         LoyaltyConfig::factory()->create(['branch_id' => $this->branch->id, 'expiry_months' => 12]);
         $customer = expiryCustomer();
@@ -150,7 +150,7 @@ describe('Loyalty points expiry', function () {
             'lines' => [['product_id' => $product->id, 'qty' => 1, 'unit_price' => 10, 'discount_pct' => 0]],
         ])->assertRedirect();
 
-        // فاتورة آجلة لم تُسدَّد بعد، فلا اكتساب — ومع ذلك هي دليل حياة الحساب
+        // A due invoice not settled yet, so no earning — and still it is proof the account is alive
         expect(ProductInvoice::count())->toBe(1);
 
         expect($this->action->handle())->toBe(0)

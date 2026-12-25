@@ -18,7 +18,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 class Refund extends Model implements HasMedia
 {
     /** @use HasFactory<RefundFactory> */
-    // تاسك 213: إيصال التحويل حين تُردّ القيمة بطريقةٍ تشترط مرفقاً (HasReceiptMedia).
+    // Task 213: the transfer receipt when the value is refunded by a method that requires an
+    // attachment (HasReceiptMedia).
     use HasFactory, HasReceiptMedia, InteractsWithMedia, LogsActivity, SoftDeletes;
 
     protected $fillable = [
@@ -42,8 +43,8 @@ class Refund extends Model implements HasMedia
     ];
 
     /**
-     * تاسك 150 — رقم إشعار المرتجع CN-{الفرع}-{التسلسل} بنمط أرقام الفواتير،
-     * يُختم عند الإنشاء أيّاً كان طريقه (الإجراء، الاسترجاع الكامل، المصانع).
+     * Task 150 — the refund note number CN-{branch}-{sequence} in the style of invoice numbers,
+     * stamped on creation whatever its path (the action, a full return, the factories).
      */
     protected static function booted(): void
     {

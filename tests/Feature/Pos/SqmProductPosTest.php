@@ -15,7 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** منتج للفرع برصيد افتتاحي عشري، بالقطعة أو بالمتر المربع. */
+/** A branch product with a decimal opening balance, by the piece or by the square meter. */
 function sqmTestProduct(float $openingStock, array $attrs = []): Product
 {
     $product = Product::factory()->create(array_merge([
@@ -50,8 +50,8 @@ describe('Products priced by the square metre (تاسك 51)', function () {
         $this->accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $this->accountant->addRole(Roles::ACCOUNTANT->value);
 
-        // المخزون (الحركات اليدوية، الجرد، تعريف المنتجات، مرتجع فاتورة معتمدة)
-        // من صلاحية مدير الفرع؛ ونقطة البيع من صلاحية المحاسب.
+        // Stock (manual movements, the count, product definitions, refunding an approved invoice)
+        // is the branch manager's permission; and the POS is the accountant's.
         $this->branchAdmin = User::factory()->create(['branch_id' => $this->branch->id]);
         $this->branchAdmin->addRole(Roles::BRANCH_ADMIN->value);
         $this->branch->update(['owner_id' => $this->branchAdmin->id]);
@@ -62,7 +62,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
         $this->unit = ProductUnit::factory()->create();
     });
 
-    // ---- المخزون صار عشرياً ------------------------------------------------
+    // ---- Stock became decimal ------------------------------------------------
 
     it('keeps a fractional quantity through the whole ledger', function () {
         $product = sqmTestProduct(10.5);
@@ -93,10 +93,10 @@ describe('Products priced by the square metre (تاسك 51)', function () {
         expect($product->refresh()->current_stock)->toEqual(9.25);
     });
 
-    // ---- البيع بالمتر المربع ----------------------------------------------
+    // ---- Selling by the square meter ----------------------------------------------
 
     it('derives a sqm line quantity from its dimensions and piece count', function () {
-        // 120×80 سم = 0.96 م² للقطعة × قطعتين = 1.92 م²، وسعر المتر 50
+        // 120×80 cm = 0.96 m² per piece × two pieces = 1.92 m², and the meter price is 50
         $product = sqmTestProduct(20, ['pricing_type' => 'sqm', 'selling_price' => 50]);
 
         $this->post(route('pos.product.store'), [
@@ -119,7 +119,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
             ->and((float) $line->width_cm)->toEqual(120.0)
             ->and((float) $line->height_cm)->toEqual(80.0)
             ->and($line->pieces)->toBe(2)
-            // 1.92 م² × 50 = 96
+            // 1.92 m² × 50 = 96
             ->and((float) $line->subtotal)->toEqual(96.00);
     });
 
@@ -155,7 +155,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
             'status' => 'paid',
             'lines' => [[
                 'product_id' => $product->id,
-                // كمية ملفَّقة أصغر بكثير من المساحة الحقيقية
+                // A made-up quantity far smaller than the real area
                 'qty' => 0.01,
                 'width_cm' => 100,
                 'height_cm' => 100,
@@ -165,7 +165,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
             ]],
         ])->assertRedirect();
 
-        // 1 م² × 3 = 3 م² — المعتمَد اشتقاق الخادم
+        // 1 m² × 3 = 3 m² — what counts is the server's derivation
         expect(ProductInvoice::firstOrFail()->lines()->firstOrFail()->qty)->toEqual(3.0)
             ->and($product->refresh()->current_stock)->toEqual(17.0);
     });
@@ -209,7 +209,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
             ->and($product->refresh()->current_stock)->toEqual(1.0);
     });
 
-    // ---- منتج القطعة لم يتغيّر --------------------------------------------
+    // ---- A piece product did not change --------------------------------------------
 
     it('leaves a piece-priced product on whole quantities and ignores stray dimensions', function () {
         $product = sqmTestProduct(20, ['selling_price' => 10]);
@@ -220,7 +220,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
             'lines' => [[
                 'product_id' => $product->id,
                 'qty' => 3,
-                // مقاسٌ لا معنى له لمنتج بالقطعة — يُهمَل ولا يُخزَّن
+                // A size that is meaningless for a piece product — it is ignored and not stored
                 'width_cm' => 100,
                 'height_cm' => 100,
                 'unit_price' => 10,
@@ -237,7 +237,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
             ->and($product->refresh()->current_stock)->toEqual(17.0);
     });
 
-    // ---- المرتجع يعيد المساحة نفسها ---------------------------------------
+    // ---- The refund gives back the same area ---------------------------------------
 
     it('returns the sold area to stock on a refund', function () {
         $product = sqmTestProduct(20, ['pricing_type' => 'sqm', 'selling_price' => 50]);
@@ -260,7 +260,8 @@ describe('Products priced by the square metre (تاسك 51)', function () {
 
         expect($product->refresh()->current_stock)->toEqual(18.5);
 
-        // المحاسب ممنوع من مرتجع فاتورة معتمدة (تاسك 40) — المدير هو من يردّها.
+        // The accountant is barred from refunding an approved invoice (Task 40) — the manager is
+        // who refunds it.
         $this->actingAs($this->branchAdmin)
             ->post(route('refunds.store'), [
                 'source_type' => 'product',
@@ -274,7 +275,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
         expect($product->refresh()->current_stock)->toEqual(20.0);
     });
 
-    // ---- الجرد يوازن العشري ------------------------------------------------
+    // ---- The count balances decimals ------------------------------------------------
 
     it('reconciles a fractional variance', function () {
         $product = sqmTestProduct(10, ['pricing_type' => 'sqm']);
@@ -297,7 +298,7 @@ describe('Products priced by the square metre (تاسك 51)', function () {
         expect($product->refresh()->current_stock)->toEqual(9.25);
     });
 
-    // ---- تعريف المنتج ------------------------------------------------------
+    // ---- The product definition ------------------------------------------------------
 
     it('stores the sqm flag and a fractional minimum stock level', function () {
         $this->actingAs($this->branchAdmin)->post(route('inventory.products.store'), [

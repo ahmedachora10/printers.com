@@ -18,29 +18,25 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use Spatie\MediaLibrary\HasMedia;
 
 /**
- * Full catalogue import from the flat sheet produced by CatalogueExport.
- * Upsert-only: categories (by name), subcategories (by name within category)
- * and prices (by name within subcategory) are created if missing and updated
- * if present. Nothing is ever deleted. The "نشط" / active column applies to
+ * Full catalogue import from the flat sheet produced by CatalogueExport. Upsert-only: categories
+ * (by name), subcategories (by name within category) and prices (by name within subcategory) are
+ * created if missing and updated if present. Nothing is ever deleted. The active column applies to
  * the price row only.
  *
- * تاسك 47 — everything the sheet creates lands in **one owner's scope**:
- * `$branchId = null` writes the shared catalogue, a branch id writes that
- * branch's own rows. A name that already exists is reused rather than
- * duplicated, and the branch's own row wins over a general one of the same
- * name — so a branch importing a price under a shared category attaches to
- * that shared category instead of forking a private copy of it.
+ * Task 47 — everything the sheet creates lands in **one owner's scope**: `$branchId = null` writes
+ * the shared catalogue, a branch id writes that branch's own rows. A name that already exists is
+ * reused rather than duplicated, and the branch's own row wins over a general one of the same name
+ * — so a branch importing a price under a shared category attaches to that shared category instead
+ * of forking a private copy of it.
  *
- * تاسك 122 — given the file's path, pictures embedded in the «صورة الفئة» /
- * «صورة الخدمة الفرعية» columns replace the image of the category or
- * subcategory named on that row. A picture identical to the current one is
- * left alone, so re-importing an export changes nothing. A dry run counts
- * the pictures and writes none: media files live outside the transaction
- * the preview rolls back.
+ * Task 122 — given the file's path, pictures embedded in the category image / subcategory image
+ * columns replace the image of the category or subcategory named on that row. A picture identical
+ * to the current one is left alone, so re-importing an export changes nothing. A dry run counts the
+ * pictures and writes none: media files live outside the transaction the preview rolls back.
  *
- * The run always fills an ImportReport. A dry run is the caller's job, not
- * this class's: it runs the very same import inside a transaction it rolls
- * back, which is why the preview's numbers are the commit's numbers.
+ * The run always fills an ImportReport. A dry run is the caller's job, not this class's: it runs
+ * the very same import inside a transaction it rolls back, which is why the preview's numbers are
+ * the commit's numbers.
  */
 class CatalogueImport implements ToCollection, WithHeadingRow
 {

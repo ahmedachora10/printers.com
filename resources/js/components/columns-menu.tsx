@@ -4,20 +4,23 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ChevronDown, ChevronUp, Columns3 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-/** تاسك 275: الترتيب كاملاً والمخفيّ — يُحفظ على المستخدم. */
+/** Task 275: the full order and the hidden ones — saved on the user. */
 export interface ColumnPrefs {
     order: string[];
     hidden: string[];
 }
 
-/** المرتَّب أولاً بترتيبه، وما لم يُرتَّب (عمودٌ جديد أو الإجراءات) بعده بترتيبه الأصلي. */
+/**
+ * The ordered ones first in their order, and those not ordered (a new column or the actions) after
+ * them in their original order.
+ */
 export function arrangeColumns<T extends { key: string }>(columns: T[], prefs: ColumnPrefs): T[] {
     const rank = (key: string) => (prefs.order.includes(key) ? prefs.order.indexOf(key) : prefs.order.length);
 
     return [...columns].sort((a, b) => rank(a.key) - rank(b.key));
 }
 
-/** إظهار الأعمدة وإخفاؤها وترتيبها — ما له عنوانٌ نصّي وحده (لا عمود الإجراءات). */
+/** Showing, hiding and ordering columns — only those with a text heading (not the actions column). */
 export default function ColumnsMenu({
     columns,
     prefs,

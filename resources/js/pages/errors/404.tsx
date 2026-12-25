@@ -4,8 +4,8 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { FileQuestion } from 'lucide-react';
 
 export default function NotFound() {
-    // صفحة الخطأ قد تُعرض من خارج وسائط الويب (استثناءٌ يسبقها)،
-    // وحينها لا مشاركات أصلاً — فلا تُقرأ auth إلا بحذر.
+    // The error page may be shown from outside the web middleware (an exception that precedes it),
+    // and then there are no shared props at all — so auth is read only with care.
     const auth = usePage<Partial<SharedData>>().props.auth;
 
     return (

@@ -23,11 +23,11 @@ function branchCatalogueCsv(string $content): UploadedFile
 }
 
 /**
- * تاسك 47 — دليل الأسعار ببيانات مستقلة لكل فرع.
+ * Task 47 — a price list with independent data per branch.
  *
- * The category → subcategory tree stays shared; only the price rows carry a
- * branch. A branch row wins over the general one bearing the same name, and a
- * branch that never re-priced an item keeps reading the general figure.
+ * The category → subcategory tree stays shared; only the price rows carry a branch. A branch row
+ * wins over the general one bearing the same name, and a branch that never re-priced an item keeps
+ * reading the general figure.
  */
 beforeEach(function () {
     $this->withoutVite();
@@ -293,7 +293,7 @@ describe('branch admin tree', function () {
         $this->actingAs($this->branchAdmin)
             ->get(route('admin.catalogue.categories.index'))
             ->assertOk()
-            // The general 'طباعة' from the setup plus the branch's own row.
+            // The general printing row from the setup plus the branch's own row.
             ->assertInertia(fn ($page) => $page
                 ->has('categories.data', 2)
                 ->where('branches', null)

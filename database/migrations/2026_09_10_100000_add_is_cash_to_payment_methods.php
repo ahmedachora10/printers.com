@@ -6,9 +6,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 97 — علامة «طريقة نقدية»: تقرير المبيعات يطرح المصروفات من النقد وحده،
- * ولا شيء غير الاسم كان يدلّ على النقد — والاسم يعدّله العميل («نقد ( كاش)»).
- * القائم يُعلَّم بما يبدأ اسمه بـ«نقد»، وما بعده يُضبط من شاشة طرق الدفع.
+ * Task 97 — the "cash method" flag: the sales report subtracts expenses from cash alone, and
+ * nothing but the name indicated cash — and the client edits the name. Existing ones are flagged by
+ * a name starting with the Arabic word for cash, and later ones are set from the payment methods
+ * screen.
  */
 return new class extends Migration
 {

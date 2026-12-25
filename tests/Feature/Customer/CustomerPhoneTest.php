@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-// الجوال بلا مسافات: السعودي 05XXXXXXXX والدولي +رمز الدولة؛ يُوحَّد عند الإدخال.
+// The mobile without spaces: Saudi 05XXXXXXXX and international +country code; unified on input.
 describe('Customer phone', function () {
     it('normalizes every way a phone gets typed', function (?string $input, ?string $expected) {
         expect(Customer::normalizePhone($input))->toBe($expected);
@@ -46,7 +46,7 @@ describe('Customer phone', function () {
             ->assertSessionHasNoErrors();
         expect(Customer::sole()->phone)->toBe('0551728069');
 
-        // نفس الرقم بصيغة أخرى مكرَّرٌ لا عميلٌ جديد.
+        // The same number in another format is a duplicate, not a new customer.
         $this->post(route('customers.store'), [...$payload, 'phone' => '055 172 8069'])
             ->assertSessionHasErrors('phone');
 
@@ -54,7 +54,8 @@ describe('Customer phone', function () {
             ->assertSessionHasNoErrors();
         expect(Customer::where('phone', '+923029216123')->exists())->toBeTrue();
 
-        // رقمٌ ليس جوالاً سعودياً وبلا رمز دولة: لا يُعرف لأي بلد هو.
+        // A number that is not a Saudi mobile and has no country code: it is not known which
+        // country it is from.
         foreach (['0112345678', '923029216123'] as $phone) {
             $this->post(route('customers.store'), [...$payload, 'phone' => $phone])
                 ->assertSessionHasErrors('phone');

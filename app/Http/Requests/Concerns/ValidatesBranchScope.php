@@ -7,12 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Validator;
 
 /**
- * تاسك 238 — طلب إنشاء/تعديل سجلٍّ ScopedToBranches. الصنف يعرّف
- * `protected string $scopedModel`، والسجلّ المعدَّل يُقرأ من معاملات المسار.
+ * Task 238 — a create/update request for a ScopedToBranches record. The class defines `protected
+ * string $scopedModel`, and the edited record is read from the route parameters.
  *
- * السوبر أدمن يرسل branch_ids[] (فارغ = عامة)؛ طلبٌ بلا branch_ids لا يغيّر نطاق
- * سجلٍّ قائم. غيره يُثبَّت على [فرعه] مهما أرسل. والحصر يُرفض إن استُعمل السجلّ في
- * فرعٍ خارج النطاق الجديد (لا شيء يُفحص عند الإنشاء).
+ * The super admin sends branch_ids[] (empty = general); a request without branch_ids does not
+ * change an existing record's scope. Anyone else is pinned to [their branch] whatever they send.
+ * Narrowing is refused if the record was used in a branch outside the new scope (nothing is checked
+ * on creation).
  */
 trait ValidatesBranchScope
 {
@@ -39,8 +40,9 @@ trait ValidatesBranchScope
     }
 
     /**
-     * الاسم فريد بين كل ما يراه أيّ فرعٍ من النطاق: لا سجلّ آخر بالاسم نفسه عامٌّ أو
-     * يشارك فرعاً منه (والسجلّ العامّ لا يشارك اسمه أحداً).
+     * The name is unique among everything any branch in the scope can see: no other record of the
+     * same name that is general or shares one of its branches (and a general record shares its name
+     * with no one).
      */
     protected function uniqueNameInScope(string $message): Closure
     {
@@ -60,7 +62,8 @@ trait ValidatesBranchScope
     }
 
     /**
-     * حصر سجلٍّ مستعمَلٍ في فروعٍ خارج النطاق الجديد يتركها على سجلٍّ لا تراه.
+     * Restricting a used record to a scope that leaves out branches using it would leave them on a
+     * record they cannot see.
      *
      * @return array<int, callable>
      */
@@ -75,7 +78,7 @@ trait ValidatesBranchScope
         }];
     }
 
-    /** السجلّ المعدَّل من معاملات المسار، أو null عند الإنشاء. */
+    /** The edited record from the route parameters, or null on creation. */
     private function scopedRecord(): ?Model
     {
         return collect($this->route()?->parameters() ?? [])->first(fn ($p) => $p instanceof $this->scopedModel);

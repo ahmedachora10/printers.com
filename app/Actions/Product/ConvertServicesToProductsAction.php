@@ -12,10 +12,11 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * «تحويل إلى منتجات» — صفٌّ لكل خدمة من النافذة: تُربط بمنتجٍ قائم (بالسعر
- * والتكلفة المعتمدَين في النافذة، فيسريان على الاثنين) أو يُنشأ لها منتجٌ جديد
- * من بياناتها، ثم {@see SellProductAsServiceAction::adopt()} يربطها بالصف نفسه،
- * ثم الرصيد الافتتاحي إن أُدخل. كل الصفوف في معاملة واحدة: صفٌّ مرفوض يُلغي الدفعة.
+ * "Convert to products" — one row per service from the dialog: it is linked to an existing product
+ * (at the price and cost confirmed in the dialog, which then apply to both) or a new product is
+ * created from its data, then {@see SellProductAsServiceAction::adopt()} links it to the same row,
+ * then the opening balance if entered. All rows in one transaction: one refused row cancels the
+ * batch.
  */
 class ConvertServicesToProductsAction
 {
@@ -36,8 +37,8 @@ class ConvertServicesToProductsAction
     }
 
     /**
-     * ما تحتاجه النافذة لفرعٍ واحد — ويقرأ قائمةَ المنتجات أيضاً نافذةُ خامات
-     * الخدمة (تاسك 50): منتجات الفرع النشطة، والفئات التي يراها، والوحدات.
+     * What the dialog needs for one branch — its product list is also read by the service materials
+     * dialog (Task 50): the branch's active products, the categories it sees, and the units.
      *
      * @return array{products: Collection<int, array<string, mixed>>, productCategories: Collection<int, ProductCategory>, productUnits: Collection<int, ProductUnit>}
      */
@@ -54,13 +55,14 @@ class ConvertServicesToProductsAction
                 'id' => $p->id,
                 'name' => $p->name,
                 'sku' => $p->sku,
-                // المنتج المسعّر بالمتر المربع يُستهلك بالمتر، وغيره بوحدته.
+                // A product priced by the square meter is consumed by the meter, any other by its
+                // unit.
                 'unitName' => $p->is_sqm ? 'متر مربع' : $p->unit?->name,
                 'isSqm' => (bool) $p->is_sqm,
                 'pricingType' => $p->pricing_type->value,
                 'sellingPrice' => (float) $p->selling_price,
                 'costPrice' => (float) $p->cost_price,
-                // مربوطٌ بخدمة من قبل — لا يُعرض للربط.
+                // Already linked to a service — not offered for linking.
                 'linked' => (bool) $p->linked,
             ])
             ->values();

@@ -17,7 +17,7 @@ class UserResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        // The main role; «مندوب» on top of a staff role surfaces as isAgent.
+        // The main role; agent on top of a staff role surfaces as isAgent.
         $names = $this->roles->pluck('name');
         $role = $names->first(fn ($n) => $n !== Roles::AGENT->value) ?? $names->first();
 
@@ -32,7 +32,8 @@ class UserResource extends JsonResource
             'role' => $role,
             'roleLabel' => $role ? Roles::tryFrom($role)?->label() : null,
             'isAgent' => $names->contains(Roles::AGENT->value),
-            // تاسك 257: الراتب الساري هذا الشهر من سجلّه (محمَّلٌ في القائمة والصفحة).
+            // Task 257: the salary in effect this month from its record (loaded in the list and the
+            // page).
             'salary' => $this->currentSalary(),
             'baseCommissionPct' => (float) $this->base_commission_pct,
             'referralCommissionPct' => (float) $this->referral_commission_pct,

@@ -6,14 +6,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 238 — فئة المصروف لعدّة فروع. يستبدل branch_id الواحد (تاسك 102) بجدول وسيط:
- * بلا صفوف = عامة. كل فئة محصورة تنتقل بفرعها، والعامة تبقى عامة حتى يحصرها السوبر أدمن.
+ * Task 238 — an expense category for several branches. Replaces the single branch_id (Task 102)
+ * with a pivot table: no rows = general. Each restricted category moves with its branch, and
+ * general ones stay general until the super admin restricts them.
  */
 return new class extends Migration
 {
     public function up(): void
     {
-        // بقايا تشغيلٍ سابق فشل في منتصفه على MySQL (DDL لا يُتراجع عنه) — يُعاد بناؤه من branch_id الذي لم يُحذف بعد.
+        // The remains of an earlier run that failed midway on MySQL (DDL is not rolled back) —
+        // rebuilt from branch_id, which was not dropped yet.
         Schema::dropIfExists('branch_expense_category');
 
         Schema::create('branch_expense_category', function (Blueprint $table) {
@@ -28,7 +30,8 @@ return new class extends Migration
         );
 
         Schema::table('expense_categories', function (Blueprint $table) {
-            // المفتاح الأجنبي أولاً: على MySQL الفهرس الفريد (branch_id, name) هو ما يسنده، فلا يُحذف قبله (1553).
+            // The foreign key first: on MySQL the unique index (branch_id, name) is what backs it,
+            // so the index is not dropped before it (1553).
             $table->dropForeign(['branch_id']);
             $table->dropUnique(['branch_id', 'name']);
             $table->dropColumn('branch_id');
@@ -41,7 +44,8 @@ return new class extends Migration
             $table->foreignId('branch_id')->nullable()->after('id')->constrained()->nullOnDelete();
         });
 
-        // فئةٌ لعدّة فروع تعود إلى أوّلها — لا يحمل العمود الواحد أكثر.
+        // A category for several branches goes back to the first of them — a single column holds no
+        // more.
         foreach (DB::table('branch_expense_category')->orderBy('branch_id')->get() as $row) {
             DB::table('expense_categories')->where('id', $row->expense_category_id)->whereNull('branch_id')
                 ->update(['branch_id' => $row->branch_id]);

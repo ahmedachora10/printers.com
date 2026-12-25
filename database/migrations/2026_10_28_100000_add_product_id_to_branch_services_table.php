@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * منتجٌ يُباع كخدمة: خدمة الفرع المربوطة به — واحدةٌ لكل منتج. منه يُقرأ
-     * السعر والتكلفة والحالة، والمخزون يُسحب من صفّ الخامة كأي خدمة.
+     * A product sold as a service: the branch service linked to it — one per product. The price,
+     * cost and status are read from it, and stock is drawn through the material row like any
+     * service.
      */
     public function up(): void
     {

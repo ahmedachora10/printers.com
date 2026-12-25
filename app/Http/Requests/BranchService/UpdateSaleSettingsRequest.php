@@ -7,9 +7,9 @@ use App\Http\Requests\BranchService\Concerns\ValidatesSellingPriceBounds;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * «إعدادات البيع» للمنتج المربوط بخدمة، من شاشة المنتجات (أجوبة العميل —
- * السؤال 4). ما لا يعكسه sync() من المنتج فقط: حدّا سعر البيع للموظف، أقصى
- * خصم، وأمثلة الملاحظات — بقواعد شاشة الخدمات نفسها.
+ * The "selling settings" of a product linked to a service, from the products screen (client answers
+ * — question 4). Only what sync() does not mirror from the product: the employee's two price
+ * limits, the maximum discount and note examples — under the services screen's own rules.
  */
 class UpdateSaleSettingsRequest extends FormRequest
 {

@@ -18,28 +18,29 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * تاسك 100 — المحادثة الداخلية على فاتورة الخدمات. الحمولة نفسها تُبنى في
- * InvoiceController::show (BuildInvoiceThreadAction)، وهنا الكتابة وحدها.
+ * Task 100 — the internal thread on a service invoice. The payload itself is built in
+ * InvoiceController::show (BuildInvoiceThreadAction); only writing is here.
  */
 class InvoiceMessageController extends Controller
 {
     use BuildsPagedProps;
 
     /**
-     * تاسك 209 — قائمة الملاحظات وحدها، الأحدث أولاً، كلٌّ إلى فاتورتها. تُرى بقاعدة
-     * المحادثة نفسها: فرع الناظر، والمراجعون كل الخيوط، والموظف خيوط فواتيره
-     * وما شارك فيه — والخاصة لمرسلها ومستلمها وحدهما.
+     * Task 209 — the notes list on its own, newest first, each leading to its invoice. Visible by
+     * the thread's own rule: the viewer's branch, reviewers every thread, an employee the threads
+     * of their invoices and those they took part in — and private ones for their sender and
+     * recipient alone.
      */
     public function index(Request $request): InertiaResponse
     {
         $user = $request->user();
         abort_unless(self::seesList($user), 403);
 
-        // تاسك 219: التنقّل من شاشة الفاتورة يمشي على القائمة كما تُركت.
+        // Task 219: navigation from the invoice screen walks the list as it was left.
         $filters = $request->only(self::FILTERS);
         $request->session()->put(self::LIST_FILTERS_SESSION_KEY, $filters);
 
-        // تاسك 223: صفٌّ لكل فاتورة، وآخر رسالة فيها هي ما يُعرض.
+        // Task 223: one row per invoice, showing its last message.
         $threads = InvoiceMessage::threadsFor($user, $filters)->orderByDesc('last_id')->paginate(30);
         $last = InvoiceMessage::with(['author:id,name', 'invoice:id,invoice_number,branch_id,messages_closed_at'])
             ->findMany(collect($threads->items())->pluck('last_id'))
@@ -66,13 +67,14 @@ class InvoiceMessageController extends Controller
                     'createdAt' => $m->created_at?->toIso8601String(),
                     'messageCount' => (int) $thread->message_count,
                     'unreadCount' => (int) $thread->unread_count,
-                    // تاسك 221: الإغلاق من القائمة بصلاحيته في شاشة الفاتورة.
+                    // Task 221: closing from the list, under the same permission as on the invoice
+                    // screen.
                     'closedAt' => $m->invoice?->messages_closed_at?->toIso8601String(),
                     'canClose' => $m->invoice !== null && Gate::forUser($user)->allows('moderateMessages', $m->invoice),
                 ];
             }),
             'filters' => $filters,
-            // تاسك 220: كتّاب ما يراه الناظر في القائمة وحدهم.
+            // Task 220: only the authors of what the viewer sees in the list.
             'authors' => User::whereIn('id', InvoiceMessage::query()->listedFor($user)->select('invoice_messages.user_id'))
                 ->orderBy('name')
                 ->get(['id', 'name'])
@@ -84,16 +86,17 @@ class InvoiceMessageController extends Controller
 
     private const FILTERS = ['from', 'to', 'author', 'read', 'closed'];
 
-    /** من يفتح قائمة الملاحظات (ومن يُعدّ له غير المقروء — تاسك 222). */
+    /** Whoever opens the notes list (and has unread ones counted — Task 222). */
     public static function seesList(User $user): bool
     {
         return Gate::forUser($user)->allows('review', ServiceInvoice::class) || (bool) $user->roleName?->isEmployee();
     }
 
     /**
-     * تاسك 219 — الملاحظة السابقة/التالية: خيوط القائمة بفلاترها المحفوظة،
-     * بترتيبها (آخر رسالة، الأحدث أولاً). «التالية» ما تحتها. موضع الفاتورة
-     * من آخر رسالة يراها فيها، فيبقى لها موضعٌ وإن خرجت من الفلتر (قُرئت).
+     * Task 219 — previous/next note: the list's threads under its saved filters, in its order (last
+     * message, newest first). "Next" is what comes below. The invoice's position is taken from the
+     * last message the viewer sees in it, so it keeps a position even after leaving the filter
+     * (once read).
      *
      * @return array{prevId: ?int, nextId: ?int, fromMessages: true}
      */
@@ -125,7 +128,7 @@ class InvoiceMessageController extends Controller
         return back();
     }
 
-    /** التعديل لمدير الفرع والسوبر أدمن، والنص القديم يُحفظ في السجلّ. */
+    /** Editing is for the branch manager and super admin, and the old text is kept in the log. */
     public function update(Request $request, InvoiceMessage $message): RedirectResponse
     {
         Gate::authorize('moderateMessages', $message->invoice);
@@ -149,7 +152,7 @@ class InvoiceMessageController extends Controller
         return back();
     }
 
-    /** حذفٌ ناعم: الرسالة تبقى في الخيط «حُذفت بواسطة…»، ونصّها في السجلّ. */
+    /** A soft delete: the message stays in the thread as "deleted by…", with its text in the log. */
     public function destroy(Request $request, InvoiceMessage $message): RedirectResponse
     {
         Gate::authorize('moderateMessages', $message->invoice);
@@ -180,7 +183,7 @@ class InvoiceMessageController extends Controller
         return back();
     }
 
-    /** إغلاق المحادثة وفتحها — سجلّ الفاتورة (LogsActivity) يحفظ من ومتى. */
+    /** Closing and reopening the thread — the invoice log (LogsActivity) keeps who and when. */
     public function toggleClosed(Request $request, ServiceInvoice $invoice): RedirectResponse
     {
         Gate::authorize('moderateMessages', $invoice);
@@ -192,7 +195,7 @@ class InvoiceMessageController extends Controller
         return back();
     }
 
-    /** المرفق على القرص الخاص، يُبثّ لمن يرى الخيط وحده. */
+    /** The attachment is on private storage, streamed only to those who see the thread. */
     public function attachment(Request $request, InvoiceMessage $message, Media $media): Response
     {
         Gate::authorize('viewMessages', $message->invoice);

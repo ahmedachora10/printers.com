@@ -8,11 +8,12 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * تاسك 93 — السائقون وشرائح الأسعار تحكمهما القاعدة نفسها: مدير الفرع يدير ما
- * يخصّ فرعه، والسوبر أدمن يملك الكل. سياسةٌ واحدة مسجَّلةٌ للنموذجين.
+ * Task 93 — drivers and price zones are governed by the same rule: the branch manager manages what
+ * belongs to their branch, and the super admin owns everything. One policy registered for both
+ * models.
  *
- * أبسط من `PaymentMethodPolicy`: لا صفوفَ عامّة تُستثنى هنا، لأن العميل حسم
- * أن لكل فرع قوائمه — فالملكية شرطُ مساواةٍ واحد.
+ * Simpler than `PaymentMethodPolicy`: there are no general rows to except here, since the client
+ * settled that each branch has its own lists — so ownership is a single equality condition.
  */
 class ShippingPolicy
 {
@@ -25,8 +26,8 @@ class ShippingPolicy
 
     public function create(User $user): bool
     {
-        // `branch_id` يُثبَّت على الخادم في الـForm Request، فمدير الفرع لا
-        // يكتب لفرعٍ غيره ولو أرسل معرِّفاً في الطلب.
+        // `branch_id` is pinned on the server in the Form Request, so a branch manager does not
+        // write for another branch even if they send an id in the request.
         return $user->roleName->isSuperAdmin()
             || ($user->roleName->isBranchAdmin() && $user->branchId !== null);
     }
@@ -42,8 +43,9 @@ class ShippingPolicy
     }
 
     /**
-     * تاسك 127 — قراءة كشف التوصيل وحدها، والمحاسب فيها. مفصولةٌ عن `viewAny`
-     * عمداً: المحاسب يتابع ما على السائقين ولا يضيف سائقاً ولا يسعّر شريحة.
+     * Task 127 — reading the delivery statement alone, with the accountant included. Deliberately
+     * separate from `viewAny`: the accountant follows what the drivers are due and neither adds a
+     * driver nor prices a zone.
      */
     public function viewDeliveries(User $user): bool
     {
@@ -52,11 +54,12 @@ class ShippingPolicy
     }
 
     /**
-     * تاسك 111 — تسوية أجر السائق وإلغاؤها، في فرع الطلب.
+     * Task 111 — settling the driver's wage and cancelling it, in the request's branch.
      *
-     * تاسك 152: والمحاسب على فرعه، استلاماً وإلغاءً كمديره. التسوية تُنشأ
-     * معتمدةً مع أن المحاسب لا يعتمد المصروفات (`approveAny`) — استثناءٌ مقصود،
-     * فمصروف التسوية لا يُدار إلا من الكشف و`ExpensePolicy` يقفله هناك.
+     * Task 152: and the accountant on their branch, settling and cancelling like its manager. The
+     * settlement is created approved even though the accountant does not approve expenses
+     * (`approveAny`) — a deliberate exception, since a settlement expense is only managed from the
+     * statement and `ExpensePolicy` locks it there.
      */
     public function settle(User $user, int $branchId): bool
     {

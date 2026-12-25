@@ -5,10 +5,9 @@ import { type CatalogueBranchOption } from '@/types/catalogue';
 import { type ImportScope } from '@/types/import';
 
 /**
- * تاسك 47: every catalogue row — category, subcategory, price — belongs either
- * to one branch or to the shared catalogue everyone inherits. The three admin
- * screens answer the same questions about that ownership, so they answer them
- * from here rather than each in its own words.
+ * Task 47: every catalogue row — category, subcategory, price — belongs either to one branch or to
+ * the shared catalogue everyone inherits. The three admin screens answer the same questions about
+ * that ownership, so they answer them from here rather than each in its own words.
  */
 export interface CatalogueScope {
     /** Super admin only: the branches they may author rows for. Null = the user is pinned to one branch. */

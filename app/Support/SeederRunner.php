@@ -6,14 +6,14 @@ use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
 /**
- * تشغيل زارعٍ في مُفسِّرٍ جديد.
+ * Running a seeder in a fresh interpreter.
  *
- * يُحتاج إليه حين تُثبَّت faker في أثناء العملية نفسها: دالّة fake() تُعرَّف
- * عند الإقلاع وبشرط وجود ‎\Faker\Factory‎، وذاك الشرط قُضي فيه قبل التثبيت،
- * ومُحمِّل الأصناف المُسجَّل يحمل خريطةً قديمة لا يُحدّثها طلبُ autoload.php
- * مرةً أخرى. فلا علاج إلا عمليةٌ تقرأ vendor كما صار.
+ * Needed when faker is installed during the process itself: the fake() function is defined at boot
+ * on the condition that \Faker\Factory exists, and that condition was settled before the
+ * installation, while the registered class loader holds an old map that requiring autoload.php
+ * again does not refresh. So the only cure is a process that reads vendor as it has become.
  *
- * يشترك فيه أمرُ النشر وشاشةُ الأوامر المفردة، فالمنطق واحدٌ في الموضعين.
+ * Shared by the deploy command and the single commands screen, so the logic is one in both places.
  */
 class SeederRunner
 {
@@ -31,7 +31,7 @@ class SeederRunner
     }
 
     /**
-     * هل يمكن فتح عمليةٍ جديدة أصلاً؟ بعض الاستضافات تُعطّل proc_open.
+     * Can a new process be opened at all? Some hosts disable proc_open.
      */
     public static function canRunFresh(): bool
     {

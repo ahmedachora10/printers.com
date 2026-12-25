@@ -39,10 +39,10 @@ class CreatePurchaseOrderAction
     }
 
     /**
-     * سطر أمر الشراء بوحدة شراء المنتج: الكمية والتكلفة كما يكتبهما المورد
-     * (كرتون بـ 60 ر.س)، والمعامل لقطةٌ على السطر — الاستلام يضربه في الكمية
-     * فيدخل المخزون بوحدة المنتج. طلب الشراء الداخلي يرسل `unit_factor` = 1
-     * لأن كمياته بوحدة المخزون أصلاً.
+     * A purchase order line is in the product's purchase unit: quantity and cost as the supplier
+     * writes them (a carton at 60 SAR), with the factor as a snapshot on the line — receiving
+     * multiplies it by the quantity, so stock comes in in the product's unit. An internal purchase
+     * request sends `unit_factor` = 1 because its quantities are already in the stock unit.
      *
      * @param  array<string, mixed>  $line
      * @return array<string, mixed>

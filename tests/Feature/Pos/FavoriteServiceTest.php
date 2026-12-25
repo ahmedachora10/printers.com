@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** خدمة فرعٍ بسيطة — الـPivot لا يعيد المفتاح عند الإنشاء، فتُعاد قراءتها. */
+/** A simple branch service — the Pivot does not return the key on creation, so it is read back. */
 function makeFavoritableService(Branch $branch, ?string $name = null): BranchService
 {
     $template = ServiceTemplate::factory()->create($name ? ['name' => $name] : []);
@@ -29,7 +29,7 @@ function makeFavoritableService(Branch $branch, ?string $name = null): BranchSer
 }
 
 /**
- * تاسك 76: خدمات مفضّلة لكل موظف تُرفع أعلى قائمة نقطة البيع.
+ * Task 76: favorite services per employee, raised to the top of the POS list.
  */
 describe('Favorite services', function () {
     beforeEach(function () {
@@ -95,7 +95,7 @@ describe('Favorite services', function () {
 
         $this->actingAs($this->employee)->post(route('pos.service.favorites.toggle', $this->service->id));
 
-        // التفضيل شخصيّ: زميلُه يفتح الشاشة نفسها فلا يرى نجمته.
+        // The favorite is personal: a colleague opens the same screen and does not see their star.
         $this->actingAs($colleague)
             ->get(route('pos.service.create'))
             ->assertOk()

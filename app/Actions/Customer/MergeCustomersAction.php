@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\Schema;
 class MergeCustomersAction
 {
     /**
-     * يذوب $secondary في $primary: فواتيره وحركات ولائه وعناوينه وعروض أسعاره
-     * تنتقل، وحساب كل فرعٍ ينتقل كما هو — إلا فرعاً للأصليّ فيه حساب، فتُجمع
-     * النقاط والإنفاق ويبقى المستوى الأعلى.
+     * Folds $secondary into $primary: their invoices, loyalty movements, addresses and quotations
+     * move, and each branch account moves as is — except for a branch where the primary already has
+     * an account, where points and spend are added up and the higher tier is kept.
      */
     public function handle(Customer $primary, Customer $secondary): Customer
     {

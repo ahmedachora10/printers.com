@@ -9,23 +9,25 @@ use App\Models\ServiceInvoice;
 use Illuminate\Support\Facades\DB;
 
 /**
- * الرصيد الذي يستطيع العميل استبداله فعلاً = رصيده المسجَّل ناقصاً ما حُجز منه.
+ * The balance a customer can actually redeem = their recorded balance minus what is reserved from
+ * it.
  *
- * النقاط تُخصم من الرصيد عند اعتماد الفاتورة لا عند إنشائها، فالفاتورة غير
- * المعتمدة (آجلة أو مدفوعة جزئياً) تحمل نقاطاً **محجوزة**: قيمتها مخصومة من
- * إجمالي الفاتورة بالفعل، لكن رصيد العميل لم يُمسّ بعد. حجزُها هو ما يمنع
- * استبدال النقاط نفسها مرتين على فاتورتين تنتظران الاعتماد.
+ * Points are deducted on invoice approval, not creation, so an unapproved invoice (due or partially
+ * paid) carries **reserved** points: their value is already off the invoice total, but the
+ * customer's balance has not been touched. Reserving them is what prevents redeeming the same
+ * points twice on two invoices awaiting approval.
  *
- * الحجز يُشتقّ من الفواتير نفسها فلا يوجد عدّاد ثانٍ يمكن أن يفارق الحقيقة:
- * كل فاتورة غير معتمدة لها points_redeemed ولم تُختم بـ points_redeemed_at.
- * والفواتير القديمة — التي خُصمت نقاطها لحظة الإنشاء — مختومة كلها، فلا تُحجز
- * مرة أخرى فوق خصمٍ وقع.
+ * The reservation is derived from the invoices themselves, so there is no second counter that could
+ * drift from the truth: every unapproved invoice with points_redeemed and no points_redeemed_at
+ * stamp. Older invoices — whose points were deducted at creation — are all stamped, so they are not
+ * reserved again on top of a deduction that already happened.
  */
 class ResolveAvailablePointsAction
 {
     /**
-     * الرصيد المتاح للاستبدال، مع استثناء حجز فاتورةٍ بعينها — الفاتورة قيد
-     * التعديل تُحسب نقاطها المحجوزة لها هي، فإعادة إرسال العدد نفسه لا تُرفض.
+     * The balance available for redemption, excluding one invoice's own reservation — an invoice
+     * being edited is credited with the points reserved for it, so resubmitting the same number is
+     * not refused.
      */
     public function handle(Customer $customer, int $branchId, ProductInvoice|ServiceInvoice|null $excluding = null): int
     {
@@ -34,15 +36,18 @@ class ResolveAvailablePointsAction
         return max(0, $balance - $this->reserved((int) $customer->id, $branchId, $excluding));
     }
 
-    /** مجموع النقاط المحجوزة على فواتير العميل غير المعتمدة في الفرع، من النوعين معاً. */
+    /**
+     * Total points reserved on the customer's unapproved invoices in the branch, both types
+     * together.
+     */
     public function reserved(int $customerId, int $branchId, ProductInvoice|ServiceInvoice|null $excluding = null): int
     {
         return $this->reservedFor([$customerId], $branchId, $excluding)[$customerId] ?? 0;
     }
 
     /**
-     * الحجز لعدة عملاء دفعةً واحدة — استعلامان لا استعلامان لكل عميل، تحتاجهما
-     * قائمةُ البحث في نقطة البيع.
+     * Reservations for several customers at once — two queries rather than two per customer, as the
+     * POS search list needs.
      *
      * @param  list<int>  $customerIds
      * @return array<int, int>
@@ -64,7 +69,7 @@ class ResolveAvailablePointsAction
             $rows = DB::table($instance->getTable())
                 ->selectRaw('customer_id, SUM(points_redeemed) as total')
                 ->whereIn('customer_id', $customerIds)
-                // النقاط لكل فرع، فحجزها كذلك.
+                // Points are per branch, so their reservation is too.
                 ->where('branch_id', $branchId)
                 ->whereNull('deleted_at')
                 ->whereNull('points_redeemed_at')

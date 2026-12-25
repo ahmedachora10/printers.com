@@ -9,11 +9,12 @@ use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
- * تصدير تقرير الحوافز والخصومات: ثلاث أوراق — الملخّص لكل موظف، ثم تفصيل الخطط،
- * ثم تفصيل الخصومات.
+ * Incentives and deductions report export: three sheets — the summary per employee, then plan
+ * details, then deduction details.
  *
- * ثلاثٌ لا واحدة لأن الورقة الواحدة كانت ستُجبر الحسم والخطة على ترويسةٍ واحدة،
- * وهما شيئان مختلفان: للخطة مستهدَفٌ ونسبة إنجاز، وللحسم سببٌ ومن طبّقه.
+ * Three rather than one because a single sheet would force deductions and plans under one heading,
+ * and they are different things: a plan has a target and an achievement rate, a deduction has a
+ * reason and whoever applied it.
  */
 class IncentiveReportExport implements WithMultipleSheets
 {

@@ -5,7 +5,10 @@ namespace App\Http\Requests\StockTransfer;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/** اعتماد وتسليم — بكمياتٍ قد تقلّ عن المطلوب حسب المتوفر، ولا تزيد عليه. */
+/**
+ * Approve and ship — with quantities possibly below what was requested depending on availability,
+ * never above it.
+ */
 class ShipStockTransferRequest extends FormRequest
 {
     public function authorize(): bool
@@ -23,7 +26,7 @@ class ShipStockTransferRequest extends FormRequest
         ];
     }
 
-    /** @return array<int, float> line id => الكمية */
+    /** @return array<int, float> line id => quantity */
     public function shippedById(): array
     {
         return collect($this->validated('lines'))->mapWithKeys(fn ($l) => [(int) $l['id'] => (float) $l['shipped_qty']])->all();

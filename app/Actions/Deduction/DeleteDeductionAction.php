@@ -6,11 +6,12 @@ use App\Models\EmployeeDeduction;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ملاحظات العميل: «إمكانية حذف الخصومات» — حسمٌ سُجّل خطأً يُلغى بحذفه لا بقيدٍ
- * معاكس، كي لا يقرأ الموظف سطرين عن حسمٍ لم يقع.
+ * Client notes: "ability to delete deductions" — a deduction recorded by mistake is undone by
+ * deleting it, not by an opposite entry, so the employee does not read two lines about a deduction
+ * that never happened.
  *
- * والحذف soft: يخرج الصفّ من كل عرضٍ ومجموع ويبقى في القاعدة، ويُسجَّل الفاعل في
- * سجلّ النشاط — فلا يضيع أثر مبلغٍ مسّ راتب موظف.
+ * The delete is soft: the row leaves every view and total but stays in the database, and the actor
+ * is recorded in the activity log — so an amount that touched an employee's salary keeps its trace.
  */
 class DeleteDeductionAction
 {

@@ -8,13 +8,13 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 187 — المصروف يُربط بأكثر من فاتورة، ولكل فاتورة حصّتها من المبلغ.
-     * الربط القديم (`expenses.service_invoice_id`، تاسك 112) يُنقل صفّاً بكامل
-     * المبلغ ثم يُحذف العمود — مصدرٌ واحد للربط.
+     * Task 187 — an expense is linked to more than one invoice, each with its share of the amount.
+     * The old link (`expenses.service_invoice_id`, Task 112) is moved to a row with the full amount
+     * and the column is then dropped — a single source for the link.
      *
-     * الترتيب مقصود: SQLite يعيد بناء `expenses` عند حذف العمود، وداخل المعاملة
-     * يُطلق ذلك حذف الصفوف المتتالي (cascade) من جدولٍ يشير إليه — فالجدول الوسيط
-     * يُنشأ بعد إعادة البناء، والروابط تُحمل في الذاكرة بينهما.
+     * The order is deliberate: SQLite rebuilds `expenses` when the column is dropped, and inside
+     * the transaction that fires the cascading delete of rows from a table referencing it — so the
+     * pivot table is created after the rebuild, and the links are held in memory in between.
      */
     public function up(): void
     {
@@ -41,7 +41,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        // مصروفٌ بعدّة فواتير يعود إلى أولاها.
+        // An expense with several invoices goes back to the first of them.
         $links = DB::table('expense_service_invoice')
             ->selectRaw('expense_id, MIN(service_invoice_id) as invoice_id')
             ->groupBy('expense_id')

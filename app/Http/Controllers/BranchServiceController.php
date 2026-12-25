@@ -57,7 +57,8 @@ class BranchServiceController extends Controller
 
         $query->filteredBy($request->only(['search', 'status']));
 
-        // تاسك 82: نفس ترتيب قوالب الخدمات، فالشاشتان تعرضان الخدمات نفسها.
+        // Task 82: the same order as the service templates, since both screens show the same
+        // services.
         $branchServices = $query
             ->join('service_templates', 'service_templates.id', '=', 'branch_services.service_template_id')
             ->orderBy('service_templates.sort_order')
@@ -66,8 +67,8 @@ class BranchServiceController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        // تاسك 236: خدمات الفرع وحده — العامة تصله باستيراد ملفٍّ من فرعٍ قائم
-        // (فتُنشأ له نسخٌ خاصة) أو بربط السوبر أدمن.
+        // Task 236: the branch's own services only — general ones reach it by importing a file from
+        // an existing branch (which creates its own copies) or by a super admin linking them.
         $serviceTemplates = ServiceTemplate::query()
             ->where('is_active', true)
             ->where('branch_id', $branchId)
@@ -118,8 +119,9 @@ class BranchServiceController extends Controller
     }
 
     /**
-     * «تحويل إلى منتجات» (أجوبة العميل، 5 ديسمبر 2026): كل خدمة محدَّدة تصير
-     * منتج مخزون — الصف نفسه، فتبقى عمولاتها وفواتيرها. الصلاحية لكل صف في الطلب.
+     * "Convert to products" (client answers, 5 December 2026): each selected service becomes a
+     * stock product — the same row, so its commissions and invoices stay. Authorization is per row,
+     * in the request.
      */
     public function convertToProducts(ConvertServicesToProductsRequest $request, ConvertServicesToProductsAction $action): RedirectResponse
     {
@@ -128,7 +130,7 @@ class BranchServiceController extends Controller
         return back()->with('success', 'تم تحويل '.count($products).' خدمة إلى منتجات — تُدار الآن من شاشة المنتجات');
     }
 
-    /** إعدادات البيع للمنتج المربوط — من شاشة المنتجات (السؤال 4). */
+    /** Selling settings of the linked product — from the products screen (question 4). */
     public function updateSaleSettings(UpdateSaleSettingsRequest $request, BranchService $branchService): RedirectResponse
     {
         Gate::authorize('update', $branchService);
@@ -138,7 +140,10 @@ class BranchServiceController extends Controller
         return back()->with('success', 'تم حفظ إعدادات البيع');
     }
 
-    /** ربط/تعديل القالب على عدّة فروع من نافذة «إدارة فروع القالب» (سوبر أدمن). */
+    /**
+     * Attach/update the template on several branches from the "manage template branches" dialog
+     * (super admin).
+     */
     public function bulkUpsert(BulkUpsertBranchServicesRequest $request, ServiceTemplate $serviceTemplate, BulkUpsertBranchServicesAction $action): RedirectResponse
     {
         Gate::authorize('create', BranchService::class);
@@ -153,7 +158,7 @@ class BranchServiceController extends Controller
         return back()->with('success', 'تم تطبيق الشروط على الفروع المحدّدة');
     }
 
-    /** فصل القالب عن عدّة فروع دفعةً واحدة — بنفس قاعدة الفصل الفردي. */
+    /** Detach the template from several branches at once — under the same rule as a single detach. */
     public function bulkDestroy(Request $request, ServiceTemplate $serviceTemplate, DetachBranchServiceAction $action): RedirectResponse
     {
         $ids = $request->validate(['ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer']])['ids'];
@@ -169,8 +174,8 @@ class BranchServiceController extends Controller
     }
 
     /**
-     * تاسك 50: خامات المخزون لهذه الخدمة. القائمة المرسلة هي القائمة كاملة —
-     * ما لم يَرِد فيها يُحذف من التعريف (ولا يمسّ ذلك حركات المخزون السابقة).
+     * Task 50: this service's stock materials. The submitted list is the complete list — whatever
+     * is not in it is removed from the definition (without touching earlier stock movements).
      */
     public function updateMaterials(
         UpdateBranchServiceMaterialsRequest $request,
@@ -211,7 +216,7 @@ class BranchServiceController extends Controller
         return back()->with('success', 'تم تحديث عمولات الموظفين بنجاح');
     }
 
-    /** تاسك 153: عمولة كل مندوب على هذه الخدمة — تُقفل على الموظف في نقطة البيع. */
+    /** Task 153: each agent's commission on this service — locked for the employee in the POS. */
     public function updateAgentCommissions(
         UpdateAgentCommissionsRequest $request,
         BranchService $branchService,
@@ -227,7 +232,7 @@ class BranchServiceController extends Controller
         return back()->with('success', 'تم تحديث عمولات المناديب بنجاح');
     }
 
-    /** ورقتا الخدمات وعمولات الموظفين لهذا الفرع — انظر BranchServicesExport. */
+    /** This branch's services and employee commissions sheets — see BranchServicesExport. */
     public function export(Request $request): BinaryFileResponse
     {
         Gate::authorize('viewAny', BranchService::class);
@@ -264,8 +269,8 @@ class BranchServiceController extends Controller
     }
 
     /**
-     * الفرع الذي تعمل عليه الشاشة كلّها: فرعُ مديرِها. ومن لا فرع يملكه لا شيء
-     * له هنا يراه أو يستورد إليه — والسوبر أدمن يصل الخدمات من شاشة القوالب.
+     * The branch the whole screen works on: its manager's. Whoever owns no branch has nothing here
+     * to see or import into — and the super admin reaches services from the templates screen.
      */
     private function ownedBranch(): Branch
     {

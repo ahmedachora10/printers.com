@@ -7,8 +7,8 @@ use App\Models\InvoiceReturnRequest;
 use Illuminate\Notifications\Notification;
 
 /**
- * تاسك 135 — طلب استرجاع: عند رفعه للمعتمدين (pending)، وعند البتّ فيه
- * للموظف صاحبه (completed / rejected بسببه).
+ * Task 135 — a return request: when raised, to the approvers (pending), and when decided, to the
+ * employee who owns it (completed / rejected with its reason).
  */
 class ReturnRequestNotification extends Notification
 {

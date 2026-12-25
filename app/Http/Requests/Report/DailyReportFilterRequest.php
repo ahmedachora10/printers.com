@@ -45,7 +45,7 @@ class DailyReportFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            // تاسك 246: «3,7» — ResolveReportScope يحلّلها.
+            // Task 246: "3,7" — ResolveReportScope parses it.
             'branch' => ['nullable', 'string'],
             'employee' => ['nullable', 'array'],
             'employee.*' => ['integer', 'exists:users,id'],

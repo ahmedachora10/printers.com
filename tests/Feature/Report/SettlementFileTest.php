@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
-// تاسك 122 — ملف موازنة الشبكة ليومٍ وفرع، من تقرير المبيعات.
+// Task 122 — the network balancing file for a day and branch, from the sales report.
 describe('Settlement file', function () {
     beforeEach(function () {
         $this->withoutVite();

@@ -5,9 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Records who cancelled a service invoice and when (تاسك 18): the employee is
- * shown the reason together with the reviewer's name and the cancellation date,
- * which `cancellation_reason` alone could not answer.
+ * Records who cancelled a service invoice and when (Task 18): the employee is shown the reason
+ * together with the reviewer's name and the cancellation date, which `cancellation_reason` alone
+ * could not answer.
  */
 return new class extends Migration
 {

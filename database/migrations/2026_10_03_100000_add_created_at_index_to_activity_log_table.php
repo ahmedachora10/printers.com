@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * شاشة سجلّ النشاط العامّة تصفّي بالتاريخ، فبلا فهرسٍ تمسح الجدول كلّه.
+     * The general activity log screen filters by date, so without an index it scans the whole
+     * table.
      */
     public function up(): void
     {

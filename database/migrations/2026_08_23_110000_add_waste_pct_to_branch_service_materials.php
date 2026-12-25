@@ -5,9 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * نسبة الهالك لكل خامة: الطباعة لا تخلو من فاقد قصٍّ وضبطِ ألوان، فالمستهلك فعلاً
- * من المخزون أكبر من الكمية المحسوبة على المقاس. صفرٌ افتراضاً فلا يتغيّر خصمُ أي
- * خامة معرَّفة اليوم حتى تُضبط نسبتها.
+ * A waste percentage per material: printing always loses some to trimming and color setup, so what
+ * is actually consumed from stock is more than the quantity computed from the dimensions. Zero by
+ * default, so no material defined today changes its deduction until its percentage is set.
  */
 return new class extends Migration
 {

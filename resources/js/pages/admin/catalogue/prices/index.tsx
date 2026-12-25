@@ -53,7 +53,7 @@ export default function CatalogPricesIndex({ subcategory, prices, filters, branc
     const [editing, setEditing] = useState<CatalogPrice | null>(null);
     const [deleting, setDeleting] = useState<CatalogPrice | null>(null);
     const [importOpen, setImportOpen] = useState(false);
-    // Opening suggestion only: the dialog asks where the sheet lands (تاسك 47).
+    // Opening suggestion only: the dialog asks where the sheet lands (Task 47).
     const [importBranch, setImportBranch] = useState(filters.branch ?? GENERAL);
 
     function openCreate() {

@@ -23,8 +23,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * فاتورة خدمة آجلة من نقطة بيع الموظف: 3 × 10 = 30 قبل الخصم، والأسعار شاملة
- * للضريبة (15%).
+ * A due service invoice from the employee POS: 3 × 10 = 30 before the discount, and the prices
+ * include VAT (15%).
  */
 function deferredServicePayload(array $overrides = []): array
 {
@@ -70,7 +70,7 @@ describe('Deferred loyalty redemption', function () {
         LoyaltyConfig::factory()->create([
             'branch_id' => $this->branch->id,
             'earning_rate' => 1,
-            'redemption_rate' => 100, // 100 نقطة = 1 ر.س
+            'redemption_rate' => 100, // 100 points = 1 SAR
             'min_redemption_points' => 500,
         ]);
 
@@ -85,7 +85,7 @@ describe('Deferred loyalty redemption', function () {
         $this->actingAs($this->employee);
     });
 
-    // ---- فاتورة الخدمة: الحجز ثم الخصم عند الاعتماد -------------------------
+    // ---- The service invoice: reserving, then deducting on approval -------------------------
 
     it('discounts the invoice but leaves the balance untouched until approval', function () {
         $this->post(route('pos.service.store'), deferredServicePayload([
@@ -95,11 +95,11 @@ describe('Deferred loyalty redemption', function () {
 
         $invoice = ServiceInvoice::firstOrFail();
 
-        // الخصم يظهر على الفاتورة من أول لحظة: 30 − 5 = 25 شاملاً الضريبة.
+        // The discount appears on the invoice from the first moment: 30 − 5 = 25 including VAT.
         expect((int) $invoice->points_redeemed)->toBe(500)
             ->and((float) $invoice->points_discount)->toBe(5.00)
             ->and((float) $invoice->total_amount)->toBe(25.00)
-            // ولم يُخصم من الرصيد شيء بعد، ولا حركة ولاء كُتبت.
+            // Nothing was deducted from the balance yet, and no loyalty movement was written.
             ->and($invoice->points_redeemed_at)->toBeNull()
             ->and(account($this->customer)->points_balance)->toBe(1000)
             ->and(LoyaltyTransaction::count())->toBe(0);
@@ -117,7 +117,7 @@ describe('Deferred loyalty redemption', function () {
             ->patch(route('invoices.service.pay', $invoice))
             ->assertSessionHasNoErrors();
 
-        // 1000 − 500 مستبدلة = 500، ثم اكتساب FLOOR(25 ÷ 1.15) = 21 → 521.
+        // 1000 − 500 redeemed = 500, then earning FLOOR(25 ÷ 1.15) = 21 → 521.
         expect(account($this->customer)->points_balance)->toBe(521)
             ->and($invoice->refresh()->points_redeemed_at)->not->toBeNull();
 
@@ -135,7 +135,7 @@ describe('Deferred loyalty redemption', function () {
         ]);
     });
 
-    // ---- الحجز يمنع استبدال النقاط نفسها مرتين -----------------------------
+    // ---- Reserving prevents redeeming the same points twice -----------------------------
 
     it('reserves the points against a second unapproved invoice', function () {
         account($this->customer)->update(['points_balance' => 900]);
@@ -145,7 +145,8 @@ describe('Deferred loyalty redemption', function () {
             'redeem_points' => 500,
         ]));
 
-        // بقي 400 متاحاً فقط، فطلبُ 500 أخرى يُرفض ولا تُنشأ فاتورة ثانية.
+        // Only 400 remained available, so requesting another 500 is refused and no second invoice
+        // is created.
         $this->post(route('pos.service.store'), deferredServicePayload([
             'customer_id' => $this->customer->id,
             'redeem_points' => 500,
@@ -173,7 +174,7 @@ describe('Deferred loyalty redemption', function () {
             ],
         ]))->assertSessionHasNoErrors();
 
-        // 40 − 5 = 35، والنقاط ما زالت محجوزة لا مخصومة.
+        // 40 − 5 = 35, and the points are still reserved, not deducted.
         expect((float) $invoice->refresh()->total_amount)->toBe(35.00)
             ->and((int) $invoice->points_redeemed)->toBe(500)
             ->and($invoice->points_redeemed_at)->toBeNull()
@@ -194,14 +195,14 @@ describe('Deferred loyalty redemption', function () {
         expect(account($this->customer)->points_balance)->toBe(1000)
             ->and(LoyaltyTransaction::count())->toBe(0);
 
-        // وقد تحرّر الحجز، فبإمكانه استبدالها كلها على فاتورة جديدة.
+        // The reservation was released, so they can redeem all of them on a new invoice.
         $this->post(route('pos.service.store'), deferredServicePayload([
             'customer_id' => $this->customer->id,
             'redeem_points' => 1000,
         ]))->assertSessionHasNoErrors();
     });
 
-    // ---- فاتورة المنتجات: الخصم عند اكتمال السداد ---------------------------
+    // ---- The product invoice: deducting when settlement is complete ---------------------------
 
     it('spends the points of a due product invoice only when it is settled', function () {
         $this->actingAs($this->accountant);
@@ -236,7 +237,7 @@ describe('Deferred loyalty redemption', function () {
         expect((float) $invoice->total_amount)->toBe(25.00)
             ->and(account($this->customer)->points_balance)->toBe(1000);
 
-        // دفعة جزئية لا تعتمد الفاتورة، فلا تُخصم النقاط بعد.
+        // A partial payment does not approve the invoice, so the points are not deducted yet.
         $this->post(route('invoices.payments.store', ['type' => 'product', 'id' => $invoice->id]), [
             'payment_method_id' => $this->cash->id,
             'amount' => 10,
@@ -249,7 +250,7 @@ describe('Deferred loyalty redemption', function () {
             'amount' => 15,
         ])->assertSessionHasNoErrors();
 
-        // اكتمل السداد: 1000 − 500 = 500 ثم اكتساب 21 → 521.
+        // Settlement completed: 1000 − 500 = 500, then earning 21 → 521.
         expect(account($this->customer)->points_balance)->toBe(521)
             ->and($invoice->refresh()->points_redeemed_at)->not->toBeNull();
     });

@@ -3,18 +3,19 @@
 namespace App\Support;
 
 /**
- * إبطال الشفرة المُصرَّفة (opcache).
+ * Invalidating the compiled bytecode (opcache).
  *
- * على الاستضافات المشتركة — cPanel وLiteSpeed خاصةً — تُضبط
- * opcache.validate_timestamps صفراً أو بفترة مراجعةٍ طويلة، فتبقى النسخة
- * المُصرَّفة من ملفٍ بعينه في ذاكرة الخادم ولو كُتب الملفُ من جديد. وأخطر ما
- * يصيبه ذلك bootstrap/cache/routes.php: يبنيه `optimize` من كودٍ جديد، ويظلّ
- * الخادم يخدم جدولَ المسارات القديم — فمسارٌ أُضيف للتوّ يردّ 404 وكأنه لم
- * يُنشر، بينما أصولُ الواجهة الجديدة تعمل لأنها ملفّاتٌ ساكنة لا شفرة.
+ * On shared hosting — cPanel and LiteSpeed in particular — opcache.validate_timestamps is set to
+ * zero or to a long revalidation period, so the compiled copy of a given file stays in the server's
+ * memory even if the file is rewritten. The most dangerous thing this affects is
+ * bootstrap/cache/routes.php: `optimize` builds it from new code, and the server keeps serving the
+ * old route table — so a route just added answers 404 as if it had not been deployed, while the new
+ * frontend assets work because they are static files, not code.
  *
- * والنشر هنا يجري داخل طلب ويب (مسار ‎/deploy‎ وشاشة النشر)، فالإبطال من هنا
- * يصيب ذاكرة الخادم التي تخدم الزوّار. أمّا من سطر الأوامر فلكلّ عمليةٍ
- * ذاكرتها المنفصلة، ولا يُغني الإبطالُ حينها عن إعادة تشغيل PHP.
+ * Deployment here runs inside a web request (the /deploy route and the deployment screen), so
+ * invalidating from here hits the memory of the server that serves visitors. From the command line,
+ * though, each process has its own separate memory, and invalidating is then no substitute for
+ * restarting PHP.
  */
 class Bytecode
 {
@@ -24,7 +25,7 @@ class Bytecode
             return false;
         }
 
-        // opcache.restrict_api قد يمنع الاستدعاء، فيُطلق تنبيهاً لا استثناء.
+        // opcache.restrict_api may block the call, raising a warning rather than an exception.
         return @opcache_reset() === true;
     }
 }

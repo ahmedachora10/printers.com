@@ -4,8 +4,9 @@ import { usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 
 /**
- * زرّ «تصدير Excel» المشترك بين صفحات التقارير. مراجع الحسابات (تاسك 125) يطّلع
- * على التقرير ولا يصدّره — ومسارات التصدير خارج مجموعته أصلاً — فلا يُعرض له.
+ * The "export to Excel" button shared between the report pages. The auditor (Task 125) views the
+ * report and does not export it — the export routes are outside their group anyway — so it is not
+ * shown to them.
  */
 export function ReportExportButton({ href, disabled }: { href: string; disabled?: boolean }) {
     if (usePage<SharedData>().props.auth.role === 'auditor') {

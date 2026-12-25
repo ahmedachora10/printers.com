@@ -5,9 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 262(ب) — «نشط / موقوف» لكل فرع (أجوبة العميل 17/12، الخيار ب): صفٌّ = الفئة موقوفة
- * في ذلك الفرع، فلا تُعرض عند إضافة منتج جديد فيه، والمنتجات القديمة تبقى عليها.
- * جدولٌ مستقل لا عمودٌ على branch_product_category: الفئة العامة لا صفوف لها هناك.
+ * Task 262(b) — "active / stopped" per branch (client answers 17/12, option b): a row = the
+ * category is stopped in that branch, so it is not offered when adding a new product there, and old
+ * products stay on it. A separate table rather than a column on branch_product_category: a general
+ * category has no rows there.
  */
 return new class extends Migration
 {

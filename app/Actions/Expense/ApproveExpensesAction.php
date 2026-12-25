@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 113 — يعتمد ما لم يُعتمد من الاستعلام المُمرَّر: مصروفاً واحداً أو كل ما
- * يطابق فلاتر الشاشة. تحديثٌ واحد بلا أحداث نموذج، فلا يُكتب سطر سجلٍّ لكل
- * مصروف، بل سطرٌ واحد للعملية.
+ * Task 113 — approves whatever is unapproved in the given query: a single expense or everything
+ * matching the screen's filters. One update without model events, so instead of a log row per
+ * expense there is one row for the operation.
  */
 class ApproveExpensesAction
 {
@@ -17,7 +17,8 @@ class ApproveExpensesAction
     public function handle(Builder $query): int
     {
         return DB::transaction(function () use ($query) {
-            // تاسك 157: طلب الموظف يُقبل أولاً — لا يُعتمد ما لم يُحسب بعد.
+            // Task 157: an employee request is accepted first — what is not counted yet cannot be
+            // approved.
             $pending = (clone $query)->whereNull('approved_at')->where(Expense::counted());
             $count = (clone $pending)->count();
             $total = (float) (clone $pending)->sum('total');

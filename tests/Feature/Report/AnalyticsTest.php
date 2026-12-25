@@ -203,7 +203,8 @@ describe('Advanced Analytics', function () {
             ->assertInertia(fn ($page) => $page->where('salesByType.product', 115));
     });
 
-    // تاسك 283 — كتقرير المبيعات: البيع يوم تحصيله والمرتجع سالباً يوم تسجيله.
+    // Task 283 — like the sales report: the sale on its collection day and the refund as a negative
+    // on the day it was recorded.
     it('nets refunds on their own day across revenue, employees and branches', function () {
         $sold = now()->subDay();
         $partial = anaServiceInvoice($this->branch, $this->branchAdmin, ['paid_at' => $sold]);
@@ -350,7 +351,7 @@ describe('Advanced Analytics', function () {
                 ->where('loyalty.pointsMonthly', fn ($months) => collect($months)->sum('earned') === 0));
     });
 
-    // ── تاسك 114: أكثر الأوقات مبيعاً ─────────────────────────────
+    // ── Task 114: best-selling times ─────────────────────────────
 
     it('buckets the range invoices by the hour they were raised, cancelled ones out', function () {
         $at = fn (string $time, array $overrides = []) => tap(anaServiceInvoice($this->branch, $this->branchAdmin, $overrides), fn ($i) => $i

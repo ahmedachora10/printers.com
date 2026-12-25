@@ -11,14 +11,15 @@ use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * تاسك 72: فئات المنتجات كاملةً في ورقةٍ واحدة، تعود بالاستيراد كما خرجت.
+ * Task 72: all product categories in one sheet that imports back as it was exported.
  *
- * تاسك 237: الورقة ما يراه المستخدم — كل الفئات للسوبر أدمن، والعامة + ما يشمل
- * فرعه لمدير الفرع. لا عمود «فروع»: النطاق يُحدَّد من الشاشة لا من الملف.
+ * Task 237: the sheet is what the user sees — every category for a super admin, general ones plus
+ * those covering their branch for a branch manager. There is no "branches" column: scope is set on
+ * the screen, not from the file.
  */
 class ProductCategoriesExport implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles
 {
-    /** @param  array<string, mixed>  $filters  فلاتر الشاشة — ProductCategory::scopeFilteredBy() */
+    /** @param  array<string, mixed>  $filters  Screen filters — ProductCategory::scopeFilteredBy() */
     public function __construct(private readonly array $filters = [], private readonly ?int $branchId = null) {}
 
     /** @return array<int, string> */

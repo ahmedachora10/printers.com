@@ -48,8 +48,9 @@ class CalculateServiceInvoiceAction
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  ServiceInvoice|null  $editing  الفاتورة المُعاد حسابها، إن كان هذا تعديلاً:
-     *                                        نقاطها المحجوزة لها هي، فلا تُحسب عليها.
+     * @param  ServiceInvoice|null  $editing  The invoice being recalculated, if this is an edit:
+     *                                        its reserved points are its own, so they do not count
+     *                                        against it.
      * @return array{attributes: array<string, mixed>, lines: list<CalculatedLine>, agents: list<array<string, mixed>>, coupon: ?Coupon, pointsRedeemed: int}
      */
     public function handle(array $data, User $user, int $branchId, float $vatPct, ?ServiceInvoice $editing = null): array
@@ -60,8 +61,9 @@ class CalculateServiceInvoiceAction
         // their name, commission rate, tahazir flag and discount ceiling.
         $branchServiceIds = collect((array) $data['lines'])->pluck('branch_service_id')->unique();
 
-        // تاسك 116: غير القابلة للبيع لا تُحمَّل أصلاً — فالسطر الذي يرجع بخدمةٍ
-        // عطّلها مدير النظام يسقط على شرط `$branchService` أدناه بالرسالة نفسها.
+        // Task 116: unsellable ones are not loaded at all — so a line coming back with a service
+        // the super admin disabled fails the `$branchService` condition below with the same
+        // message.
         $branchServices = BranchService::query()
             ->where('branch_id', $branchId)
             ->whereIn('id', $branchServiceIds)
@@ -80,8 +82,9 @@ class CalculateServiceInvoiceAction
 
         $lineAgents = $this->resolveLineAgents($data, $branchId);
 
-        // تاسك 153: عمولة المندوب المحدَّدة للخدمة تُفرض على الموظف وحده — مدير
-        // الفرع ومدير النظام يكتبان فوقها. والقرار من المستخدم الفاعل، كسقف السعر.
+        // Task 153: the agent commission set for the service is imposed on the employee only —
+        // branch managers and super admins may override it. Decided by the acting user, like the
+        // price cap.
         $lockedAgentTerms = $lineAgents->isNotEmpty() && $this->actorBoundByPriceCap()
             ? AgentService::query()
                 ->whereIn('agent_id', $lineAgents->keys())
@@ -90,14 +93,16 @@ class CalculateServiceInvoiceAction
                 ->keyBy(fn (AgentService $t) => $t->agent_id.'-'.$t->branch_service_id)
             : collect();
 
-        // تاسك 54: تكلفة الخامات تُخصم من أساس عمولة الموظف (تاسك 7)، فلا يكتبها
-        // الموظف على نفسه. القرار يُتّخذ مرة واحدة هنا من المستخدم الفاعل — لا من
-        // صاحب الفاتورة، فمسار التعديل يمرّر موظف الفاتورة لا من يعدّلها.
+        // Task 54: the materials cost comes off the employee's commission base (Task 7), so the
+        // employee does not write it for themselves. Decided once here from the acting user — not
+        // the invoice owner, since the edit path passes the invoice's employee rather than whoever
+        // is editing it.
         $mayEditMaterials = $this->actorMayEditMaterials();
 
-        // سقف سعر البيع يلزم الموظف وحده؛ المحاسب ومدير الفرع يبيعان بما يريان.
-        // القرار — كقرار الخامات — يُقرأ من المستخدم الفاعل لا من صاحب الفاتورة،
-        // فتعديل المحاسب لفاتورة موظف لا يرثُ قيد الموظف.
+        // The selling price cap binds the employee only; the accountant and branch manager sell at
+        // whatever they see fit. Like the materials decision, it is read from the acting user
+        // rather than the invoice owner, so an accountant editing an employee's invoice does not
+        // inherit the employee's restriction.
         $priceCapApplies = $this->actorBoundByPriceCap();
 
         $lines = [];
@@ -123,11 +128,12 @@ class CalculateServiceInvoiceAction
                 ]);
             }
 
-            // الخدمة المسعّرة بالمتر المربع: المقاس مطلوب — فهو جزءٌ من الطلبية
-            // ومنه تُحتسب عمولة المتر — والسعر الوارد من نقطة البيع هو **سعر المتر**
-            // لا سعر القطعة: يُملأ من سعر الخدمة ويبقى قابلاً للكتابة فوقه (تاسك 44)،
-            // وإجمالي السطر = الكمية × المساحة × سعر المتر. ولا يسقط إلى سعر
-            // الخدمة إلا حين لا يصل سعرٌ موجب، فلا يُفوتر مترٌ بصفر لأن الحقل لم يُملأ.
+            // A service priced by the square meter: dimensions are required — they are part of the
+            // order and the per-meter commission is computed from them — and the price coming from
+            // the POS is the **meter price**, not the piece price: filled from the service price
+            // and still overridable (Task 44), with line total = quantity × area × meter price. It
+            // only falls back to the service price when no positive price arrives, so a meter is
+            // never billed at zero because the field was left blank.
             $widthCm = isset($line['width_cm']) && $line['width_cm'] !== '' ? (float) $line['width_cm'] : null;
             $heightCm = isset($line['height_cm']) && $line['height_cm'] !== '' ? (float) $line['height_cm'] : null;
 
@@ -138,12 +144,12 @@ class CalculateServiceInvoiceAction
                     ]);
                 }
 
-                // المساحة بلا تقريب — يُقرّب الإجمالي وحده، وتفعل الواجهة مثله.
+                // The area is not rounded — only the total is, and the UI does the same.
                 $units = $qty * (($widthCm / 100) * ($heightCm / 100));
             } elseif ($branchService->pricing_type === ServicePricingTypeEnum::Linear) {
-                // تاسك 80: الطولي بُعدٌ واحد لا بُعدان — يُخزَّن في width_cm ويبقى
-                // height_cm فارغاً، فيقرأ كلُّ ما بُني على المقاس (الخامات، عمولة
-                // وحدة القياس، أوراق الطباعة) البعد نفسه بلا فرعٍ ثالث.
+                // Task 80: linear is one dimension, not two — stored in width_cm with height_cm
+                // left empty, so everything built on dimensions (materials, per-unit commission,
+                // print sheets) reads the same dimension without a third branch.
                 if ($widthCm === null || $widthCm <= 0) {
                     throw ValidationException::withMessages([
                         'lines' => "أدخل الطول لخدمة \"{$branchService->serviceTemplate?->name}\" المسعّرة بالمتر الطولي.",
@@ -158,10 +164,10 @@ class CalculateServiceInvoiceAction
                 $units = (float) $qty;
             }
 
-            // تاسك 241: شريحة الكمية — على وحدات السطر وحده (القطع، أو مجموع الأمتار).
-            // السعر المرسَل الموجب يبقى (تاسك 44)؛ وإلا سعر الشريحة، ثم سعر وحدة القياس
-            // للمقيس (`price_per_sqm` يُقرأ «سعر وحدة القياس»). والخدمة بالوحدة بلا
-            // شريحة تبقى بالسعر المرسَل كما كانت.
+            // Task 241: the quantity tier — on this line's units only (pieces, or total meters). A
+            // positive submitted price stands (Task 44); otherwise the tier price, then the unit
+            // price for a measured service (`price_per_sqm` reads as "unit price"). A per-piece
+            // service without a tier keeps the submitted price, as before.
             $tier = PriceTiers::tierFor($branchService->price_tiers, $units);
             $submitted = round((float) ($line['unit_price'] ?? 0), 2);
             $unitPrice = match (true) {
@@ -176,7 +182,7 @@ class CalculateServiceInvoiceAction
             }
 
             $lineSubtotal = round($units * $unitPrice * (1 - $discountPct / 100), 2);
-            // أجوبة العميل (السؤال 5): مبلغٌ ثابت لكل وحدة يحلّ محلّ النسبة.
+            // Client answers (question 5): a fixed amount per unit replaces the percentage.
             $rate = $commissionRates->get($branchService->id);
             $commissionFixed = $rate?->commission_amount !== null ? (float) $rate->commission_amount : null;
             $commissionPct = $commissionFixed === null ? (float) ($rate?->commission_override_pct ?? 0) : 0.0;
@@ -184,22 +190,23 @@ class CalculateServiceInvoiceAction
                 ? round($lineSubtotal * $commissionPct / 100, 2)
                 : round($commissionFixed * $qty, 2);
 
-            // تكلفة الخامات: المواد التي استهلكها تنفيذ هذا السطر. القيمة تأتي من
-            // تعريف الخدمة افتراضياً وتبقى قابلة للتعديل في نقطة البيع، وقد تُفعَّل
-            // لخدمة بلا خامات معرّفة (خامات استثنائية) أو تُطفأ لخدمة تحملها.
-            // المبلغ **للوحدة الواحدة** فيُضرب في الوحدات المُفوترة نفسها التي
-            // ضُرب فيها السعر: عدد القطع لخدمة بالوحدة، ومجموع الأمتار المربعة
-            // لخدمة بالمتر (تاسك 63).
+            // Materials cost: what carrying out this line consumed. The value defaults to the
+            // service definition and stays editable in the POS, and it can be switched on for a
+            // service with no defined materials (exceptional ones) or off for one that has them.
+            // The amount is **per unit**, so it is multiplied by the same billed units as the
+            // price: pieces for a per-piece service, total square meters for a per-meter one (Task
+            // 63).
             [$materialsCost, $materialsTotal] = $this->lineMaterials($line, $branchService, $units, $mayEditMaterials);
 
-            // الأرضية تُفحص هنا لا مع السقف أعلاه: أحد حدَّيها تكلفةُ خامات
-            // السطر، ولا تُعرف إلا بعد lineMaterials().
+            // The floor is checked here rather than with the cap above: one of its two bounds is
+            // the line's materials cost, known only after lineMaterials().
             if ($priceCapApplies) {
                 $this->assertPriceAboveFloor($branchService, $unitPrice, $discountPct, $materialsCost, $vatPct, $tier);
             }
 
-            // تاسك 251: لكل صاحب عمولة صفّه، على أساس السطر نفسه مستقلاً عن غيره —
-            // 100 ريال بنسبة 10% لأحدهم و5 ثابتة لآخر = 10 و5. ولا يتكرّر في السطر.
+            // Task 251: each commission owner has their own row, on the same line base
+            // independently of the others — 100 SAR at 10% for one and a fixed 5 for another = 10
+            // and 5. No owner repeats within a line.
             $agentEntries = array_values((array) ($line['agents'] ?? []));
             $agentIds = array_column($agentEntries, 'agent_id');
 
@@ -226,7 +233,7 @@ class CalculateServiceInvoiceAction
                 'unit_price' => $unitPrice,
                 'width_cm' => $widthCm,
                 'height_cm' => $heightCm,
-                // ما يقيسه unit_price في هذا السطر: سعر متر أم سعر وحدة.
+                // What unit_price measures on this line: a meter price or a unit price.
                 'unit_price_basis' => $branchService->pricing_type ?? ServicePricingTypeEnum::Unit,
                 'discount_pct' => $discountPct,
                 'subtotal' => $lineSubtotal,
@@ -235,8 +242,8 @@ class CalculateServiceInvoiceAction
                 'commission_amount' => $commissionAmount,
                 'materials_cost' => $materialsCost,
                 'materials_total' => $materialsTotal,
-                // تاسك 77: تكلفةٌ كتبها الموظف بنفسه على خدمة «مفتوحة التكلفة».
-                // مفتاحٌ للسجلّ لا للجدول — `writeLines()` يكتب مفاتيح مسمّاة.
+                // Task 77: a cost the employee typed themselves on an "open cost" service. A key
+                // for the log, not the table — `writeLines()` writes named keys.
                 'materials_cost_authored' => ! $mayEditMaterials && self::materialsCostIsOpen($branchService),
                 'is_tahazir' => $branchService->is_tahazir,
                 'agents' => $lineAgentRows,
@@ -246,7 +253,7 @@ class CalculateServiceInvoiceAction
         $subtotal = round($subtotal, 2);
 
         $customer = $customerId !== null ? Customer::find($customerId) : null;
-        // نقاطه ومستواه ومندوبه من حسابه في فرع الفاتورة.
+        // Points, tier and agent come from the customer's account in the invoice's branch.
         $account = $customer?->accountFor($branchId);
         $config = LoyaltyConfig::forBranch($branchId);
 
@@ -300,35 +307,37 @@ class CalculateServiceInvoiceAction
 
         $requestedPoints = (int) ($data['redeem_points'] ?? 0);
 
-        // الرصيد المتاح لا المسجَّل: النقاط المحجوزة على فواتير هذا العميل التي لم
-        // تُعتمد بعد ليست له أن يستبدلها مرة أخرى.
+        // The available balance, not the recorded one: points reserved on this customer's
+        // unapproved invoices may not be redeemed again.
         $available = $customer !== null ? $this->availablePoints->handle($customer, $branchId, $editing) : null;
 
         [$pointsRedeemed, $pointsDiscount] = $this->loyalty->redemption($account, $loyaltyEligible, $config, $requestedPoints, $afterAgent, $available);
 
-        // الأسعار المُدخلة في نقطة البيع شاملة لضريبة القيمة المضافة: ما يبقى بعد
-        // كامل سلسلة الخصومات هو ما يدفعه العميل بالضبط، والضريبة تُستخرج من
-        // داخله لا تُضاف فوقه. الضريبة تُحسب بالطرح (الإجمالي − الصافي) لا بالضرب
-        // في الصافي، حتى يبقى net + vat = total بالقرش مهما كان التقريب.
+        // Prices entered in the POS include VAT: what remains after the whole discount chain is
+        // exactly what the customer pays, and VAT is extracted from inside it rather than added on
+        // top. VAT is computed by subtraction (total − net), not by multiplying the net, so that
+        // net + vat = total to the halala whatever the rounding.
         $afterPoints = round($afterAgent - $pointsDiscount, 2);
 
-        // الخصم الإضافي (ApplyInvoiceDiscountAction) يُحفظ عند تعديل الفاتورة —
-        // وإلا محاه التعديل بصمت — ولا يتجاوز ما بقي بعد بقية الخصومات.
+        // The extra discount (ApplyInvoiceDiscountAction) is preserved when the invoice is edited —
+        // otherwise the edit would silently erase it — and never exceeds what remains after the
+        // other discounts.
         $manualDiscount = round(min((float) ($editing?->manual_discount ?? 0), $afterPoints), 2);
         $servicesTotal = round($afterPoints - $manualDiscount, 2);
 
-        // تاسك 93 — وعاءان لا وعاء واحد، وهذا جوهر البند كلّه:
+        // Task 93 — two pots, not one, and that is the essence of the whole item:
         //
-        //   `$servicesNet`  = مال الخدمات صافياً من الضريبة → أساس كل عمولة ونقطة.
-        //   `$netBeforeVat` = الإجمالي كلّه صافياً من الضريبة → الضريبة ورمز ZATCA.
+        //   `$servicesNet`  = service money net of VAT → the base of every commission and point.
+        //   `$netBeforeVat` = the whole total net of VAT → VAT and the ZATCA code.
         //
-        // العميل شدّد بالأحمر: «احتساب العمولات بعد خصم قيمة التوصيل». ورسمُ
-        // الشحن يُضاف **بعد** كامل سلسلة الخصومات، فلا يخصمه كوبونٌ ولا فئةٌ ولا
-        // نقاط: العميل يدفعه كاملاً مهما بلغ خصمُ خدماته.
+        // The client stressed in red: "commissions are computed after deducting the delivery
+        // value". The shipping fee is added **after** the whole discount chain, so no coupon, tier
+        // or points reduce it: the customer pays it in full however large the discount on their
+        // services.
         //
-        // الشحن صفرٌ في كل فاتورة قائمة، فالوعاءان متطابقان تماماً وكلُّ رقمٍ
-        // منشورٍ اليوم يبقى بالحرف — لا هجرة بيانات ولا إعادة حساب.
-        // تاسك 170: عدّة طلبات، ورسم الفاتورة مجموعها.
+        // Shipping is zero on every existing invoice, so the two pots are identical and every
+        // figure published today stays exactly as is — no data migration and no recalculation. Task
+        // 170: several deliveries, and the invoice fee is their sum.
         $shipments = $this->resolveShipments($data, $branchId, $customerId);
         $shippingFee = round(array_sum(array_column($shipments, 'fee')), 2);
 
@@ -338,8 +347,8 @@ class CalculateServiceInvoiceAction
         $netBeforeVat = round($total / (1 + $vatPct / 100), 2);
         $vatAmount = round($total - $netBeforeVat, 2);
 
-        // Rebate is computed on that net value, independently per agent —
-        // وعلى **مال الخدمات وحده**: ريبيتٌ على أجرة السائق ليس عمولةَ مندوب.
+        // Rebate is computed on that net value, independently per agent — and on **service money
+        // only**: a rebate on the driver's wage is not an agent commission.
         foreach ($agents as $i => $agent) {
             if ($agent['mode'] === AgentDiscountModeEnum::Rebate) {
                 $agentRows[$i]['rebate_amount'] = $this->agentAmount($agent['type'], $agent['rate'], $servicesNet);
@@ -385,25 +394,23 @@ class CalculateServiceInvoiceAction
             ];
         }
 
-        // Employee commission is earned on the net service value the customer
-        // actually pays — after every invoice-level deduction (tier, coupon,
-        // agent discount, points), after VAT is stripped out, and after the cost
-        // of the materials the centre consumed is taken off: that cost is not
-        // profit, so no commission is owed on it. Each line takes its share of
-        // the net value proportionally to its gross subtotal, subtracts its own
-        // materials, and only then applies the employee's rate. The results are
-        // what get persisted to the lines and the immutable commission ledger, so
-        // the employee is actually paid the reduced figure. Agent rebate and the
-        // per-line commission owner sit outside this base and are untouched.
+        // Employee commission is earned on the net service value the customer actually pays — after
+        // every invoice-level deduction (tier, coupon, agent discount, points), after VAT is
+        // stripped out, and after the cost of the materials the centre consumed is taken off: that
+        // cost is not profit, so no commission is owed on it. Each line takes its share of the net
+        // value proportionally to its gross subtotal, subtracts its own materials, and only then
+        // applies the employee's rate. The results are what get persisted to the lines and the
+        // immutable commission ledger, so the employee is actually paid the reduced figure. Agent
+        // rebate and the per-line commission owner sit outside this base and are untouched.
         //
-        // Materials are deliberately NOT scaled by the ratio: they are a real SAR
-        // cost that does not shrink because the customer was given a discount. A
-        // heavily discounted line can therefore have its whole base eaten — the
-        // clamp stops it at zero rather than letting commission go negative.
+        // Materials are deliberately NOT scaled by the ratio: they are a real SAR cost that does
+        // not shrink because the customer was given a discount. A heavily discounted line can
+        // therefore have its whole base eaten — the clamp stops it at zero rather than letting
+        // commission go negative.
         //
-        // تاسك 93: النسبة تُقاس على `$servicesNet` لا على إجمالي الفاتورة —
-        // رسم التوصيل خارج أساس العمولة بنصّ العميل، فرفعُه لا يزيد ريالاً
-        // واحداً لأحد.
+        // Task 93: the ratio is measured on `$servicesNet`, not the invoice total — the delivery
+        // fee is outside the commission base in the client's own words, so raising it earns nobody
+        // an extra riyal.
         $helpers = $this->resolveHelpers($data, $user, $branchId);
         $commissions = $this->commissions($lines, $helpers, $servicesNet, $subtotal, $vatPct);
 
@@ -434,15 +441,15 @@ class CalculateServiceInvoiceAction
                 'vat_amount' => $vatAmount,
                 'total_amount' => $total,
                 'employee_commission' => $totalCommission,
-                // تاسك 93 — التوصيل. الرسم داخلٌ في `total_amount` أعلاه،
-                // وخارجٌ عن كل أساس عمولة ونقطة.
+                // Task 93 — delivery. The fee is inside `total_amount` above, and outside every
+                // commission and points base.
                 'shipping_fee' => $shippingFee,
                 // Invoice-level remark for the customer — carried through
                 // untouched, like the per-line detail.
                 'notes' => $this->normalizeNotes($data['notes'] ?? null),
-                // تاسك 100: «ملاحظات داخلية» لم تعد عموداً — ينشرها فعلا
-                // الإنشاء والتعديل رسالةً في المحادثة الداخلية.
-                // موعد تسليم العمل، بدقّة الدقيقة كما اختاره الكاشير.
+                // Task 100: "internal notes" is no longer a column — the create and update actions
+                // post it as a message in the internal thread. The work delivery date, to the
+                // minute as the cashier chose it.
                 'delivery_at' => $this->normalizeDeliveryAt($data['delivery_at'] ?? null),
             ],
             'lines' => $lines,
@@ -455,21 +462,21 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * Each line's employee commission once the invoice's net service value is
-     * known: the line takes its share of `$servicesNet` by gross subtotal, sheds
-     * its own materials (never scaled — clamped at zero), and only then the
-     * employee's rate applies. Shared with ApplyInvoiceDiscountAction, which
-     * re-runs it on the stored lines when a discount moves the net.
+     * Each line's employee commission once the invoice's net service value is known: the line takes
+     * its share of `$servicesNet` by gross subtotal, sheds its own materials (never scaled —
+     * clamped at zero), and only then the employee's rate applies. Shared with
+     * ApplyInvoiceDiscountAction, which re-runs it on the stored lines when a discount moves the
+     * net.
      *
-     * المساعدون: حصّة كلٍّ منهم صافيةً من الضريبة — مبلغٌ شاملٌ يُقسم على (1 + ض)،
-     * أو نسبةٌ من مال الخدمات الصافي — تُقتطع من أساس صاحب الفاتورة **بعد**
-     * الخامات، فتنكمش أسس أسطره كلها بالنسبة نفسها، ويأخذ المساعد نسبته هو على
-     * حصّته. فالفاتورة بـ60 وعارف بـ20: صاحبها على 40 وعارف على 20 — والحصة تُقتطع
-     * وإن كانت نسبة المساعد صفراً (قرار العميل). ولا تتجاوز الحصص ذلك الأساس.
-     * بلا مساعدين لا يتغيّر رقمٌ واحد.
+     * Helpers: each one's share net of VAT — an inclusive amount divided by (1 + VAT), or a
+     * percentage of the net service money — is taken off the invoice owner's base **after**
+     * materials, so the bases of all their lines shrink by the same ratio, and the helper earns
+     * their own rate on their share. On an invoice of 60 with a helper at 20, the owner is on 40
+     * and the helper on 20 — and the share is taken off even if the helper's rate is zero (client
+     * decision). Shares never exceed that base. Without helpers not a single figure changes.
      *
-     * العمولة الثابتة (commission_fixed للوحدة): المبلغ × الكمية بلا خصم خامات
-     * ولا أثر لصافي الفاتورة، وتنكمش بحصص المساعدين كغيرها.
+     * Fixed commission (commission_fixed per unit): amount × quantity, with no materials deduction
+     * and no effect from the invoice net, and it shrinks by the helpers' shares like the rest.
      *
      * @param  iterable<int, array{subtotal: float|string, materials_total: float|string, commission_pct: float|string}|\ArrayAccess<string, mixed>>  $lines
      * @param  iterable<int, array{share_type: string, share_value: float|string, commission_pct: float|string}|\ArrayAccess<string, mixed>>  $helpers
@@ -512,7 +519,7 @@ class CalculateServiceInvoiceAction
             ]);
         }
 
-        // أساسٌ صفريّ لا حصص فيه (رُفض أعلاه)، فلا ينكمش الثابت.
+        // A zero base holds no shares (refused above), so the fixed amount does not shrink.
         $kept = $pool > 0 ? ($pool - $shared) / $pool : 1.0;
         $lineAmounts = [];
 
@@ -526,10 +533,10 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * المساعدون كما أُرسلوا، محسومةً هويّاتهم ونسبهم: موظفٌ نشطٌ في الفرع غير
-     * صاحب الفاتورة، على خدمةٍ من خدمات الفرع — وإن لم تكن في الفاتورة. ونسبته
-     * نسبته هو على تلك الخدمة (user_services)، وبلا نسبةٍ صفر: تُسجَّل مساعدته ولا
-     * عمولة له، كالموظف نفسه.
+     * The submitted helpers with their identities and rates resolved: an active branch employee
+     * other than the invoice owner, on one of the branch's services — even one not on the invoice.
+     * The rate is the helper's own on that service (user_services), or zero without one: their help
+     * is recorded with no commission, just like the employee themselves.
      *
      * @param  array<string, mixed>  $data
      * @return list<array{user_id: int, branch_service_id: int, service_name: string, share_type: string, share_value: float, commission_pct: float, is_tahazir: bool}>
@@ -612,7 +619,8 @@ class CalculateServiceInvoiceAction
     private function resolveLineAgents(array $data, int $branchId): Collection
     {
         $ids = collect((array) $data['lines'])
-            // تاسك 258: intval عبر map يأخذ المفتاح أساساً — FormData ⇒ الثاني 0.
+            // Task 258: intval through map takes the key as its base — with FormData the second one
+            // becomes 0.
             ->pluck('agents')->collapse()->pluck('agent_id')->map(fn ($id) => (int) $id)
             ->filter()
             ->unique()
@@ -624,8 +632,8 @@ class CalculateServiceInvoiceAction
 
         return Agent::query()
             ->forBranch($branchId)
-            // Terms come along: lineAgentCommission() reads deduct_materials
-            // off them for every line (تاسك 69).
+            // Terms come along: lineAgentCommission() reads deduct_materials off them for every
+            // line (Task 69).
             ->withBranchTerms($branchId)
             ->where('is_active', true)
             ->whereIn('id', $ids)
@@ -634,8 +642,8 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * تاسك 170 — طلبات التوصيل، كلٌّ بسائقه وعنوانه وشريحته وقيمته. الطلب الذي لا
-     * مزوّد له ولا شريحة يسقط: لا توصيل فيه.
+     * Task 170 — the deliveries, each with its driver, address, zone and value. One with neither
+     * provider nor zone is dropped: there is no delivery in it.
      *
      * @param  array<string, mixed>  $data
      * @return list<array{id: ?int, fee: float, provider_id: ?int, zone_id: ?int, distance_km: ?float, customer_address_id: ?int, address: ?string, save_address: bool, address_label: ?string, location_url: ?string}>
@@ -648,18 +656,20 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * تاسك 93 — يحلّ طلب توصيلٍ واحد ويحسم قيمته.
+     * Task 93 — resolves one delivery and settles its value.
      *
-     * **الشريحة هي مصدر السعر لا الواجهة.** ما يرسله العميل من قيمة يُقبل فقط
-     * ممّن يملك تعديلها يدوياً — سوبر أدمن أو مدير فرع أو محاسب — وإلا أُخذ سعر
-     * الشريحة كما هو. فموظفٌ يكتب رسماً أقلّ لا يُخفّض على العميل شيئاً.
+     * **The zone is the source of the price, not the UI.** A value sent by the client is accepted
+     * only from someone allowed to override it — super admin, branch manager or accountant —
+     * otherwise the zone price is taken as is. An employee typing a lower fee takes nothing off the
+     * customer's price.
      *
-     * والقرار يُقرأ من **المستخدم الفاعل** لا من صاحب الفاتورة، على منوال
-     * `actorMayEditMaterials()` و`actorBoundByPriceCap()`: تعديل المحاسب لفاتورة
-     * موظف لا يرث قيد الموظف، وتعديل الموظف لفاتورته لا يرث حرّية المحاسب.
+     * The decision is read from the **acting user**, not the invoice owner, like
+     * `actorMayEditMaterials()` and `actorBoundByPriceCap()`: an accountant editing an employee's
+     * invoice does not inherit the employee's restriction, and an employee editing their own does
+     * not inherit the accountant's freedom.
      *
-     * التوصيل المجّاني مسموح: قيمة صفر مع بقاء المزوّد مسجّلاً، فلا يُشترط رسمٌ
-     * موجب لوجود سائق.
+     * Free delivery is allowed: a zero value with the provider still recorded, so a driver does not
+     * require a positive fee.
      *
      * @param  array<string, mixed>  $data
      * @return array{id: ?int, fee: float, provider_id: ?int, zone_id: ?int, distance_km: ?float, customer_address_id: ?int, address: ?string, save_address: bool, address_label: ?string, location_url: ?string}|null
@@ -670,7 +680,7 @@ class CalculateServiceInvoiceAction
         $zoneId = (int) ($data['zone_id'] ?? 0) ?: null;
         $addressId = (int) ($data['customer_address_id'] ?? 0) ?: null;
 
-        // لا مزوّد ولا شريحة = لا توصيل في هذا الطلب.
+        // No provider and no zone = no delivery here.
         if ($providerId === null && $zoneId === null) {
             return null;
         }
@@ -714,20 +724,23 @@ class CalculateServiceInvoiceAction
         }
 
         if ($this->actorMayEditShippingFee()) {
-            // المراجع يكتب ما يرى؛ وإن لم يكتب شيئاً فسعر الشريحة.
+            // A reviewer types whatever they see fit; if they type nothing, the zone price.
             $fee = $submitted ?? ($zone !== null ? (float) $zone->price : 0.0);
         } else {
-            // الموظف: سعر الشريحة وحده. وبلا شريحة لا رسم — لا يخترع رقماً.
+            // The employee: the zone price only. Without a zone there is no fee — they do not make
+            // up a number.
             $fee = $zone !== null ? (float) $zone->price : 0.0;
         }
 
-        // العنوان لقطةٌ نصّية: يُقرأ من الدفتر إن اختير منه، وإلا فما كُتب في
-        // نقطة البيع — والعميل العابر بلا بطاقة يمرّ من هنا بلا صفٍّ في الدفتر.
+        // The address is a text snapshot: read from the address book if picked from it, otherwise
+        // what was typed in the POS — a walk-in customer without a card passes through here with no
+        // row in the book.
         $address = $this->normalizeNotes($data['address'] ?? null);
 
         if ($addressId !== null) {
             $saved = CustomerAddress::query()
-                // بلا عميل لا دفتر عناوين، فأيّ رقم عنوانٍ هنا لعميلٍ آخر.
+                // Without a customer there is no address book, so any address id here belongs to
+                // another customer.
                 ->where('customer_id', $customerId)
                 ->where('branch_id', $branchId)
                 ->find($addressId);
@@ -751,7 +764,7 @@ class CalculateServiceInvoiceAction
                 : null,
             'customer_address_id' => $addressId,
             'address' => $address,
-            // تُستهلك عند الحفظ (SyncsServiceInvoiceShipments) لا في الحساب.
+            // Consumed on save (SyncsServiceInvoiceShipments), not in the calculation.
             'save_address' => (bool) ($data['save_address'] ?? false),
             'address_label' => $data['address_label'] ?? null,
             'location_url' => $data['location_url'] ?? null,
@@ -759,9 +772,9 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * من يملك تعديل قيمة التوصيل يدوياً؟ العميل حسمها: مدير النظام ومدير الفرع
-     * والمحاسب — «الإدارة» — لا الموظف. والمنع في صميم الحساب لا في الشاشة، فلا
-     * يُلتفّ عليه بطلبٍ مباشر.
+     * Who may change the delivery value manually? The client settled it: super admin, branch
+     * manager and accountant — "management" — not the employee. The restriction is in the
+     * calculation itself rather than the screen, so a direct request cannot bypass it.
      */
     private function actorMayEditShippingFee(): bool
     {
@@ -769,15 +782,14 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * Whether the acting user may price a line's materials. Employees may not
-     * (تاسك 54): the amount comes off their own commission base, so letting them
-     * type it would let them pay themselves more. Everyone else who reaches the
-     * service POS — branch admin, super admin — writes it freely, and the
-     * accountant sets the default on the service itself.
+     * Whether the acting user may price a line's materials. Employees may not (Task 54): the amount
+     * comes off their own commission base, so letting them type it would let them pay themselves
+     * more. Everyone else who reaches the service POS — branch admin, super admin — writes it
+     * freely, and the accountant sets the default on the service itself.
      *
-     * The check reads the *actor*, deliberately not the User the calculator was
-     * handed: the edit path passes the invoice's owning employee. With no
-     * authenticated actor (console, seeders) the payload is trusted as before.
+     * The check reads the *actor*, deliberately not the User the calculator was handed: the edit
+     * path passes the invoice's owning employee. With no authenticated actor (console, seeders) the
+     * payload is trusted as before.
      */
     private function actorMayEditMaterials(): bool
     {
@@ -785,8 +797,8 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * هل يخضع المستخدم الفاعل لسقف سعر البيع؟ الموظف وحده يخضع له — وهو نفسه
-     * المستخدم الذي يُمنع من تحرير الخامات.
+     * Is the acting user bound by the selling price cap? Only the employee is — the same user
+     * barred from editing materials.
      */
     private function actorBoundByPriceCap(): bool
     {
@@ -794,18 +806,20 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * يمنع البيع بأعلى من سقف الخدمة. السقف اختياري: خدمة بلا سقف (null) سعرها
-     * مفتوح كما كان دائماً، وكذلك سقف صفر أو أقل — لا يُقرأ «صفر» أمراً بالمجانية.
+     * Prevents selling above the service's cap. The cap is optional: a service without one (null)
+     * has an open price as always, and so does a cap of zero or less — "zero" is not read as an
+     * order to give it away.
      *
-     * السقف يقيس السعر المكتوب نفسه لا إجمالي السطر: سعر الوحدة لخدمة بالوحدة،
-     * وسعر المتر لخدمة بالمتر المربع — وكلاهما هو unit_price بعد أن صار سعرُ سطر
-     * المتر سعرَ مترٍ لا سعرَ قطعة. فمهما كبر المقاس لا يتجاوز السطر سقفه، لأن
-     * السقف على المتر لا على المجموع. المقارنة على منزلتين — نفس دقّة العمود
-     * المخزَّن — كي لا يُرفض سعرٌ يطابق السقف لفارقٍ في الفاصلة العائمة.
+     * The cap measures the typed price itself, not the line total: the unit price for a per-piece
+     * service and the meter price for a square-meter one — both are unit_price now that a meter
+     * line's price is per meter rather than per piece. However large the dimensions, the line does
+     * not exceed its cap, because the cap is on the meter, not the sum. The comparison uses two
+     * decimals — the precision of the stored column — so a price equal to the cap is not refused
+     * over a floating-point difference.
      */
     private function assertPriceWithinCap(BranchService $branchService, float $unitPrice, ?array $tier = null): void
     {
-        // تاسك 241: «أعلى سعر» للشريحة إن كُتب، وإلا سقف الخدمة.
+        // Task 241: the tier's "maximum price" if set, otherwise the service cap.
         $cap = $tier['max_price'] ?? ($branchService->max_selling_price !== null ? (float) $branchService->max_selling_price : null);
 
         if ($cap === null || $cap <= 0) {
@@ -817,7 +831,8 @@ class CalculateServiceInvoiceAction
         }
 
         $name = $branchService->serviceTemplate?->name;
-        // تاسك 80: الحدّ يقيس سعر وحدة القياس لكل تسعير مقاسيّ — المربع والطولي.
+        // Task 80: the limit measures the unit price for every dimensional pricing — square and
+        // linear.
         $isMeasured = $branchService->pricing_type?->isMeasured() === true;
 
         throw ValidationException::withMessages([
@@ -827,33 +842,36 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * يمنع البيع بأقل من أرضية السطر (تاسك 65). الأرضية حدَّان يُؤخذ **أعلاهما**:
+     * Prevents selling below the line's floor (Task 65). The floor is the **higher** of two bounds:
      *
-     * - `min_selling_price` — رقمٌ يكتبه مدير الفرع على الخدمة (تاسك 64).
-     * - **تكلفة خامات السطر** — «لا يمكن التسعير أقل من تكلفة الخامة» بنصّ العميل.
-     *   وهي للوحدة نفسها التي يقيسها السعر بعد التاسك 63 (للمتر في خدمة المتر،
-     *   وللقطعة في خدمة الوحدة)، فالطرفان متناظران بلا قسمة على المساحة.
+     * - `min_selling_price` — a number the branch manager sets on the service (Task 64).
+     * - **the line's materials cost** — "it cannot be priced below the material cost" in the
+     *   client's words. Since Task 63 it is per the same unit the price measures (per meter for a
+     *   meter service, per piece for a per-piece one), so both sides match without dividing by
+     *   area.
      *
-     * وأي حدٍّ فارغ أو صفر يُسقَط من المقارنة، كما يُقرأ السقف الصفري «مفتوحاً».
+     * Any empty or zero bound drops out of the comparison, just as a zero cap reads as "open".
      *
-     * **ما يُقاس هو المقبوض لا المكتوب**، وهذا يخالف السقف عن قصد ولا يُوحَّدان:
-     * السقف يحمي **العميل** من سعرٍ مرتفع فيقيس السعر المكتوب قبل الخصم، والأرضية
-     * تحمي **المركز** من خسارة فتقيس ما يدخل الصندوق فعلاً — أي بعد خصم السطر،
-     * وإلا مرّ سعرٌ فوق التكلفة ثم أنزله خصمُ 50% تحتها.
+     * **What is measured is what is received, not what is typed**, which deliberately differs from
+     * the cap and must not be unified: the cap protects the **customer** from a high price, so it
+     * measures the typed price before the discount; the floor protects the **center** from a loss,
+     * so it measures what actually enters the drawer — after the line discount, or a price above
+     * cost would pass and then be brought below it by a 50% discount.
      *
-     * **والمقارنة كلها شاملة الضريبة**، لأن الرقم الذي يكتبه الكاشير شاملٌ لها
-     * منذ التاسك 37 فلا يُقارَن برقمٍ بلغةٍ أخرى. ولكلٍّ من الحدَّين طبيعته:
+     * **The whole comparison includes VAT**, because the number the cashier types has included it
+     * since Task 37 and must not be compared with one in another language. Each bound has its own
+     * nature:
      *
-     * - `min_selling_price` **سعرٌ** يكتبه المدير، والأسعار في هذا النظام شاملة
-     *   الضريبة، فيُقارَن كما هو بلا قسمة ولا ضرب.
-     * - **تكلفة الخامة** مبلغُ **تكلفة** صافٍ (وتبقى صافيةً في كل مكان آخر —
-     *   خصمُها من أساس العمولة لم يتغيّر)، فتُرفع بالضريبة هنا وحدها لتُقاس
-     *   بلغة السعر: خامةٌ بـ20 تعني «اكتب 23.00 فأكثر»، وهو رقمٌ يراه الموظف
-     *   في الرسالة فيعرف ما يكتب بدل أن يجرّب.
+     * - `min_selling_price` is a **price** set by the manager, and prices in this system include
+     *   VAT, so it is compared as is with no division or multiplication.
+     * - **The material cost** is a net **cost** (and stays net everywhere else — its deduction from
+     *   the commission base has not changed), so it is raised by VAT here only, to be measured in
+     *   the language of prices: a material at 20 means "type 23.00 or more", a number the employee
+     *   sees in the message and knows what to type instead of guessing.
      *
-     * والنتيجة الحسابية لطرف الخامات هي نفسها قبل التعديل (السعر ÷ 1.15 مقابل
-     * التكلفة = السعر مقابل التكلفة × 1.15)؛ المتغيّر لغةُ العرض وقراءةُ
-     * `min_selling_price` وحدها.
+     * The arithmetic on the materials side is the same as before the change (price ÷ 1.15 against
+     * cost = price against cost × 1.15); what changed is only the language of display and how
+     * `min_selling_price` is read.
      */
     public function assertPriceAboveFloor(
         BranchService $branchService,
@@ -863,9 +881,9 @@ class CalculateServiceInvoiceAction
         float $vatPct,
         ?array $tier = null,
     ): void {
-        // تاسك 241: «أقل سعر» للشريحة إن كُتب، وإلا أرضية الخدمة.
+        // Task 241: the tier's "minimum price" if set, otherwise the service floor.
         $configured = (float) ($tier['min_price'] ?? $branchService->min_selling_price ?? 0);
-        // التكلفة الصافية تُرفع بالضريبة لتُقاس بلغة السعر المكتوب.
+        // The net cost is raised by VAT to be measured in the language of the typed price.
         $materialsGross = round($materialsCost * (1 + $vatPct / 100), 2);
 
         $floor = max($configured, $materialsGross);
@@ -883,9 +901,9 @@ class CalculateServiceInvoiceAction
         $name = $branchService->serviceTemplate?->name;
         $isMeasured = $branchService->pricing_type?->isMeasured() === true;
         $unit = $isMeasured ? ' للمتر' : '';
-        // يُسمّى الحدّ الذي لُمس، وإلا بحث الموظف عن رقمٍ لا يراه في أي شاشة.
-        // وطرف الخامات يذكر أصله الصافي أيضاً، وإلا بحث عن الـ23 في شاشة كُتب
-        // فيها 20.
+        // Name the bound that was hit, or the employee would look for a number they cannot see on
+        // any screen. The materials side also mentions its net origin, or they would look for the
+        // 23 on a screen where 20 was entered.
         $reason = $materialsGross > $configured
             ? 'تكلفة الخامات شاملةً الضريبة ('.number_format($materialsGross, 2).' ر.س'.$unit
                 .' = '.number_format($materialsCost, 2).' + ضريبة)'
@@ -899,40 +917,40 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * Resolve a line's materials cost. The POS toggle decides whether the line
-     * carries materials at all and is independent of the service definition: it
-     * is merely prefilled from it, so a service with no materials can still be
-     * charged an exceptional one and a service that normally has them can be
-     * cleared. The submitted amount wins whenever the toggle is on; the service
+     * Resolve a line's materials cost. The POS toggle decides whether the line carries materials at
+     * all and is independent of the service definition: it is merely prefilled from it, so a
+     * service with no materials can still be charged an exceptional one and a service that normally
+     * has them can be cleared. The submitted amount wins whenever the toggle is on; the service
      * default only fills in when the POS sent nothing.
      *
-     * For an employee ($mayEdit false) both halves are read off the service
-     * definition instead — the toggle too, since switching materials off raises
-     * the commission just as surely as zeroing the amount.
+     * For an employee ($mayEdit false) both halves are read off the service definition instead —
+     * the toggle too, since switching materials off raises the commission just as surely as zeroing
+     * the amount.
      *
-     * تاسك 63: الوحدة التي يقيسها `materials_cost` تتبع تسعير الخدمة، فيُضرب في
-     * **الوحدات المُفوترة** ($units) لا في عدد القطع: خدمةٌ بالمتر المربع تكلفة
-     * خامتها للمتر — استكر 100×70 سم بخامة 10 ر.س يُحمَّل 7 لا 10 — وخدمةٌ
-     * بالوحدة تكلفتها للقطعة كما كانت. وهو نفس ما يفعله خصمُ المخزون منذ تاسك 50
-     * (`ServiceInvoiceLine::billableQty()`)، فالرقمان المحاسبي والعيني يقيسان
-     * الآن الشيء نفسه.
+     * Task 63: the unit `materials_cost` measures follows the service's pricing, so it is
+     * multiplied by the **billed units** ($units), not the piece count: a square-meter service has
+     * its material cost per meter — a 100×70 cm sticker with a 10 SAR material is charged 7, not 10
+     * — and a per-piece service has it per piece, as before. That is what the stock deduction has
+     * done since Task 50 (`ServiceInvoiceLine::billableQty()`), so the accounting figure and the
+     * physical one now measure the same thing.
      *
      * @param  array<string, mixed>  $line
-     * @param  float  $units  الوحدات المُفوترة في السطر — القطع أو الأمتار المربعة
+     * @param  float  $units  The line's billed units — pieces or square meters
      * @return array{0: float, 1: float} per-unit cost, line total
      */
     private function lineMaterials(array $line, BranchService $branchService, float $units, bool $mayEdit): array
     {
         if (! $mayEdit) {
-            // الخدمة بلا خامات تبقى مغلقة تماماً: الموظف لا يفعّل خامات لخدمة
-            // لم تُعرَّف بها (تاسك 54، ولم يوسَّعه تاسك 77).
+            // A service without materials stays fully closed: an employee does not switch materials
+            // on for a service not defined with them (Task 54, not widened by Task 77).
             if (! $branchService->has_materials) {
                 return [0.0, 0.0];
             }
 
-            // تاسك 77: صفرٌ في تعريف الخدمة معناه «تُحدَّد وقت البيع» — ثغرة
-            // مضبوطة في منع تاسك 54، ولها وحدها يُقرأ ما أرسله الموظف. وما عدا
-            // ذلك يبقى الرقم من تعريف الخدمة والمرسَل مُهمَل حرفياً.
+            // Task 77: zero in the service definition means "set at the sale" — a controlled gap in
+            // Task 54's restriction, and the only case where the employee's submission is read.
+            // Otherwise the figure stays the service definition's and what was sent is ignored
+            // outright.
             $cost = self::materialsCostIsOpen($branchService)
                 ? (float) ($line['materials_cost'] ?? 0)
                 : (float) $branchService->materials_cost;
@@ -960,9 +978,9 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * تاسك 77: خدمةٌ «لها خامات» وتكلفتها صفر معناها أن التكلفة تُحدَّد لكل
-     * فاتورة، فيكتبها الموظف في السطر. الشرط مقروءٌ من مكانٍ واحد: الحساب
-     * والتحقّق والواجهة كلها تسأل السؤال نفسه.
+     * Task 77: a service that "has materials" with a zero cost means the cost is set per invoice,
+     * so the employee types it on the line. The condition is read from one place: calculation,
+     * validation and UI all ask the same question.
      */
     public static function materialsCostIsOpen(BranchService $branchService): bool
     {
@@ -970,22 +988,21 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * Resolve a line's commission-owner terms and compute the amount. The value
-     * is whatever the cashier submitted (prefill is a client-side convenience);
-     * the amount is always derived here: percentage of the line subtotal net of
-     * VAT (post line-discount, never scaled by the invoice-level cascade), a
-     * fixed SAR amount per piece, or a per-sqm rate over the line's total area.
+     * Resolve a line's commission-owner terms and compute the amount. The value is whatever the
+     * cashier submitted (prefill is a client-side convenience); the amount is always derived here:
+     * percentage of the line subtotal net of VAT (post line-discount, never scaled by the
+     * invoice-level cascade), a fixed SAR amount per piece, or a per-sqm rate over the line's total
+     * area.
      *
-     * Only the percentage case divides out VAT — a fixed or per-sqm rate is an
-     * agreed SAR figure with no tax inside it to strip.
+     * Only the percentage case divides out VAT — a fixed or per-sqm rate is an agreed SAR figure
+     * with no tax inside it to strip.
      *
-     * تاسك 69: and only the percentage case can have the line's materials cost
-     * taken off its base first, when this branch's terms with the owner say so
-     * — mirroring what تاسك 7 already does to the employee's own base. A fixed
-     * or per-sqm rate is an agreed amount, not a share of a base, so there is
-     * nothing to deduct from.
+     * Task 69: and only the percentage case can have the line's materials cost taken off its base
+     * first, when this branch's terms with the owner say so — mirroring what Task 7 already does to
+     * the employee's own base. A fixed or per-sqm rate is an agreed amount, not a share of a base,
+     * so there is nothing to deduct from.
      *
-     * @param  array<string, mixed>  $entry  صفّ صاحب عمولة من السطر: agent_id, commission_type, commission_value
+     * @param  array<string, mixed>  $entry  A commission owner row of the line: agent_id, commission_type, commission_value
      * @param  Collection<int, Agent>  $lineAgents
      * @return array{agent_id: int, commission_type: LineAgentCommissionTypeEnum, commission_value: float, commission_amount: float}
      */
@@ -1013,7 +1030,8 @@ class CalculateServiceInvoiceAction
             ]);
         }
 
-        // تاسك 153: إعداد الإدارة يحلّ محلّ ما أرسله الموظف؛ ولا إعداد = ما أرسله.
+        // Task 153: management's setting replaces what the employee sent; no setting = what they
+        // sent.
         $type = $lockedTerm?->commission_type
             ?? LineAgentCommissionTypeEnum::tryFrom((string) ($entry['commission_type'] ?? ''));
 
@@ -1031,8 +1049,9 @@ class CalculateServiceInvoiceAction
             ]);
         }
 
-        // تاسك 80: عمولة وحدة القياس تسري على كل تسعير مقاسيّ — المربع والطولي
-        // معاً — فلا تبقى خدمة الطولي بلا عمولة متر. والخدمة بالوحدة لا تقيس شيئاً.
+        // Task 80: the per-unit commission applies to every dimensional pricing — square and linear
+        // alike — so a linear service is not left without a meter commission. A per-piece service
+        // measures nothing.
         if ($type === LineAgentCommissionTypeEnum::PerSqm
             && $branchService->pricing_type?->isMeasured() !== true) {
             throw ValidationException::withMessages([
@@ -1054,8 +1073,8 @@ class CalculateServiceInvoiceAction
         $amount = match ($type) {
             LineAgentCommissionTypeEnum::Percentage => round($percentageBase * $value / 100, 2),
             LineAgentCommissionTypeEnum::Fixed => round($value * $qty, 2),
-            // المضروب فيه هو نفس الوحدات المشتقّة أعلاه: أمتارٌ مربعة للمربع
-            // وأمتارٌ طولية للطولي، وكلتاهما تحمل الكمية بداخلها.
+            // The multiplier is the same units derived above: square meters for square, linear
+            // meters for linear, both with the quantity inside them.
             LineAgentCommissionTypeEnum::PerSqm => round($units * $value, 2),
         };
 
@@ -1093,8 +1112,8 @@ class CalculateServiceInvoiceAction
     }
 
     /**
-     * موعد التسليم كما وصل من الواجهة («YYYY-MM-DD HH:MM») إلى تاريخ بدقّة
-     * الدقيقة (الثواني مصفّرة)، أو null لصندوق فارغ. الصيغة تحقّقت في الـ Request.
+     * The delivery date as it arrived from the UI ("YYYY-MM-DD HH:MM") into a minute-precision date
+     * (seconds zeroed), or null for an empty box. The format was validated in the Request.
      */
     private function normalizeDeliveryAt(mixed $deliveryAt): ?CarbonImmutable
     {
@@ -1116,8 +1135,9 @@ class CalculateServiceInvoiceAction
         if (! empty($data['customer_id'])) {
             $id = (int) $data['customer_id'];
 
-            // الطلب يتحقّق من وجود العميل فقط؛ الفرع يُحسم هنا. عميل الفاتورة
-            // الحالي يُقبل كما هو، فلا تُقفل فاتورة قديمة عن التعديل.
+            // The request only checks that the customer exists; the branch is settled here. The
+            // invoice's current customer is accepted as is, so an old invoice is not locked out of
+            // editing.
             if ($id !== (int) $editing?->customer_id
                 && ! Customer::query()->inBranch($branchId)->whereKey($id)->exists()) {
                 throw ValidationException::withMessages([

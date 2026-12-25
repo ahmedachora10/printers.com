@@ -6,8 +6,9 @@ import { type PriceTier, tierRangeLabel } from '@/lib/invoice';
 import { Plus, Trash2 } from 'lucide-react';
 
 /**
- * تاسك 241 — شرائح السعر حسب الكمية، يشاركه نموذجا الخدمة والمنتج. «من» محسوبة من «إلى»
- * السابقة، و«إلى» الفارغة في الأخيرة = «أكثر من». السعر يسري على كامل كمية السطر.
+ * Task 241 — price tiers by quantity, shared by the service and product forms. "From" is computed
+ * from the previous "to", and an empty "to" in the last = "more than". The price applies to the
+ * line's whole quantity.
  */
 export default function PriceTiersField({
     value,
@@ -18,11 +19,11 @@ export default function PriceTiersField({
 }: {
     value: PriceTier[];
     onChange: (tiers: PriceTier[]) => void;
-    /** وحدة الكمية: «قطعة» أو «م²» أو «م». */
+    /** The quantity's unit: a piece, "m²" or "m". */
     unit: string;
-    /** أخطاء الخادم: price_tiers و price_tiers.N.* */
+    /** Server errors: price_tiers and price_tiers.N.* */
     errors: Partial<Record<string, string>>;
-    /** أقل/أعلى سعر لكل شريحة — للخدمة وحدها (تُلزم الموظف). */
+    /** The lowest/highest price for each tier — for services alone (binding on the employee). */
     showBounds?: boolean;
 }) {
     const num = (v: string) => (v === '' ? null : Math.max(0, parseFloat(v) || 0));

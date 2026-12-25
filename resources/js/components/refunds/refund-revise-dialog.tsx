@@ -15,8 +15,9 @@ import { toast } from 'sonner';
 export type RefundRevision = { refund: InvoiceRefund; mode: 'edit' | 'undo' };
 
 /**
- * عاجل — تعديل مرتجع (المبلغ وطريقة الردّ) أو التراجع عنه، لمدير النظام ومدير الفرع.
- * السبب إلزامي في الحالتين: يُكتب في سجلّ العمليات مع القيمة قبل التعديل وبعده.
+ * Urgent — editing a refund (the amount and refund method) or undoing it, for the super admin and
+ * the branch manager. The reason is mandatory in both cases: it is written in the activity log with
+ * the value before the edit and after it.
  */
 export default function RefundReviseDialog({
     revision,
@@ -25,7 +26,7 @@ export default function RefundReviseDialog({
     onClose,
 }: {
     revision: RefundRevision | null;
-    /** أقصى مبلغ لهذا المرتجع: ما حُصِّل ناقصاً بقيّة المرتجعات */
+    /** The maximum amount for this refund: what was collected minus the other refunds */
     maxAmount: number;
     paymentMethods: PaymentMethodOption[];
     onClose: () => void;
@@ -65,7 +66,7 @@ export default function RefundReviseDialog({
         if (undo) {
             router.delete(refunds.destroy(refund!.id).url, { ...options, data: { reason: reason.trim() } });
         } else {
-            // الملفات تمرّ بـ POST متعدد الأجزاء، فيُنتحل PATCH.
+            // Files go through a multipart POST, so PATCH is spoofed.
             router.post(
                 refunds.update(refund!.id).url,
                 { _method: 'patch', amount, payment_method_id: methodId, reason: reason.trim(), receipts: needsReceipt ? receipts : [] },

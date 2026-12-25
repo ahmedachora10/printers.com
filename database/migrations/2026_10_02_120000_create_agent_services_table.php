@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 153: عمولة صاحب العمولة (المندوب) لكل خدمة فرع، يحدّدها مدير الفرع أو
-     * مدير النظام. وجود الصفّ يقفل القيمة على الموظف في نقطة البيع؛ وغيابه يتركها
-     * له يكتبها يدوياً كما قبل هذا التاسك.
+     * Task 153: the commission owner's (agent's) commission per branch service, set by the branch
+     * manager or the super admin. The row's existence locks the value for the employee in the POS;
+     * its absence leaves it for them to type by hand, as before this task.
      */
     public function up(): void
     {

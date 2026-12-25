@@ -14,9 +14,9 @@ use Illuminate\Support\Facades\Notification;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 88 — عمود «طريقة الدفع» وزرّ الاعتماد السريع في قائمة الفواتير
- * (/invoices). الاعتماد يمرّ بنفس المسار والسياسة القائمَين، والصفّ يحمل ما
- * ينقص الفاتورة قبله حتى لا يفشل الطلب صامتاً.
+ * Task 88 — the "payment method" column and the quick approve button in the invoice list
+ * (/invoices). Approval goes through the same existing route and policy, and the row carries what
+ * the invoice lacks before it, so the request does not fail silently.
  */
 function listInvoice(int $branchId, int $userId, array $overrides = []): ServiceInvoice
 {
@@ -33,7 +33,7 @@ function listInvoice(int $branchId, int $userId, array $overrides = []): Service
     ], $overrides));
 }
 
-/** صفّ فاتورةٍ بعينها من حمولة القائمة. */
+/** A particular invoice's row from the list payload. */
 function listRow(array $items, string $invoiceNumber): ?array
 {
     return collect($items)->firstWhere('invoiceNumber', $invoiceNumber);
@@ -59,7 +59,7 @@ describe('Invoice list — payment method column and quick approval', function (
         $this->method = PaymentMethod::factory()->create(['name' => 'نقد']);
     });
 
-    // ── العمود ───────────────────────────────────────────────────
+    // ── The column ───────────────────────────────────────────────────
 
     it('carries the payment method name into the list payload', function () {
         $invoice = listInvoice($this->branch->id, $this->employee->id, ['payment_method_id' => $this->method->id]);
@@ -79,7 +79,7 @@ describe('Invoice list — payment method column and quick approval', function (
             ->assertInertia(fn ($page) => $page->where('items.data.0.paymentMethodName', null));
     });
 
-    // ── الزرّ ────────────────────────────────────────────────────
+    // ── The button ────────────────────────────────────────────────────
 
     it('lets the accountant approve a due service invoice straight from the list', function () {
         $invoice = listInvoice($this->branch->id, $this->employee->id, ['payment_method_id' => $this->method->id]);
@@ -123,7 +123,7 @@ describe('Invoice list — payment method column and quick approval', function (
             ->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page->where('items.data.0.canApprove', false));
 
-        // والميدلوير يبقى الحكم النهائي على الطلب المباشر.
+        // And the middleware remains the final judge of a direct request.
         $this->actingAs($this->employee)
             ->patch(route('invoices.service.pay', $invoice))
             ->assertForbidden();

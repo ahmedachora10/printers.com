@@ -12,14 +12,15 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * «حوافزي وحسوماتي» — وجه الموظف من شاشة الحوافز.
+ * "My incentives and deductions" — the employee's side of the incentives screen.
  *
- * الشاشة الإدارية `/incentives` مغلقةٌ على الإدارة، فكان الموظف يُحسم عليه ولا
- * يجد أين يقرأ الحسم؛ الإشعار وحده يمرّ ثم يُدفن. هنا يقرأ الطرفين: ما استُهدف
- * منه وما صُرف له، وما حُسم عليه بسببه ومن طبّقه.
+ * The administrative `/incentives` screen is closed to all but management, so an employee had
+ * amounts deducted with nowhere to read them; the notification alone passes and is then buried.
+ * Here they read both sides: their target and what they were paid, and what was deducted, why and
+ * by whom.
  *
- * قراءةٌ خالصة ومقصورةٌ على صاحبها: الاستعلامان مقيَّدان بـ`user_id` الفاعل، فلا
- * معرِّفَ يأتي من الطلب ولا سبيلَ لقراءة صفّ غيره.
+ * Purely read-only and limited to its owner: both queries are bound to the acting `user_id`, so no
+ * id comes from the request and there is no way to read someone else's row.
  */
 class MyIncentiveController extends Controller
 {
@@ -50,7 +51,7 @@ class MyIncentiveController extends Controller
         ]);
     }
 
-    /** خطة الشهر الجاري إن وُجدت — هي ما يعني الموظف اليوم. */
+    /** The current month's plan if there is one — it is what concerns the employee today. */
     private function currentPlan(int $userId): ?IncentivePlanResource
     {
         $plan = IncentivePlan::query()
@@ -64,8 +65,8 @@ class MyIncentiveController extends Controller
     }
 
     /**
-     * الأرقام الكبيرة: كل ما صُرف وكل ما حُسم منذ البداية، وحسومات الشهر الجاري
-     * وحدها — وهي ما يظهر في كارت لوحة التحكم.
+     * The big numbers: everything paid and everything deducted since the beginning, and the current
+     * month's deductions alone — which is what the dashboard card shows.
      *
      * @return array<string, float|int>
      */

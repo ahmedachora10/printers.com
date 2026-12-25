@@ -26,7 +26,7 @@ interface Props {
     masters: { data: ProductMaster[]; meta: Record<string, unknown> };
     categories: Option[];
     units: Option[];
-    /** مدير النظام وحده — null لمدير الفرع. */
+    /** The super admin alone — null for a branch manager. */
     branches: Option[] | null;
     myBranchId: number | null;
     canEdit: boolean;
@@ -34,19 +34,21 @@ interface Props {
 }
 
 /**
- * البطاقة الرئيسية لكل منتج — مشتركة بين الفروع (أجوبة العميل 10 ديسمبر).
- * مدير النظام يعدّل بياناتها ويربطها بالفروع؛ مدير الفرع يُنشئ بطاقة (تُربط
- * بفرعه) أو يربط بطاقةً قائمة بفرعه بدل تكرارها.
+ * Each product's master card — shared between branches (client answers, 10 December). The super
+ * admin edits its data and links it to branches; a branch manager creates a card (linked to their
+ * branch) or links an existing card to their branch instead of duplicating it.
  */
 export default function ProductMastersIndex({ masters, categories, units, branches, myBranchId, canEdit, filters }: Props) {
     const [creating, setCreating] = useState(false);
     const [editing, setEditing] = useState<ProductMaster | null>(null);
-    // بالمعرّف لا بالكائن: تعديل صفّ فرع أو إلغاء ربطه يعيد البطاقة من الخادم والنافذة مفتوحة.
+    // By id, not by object: editing a branch's row or unlinking it brings the card back from the
+    // server while the dialog is open.
     const [linkingId, setLinkingId] = useState<number | null>(null);
     const linking = masters.data.flatMap((m) => [m, ...(m.variants ?? [])]).find((m) => m.id === linkingId);
     const [variantsOf, setVariantsOf] = useState<ProductMaster | null>(null);
     const [search, setSearch] = useState(filters.search ?? '');
-    // تاسك 263: الحذف يُرفض لبطاقةٍ بيعت أو اشتُريت — فتعرض النافذة السبب و«إيقاف في كل الفروع».
+    // Task 263: deletion is refused for a card that was sold or bought — so the dialog shows the
+    // reason and "stop in all branches".
     const [deleting, setDeleting] = useState<ProductMaster | null>(null);
     const deleteError = usePage().props.errors.productMaster;
     const closeDeleting = { onSuccess: () => setDeleting(null), preserveScroll: true };

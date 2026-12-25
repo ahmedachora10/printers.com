@@ -30,8 +30,8 @@ class DailyReportExport implements FromCollection, ShouldAutoSize, WithHeadings,
             $headings[] = 'الموظف';
         }
 
-        // ترتيب أعمدة العميل (تاسك 58): … المرتجعات، المشتريات، عمولة الموظفين،
-        // الضريبة، المبلغ المتبقي — والمتبقي آخر عمود لأنه حصيلة ما قبله.
+        // The client's column order (Task 58): … refunds, purchases, employee commission, VAT,
+        // remaining amount — the remainder comes last because it results from what precedes it.
         array_push($headings, 'المنتجات', 'الخدمات', 'الإجمالي', 'المحصَّل', 'المرتجعات');
 
         if ($this->showPurchases) {

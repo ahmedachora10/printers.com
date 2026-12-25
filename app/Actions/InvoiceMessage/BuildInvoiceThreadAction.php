@@ -11,11 +11,12 @@ use Spatie\Activitylog\Models\Activity;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * تاسك 100 — حمولة المحادثة الداخلية على شاشة الفاتورة. قراءتها **تقدّم موضع
- * قراءة الناظر**: الشاشة تستطلعها كل 30 ثانية وهي ظاهرة، فما عُرض قد قُرئ.
+ * Task 100 — the internal thread payload on the invoice screen. Reading it **advances the viewer's
+ * read position**: the screen polls it every 30 seconds while visible, so what was shown has been
+ * read.
  *
- * الحالة المعروضة لكل رسالة: «تم الإجراء» ⟵ «مقروءة» (قرأها غير مرسلها) ⟵
- * «جديدة». و`isNew` شيءٌ آخر: جديدةٌ على **هذا** الناظر منذ آخر زيارة.
+ * The status shown per message: "done" ⟵ "read" (by someone other than its sender) ⟵ "new". `isNew`
+ * is something else: new to **this** viewer since their last visit.
  */
 class BuildInvoiceThreadAction
 {
@@ -27,8 +28,8 @@ class BuildInvoiceThreadAction
             ->where('service_invoice_id', $invoice->id)
             ->value('last_read_message_id');
 
-        // المحذوفة تبقى في الخيط «حُذفت بواسطة…» بلا نصّها.
-        // تاسك 208: الخاصة لا تبلغ إلا مرسلها ومن أُرسلت إليه — ولا تُقرأ عن غيرهما.
+        // Deleted messages stay in the thread as "deleted by…" without their text. Task 208: a
+        // private one reaches only its sender and recipient — and is never read on others' behalf.
         $messages = $invoice->messages()
             ->withTrashed()
             ->where(InvoiceMessage::visibleTo($viewer))
@@ -41,7 +42,8 @@ class BuildInvoiceThreadAction
         $pointers = DB::table('invoice_thread_participants')
             ->where('service_invoice_id', $invoice->id)
             ->pluck('last_read_message_id', 'user_id');
-        // تاسك 208: «مقروءة» على الخاصة من قارئٍ يراها وحده — موضع غيره تجاوزها دون أن يراها.
+        // Task 208: "read" on a private message comes only from a reader who can see it — someone
+        // else's position moved past it without seeing it.
         $readerTokens = User::with('roles')->findMany($pointers->keys())
             ->mapWithKeys(fn (User $u) => [$u->id => ["user:{$u->id}", "role:{$u->roleName?->value}"]]);
 

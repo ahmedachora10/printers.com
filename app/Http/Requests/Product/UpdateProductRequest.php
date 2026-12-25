@@ -27,28 +27,29 @@ class UpdateProductRequest extends FormRequest
 
         $rules = [
             'sku' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'sku')->ignore($masterId)->withoutTrashed()],
-            // sometimes: نافذة «فروع المنتج» (تاسك 260) ترسل حقول الفرع وحدها.
+            // sometimes: the "product branches" dialog (Task 260) sends the branch fields alone.
             'name' => ['sometimes', 'required', 'string', 'max:255', StoreProductRequest::uniqueMasterName($masterId)],
-            // تاسك 237: فئةٌ يراها فرع المنتج (عامة أو تشمله).
+            // Task 237: a category the product's branch can see (general or covering it).
             'category_id' => ['sometimes', 'required', 'integer', new VisibleToBranch(ProductCategory::class, $this->route('product')?->branch_id)],
             'unit_id' => ['sometimes', 'required', 'integer', 'exists:product_units,id'],
-            // تاسك 51: منتج بالمتر المربع أو الطولي — سعره سعرُ المتر، ونقطة البيع
-            // تطلب مقاسه لتشتقّ الكمية التي تُخصم من المخزون.
+            // Task 51: a square- or linear-meter product — its price is per meter, and the POS asks
+            // for its dimensions to derive the quantity deducted from stock.
             'pricing_type' => ['sometimes', Rule::enum(ServicePricingTypeEnum::class)],
-            // وحدة شراء واحدة بمعامل: كم وحدةَ مخزون فيها (كرتون = 12 قطعة).
+            // One purchase unit with a factor: how many stock units it holds (carton = 12 pieces).
             'purchase_unit_id' => ['nullable', 'integer', 'exists:product_units,id'],
             'purchase_unit_factor' => ['nullable', 'required_with:purchase_unit_id', 'numeric', 'gt:0', 'max:99999'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
-            // تاسك 241: شرائح السعر حسب الكمية.
+            // Task 241: price tiers by quantity.
             ...$this->priceTierRules(),
             'min_stock_level' => ['nullable', 'numeric', 'min:0'],
             'barcode' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'barcode')->ignore($masterId)->withoutTrashed()],
             'is_active' => ['boolean'],
         ];
 
-        // البيانات الأساسية مشتركةٌ بين الفروع ويعدّلها مدير النظام وحده؛ ما يرسله
-        // غيره منها يُسقط، ويبقى له سعر فرعه وحدّه الأدنى وتفعيله وتكلفته.
+        // The basic data is shared between branches and edited by the super admin alone; whatever
+        // others send of it is dropped, leaving them their branch's price, minimum, activation and
+        // cost.
         if (! $this->user()->roleName?->isSuperAdmin()) {
             foreach (ProductMaster::SHARED as $field) {
                 $rules[$field] = ['exclude'];

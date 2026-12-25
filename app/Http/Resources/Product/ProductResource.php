@@ -32,23 +32,27 @@ class ProductResource extends JsonResource
             'priceTiers' => $this->price_tiers ?? [],
             'minStockLevel' => (float) $this->min_stock_level,
             'currentStock' => (float) $this->current_stock,
-            // النقل بين الفروع: في الطريق إلى هذا الفرع، خارج رصيده حتى يُستلم.
+            // Transfers between branches: on its way to this branch, outside its balance until
+            // received.
             'inTransit' => (float) ($this->in_transit ?? 0),
-            // تاسك 276: أجزاء الرصيد — حين تحمّلها الشاشة (withStockParts + المحجوز).
+            // Task 276: the parts of the balance — when the screen loads them (withStockParts +
+            // reserved).
             'reserved' => (float) ($this->reserved_qty ?? 0),
             'onOrder' => (float) ($this->on_order ?? 0),
             'damaged' => (float) ($this->damaged ?? 0),
-            // تاسك 269: صافي المباع في المدّة — مع فلتر «الأكثر/الأقل مبيعاً» وحده.
+            // Task 269: net sold over the period — with the "best/least selling" filter only.
             'soldQty' => isset($this->sold_qty) ? (float) $this->sold_qty : null,
             'topConsumer' => $this->top_consumer,
             'productMasterId' => $this->product_master_id,
             'barcode' => $this->barcode,
             'isActive' => $this->is_active,
-            // يُباع أيضاً من شاشة الموظف كخدمة (SellProductAsServiceAction).
+            // Also sold from the employee screen as a service (SellProductAsServiceAction).
             'soldAsService' => $this->whenLoaded('branchService', fn () => $this->branchService !== null && $this->branchService->product_sale_stopped_at === null, false),
-            // نسبة العمولة السابقة تملأ نافذة إعادة التحويل بعد إيقافه.
+            // The previous commission rate fills the dialog when converting again after stopping
+            // it.
             'serviceCommissionPct' => $this->whenLoaded('branchService', fn () => $this->branchService ? (float) $this->branchService->base_commission_pct : null),
-            // شاشة المنتجات تدير عمولات المنتج المربوط وإعدادات بيعه (أجوبة العميل — السؤال 4).
+            // The products screen manages a linked product's commissions and selling settings
+            // (client answers — question 4).
             'branchServiceId' => $this->whenLoaded('branchService', fn () => $this->branchService?->id),
             'saleSettings' => $this->whenLoaded('branchService', fn () => $this->branchService ? [
                 'maxDiscountPct' => (float) $this->branchService->max_discount_pct,

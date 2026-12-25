@@ -23,9 +23,9 @@ class AttachBranchServiceAction
                 'product_id' => $data['product_id'] ?? null,
                 'base_commission_pct' => $data['base_commission_pct'],
                 'max_discount_pct' => $data['max_discount_pct'],
-                // فارغ = سعر مفتوح من تلك الجهة؛ لا يُحوَّل إلى صفر وإلا صار
-                // السقف صفراً (والأرضية صفراً تعني «بلا أرضية» فلا تضرّ، لكن
-                // الاتساق أوضح من التفريق).
+                // Empty = open price on that side; it is not cast to zero, or the ceiling would
+                // become zero (a zero floor means "no floor" and is harmless, but consistency is
+                // clearer than special-casing).
                 'max_selling_price' => $data['max_selling_price'] ?? null,
                 'min_selling_price' => $data['min_selling_price'] ?? null,
                 'pricing_type' => $data['pricing_type'] ?? 'unit',
@@ -44,9 +44,9 @@ class AttachBranchServiceAction
                 ->where('branch_id', $data['branch_id'])
                 ->firstOrFail();
 
-            // تاسك 85: خدمةٌ جديدة تولد ومعها عمولة كل موظف في الفرع بقيمة
-            // عمولته الأساسية — وإلا وُلدت بصفٍّ غائب أي بصفر بالمئة للجميع،
-            // وهي شكوى العميل نفسها.
+            // Task 85: a new service is born with every branch employee's commission set to their
+            // base commission — otherwise it is born with a missing row, i.e. zero percent for
+            // everyone, which is exactly what the client complained about.
             $this->seedCommissions->handle($branchService, $data['seed_commission_pct'] ?? null);
 
             return $branchService;

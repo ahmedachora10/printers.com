@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 #
-# تشغيل النشر بمُفسِّر PHP الصحيح — دون الاعتماد على كنية (alias).
+# Runs the deployment with the right PHP interpreter — without relying on an alias.
 #
-# الكنية في ~/.bashrc لا يقرأها cron ولا سكربتٌ غير تفاعلي، فتقع المهامّ
-# المجدولة على `php` الافتراضي في المسار، وهو على cPanel قد يكون أقدم من
-# النسخة التي يعمل عليها الموقع. هذا السكربت يبحث عن المُفسِّر بنفسه.
+# An alias in ~/.bashrc is read by neither cron nor a non-interactive script, so scheduled tasks
+# land on the default `php` on the path, which on cPanel may be older than the version the site
+# runs on. This script finds the interpreter itself.
 #
-# الاستعمال:
-#   bin/deploy.sh                     # نشرٌ كامل
-#   bin/deploy.sh --dry-run           # عرض الخطوات دون تنفيذ
+# Usage:
+#   bin/deploy.sh                     # full deployment
+#   bin/deploy.sh --dry-run           # show the steps without executing
 #   bin/deploy.sh --skip-backup --force
 #
-# في cron (بمسارٍ مطلق، فـ cron لا يبدأ من مجلّد المشروع):
+# In cron (with an absolute path, since cron does not start from the project folder):
 #   0 3 * * * /home/USER/public_html/bin/deploy.sh --force >> /home/USER/deploy.log 2>&1
 #
-# ولتثبيت مُفسِّرٍ بعينه دون بحث:
+# To pin a specific interpreter without searching:
 #   DEPLOY_PHP=/opt/cpanel/ea-php83/root/usr/bin/php bin/deploy.sh
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# ترتيب البحث نفسه المتّبع في App\Support\PhpBinary: ما ضُبط صراحةً أولاً،
-# ثم مواضع ea-php83 المعروفة، ثم ما في المسار.
+# The same search order as App\Support\PhpBinary: what is set explicitly first, then the known
+# ea-php83 locations, then what is on the path.
 CANDIDATES=(
     "${DEPLOY_PHP:-}"
     "/opt/cpanel/ea-php83/root/usr/bin/php"
@@ -55,8 +55,8 @@ if [ -z "$PHP_BIN" ]; then
     exit 1
 fi
 
-# نسخةٌ أقدم من 8.3 لا تُقلع بها حزم المشروع، فالوقوف هنا أرحم من فشلٍ في
-# منتصف هجرة.
+# The project's packages do not boot on a version older than 8.3, so stopping here is kinder than
+# failing in the middle of a migration.
 VERSION_ID="$("$PHP_BIN" -r 'echo PHP_VERSION_ID;' 2> /dev/null || echo 0)"
 
 if [ "$VERSION_ID" -lt 80300 ]; then

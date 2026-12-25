@@ -23,11 +23,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تُغطّي فكّ أثر الولاء: منعُ النقاط عن فواتير الوسطاء، وعكسُ النقاط والإنفاق
- * التراكمي حين يُسترجع جزءٌ من الفاتورة أو كلّها.
+ * Covers undoing the loyalty effect: withholding points from intermediaries' invoices, and
+ * reversing the points and cumulative spend when part or all of the invoice is refunded.
  *
- * الفاتورة الافتراضية: 10 × 11.50 = 115 شاملة الضريبة، وصافيها 100 بالتمام —
- * وبمعدّل اكتساب 1 تساوي 100 نقطة، فتُقرأ نسبُ المرتجعات مباشرةً كنقاط.
+ * The default invoice: 10 × 11.50 = 115 including VAT, and its net is exactly 100 — with an earning
+ * rate of 1 that equals 100 points, so the refund percentages read directly as points.
  */
 function reversalProductPayload(array $overrides = []): array
 {
@@ -52,7 +52,10 @@ function reversalCustomer(array $attrs = []): Customer
     ], $attrs));
 }
 
-/** يسجّل مرتجعاً على الفاتورة بصفة مدير الفرع — المحاسب ممنوع من مرتجع فاتورة معتمدة. */
+/**
+ * Records a refund on the invoice as the branch manager — the accountant is barred from refunding
+ * an approved invoice.
+ */
 function refundInvoice(ProductInvoice|ServiceInvoice $invoice, float $amount): void
 {
     test()->actingAs(test()->branchAdmin)
@@ -65,7 +68,10 @@ function refundInvoice(ProductInvoice|ServiceInvoice $invoice, float $amount): v
         ])->assertRedirect();
 }
 
-/** فاتورة خدمات آجلة ينشئها الموظف ثم يعتمدها مدير الفرع، فتُحتسب نقاطها. */
+/**
+ * A due service invoice the employee creates and the branch manager then approves, so its points
+ * are counted.
+ */
 function serviceInvoiceFor(?int $customerId, array $overrides = []): ServiceInvoice
 {
     test()->actingAs(test()->employee)
@@ -102,7 +108,7 @@ describe('Loyalty reversal', function () {
         $this->employee = User::factory()->create(['branch_id' => $this->branch->id]);
         $this->employee->addRole(Roles::EMPLOYEE->value);
 
-        // مدير الفرع مرتبط عبر branches.owner_id لا عبر users.branch_id.
+        // The branch manager is linked through branches.owner_id, not through users.branch_id.
         $this->branchAdmin = User::factory()->create();
         $this->branchAdmin->addRole(Roles::BRANCH_ADMIN->value);
         $this->branch->update(['owner_id' => $this->branchAdmin->id]);
@@ -146,8 +152,9 @@ describe('Loyalty reversal', function () {
     });
 
     describe('agent invoices earn no points', function () {
-        // العمود agent_id حُذف من service_invoices لصالح جدول service_invoice_agent،
-        // فقراءته كانت تُرجع null دائماً ويسقط الحارس بصمت.
+        // The agent_id column was dropped from service_invoices in favour of the
+        // service_invoice_agent table, so reading it always returned null and the guard failed
+        // silently.
         it('does not credit points on a service invoice that carries an agent', function () {
             $customer = reversalCustomer();
             $agent = Agent::factory()->create(['branch_id' => $this->branch->id]);
@@ -180,7 +187,7 @@ describe('Loyalty reversal', function () {
 
             approveServiceInvoice(serviceInvoiceFor($customer->id));
 
-            // النقاط من الصافي (100)، والإنفاق من الإجمالي شامل الضريبة (115).
+            // Points from the net (100), and spend from the total including VAT (115).
             expect(account($customer)->points_balance)->toBe(100)
                 ->and((float) account($customer)->cumulative_spend)->toBe(115.00);
         });
@@ -216,8 +223,8 @@ describe('Loyalty reversal', function () {
 
             refundInvoice($invoice, 46.00);
 
-            // 46 من 115 = 40%، فيُسحب 40% من 100 نقطة. والإنفاق يُخصم منه المبلغ
-            // المسترجَع كما هو شاملاً الضريبة: 115 − 46 = 69.
+            // 46 out of 115 = 40%, so 40% of 100 points is withdrawn. The refunded amount is
+            // deducted from the spend as is, including VAT: 115 − 46 = 69.
             expect(account($customer)->points_balance)->toBe(60)
                 ->and((float) account($customer)->cumulative_spend)->toBe(69.00);
         });
@@ -235,7 +242,7 @@ describe('Loyalty reversal', function () {
 
             refundInvoice($invoice, 38.34);
 
-            // لا سحب مضاعف: المجموع ينتهي عند 100 نقطة بالضبط لا أكثر
+            // No double withdrawal: the total ends at exactly 100 points, no more
             expect(account($customer)->points_balance)->toBe(0)
                 ->and((float) account($customer)->cumulative_spend)->toBe(0.00)
                 ->and((int) LoyaltyTransaction::where('type', 'manual_adjust')->sum('points'))->toBe(-100);
@@ -255,7 +262,8 @@ describe('Loyalty reversal', function () {
         });
 
         it('returns the points the customer redeemed on the refunded invoice', function () {
-            // 500 نقطة ÷ 100 = 5 ر.س خصماً، فالإجمالي 110 وصافيه 95.65 → 95 نقطة
+            // 500 points ÷ 100 = a 5 SAR discount, so the total is 110 and its net 95.65 → 95
+            // points
             $customer = reversalCustomer(['points_balance' => 500]);
 
             $this->post(route('pos.product.store'), reversalProductPayload([
@@ -269,7 +277,7 @@ describe('Loyalty reversal', function () {
 
             refundInvoice($invoice, 110.00);
 
-            // تُسحب الـ 95 المكتسبة وتُردّ الـ 500 المستبدلة
+            // The 95 earned are withdrawn and the 500 redeemed are given back
             expect(account($customer)->points_balance)->toBe(500);
 
             $this->assertDatabaseHas('loyalty_transactions', [
@@ -285,7 +293,7 @@ describe('Loyalty reversal', function () {
             $this->post(route('pos.product.store'), reversalProductPayload(['customer_id' => $customer->id]));
             $invoice = ProductInvoice::firstOrFail();
 
-            // أنفق العميل نقاطه في مكان آخر قبل أن يُسجَّل المرتجع
+            // The customer spent their points elsewhere before the refund was recorded
             account($customer)->update(['points_balance' => 30]);
 
             refundInvoice($invoice, 115.00);
@@ -298,22 +306,24 @@ describe('Loyalty reversal', function () {
             $this->post(route('pos.product.store'), reversalProductPayload(['customer_id' => $customer->id]));
             $invoice = ProductInvoice::firstOrFail();
 
-            // خصم الذهبي 8%: الإجمالي 92 والمكتسب 92 نقطة
+            // Gold discount 8%: the total is 92 and the points earned are 92
             refundInvoice($invoice, (float) $invoice->fresh()->total_amount);
 
-            // عاد الإنفاق إلى 5000 وهو حدّ الذهبي بالتمام، وبلوغُ الحدّ يكفي.
+            // The spend went back to 5000, which is exactly the gold threshold, and reaching the
+            // threshold is enough.
             expect(account($customer)->tier)->toBe(CustomerTierEnum::Gold)
                 ->and((float) account($customer)->cumulative_spend)->toBe(5000.00)
                 ->and(account($customer)->points_balance)->toBe(0);
         });
 
-        // القاعدة القديمة كانت تُبقي الفئة معلَّقة فوق إنفاقٍ لم يعد يبلغها.
+        // The old rule used to keep the tier hanging above a spend that no longer reaches it.
         it('drops the tier when the refund takes the spend below the threshold', function () {
             $customer = reversalCustomer(['tier' => CustomerTierEnum::Gold, 'cumulative_spend' => 4950]);
             $this->post(route('pos.product.store'), reversalProductPayload(['customer_id' => $customer->id]));
             $invoice = ProductInvoice::firstOrFail();
 
-            // 4950 + 92 = 5042 فيبقى ذهبياً، ثم يعيده المرتجع إلى 4950 دون الحدّ.
+            // 4950 + 92 = 5042 so they stay gold, then the refund brings them back to 4950, below
+            // the threshold.
             refundInvoice($invoice, (float) $invoice->fresh()->total_amount);
 
             expect(account($customer)->tier)->toBe(CustomerTierEnum::Silver)
@@ -321,8 +331,8 @@ describe('Loyalty reversal', function () {
         });
 
         it('leaves the cumulative spend alone for an invoice that never earned', function () {
-            // فاتورة آجلة لم تُعتمد: لا اكتساب ولا إضافة للإنفاق التراكمي،
-            // فلا يُخصم منه شيء عند المرتجع.
+            // A due invoice that was not approved: no earning and no addition to cumulative spend,
+            // so nothing is deducted from it on a refund.
             $customer = reversalCustomer(['cumulative_spend' => 750, 'points_balance' => 40]);
             $invoice = serviceInvoiceFor($customer->id);
 

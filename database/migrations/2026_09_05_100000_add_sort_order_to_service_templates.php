@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 82: ترتيب يدوي لقوالب الخدمات على نمط `sort_order` في دليل الخدمات
-     * (M19). التعبئة الأوّلية بترتيب الاسم الحالي حتى لا تبدأ كل الصفوف من صفر
-     * متساوية فيظلّ الترتيب عشوائياً حتى أوّل إعادة ترتيب يدوية.
+     * Task 82: a manual order for service templates along the lines of `sort_order` in the service
+     * catalogue (M19). The initial fill follows the current name order, so that not all rows start
+     * equal at zero and the order stays random until the first manual reordering.
      */
     public function up(): void
     {

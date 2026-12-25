@@ -22,8 +22,8 @@ use Spatie\Activitylog\Models\Activity;
 uses(RefreshDatabase::class);
 
 /**
- * أجوبة العميل (5 ديسمبر 2026): خدمةٌ مُدخلة منذ البداية تصير منتج مخزون —
- * الصف نفسه، فلا تضيع عمولةٌ ولا فاتورة.
+ * Client answers (5 December 2026): a service entered from the start becomes a stock product — the
+ * same row, so no commission or invoice is lost.
  */
 beforeEach(function () {
     $this->withoutVite();
@@ -58,7 +58,7 @@ function convertibleService(array $attrs): BranchService
 {
     $attrs['service_template_id'] ??= ServiceTemplate::factory()->create(['branch_id' => $attrs['branch_id']])->id;
 
-    // BranchService صفٌّ وسيط (Pivot) لا يعيد معرّفه من create — يُقرأ بعده.
+    // BranchService is a Pivot row that does not return its id from create — it is read afterwards.
     BranchService::create([
         'base_commission_pct' => 0,
         'max_discount_pct' => 0,
@@ -109,7 +109,8 @@ it('turns the same service row into a stocked product and keeps everything on it
         ->and($product->cost_price)->toEqual(60)
         ->and($product->current_stock)->toEqual(20)
         ->and($product->pricing_type)->toBe(ServicePricingTypeEnum::Unit)
-        // الصف نفسه: عمولة الموظف والمندوب وحدود السعر وأمثلة الملاحظات باقية.
+        // The same row: the employee's and agent's commission, the price limits and the note
+        // examples remain.
         ->and(UserService::where('branch_service_id', $service->id)->value('commission_override_pct'))->toEqual(10)
         ->and(AgentService::find($agentService->id)?->branch_service_id)->toBe($service->id)
         ->and($service->max_selling_price)->toEqual(200)
@@ -221,7 +222,7 @@ it('lets the products screen edit the sale settings of a converted product', fun
     expect($this->service->refresh()->min_selling_price)->toEqual(120)
         ->and($this->service->max_discount_pct)->toEqual(5)
         ->and($this->service->note_examples)->toBe(['مقاس 85×200', 'مع شنطة'])
-        // ما يعكسه المنتج لا يمسّه هذا الحفظ.
+        // What the product mirrors is not touched by this save.
         ->and($this->service->price_per_sqm)->toEqual(150);
 });
 
@@ -308,7 +309,8 @@ it('moves the product share of a mixed service invoice to the product row withou
         'amount' => 300, 'payment_method_id' => $cash->id,
     ])->assertSessionHasNoErrors();
 
-    // منتج 150 من 600 = ربع الفاتورة: ربع المحصَّل للمنتجات، والباقي للخدمات.
+    // A product of 150 out of 600 = a quarter of the invoice: a quarter of what was collected goes
+    // to products, and the rest to services.
     $this->actingAs($this->admin)->get(route('reports.sales'))
         ->assertInertia(fn ($page) => $page
             ->where('byType.0.type', 'product')

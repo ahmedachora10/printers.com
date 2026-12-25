@@ -4,7 +4,10 @@ namespace App\Http\Requests\ServiceInvoice;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** توصيلٌ بعد اعتماد الفاتورة — طلبٌ واحد بقواعد طلبات نقطة البيع نفسها (`shipments.0.*`). */
+/**
+ * A delivery after the invoice was approved — a single one under the POS delivery rules themselves
+ * (`shipments.0.*`).
+ */
 class RequestShipmentRequest extends FormRequest
 {
     public function authorize(): bool

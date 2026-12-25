@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 110 — المصروفات القائمة تبقى «نقد من الكاشير»: هو ما افترضه التقرير
-     * منذ التاسك 97، فلا يتغيّر رقم يومٍ مضى.
+     * Task 110 — existing expenses stay "cash from the cashier": it is what the report has assumed
+     * since Task 97, so no past day's figure changes.
      */
     public function up(): void
     {

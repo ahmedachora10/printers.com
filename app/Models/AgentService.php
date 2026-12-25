@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
 
 /**
- * تاسك 153: عمولة المندوب المحدَّدة لخدمة فرع. الصفّ يفرض نوعها وقيمتها على
- * الموظف في نقطة البيع (`CalculateServiceInvoiceAction`)؛ ولا صفّ = يكتبها الموظف.
+ * Task 153: the agent's set commission for a branch service. The row imposes its type and value on
+ * the employee in the POS (`CalculateServiceInvoiceAction`); no row = the employee types it.
  */
 class AgentService extends Model
 {
@@ -32,7 +32,7 @@ class AgentService extends Model
     }
 
     /**
-     * عمولات المناديب المحدَّدة لخدمات الصفحة، مجمّعةً بالخدمة لنافذة التعديل.
+     * The agents' set commissions for the page's services, grouped by service for the edit dialog.
      *
      * @param  iterable<int>  $branchServiceIds
      * @return Collection<int|string, Collection<int, array{agentId: int, type: string, value: float}>>

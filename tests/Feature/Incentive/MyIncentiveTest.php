@@ -13,8 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * «حوافزي وحسوماتي»: الشاشة التي يقرأ فيها الموظف حسمه — الشاشة الإدارية مغلقة
- * عليه، وكان الإشعار وحده يمرّ ثم يُدفن.
+ * "My incentives and deductions": the screen where the employee reads their deduction — the
+ * management screen is closed to them, and the notification used to pass alone and then get buried.
  */
 describe('My incentives & deductions', function () {
     beforeEach(function () {

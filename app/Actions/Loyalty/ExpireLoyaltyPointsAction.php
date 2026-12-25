@@ -10,17 +10,18 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 /**
- * انتهاء صلاحية النقاط بخمول العميل: إن مرّت مدةُ الفرع المحدَّدة (expiry_months)
- * بلا أي حركة للعميل صُفِّر رصيدُه كاملاً بصفٍّ واحد من نوع «انتهاء صلاحية».
+ * Points expiry by customer inactivity: if the branch's period (expiry_months) passes without any
+ * customer activity, their whole balance is zeroed with a single "expired" row.
  *
- * الخمول يُقاس بآخر ما يدلّ على حياة الحساب: آخر حركة ولاء (اكتساب أو استبدال أو
- * تعديل)، أو آخر فاتورة — خدماتٍ كانت أو منتجات، بأي حالة، فالفاتورة الآجلة شراءٌ
- * وإن لم تُسدَّد بعد — وإلا فتاريخ إنشاء العميل نفسه. وأي شراء جديد يُصفّر العدّاد
- * ويُنقذ الرصيد كلّه، فالمدة تُقرأ للعميل لا لكل دفعة نقاط.
+ * Inactivity is measured from the last sign of life: the last loyalty movement (earning, redemption
+ * or adjustment), or the last invoice — service or product, in any status, since a due invoice is a
+ * purchase even if not settled yet — or else the customer's creation date. Any new purchase resets
+ * the clock and saves the whole balance, so the period is read per customer, not per batch of
+ * points.
  *
- * الفروع التي لا مدة لها (NULL) — وهو الوضع الافتراضي — لا تنتهي نقاطها أبداً.
- * ويُستثنى من الإنهاء ما كان محجوزاً على فاتورة لم تُعتمد بعد، فذاك خصمٌ وقع على
- * الفاتورة وينتظر الاعتماد ليقع على الرصيد.
+ * Branches with no period (NULL) — the default — never expire points. Points reserved on an invoice
+ * not approved yet are excluded from expiry, since that discount was already given on the invoice
+ * and awaits approval to hit the balance.
  */
 class ExpireLoyaltyPointsAction
 {
@@ -29,9 +30,9 @@ class ExpireLoyaltyPointsAction
     ) {}
 
     /**
-     * @param  int|null  $branchId  فرعٌ بعينه، أو كل الفروع حين يكون null
-     * @param  CarbonInterface|null  $asOf  لحظة القياس، وهي الآن افتراضاً
-     * @return int عدد العملاء الذين صُفِّرت أرصدتهم
+     * @param  int|null  $branchId  A specific branch, or all branches when null
+     * @param  CarbonInterface|null  $asOf  The moment of measurement, now by default
+     * @return int Number of customers whose balances were zeroed
      */
     public function handle(?int $branchId = null, ?CarbonInterface $asOf = null): int
     {
@@ -57,7 +58,7 @@ class ExpireLoyaltyPointsAction
     {
         $cutoff = $asOf->copy()->subMonths((int) $config->expiry_months);
 
-        // الخمول لكل فرع: آخر حركة ولاء أو فاتورة للعميل في هذا الفرع.
+        // Inactivity is per branch: the customer's last loyalty movement or invoice in this branch.
         $accounts = CustomerBranch::query()
             ->where('branch_id', $config->branch_id)
             ->where('points_balance', '>', 0)
@@ -84,7 +85,10 @@ class ExpireLoyaltyPointsAction
         return $expired;
     }
 
-    /** آخر ما يدلّ على حياة الحساب، وأقدمُ ما يمكن أن يكون هو تاريخ ربطه بالفرع. */
+    /**
+     * The last sign of life on the account; the earliest it can be is the date it was linked to the
+     * branch.
+     */
     private function lastActivityAt(CustomerBranch $account): CarbonInterface
     {
         $candidates = array_filter([
@@ -99,20 +103,22 @@ class ExpireLoyaltyPointsAction
         return collect($timestamps)->max() ?? Date::now();
     }
 
-    /** @return bool هل انتهت نقاطٌ فعلاً؟ */
+    /** @return bool Whether any points actually expired */
     private function expire(CustomerBranch $account): bool
     {
         return DB::transaction(function () use ($account) {
             $locked = CustomerBranch::lockFor($account->customer_id, $account->branch_id);
             $balance = (int) $locked?->points_balance;
 
-            // قد يكون العميل قد اشترى بين القراءة والقفل، فيسقط سبب الإنهاء.
+            // The customer may have made a purchase between the read and the lock, so the reason to
+            // expire is gone.
             if ($balance <= 0) {
                 return false;
             }
 
-            // النقاط المحجوزة على فاتورة تنتظر الاعتماد لا تنتهي: خصمُها مستحقٌّ
-            // على الفاتورة وقد نزل من إجماليها فعلاً، فإنهاؤها يمنع اعتمادها.
+            // Points reserved on an invoice awaiting approval do not expire: their discount is owed
+            // on the invoice and already came off its total, so expiring them would block its
+            // approval.
             $reserved = $this->availablePoints->reserved($locked->customer_id, $locked->branch_id);
             $expirable = $balance - $reserved;
 

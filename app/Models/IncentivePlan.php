@@ -71,7 +71,7 @@ class IncentivePlan extends Model
     }
 
     /**
-     * تاسك 283: خطط الموظف التي عليها ما يُخصم من مكافأته التالية.
+     * Task 283: the employee's plans that owe something to be deducted from their next bonus.
      *
      * @return HasMany<IncentivePlan, $this>
      */
@@ -81,11 +81,12 @@ class IncentivePlan extends Model
     }
 
     /**
-     * الخطط الواقعة داخل مدى تاريخين.
+     * The plans falling within a date range.
      *
-     * الخطة شهرٌ لا يوم، فلا عمود تاريخٍ تُقارَن به. المقارنة إذاً على مفتاح
-     * `السنة×100 + الشهر` — وهو بعينه `Ym` — فتدخل خطةُ 08/2026 ما دام المدى
-     * لامس أيَّ يومٍ من أغسطس، ولا يسقط شهرٌ لأن المدى بدأ في منتصفه.
+     * A plan is a month, not a day, so there is no date column to compare with. The comparison is
+     * therefore on the key `year×100 + month` — which is exactly `Ym` — so the 08/2026 plan is
+     * included as long as the range touches any day of August, and no month is dropped because the
+     * range started in its middle.
      *
      * @param  Builder<self>  $query
      */
@@ -99,11 +100,11 @@ class IncentivePlan extends Model
     }
 
     /**
-     * تاسك 105: شرائح الخطة `[{threshold, value}]` مرتّبة تصاعدياً بالعتبة.
+     * Task 105: the plan's tiers `[{threshold, value}]` in ascending order of threshold.
      *
-     * خطةٌ بلا شرائح مخزّنة (كل خطة قبل التاسك) شريحتها الوحيدة هي الهدف
-     * والمكافأة. والكتابة تنسخ أدنى شريحة إلى `target_amount`/`bonus_value`،
-     * فالهدف يبقى «أدنى ما يستحقّ به الموظف مكافأة» لكل قارئٍ قديم.
+     * A plan with no stored tiers (every plan before the task) has the target and bonus as its
+     * single tier. Writing copies the lowest tier to `target_amount`/`bonus_value`, so the target
+     * remains "the least at which the employee earns a bonus" for every old reader.
      *
      * @return Attribute<array<int, array{threshold: string, value: string}>, array<int, array{threshold: mixed, value: mixed}>>
      */
@@ -140,7 +141,8 @@ class IncentivePlan extends Model
     }
 
     /**
-     * أعلى شريحة بلغها المحقَّق، ورقمها من 1 — أو null إن لم يبلغ أدناها.
+     * The highest tier the achieved amount reached, and its number from 1 — or null if it did not
+     * reach the lowest.
      *
      * @return array{number: int, threshold: float, value: float}|null
      */
@@ -157,8 +159,8 @@ class IncentivePlan extends Model
     }
 
     /**
-     * تاسك 214: كل شريحة بلغها المحقَّق **الآن** مفتاحُها رقمها من 1. مرتجعٌ
-     * أنزل المحقَّق تحت عتبةٍ يُسقطها.
+     * Task 214: every tier the achieved amount reaches **now**, keyed by its number from 1. A
+     * refund that brought the achieved amount below a threshold drops it.
      *
      * @return array<int, array{threshold: string, value: string}>
      */
@@ -170,36 +172,39 @@ class IncentivePlan extends Model
         );
     }
 
-    /** @return list<int> أرقام الشرائح المصروفة. */
+    /** @return list<int> the numbers of the paid tiers. */
     public function paidTierNumbers(): array
     {
         return $this->bonusPayments->pluck('tier_number')->all();
     }
 
     /**
-     * تاسك 230: ما يُصرف الآن = مكافأة أعلى شريحة مبلوغة − ما صُرف للخطة.
-     * صُرفت 100 ثم بلغ الثالثة (600) ⇒ 500. وما صُرف زائداً قبل التاسك
-     * (التجميع في 214) يُحتسب ممّا صُرف ولا يُستردّ.
+     * Task 230: what is paid now = the highest reached tier's bonus − what was paid for the plan.
+     * 100 was paid, then they reached the third (600) ⇒ 500. What was overpaid before the task (the
+     * accumulation in 214) counts as paid and is not reclaimed.
      */
     public function payableNow(): float
     {
         return max(0.0, -$this->paidOver());
     }
 
-    /** المستحق بالمحقَّق الحالي: مكافأة أعلى شريحة مبلوغة، وإلا صفر. */
+    /** What is due at the current achieved amount: the highest reached tier's bonus, otherwise zero. */
     public function due(): float
     {
         return $this->isTargetMet() ? $this->bonusAmount() : 0.0;
     }
 
-    /** المصروف (وما سُوّي بالترحيل، تاسك 283) ناقص المستحق: موجبٌ = زاد الصرف، سالبٌ = بقي ما يُصرف. */
+    /**
+     * What was paid (and what was settled by carrying over, Task 283) minus what is due: positive =
+     * overpaid, negative = something is left to pay.
+     */
     public function paidOver(): float
     {
         return round((float) $this->bonusPayments->sum('amount') + (float) $this->carry_settled - $this->due(), 2);
     }
 
     /**
-     * الخطط التي يُخصم مرحَّلها من هذه: شهورٌ انتهت، الأقدم أولاً.
+     * The plans whose carry-over is deducted from this one: ended months, oldest first.
      *
      * @return Collection<int, IncentivePlan>
      */
@@ -211,7 +216,7 @@ class IncentivePlan extends Model
             ->values();
     }
 
-    /** ما يُخصم من صرف هذه الخطة الآن. */
+    /** What is deducted from paying this plan now. */
     public function carryDeduction(): float
     {
         $payable = $this->payableNow();
@@ -220,8 +225,8 @@ class IncentivePlan extends Model
     }
 
     /**
-     * لا شيء بعدُ يُصرف: صُرف ما تستحقّه الشريحة الأخيرة، أو انتهى الشهر
-     * وصُرف ما يستحقّه المبلوغ.
+     * Nothing further to pay: the last tier's due was paid, or the month ended and what the reached
+     * tier earns was paid.
      */
     public function isFullyPaid(): bool
     {
@@ -230,7 +235,10 @@ class IncentivePlan extends Model
         return $this->paidTierNumbers() !== [] && $final && $this->payableNow() == 0;
     }
 
-    /** عتبة أعلى شريحة مصروفة — نزول المحقَّق تحتها عجزٌ يُنبَّه إليه. */
+    /**
+     * The threshold of the highest paid tier — the achieved amount dropping below it is a shortfall
+     * to alert on.
+     */
     public function paidThreshold(): float
     {
         return (float) collect($this->paidTierNumbers())
@@ -239,15 +247,14 @@ class IncentivePlan extends Model
     }
 
     /**
-     * مكافأة شريحةٍ بعينها: قيمةٌ ثابتة لـ`fixed`، أو نسبةٌ **من عتبة الشريحة**
-     * لـ`percentage`.
+     * A specific tier's bonus: a fixed value for `fixed`, or a percentage **of the tier's
+     * threshold** for `percentage`.
      *
-     * تاسك 73: the percentage used to be taken from `achieved_amount`, which
-     * made the bonus a commission on sales rather than a reward for reaching
-     * an agreed target — whoever exactly hit the target was paid *less* than
-     * whoever overshot it. A target of 20,000 at 10% is 2,000, for everyone
-     * who reaches it. تاسك 105 keeps that rule per tier: 1000/1% and 2000/2%
-     * with 2,900 achieved pay 2% of 2,000 = 40.
+     * Task 73: the percentage used to be taken from `achieved_amount`, which made the bonus a
+     * commission on sales rather than a reward for reaching an agreed target — whoever exactly hit
+     * the target was paid *less* than whoever overshot it. A target of 20,000 at 10% is 2,000, for
+     * everyone who reaches it. Task 105 keeps that rule per tier: 1000/1% and 2000/2% with 2,900
+     * achieved pay 2% of 2,000 = 40.
      *
      * @param  array{threshold: float|string, value: float|string}  $tier
      */
@@ -260,9 +267,9 @@ class IncentivePlan extends Model
     }
 
     /**
-     * المكافأة المستحقة الآن. تاسك 230: مكافأة **أعلى شريحة مبلوغة وحدها** — لا
-     * تجميع (100/300/600 ⇒ 600 لا 1,000؛ يعكس تاسك 214). وقبل بلوغ أدناها تُعرض
-     * مكافأة الأدنى — ما سيناله عند بلوغها.
+     * The bonus due now. Task 230: the bonus of the **highest reached tier alone** — no
+     * accumulation (100/300/600 ⇒ 600, not 1,000; reverses Task 214). Before the lowest is reached,
+     * the lowest's bonus is shown — what they will get on reaching it.
      */
     public function bonusAmount(): float
     {

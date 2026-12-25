@@ -17,11 +17,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 20-د — ربط المندوب بأكثر من فرع.
+ * Task 20-D — linking an agent to more than one branch.
  *
- * One مندوب, several branches, different terms in each. The link table decides
- * where the agent is available and on what terms; each branch settles its own
- * invoices.
+ * One agent, several branches, different terms in each. The link table decides where the agent is
+ * available and on what terms; each branch settles its own invoices.
  */
 
 /** A branch with an employee who can raise service invoices in it. */
@@ -105,7 +104,7 @@ describe('Agent multi-branch (تاسك 20-د)', function () {
         $inA = paidServiceInvoiceFor($this->a, $this->agent);
         $inB = paidServiceInvoiceFor($this->b, $this->agent);
 
-        // subtotal 30, net of 15% VAT = 26.09 — rebate 10% in أ, 5% in ب.
+        // subtotal 30, net of 15% VAT = 26.09 — rebate 10% in A, 5% in B.
         expect((float) $inA->invoiceAgents()->value('rebate_amount'))->toBe(2.61)
             ->and((float) $inB->invoiceAgents()->value('rebate_amount'))->toBe(1.30);
     });
@@ -160,7 +159,7 @@ describe('Agent multi-branch (تاسك 20-د)', function () {
         expect($payment->branch_id)->toBe($this->a['branch']->id)
             ->and($payment->total_invoices)->toBe(1)
             ->and((float) $payment->total_rebate)->toBe(2.61)
-            // فرع ب remains unsettled: its invoice was never in this run.
+            // Branch B remains unsettled: its invoice was never in this run.
             ->and($inA->hasPaidAgentCommission())->toBeTrue()
             ->and($inB->hasPaidAgentCommission())->toBeFalse();
     });
@@ -230,7 +229,7 @@ describe('Agent multi-branch (تاسك 20-د)', function () {
     });
 
     it('lets the admin of any linked branch manage the agent', function () {
-        // فرع ب is not the agent's primary branch, but it is a linked one.
+        // Branch B is not the agent's primary branch, but it is a linked one.
         $this->actingAs(branchAdminOf($this->b['branch']))
             ->get(route('agents.index'))
             ->assertOk()
@@ -264,7 +263,7 @@ describe('Agent multi-branch (تاسك 20-د)', function () {
 
         $this->agent->refresh();
 
-        // Their edit rewrote فرع ب's rate only; فرع أ kept its 10% and its link.
+        // Their edit rewrote branch B's rate only; branch A kept its 10% and its link.
         expect($this->agent->agentBranches()->count())->toBe(2)
             ->and((float) $this->agent->termsForBranch($this->b['branch']->id)->rate)->toBe(7.0)
             ->and((float) $this->agent->termsForBranch($this->a['branch']->id)->rate)->toBe(10.0);

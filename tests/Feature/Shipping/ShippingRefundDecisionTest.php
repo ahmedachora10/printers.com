@@ -17,7 +17,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * فاتورة خدمات مسدَّدة: خدماتٌ بـ100 + توصيلٌ بـ20 = 120، لعميلٍ كسب عليها نقاطاً.
+ * A settled service invoice: services of 100 + a delivery of 20 = 120, for a customer who earned
+ * points on it.
  */
 function shippedPaidInvoice(Branch $branch, User $user, Customer $customer): ServiceInvoice
 {
@@ -31,7 +32,7 @@ function shippedPaidInvoice(Branch $branch, User $user, Customer $customer): Ser
         'subtotal' => 100,
         'shipping_fee' => 20,
         'vat_pct' => 15,
-        // 120 ÷ 1.15 = 104.35 → الضريبة 15.65
+        // 120 ÷ 1.15 = 104.35 → VAT 15.65
         'vat_amount' => 15.65,
         'total_amount' => 120,
         'employee_commission' => 0,
@@ -40,7 +41,7 @@ function shippedPaidInvoice(Branch $branch, User $user, Customer $customer): Ser
     ]);
     $invoice->shipments()->create(['provider_id' => $provider->id, 'fee' => 20]);
 
-    // ما أُضيف إلى إنفاق العميل هو مال الخدمات وحده: 100 لا 120.
+    // What was added to the customer's spend is the services' money alone: 100, not 120.
     account($customer)->update(['cumulative_spend' => 100]);
 
     return $invoice->fresh();
@@ -83,7 +84,7 @@ describe('Refunding the shipping fee is the accountant decision', function () {
             'reason' => 'مرتجع جزئي',
         ])->assertRedirect();
 
-        // الافتراضيّ ألّا تُردّ: الغالب أن السائق ذهب فعلاً.
+        // The default is not to refund it: most likely the driver actually went.
         expect((float) Refund::firstOrFail()->shipping_refunded)->toEqual(0.00);
     });
 
@@ -116,7 +117,7 @@ describe('Refunding the shipping fee is the accountant decision', function () {
             ])->assertRedirect();
         }
 
-        // 20 مرّةً واحدة مهما تكرّر الطلب.
+        // 20 once, however many times the request is repeated.
         expect((float) Refund::sum('shipping_refunded'))->toEqual(20.00);
     });
 
@@ -132,14 +133,15 @@ describe('Refunding the shipping fee is the accountant decision', function () {
             'refund_shipping' => true,
         ])->assertRedirect();
 
-        // الشحن جزءٌ من المبلغ لا إضافةٌ عليه، فلا يتجاوزه.
+        // The shipping is part of the amount, not an addition to it, so it does not exceed it.
         expect((float) Refund::firstOrFail()->shipping_refunded)->toEqual(5.00);
     });
 
     it('rolls back only the services share of the customer spend', function () {
         $invoice = shippedPaidInvoice($this->branch, $this->admin, $this->customer);
 
-        // اكتسابٌ قائم على الفاتورة — شرطُ صحّة الخصم من الإنفاق.
+        // An existing earning on the invoice — the condition for the deduction from the spend to be
+        // valid.
         $this->customer->loyaltyTransactions()->create([
             'invoice_id' => $invoice->id,
             'invoice_type' => $invoice->getMorphClass(),
@@ -158,8 +160,9 @@ describe('Refunding the shipping fee is the accountant decision', function () {
             'refund_shipping' => true,
         ])->assertRedirect();
 
-        // أُضيف 100 إلى الإنفاق، فيُطرح 100: المرتجع 120 لكنّ عشرينه شحنٌ لم
-        // يدخل الإنفاق أصلاً. ولولا الطرح لصار الإنفاق سالباً بعشرين.
+        // 100 was added to the spend, so 100 is subtracted: the refund is 120, but twenty of it is
+        // shipping that never entered the spend. Without that subtraction the spend would have
+        // become negative by twenty.
         expect((float) account($this->customer)->cumulative_spend)->toEqual(0.00);
     });
 
@@ -187,7 +190,7 @@ describe('Refunding the shipping fee is the accountant decision', function () {
             'refund_shipping' => true,
         ])->assertRedirect();
 
-        // لا شحن على الفاتورة، فلا شيء يُردّ منه مهما طُلب.
+        // No shipping on the invoice, so nothing of it is refunded whatever is requested.
         expect((float) Refund::firstOrFail()->shipping_refunded)->toEqual(0.00);
     });
 });

@@ -15,8 +15,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * خدمة مسعّرة بالمتر الطولي (تاسك 80): سعر السطر سعرُ مترٍ طولي، وإجماليه =
- * الكمية × طول القطعة × ذلك السعر. البُعد الواحد يُخزَّن في `width_cm`.
+ * A service priced by the linear meter (Task 80): the line price is a linear meter's price, and its
+ * total = quantity × piece length × that price. The single dimension is stored in `width_cm`.
  */
 function makeLinearService(array $attrs = []): BranchService
 {
@@ -67,7 +67,7 @@ describe('Linear-meter priced services', function () {
             'lines' => [[
                 'branch_service_id' => $service->id,
                 'qty' => 2,
-                // لم يكتب البائع سعراً، فيؤول الأمر إلى سعر متر الخدمة.
+                // The seller typed no price, so it falls back to the service's meter price.
                 'unit_price' => 0,
                 'discount_pct' => 0,
                 'width_cm' => 200,
@@ -77,11 +77,11 @@ describe('Linear-meter priced services', function () {
         $invoice = ServiceInvoice::firstOrFail();
         $line = $invoice->lines->firstOrFail();
 
-        // 200 سم = 2 م للقطعة، وقطعتان = 4 أمتار × 5 للمتر = 20.00
+        // 200 cm = 2 m per piece, and two pieces = 4 meters × 5 per meter = 20.00
         expect((float) $line->unit_price)->toEqual(5.00)
             ->and($line->unit_price_basis)->toBe(ServicePricingTypeEnum::Linear)
             ->and((float) $line->width_cm)->toEqual(200.00)
-            // البُعد الثاني يبقى فارغاً: الطولي يقيس مقاساً واحداً.
+            // The second dimension stays empty: linear measures a single dimension.
             ->and($line->height_cm)->toBeNull()
             ->and((float) $line->subtotal)->toEqual(20.00)
             ->and((float) $invoice->subtotal)->toEqual(20.00)
@@ -120,12 +120,12 @@ describe('Linear-meter priced services', function () {
             ]],
         ])->assertRedirect();
 
-        // 2.5 م × 8 = 20.00
+        // 2.5 m × 8 = 20.00
         expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->subtotal)->toEqual(20.00);
     });
 
     it('multiplies the materials cost by the same metres', function () {
-        // تاسك 63: تكلفة الخامة تُقاس بوحدة القياس نفسها.
+        // Task 63: the material cost is measured in the same measuring unit.
         $service = makeLinearService(['has_materials' => true, 'materials_cost' => 3]);
 
         $this->post(route('pos.service.store'), [
@@ -142,14 +142,14 @@ describe('Linear-meter priced services', function () {
 
         $line = ServiceInvoice::firstOrFail()->lines->firstOrFail();
 
-        // 4 أمتار × 3 = 12.00، والعمولة على (80 ÷ 1.15 − 12) × 10% = 5.76
+        // 4 meters × 3 = 12.00, and the commission is on (80 ÷ 1.15 − 12) × 10% = 5.76
         expect((float) $line->materials_cost)->toEqual(3.00)
             ->and((float) $line->materials_total)->toEqual(12.00)
             ->and((float) $line->commission_amount)->toEqual(5.76);
     });
 
     it('measures the price floor against the metre price', function () {
-        // تاسك 65: الأرضية تقيس السعر المكتوب — وهو هنا سعر المتر الطولي.
+        // Task 65: the floor measures the typed price — which here is the linear meter price.
         $service = makeLinearService(['min_selling_price' => 6]);
 
         $this->post(route('pos.service.store'), [
@@ -158,7 +158,8 @@ describe('Linear-meter priced services', function () {
             'lines' => [[
                 'branch_service_id' => $service->id,
                 'qty' => 1,
-                // إجمالي السطر 25.00 يفوق الأرضية بكثير، لكن سعر المتر 5 دونها.
+                // The line total of 25.00 is far above the floor, but the meter price of 5 is below
+                // it.
                 'unit_price' => 5,
                 'discount_pct' => 0,
                 'width_cm' => 500,
@@ -187,7 +188,7 @@ describe('Linear-meter priced services', function () {
             ]],
         ])->assertRedirect();
 
-        // 4 أمتار طولية × 2 = 8.00 — نفس الوحدات التي فُوتر بها السطر.
+        // 4 linear meters × 2 = 8.00 — the same units the line was invoiced in.
         expect((float) ServiceInvoice::firstOrFail()->lines->firstOrFail()->lineAgents->first()->commission_amount)->toEqual(8.00);
     });
 
@@ -223,7 +224,7 @@ describe('Linear-meter priced services', function () {
 
         $line = ServiceInvoice::firstOrFail()->lines->firstOrFail();
 
-        // 1.00 × 0.70 = 0.7 م² للقطعة، وقطعتان = 1.4 م² × 100 = 140.00
+        // 1.00 × 0.70 = 0.7 m² per piece, and two pieces = 1.4 m² × 100 = 140.00
         expect((float) $line->subtotal)->toEqual(140.00)
             ->and($line->unit_price_basis)->toBe(ServicePricingTypeEnum::Sqm)
             ->and((float) $line->height_cm)->toEqual(70.00);

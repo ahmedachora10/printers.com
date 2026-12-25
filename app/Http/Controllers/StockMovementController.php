@@ -22,8 +22,10 @@ class StockMovementController extends Controller
 
         $branchId = auth()->user()->branchId ?? null;
 
-        // تاسك 271: رصيد المنتج بعد كل حركة — مجموعٌ جارٍ على سجلٍّ لا يُعدَّل، يُحسب قبل فلترَي
-        // النوع والتاريخ كي لا يغيّر إخفاءُ حركةٍ رصيدَ ما بعدها. الفرع والمنتج يُبقيان كل حركات المنتج.
+        // Task 271: the product's balance after each movement — a running total over an unmodified
+        // ledger, computed before the type and date filters so that hiding a movement does not
+        // change the balance after it. Branch and product filters keep all of the product's
+        // movements.
         $ledger = StockMovement::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($request->filled('product_id'), fn ($q) => $q->where('product_id', (int) $request->input('product_id')))
@@ -75,7 +77,8 @@ class StockMovementController extends Controller
         $action->handle(
             $product,
             StockMovementTypeEnum::from($request->input('type')),
-            // كمية عشرية منذ تاسك 51 — integer() كان يبتلع كسر المتر المربع.
+            // A decimal quantity since Task 51 — integer() used to swallow the fraction of a square
+            // meter.
             $request->float('qty'),
             [
                 'unit_cost' => $request->input('unit_cost'),

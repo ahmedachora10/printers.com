@@ -14,7 +14,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-/** تاسك 196 — عدّادات الطوابير المعلّقة على القائمة الجانبية. */
+/** Task 196 — the pending queues' counters on the sidebar. */
 describe('Sidebar pending counts', function () {
     beforeEach(function () {
         $this->withoutVite();
@@ -38,7 +38,7 @@ describe('Sidebar pending counts', function () {
             'status' => $status,
         ]);
 
-        // فرعٌ آخر يحمل من كل طابورٍ واحداً — لا يدخل عدّاد هذا الفرع.
+        // Another branch carries one of every queue — it does not enter this branch's counter.
         $other = Branch::factory()->create();
         foreach ([$this->branch, $other] as $branch) {
             ($this->invoice)(InvoiceStatusEnum::DUE, $branch);
@@ -51,12 +51,12 @@ describe('Sidebar pending counts', function () {
             PurchaseRequest::factory()->create(['branch_id' => $branch->id, 'requested_by' => $this->employee->id]);
         }
 
-        // ما بُتّ فيه لا يُعدّ.
+        // What was decided is not counted.
         $decided = ($this->invoice)(InvoiceStatusEnum::PAID);
         InvoiceReturnRequest::create(['service_invoice_id' => $decided->id, 'branch_id' => $this->branch->id, 'requested_by' => $this->employee->id, 'status' => 'rejected']);
         Expense::factory()->create(['branch_id' => $this->branch->id, 'requested_by' => $this->employee->id, 'accepted_at' => now()]);
         PurchaseRequest::factory()->approved()->create(['branch_id' => $this->branch->id, 'requested_by' => $this->employee->id]);
-        // طلب توصيلٍ على فاتورةٍ أُرجعت لم يعد يُعتمد.
+        // A delivery request on an invoice that was returned can no longer be approved.
         ($this->invoice)(InvoiceStatusEnum::RETURNED)->pendingShipments()->create(['fee' => 23, 'requested_by' => $this->employee->id]);
     });
 
@@ -75,7 +75,8 @@ describe('Sidebar pending counts', function () {
             ->assertInertia(fn (Assert $page) => $page->where('pendingCounts.purchaseRequests', 1));
     });
 
-    // تاسك 222: الموظف لا يقرّر في الطوابير، لكن له عدّاد ملاحظاته غير المقروءة.
+    // Task 222: the employee does not decide in the queues, but has a counter of their unread
+    // notes.
     it('gives employees only the unread-notes counter and auditors none', function (Roles $role, array $expected) {
         $user = User::factory()->create(['branch_id' => $this->branch->id]);
         $user->addRole($role->value);

@@ -22,7 +22,7 @@ class Expense extends Model implements HasMedia
     /** @use HasFactory<ExpenseFactory> */
     use HasFactory, InteractsWithMedia, LogsActivity, SoftDeletes;
 
-    /** تاسك 112 — مستندات إثبات المصروف على القرص الخاص (عدّة ملفات منذ تاسك 187). */
+    /** Task 112 — the expense's proof documents on the private disk (several files since Task 187). */
     public const ATTACHMENT = 'attachment';
 
     protected $fillable = [
@@ -54,25 +54,26 @@ class Expense extends Model implements HasMedia
 
     public function getActivitylogOptions(): LogOptions
     {
-        // تاسك 113: القديم والجديد للحقول المتغيّرة وحدها — سجلّ تعديلات المعتمد.
+        // Task 113: old and new for the changed fields alone — the edit log of an approved expense.
         return LogOptions::defaults()->logFillable()->logOnlyDirty()->dontSubmitEmptyLogs()->useLogName('expenses');
     }
 
-    /** تاسك 113 — approved_* خارج fillable عمداً: لا يكتبهما نموذج التعديل. */
+    /** Task 113 — approved_* are deliberately outside fillable: the edit form does not write them. */
     public function isApproved(): bool
     {
         return $this->approved_at !== null;
     }
 
-    /** تاسك 157 — طلب موظفٍ لم يقبله المحاسب بعد: لا يُحسب في أي مجموع. */
+    /** Task 157 — an employee request the accountant has not accepted yet: not counted in any total. */
     public function isPendingRequest(): bool
     {
         return $this->requested_by !== null && $this->accepted_at === null;
     }
 
     /**
-     * تاسك 157 — شرط «يُحسب»: مصروفٌ عادي أو طلبٌ مقبول. يعمل على Eloquent وعلى
-     * DB::table معاً (`->where(Expense::counted())`)، فكل مجموعٍ للمصروفات يمرّ به.
+     * Task 157 — the "counts" condition: an ordinary expense or an accepted request. Works on
+     * Eloquent and DB::table alike (`->where(Expense::counted())`), so every expense total goes
+     * through it.
      */
     public static function counted(): Closure
     {
@@ -105,7 +106,7 @@ class Expense extends Model implements HasMedia
     }
 
     /**
-     * تاسك 187 — الفواتير المربوطة وحصّة كلٍّ منها من المصروف (`pivot->amount`).
+     * Task 187 — the linked invoices and each one's share of the expense (`pivot->amount`).
      *
      * @return BelongsToMany<ServiceInvoice, $this>
      */
@@ -115,8 +116,8 @@ class Expense extends Model implements HasMedia
     }
 
     /**
-     * يكتب روابط الفواتير كما أُرسلت: فاتورةٌ واحدة تأخذ المبلغ كاملاً، وأكثر منها
-     * بحصصها (تحقّق مجموعها في ExpenseLinkRules).
+     * Writes the invoice links as sent: a single invoice takes the whole amount, and more than one
+     * take their shares (their sum is checked in ExpenseLinkRules).
      *
      * @param  array<int, array{id: int|string, amount?: numeric-string|float|null}>  $links
      */

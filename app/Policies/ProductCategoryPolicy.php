@@ -7,8 +7,8 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * تاسك 237 — قاعدة فئات المصروفات: مدير الفرع يضيف لفرعه ويعدّل ما نطاقه فرعه وحده؛
- * العامة والمشتركة بين فروع للسوبر أدمن.
+ * Task 237 — the expense categories rule: the branch manager adds for their branch and edits what
+ * is scoped to it alone; general ones and those shared between branches are the super admin's.
  */
 class ProductCategoryPolicy
 {
@@ -26,7 +26,8 @@ class ProductCategoryPolicy
 
     public function create(User $user): bool
     {
-        // مدير بلا فرع كان سيكتب فئةً عامة؛ الفروع تُثبَّت في الـForm Request.
+        // A manager without a branch would have written a general category; the branches are pinned
+        // in the Form Request.
         return $user->roleName->isSuperAdmin()
             || ($user->roleName->isBranchAdmin() && $user->branchId !== null);
     }
@@ -41,7 +42,7 @@ class ProductCategoryPolicy
         return $this->owns($user, $productCategory);
     }
 
-    /** تاسك 262(ب): الدمج وإيقاف الفئة لكل فرع — مدير النظام. */
+    /** Task 262(b): merging, and stopping a category per branch — the super admin. */
     public function merge(User $user): bool
     {
         return $user->roleName->isSuperAdmin();

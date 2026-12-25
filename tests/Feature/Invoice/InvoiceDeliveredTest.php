@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Notification;
 uses(RefreshDatabase::class);
 
 /**
- * زر «تم تسليم العمل» (تاسك 31): ختم delivered_at/delivered_by على فاتورة
- * الخدمة، وأسبقيته على حالة موعد التسليم، ومَن يملك ختمه.
+ * The "work delivered" button (Task 31): stamping delivered_at/delivered_by on a service invoice,
+ * its precedence over the delivery date status, and who may stamp it.
  */
 function deliverableInvoice(int $branchId, int $userId, array $overrides = []): ServiceInvoice
 {
@@ -50,7 +50,7 @@ describe('Marking service invoice work delivered', function () {
         $this->accountant->addRole(Roles::ACCOUNTANT->value);
     });
 
-    // ── الختم ────────────────────────────────────────────────────
+    // ── The stamp ────────────────────────────────────────────────────
 
     it('stamps who delivered the work and when', function () {
         $invoice = deliverableInvoice($this->branch->id, $this->employee->id);
@@ -63,7 +63,7 @@ describe('Marking service invoice work delivered', function () {
 
         expect($invoice->delivered_at)->not->toBeNull()
             ->and((int) $invoice->delivered_by)->toBe($this->employee->id)
-            // التسليم لا يمسّ المال: الفاتورة الآجلة تبقى آجلة.
+            // Delivery does not touch the money: a due invoice stays due.
             ->and($invoice->status)->toBe(InvoiceStatusEnum::DUE);
     });
 
@@ -93,7 +93,7 @@ describe('Marking service invoice work delivered', function () {
             ->assertForbidden();
     });
 
-    // ── الصلاحية ─────────────────────────────────────────────────
+    // ── The permission ─────────────────────────────────────────────────
 
     it('lets the accountant and the branch admin deliver too', function () {
         $forAccountant = deliverableInvoice($this->branch->id, $this->employee->id);
@@ -134,7 +134,7 @@ describe('Marking service invoice work delivered', function () {
             ->assertForbidden();
     });
 
-    // ── الحالة المشتقّة ──────────────────────────────────────────
+    // ── The derived status ──────────────────────────────────────────
 
     it('lets the delivered stamp win over an overdue appointment', function () {
         $invoice = deliverableInvoice($this->branch->id, $this->employee->id, [
@@ -159,7 +159,7 @@ describe('Marking service invoice work delivered', function () {
                 ->where('invoice.deliveryStatus', 'delivered')
                 ->where('invoice.deliveredAt', $invoice->refresh()->delivered_at->toIso8601String())
                 ->where('invoice.deliveredByName', $this->employee->name)
-                // الزر يختفي بعد التسليم — الصلاحية وحدها تقرّر.
+                // The button disappears after delivery — the permission alone decides.
                 ->where('invoice.canDeliver', false));
     });
 
@@ -179,7 +179,7 @@ describe('Marking service invoice work delivered', function () {
             });
     });
 
-    // ── الفلتر والتذكير ──────────────────────────────────────────
+    // ── The filter and the reminder ──────────────────────────────────────────
 
     it('isolates delivered invoices in the list filter', function () {
         $delivered = deliverableInvoice($this->branch->id, $this->employee->id, [
@@ -187,7 +187,7 @@ describe('Marking service invoice work delivered', function () {
             'delivered_at' => now(),
         ]);
 
-        // متأخرة ولم تُسلَّم — تخرج من «تم التسليم» وتبقى في «متأخر».
+        // Overdue and not delivered — it leaves "delivered" and stays in "overdue".
         $overdue = deliverableInvoice($this->branch->id, $this->employee->id, ['delivery_at' => now()->subDay()]);
 
         $ids = fn (string $delivery) => collect(

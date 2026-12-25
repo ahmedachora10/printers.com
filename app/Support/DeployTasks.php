@@ -3,14 +3,14 @@
 namespace App\Support;
 
 /**
- * الأوامر المفردة التي تُشغَّل من الشاشة — قائمةٌ مغلقة، لا حقل نصّ.
+ * The single commands run from the screen — a closed list, not a text field.
  *
- * حقلٌ يكتب فيه المستعمل أمراً هو تنفيذُ شيفرةٍ عن بُعد بصلاحية الخادم كاملة،
- * ولو خلف دورٍ ومفتاح. فالمفتاح هنا هو ما يُرسَل، والأمر نفسه مكتوبٌ في هذا
- * الملف لا في الطلب.
+ * A field where the user types a command is remote code execution with the server's full
+ * privileges, even behind a role and a key. So the key here is what is sent, and the command itself
+ * is written in this file, not in the request.
  *
- * `backup` تعني: خُذ نسخةً قبله. و`destructive` للتنبيه في الشاشة وحده —
- * الحارس الحقيقي هو أنّ ما ليس في هذه القائمة لا يُنفَّذ.
+ * `backup` means: take a backup before it. `destructive` is for the warning on the screen alone —
+ * the real guard is that what is not in this list is not executed.
  */
 class DeployTasks
 {
@@ -37,7 +37,7 @@ class DeployTasks
     public static function all(): array
     {
         return [
-            // ── قاعدة البيانات ───────────────────────────────────────────
+            // ── Database ─────────────────────────────────────────────────
             'migrate' => self::task(
                 label: 'تشغيل الهجرات',
                 command: 'migrate',
@@ -71,7 +71,7 @@ class DeployTasks
                 hint: 'تُكتب في storage/app/backups ويُحتفظ بآخر عشر نسخ.',
             ),
 
-            // ── الذاكرة المؤقتة والتخزين ─────────────────────────────────
+            // ── Cache and storage ────────────────────────────────────────
             'optimize' => self::task(
                 label: 'بناء الذاكرة المؤقتة',
                 command: 'optimize',
@@ -94,7 +94,7 @@ class DeployTasks
                 hint: 'يُنشئ public/storage. بعض الاستضافات تمنع الروابط الرمزية.',
             ),
 
-            // ── الصيانة والطوابير ────────────────────────────────────────
+            // ── Maintenance and queues ───────────────────────────────────
             'down' => self::task(
                 label: 'إغلاق الموقع',
                 command: 'down',
@@ -132,7 +132,7 @@ class DeployTasks
                 hint: 'يُعيد كل مهمةٍ فاشلة إلى الطابور.',
             ),
 
-            // ── أوامر التطبيق ────────────────────────────────────────────
+            // ── Application commands ─────────────────────────────────────
             'loyalty-expire' => self::task(
                 label: 'تصفير نقاط الخاملين',
                 command: 'loyalty:expire-points',
@@ -182,7 +182,7 @@ class DeployTasks
                 backup: true,
             ),
 
-            // ── الحزم ────────────────────────────────────────────────────
+            // ── Packages ─────────────────────────────────────────────────
             'composer-install' => self::task(
                 label: 'تحديث الحزم',
                 command: 'app:composer-install',
@@ -217,7 +217,8 @@ class DeployTasks
     }
 
     /**
-     * ما يُرسل إلى الشاشة: المفتاح مع وصفه، دون شيءٍ يُنفَّذ منه مباشرة.
+     * What is sent to the screen: the key with its description, without anything executable
+     * directly.
      *
      * @return list<array<string, mixed>>
      */

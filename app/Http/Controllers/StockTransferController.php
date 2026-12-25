@@ -22,8 +22,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * النقل بين الفروع (أجوبة 10 ديسمبر): طلب ← اعتماد وتسليم (قيد النقل) ← استلام.
- * Reject/Cancel تغيير حالةٍ وحده بلا مخزون، فيكفيهما حارس السياسة هنا.
+ * Transfers between branches (answers 10 December): request → approve and ship (in transit) →
+ * receive. Reject/Cancel only change the status with no stock effect, so the policy guard here is
+ * enough for them.
  */
 class StockTransferController extends Controller
 {
@@ -37,7 +38,8 @@ class StockTransferController extends Controller
 
         $transfers = StockTransfer::query()
             ->visibleTo($user)
-            // تاسك 267: «المعلّقة» = مطلوبة أو قيد النقل، و`master` = نقولات صنفٍ بعينه (من خلية الرصيد).
+            // Task 267: "pending" = requested or in transit, and `master` = the transfers of one
+            // particular item (from the balance cell).
             ->when($request->filled('status'), fn ($q) => $request->input('status') === 'open'
                 ? $q->whereIn('status', [StockTransferStatusEnum::REQUESTED, StockTransferStatusEnum::IN_TRANSIT])
                 : $q->where('status', $request->input('status')))
@@ -57,7 +59,7 @@ class StockTransferController extends Controller
             'statuses' => collect(StockTransferStatusEnum::cases())->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()])
                 ->prepend(['value' => 'open', 'label' => 'المعلّقة']),
             'masterName' => $request->filled('master') ? ProductMaster::query()->whereKey($request->integer('master'))->value('name') : null,
-            // أصناف الفرع المرسل ومتوفرها — تُحمَّل حين يختاره الطالب.
+            // The sending branch's items and availability — loaded when the requester picks it.
             'sourceProducts' => Inertia::optional(fn () => $fromBranch === null ? [] : Product::query()
                 ->where('branch_id', $fromBranch)
                 ->where('is_active', true)
@@ -65,7 +67,7 @@ class StockTransferController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name', 'sku', 'current_stock', 'product_master_id'])
                 ->map(fn (Product $p) => ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'masterId' => $p->product_master_id, 'available' => (float) $p->current_stock])),
-            // `request_master` (تاسك 267): يفتح «طلب نقل» بصنفٍ مختار مسبقاً.
+            // `request_master` (Task 267): opens "request transfer" with an item preselected.
             'filters' => $request->only(['status', 'branch', 'master', 'request_master']),
         ]);
     }

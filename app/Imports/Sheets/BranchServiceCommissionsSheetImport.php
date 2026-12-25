@@ -13,15 +13,16 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
 /**
- * الورقة الثانية: نسبة عمولة موظفٍ بعينه على خدمةٍ بعينها (تاسك M15).
+ * The second sheet: a specific employee's commission rate on a specific service (Task M15).
  *
- * لا صفّ = صفر بالمئة لذلك الموظف على تلك الخدمة (الاحتياطي الصفري)، ولذلك
- * **خليّةٌ أُفرغت عمداً تحذف السطر** ولا تُتجاهل: هي الطريقة الوحيدة لقول «أوقفوا
- * عمولة هذا الموظف على هذه الخدمة» من داخل الملف. وغيابُ الموظف عن الورقة لا
- * يعني ذلك — الاستيراد لا يمسّ إلا ما ورد فيه.
+ * No row = zero percent for that employee on that service (the zero fallback), so **a deliberately
+ * emptied cell deletes the row** rather than being ignored: it is the only way to say "stop this
+ * employee's commission on this service" from within the file. An employee missing from the sheet
+ * does not mean that — the import only touches what appears in it.
  *
- * الموظف يُطابَق باسم المستخدم أولاً لأنه فريد في الجدول كلّه، ثم بالاسم داخل
- * الفرع؛ واسمان متطابقان في فرعٍ واحد يُوقفان الصف بدل أن يُخمَّن أيهما المقصود.
+ * The employee is matched by username first because it is unique across the whole table, then by
+ * name within the branch; two identical names in one branch stop the row rather than guessing which
+ * was meant.
  */
 class BranchServiceCommissionsSheetImport implements ToCollection, WithHeadingRow
 {
@@ -35,7 +36,10 @@ class BranchServiceCommissionsSheetImport implements ToCollection, WithHeadingRo
 
     public const COMMISSION = ['نسبة العمولة', 'العمولة', 'commission_pct'];
 
-    /** فرع الملف المصدَّر: فارغٌ أو غائبٌ = هذا الفرع (ملفات ما قبل العمود، والنموذج). */
+    /**
+     * The exported file's branch: empty or missing = this branch (files from before the column, and
+     * the template).
+     */
     public const BRANCH = ['الفرع', 'branch'];
 
     /** @var array<string, int|null> */
@@ -64,7 +68,7 @@ class BranchServiceCommissionsSheetImport implements ToCollection, WithHeadingRo
     private function importRow(Collection $row, int $number, SyncUserServiceCommissionsAction $sync): void
     {
         if ($row->filter(fn ($value) => trim((string) $value) !== '')->isEmpty()) {
-            return; // صفٌّ فارغ في ذيل الورقة
+            return; // An empty row at the end of the sheet
         }
 
         $serviceName = $this->cell($row, self::SERVICE);
@@ -86,8 +90,8 @@ class BranchServiceCommissionsSheetImport implements ToCollection, WithHeadingRo
             return;
         }
 
-        // الورقة الأولى تُستورد قبل هذه، فالخدمة التي أنشأها الملف نفسه موجودة
-        // هنا — لكن الذاكرة المؤقتة تُملأ بعد ذلك الاستيراد لا قبله.
+        // The first sheet is imported before this one, so a service the same file created exists
+        // here — but the cache is filled after that import, not before it.
         $branchServiceId = $this->resolveService($serviceName);
 
         if ($branchServiceId === null) {
@@ -142,7 +146,7 @@ class BranchServiceCommissionsSheetImport implements ToCollection, WithHeadingRo
             ->value('id');
     }
 
-    /** false حين تعدّد الاسم داخل الفرع، وnull حين لم يُعرف أصلاً. */
+    /** false when the name is shared within the branch, and null when it was not recognized at all. */
     private function resolveEmployee(?string $username, ?string $name): int|false|null
     {
         $key = $username ?? '@'.$name;

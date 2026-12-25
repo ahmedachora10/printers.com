@@ -106,7 +106,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 ],
             ],
 
-            // تاسك 125 — مراجع حسابات الفرع (واحدٌ أو أكثر)، يطّلع ولا يلمس.
+            // Task 125 — the branch's auditor (one or more), who views and does not touch.
             Roles::AUDITOR->value => [
                 'display_name' => 'مراجع الحسابات',
                 'description'  => 'الاطلاع على مبيعات الفرع وتقاريره دون أي تعديل',

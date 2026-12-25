@@ -1,16 +1,19 @@
-/** تاسك 93 — كشف توصيلات اليوم. تاسك 111: وتسوية أجر السائق لكل طلب. */
+/**
+ * Task 93 — today's deliveries statement. Task 111: and settling the driver's wage for each
+ * delivery.
+ */
 
-/** تاسك 170 — الصفّ طلبُ توصيل: `id` للطلب، و`invoiceId` لفاتورته. */
+/** Task 170 — a row is a delivery: `id` is the delivery's, and `invoiceId` its invoice's. */
 export interface DeliveryLogRow {
     id: number;
     invoiceId: number;
     invoiceNumber: string;
     createdAt: string | null;
-    /** الموظف الذي أصدر الفاتورة */
+    /** The employee who issued the invoice */
     employeeName: string | null;
     customerName: string | null;
     customerPhone: string | null;
-    /** لقطة العنوان وقت الفوترة */
+    /** The address snapshot at invoicing time */
     address: string | null;
     zoneName: string | null;
     providerId: number | null;
@@ -20,7 +23,7 @@ export interface DeliveryLogRow {
     branchName: string | null;
     statusLabel: string;
     branchId: number;
-    /** تاسك 111 — null = غير مسوّاة. مستقلةٌ عن statusLabel (سداد العميل). */
+    /** Task 111 — null = not settled. Independent of statusLabel (the customer's settlement). */
     settlement: {
         expenseId: number;
         amount: number;
@@ -28,11 +31,11 @@ export interface DeliveryLogRow {
         settledByName: string | null;
         settledAt: string | null;
     } | null;
-    /** تاسك 193 — لا تسوية قبل سداد الفاتورة كاملاً. */
+    /** Task 193 — no settlement before the invoice is fully settled. */
     invoicePaid: boolean;
 }
 
-/** صفٌّ لكل سائق على المدى كلّه — لا على الصفحة المعروضة. */
+/** A row per driver over the whole range — not over the displayed page. */
 export interface DeliveryLogProviderRow {
     providerId: number;
     providerName: string | null;

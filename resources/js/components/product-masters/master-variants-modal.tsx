@@ -20,8 +20,8 @@ const split = (text: string) =>
         .filter(Boolean);
 
 /**
- * متغيّرات البطاقة: ألوان × مقاسات — لكلّ متغيّرٍ رمزه (يُولَّد من رمز الأب إن
- * تُرك) ورصيده في كل فرع، ويُربط بفروع الأب نفسها.
+ * The card's variants: colors × sizes — each variant has its own SKU (generated from the parent's
+ * if left out) and its balance in each branch, and is linked to the parent's own branches.
  */
 export default function MasterVariantsModal({ master, onClose }: Props) {
     const [colors, setColors] = useState('');

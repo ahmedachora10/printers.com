@@ -8,7 +8,7 @@ import { type Invoice } from '@/types/invoice';
 import { Head } from '@inertiajs/react';
 import { QRCodeSVG } from 'qrcode.react';
 
-/** الورقة تطبع كذلك عرض السعر المستقل (تاسك 122) — حالته 'quotation'. */
+/** The sheet also prints the independent quotation (Task 122) — its status is 'quotation'. */
 type PrintInvoice = Omit<Invoice, 'status'> & { status: Invoice['status'] | 'quotation' };
 
 interface Props {
@@ -17,12 +17,13 @@ interface Props {
     zatcaQr: string | null;
 }
 
-/** تسميات الخصومات في مقاس A4، بترتيب مصفوفة printTotals. */
+/** The discount labels at A4 size, in the order of the printTotals array. */
 const A4_DISCOUNT_LABELS = ['خصم الفئة', 'خصم الكوبون', 'خصم المندوب', 'استبدال النقاط', 'خصم إضافي'];
 
 /**
- * تاسك 250: فاتورة الخدمة تحمل «رقم الطلب» في الوسط بدل «رقم الفاتورة» — مؤقتاً
- * حتى الربط بالفوترة الإلكترونية، كعنوان «تعميد واتفاقية عمل» (lib/invoice.ts).
+ * Task 250: a service invoice carries "order number" in the middle instead of "invoice number" —
+ * temporary until the e-invoicing integration, like the work order and agreement title
+ * (lib/invoice.ts).
  */
 function OrderNumber({ invoice, thermal = false }: { invoice: PrintInvoice; thermal?: boolean }) {
     return (
@@ -35,7 +36,8 @@ function OrderNumber({ invoice, thermal = false }: { invoice: PrintInvoice; ther
     );
 }
 
-// تاسك 122: عرض السعر (QT) يُطبع هنا أيضاً — رقمه «رقم العرض» لا «رقم الطلب».
+// Task 122: a quotation (QT) prints here too — its number is a "quotation number", not an "order
+// number".
 const isQuote = (invoice: PrintInvoice) => invoice.status === 'quotation';
 const isOrder = (invoice: PrintInvoice) => invoice.type === 'service' && !isQuote(invoice);
 const numberLabel = (invoice: PrintInvoice) => (isQuote(invoice) ? 'رقم العرض' : 'رقم الفاتورة');
@@ -178,13 +180,13 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: strin
 
     return (
         <div dir="rtl" className="mx-auto max-w-3xl bg-white p-10 font-sans text-sm text-black">
-            {/* Header — البيانات يميناً والشعار يساراً (dir=rtl يقلب justify-between). */}
+            {/* Header — the data on the right and the logo on the left (dir=rtl flips justify-between). */}
             <div className="flex items-start justify-between gap-6 border-b-2 border-black pb-6">
                 <div className="space-y-1">
                     <h1 className="text-xl font-bold">{invoice.branch.name ?? 'مركز الناسخ للطباعة'}</h1>
                     <BranchIdentity branch={invoice.branch} className="space-y-1 text-xs" />
                 </div>
-                {/* لا صورة مكسورة ولا فراغ: الفرع بلا شعار يكتفي باسمه في الكتلة اليمنى. */}
+                {/* No broken image and no blank space: a branch without a logo makes do with its name in the right block. */}
                 {invoice.branch.logoUrl && <img src={invoice.branch.logoUrl} alt="" className="h-20 w-auto object-contain" />}
             </div>
 
@@ -194,7 +196,7 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: strin
                 {isOrder(invoice) && <OrderNumber invoice={invoice} />}
             </div>
 
-            {/* Meta — تاسك 155: عمودان صريحان، فيبقى الجوال تحت العميل أيّاً كانت الخلايا الاختيارية. */}
+            {/* Meta — Task 155: two explicit columns, so the mobile stays under the customer whichever optional cells there are. */}
             <div className="mb-6 grid grid-cols-2 gap-x-8 text-sm">
                 <div className="space-y-1">
                     {!isOrder(invoice) && (
@@ -308,8 +310,8 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: strin
                             </div>
                         ) : null,
                     )}
-                    {/* تاسك 93: التوصيل سطرٌ مستقلٌّ واضح فوق الإجمالي — إضافةٌ
-                        لا خصم، فيقرأه العميل مفصولاً عن قيمة خدماته. */}
+                    {/* Task 93: delivery is a clear separate line above the total — an addition, not
+                        a discount, so the customer reads it apart from the value of their services. */}
                     {invoice.shippingFee !== null && invoice.shippingFee !== undefined && (
                         <div className="flex justify-between">
                             <span className="text-neutral-500">
@@ -326,7 +328,7 @@ function A4Invoice({ invoice, zatcaQr }: { invoice: PrintInvoice; zatcaQr: strin
                         <span>الإجمالي</span>
                         <span dir="ltr">{formatCurrency(totals.total)}</span>
                     </div>
-                    {/* العربون وما بقي على العميل — تُطبع متى سُجِّلت دفعة على الفاتورة. */}
+                    {/* The deposit and what the customer still owes — printed whenever a payment was recorded on the invoice. */}
                     {hasPayments && (
                         <>
                             <div className="flex justify-between">

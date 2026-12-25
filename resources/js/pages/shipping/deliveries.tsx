@@ -34,23 +34,23 @@ interface Props {
     byProvider: DeliveryLogProviderRow[];
     totals: DeliveryLogTotals;
     providers: { id: number; name: string }[];
-    /** تاسك 111 — فئة مصروف التسوية؛ branchId null = عامة */
+    /** Task 111 — the settlement expense's category; branchId null = general */
     expenseCategories: { id: number; name: string; branchIds: number[] }[];
-    /** تاسك 187 */
+    /** Task 187 */
     bankAccounts: BankAccountOption[];
     branches: { id: number; name: string }[];
     isSuperAdmin: boolean;
-    /** تاسك 127: المحاسب يقرأ الكشف ولا يسوّي أجر السائق. */
+    /** Task 127: the accountant reads the statement and does not settle the driver's wage. */
     canSettle: boolean;
     defaultDate: string;
     filters: DeliveryLogFilters;
 }
 
 /**
- * تاسك 93 — ما على كل سائق اليوم: كم رحلة، وإلى أين، وبكم.
+ * Task 93 — what each driver has today: how many trips, where to, and for how much.
  *
- * تاسك 111: «تسليم مبلغ التوصيل» لكل طلب — مصروفٌ مربوطٌ بالطلب. لا أرصدة
- * للسائقين ولا دفعات مجمَّعة.
+ * Task 111: handing over the delivery amount for each delivery — an expense linked to it. No driver
+ * balances and no grouped payments.
  */
 export default function DeliveriesIndex({
     deliveries,
@@ -189,7 +189,8 @@ export default function DeliveriesIndex({
                             )}
                         </div>
                     ) : canSettle ? (
-                        // تاسك 193: التلميح على الغلاف — الزرّ المعطّل pointer-events-none.
+                        // Task 193: the tooltip is on the wrapper — a disabled button is
+                        // pointer-events-none.
                         <span title={row.invoicePaid ? undefined : 'بانتظار سداد الفاتورة'}>
                             <Button size="sm" variant="outline" className="whitespace-nowrap" disabled={!row.invoicePaid} onClick={() => setSettling(row)}>
                                 <HandCoins className="size-4" /> تسليم مبلغ التوصيل
@@ -244,8 +245,8 @@ export default function DeliveriesIndex({
                     <SummaryCard icon={<Coins className="size-4" />} label="جملة قيم التوصيل" value={formatCurrency(totals.fees)} />
                 </div>
 
-                {/* التجميع على المدى كلّه لا على الصفحة المعروضة، فالعدد هنا
-                    يطابق ما في الكشف أسفله ولو امتدّ على صفحات. */}
+                {/* The grouping is over the whole range, not the displayed page, so the count here
+                    matches the statement below it even when it spans pages. */}
                 <Card className="mb-6">
                     <CardHeader>
                         <CardTitle className="text-base">حسب السائق</CardTitle>

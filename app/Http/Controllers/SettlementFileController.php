@@ -10,11 +10,12 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * تاسك 122 — رفع ملف موازنة الشبكة من تقرير المبيعات وتنزيله.
+ * Task 122 — uploading the network balance file from the sales report, and downloading it.
  *
- * الجمهور هو جمهور التقرير (مجموعة المسارات: مدير فرع، محاسب، سوبر أدمن)،
- * وغير السوبر أدمن مثبَّتٌ على فرعه — نفس قاعدة ResolveReportScope.
- * لا يُقرأ محتوى الملف: تخزينٌ وعرضٌ فقط، والقراءة الآلية تاسكٌ حين تُعرف الصيغة.
+ * The audience is the report's (the route group: branch manager, accountant, super admin), and
+ * anyone but a super admin is pinned to their branch — the same rule as ResolveReportScope. The
+ * file's content is not read: storage and display only, with automatic reading a task of its own
+ * once the format is known.
  */
 class SettlementFileController extends Controller
 {
@@ -25,7 +26,7 @@ class SettlementFileController extends Controller
         abort_unless($branchId, 422, 'اختر فرعاً واحداً');
 
         DB::transaction(function () use ($request, $user, $branchId) {
-            // withTrashed: القيد الفريد لا يرى الحذف الناعم.
+            // withTrashed: the unique constraint does not see soft deletes.
             $reconciliation = AccountReconciliation::withTrashed()->firstOrCreate(
                 ['branch_id' => $branchId, 'date' => $request->date('date')->toDateString()],
                 ['created_by' => $user->id],

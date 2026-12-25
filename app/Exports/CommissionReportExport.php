@@ -45,8 +45,8 @@ class CommissionReportExport implements FromCollection, ShouldAutoSize, WithHead
     }
 
     /**
-     * Map a service-invoice status to its Arabic label as shown in the report's
-     * "الحالة" column (invoice approval state, not commission-disbursement state).
+     * Map a service-invoice status to its Arabic label as shown in the report's status column
+     * (invoice approval state, not commission-disbursement state).
      */
     private function invoiceStatusLabel(string $status): string
     {

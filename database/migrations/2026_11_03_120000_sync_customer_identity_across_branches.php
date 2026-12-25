@@ -5,9 +5,10 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * العميل نفسه في أكثر من فرع (نفس الجوال) صار هويةً واحدة: تُوحَّد حقول الهوية
- * (Customer::IDENTITY_FIELDS) على صفوفه من صفٍّ مرجعي — اسمٌ غير «عميل عابر» أولاً،
- * ثم الأحدث تعديلاً. معاملات كل فرع ونقاطه ومستواه لا تُمسّ.
+ * The same customer in more than one branch (same mobile) became one identity: the identity fields
+ * (Customer::IDENTITY_FIELDS) are unified on their rows from a reference row — a name other than
+ * the walk-in customer's first, then the most recently edited. Each branch's transactions, points
+ * and tier are untouched.
  */
 return new class extends Migration
 {

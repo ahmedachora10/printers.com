@@ -7,10 +7,9 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * تاسك 47: the price list is per branch. The super admin owns the general
- * prices and may touch any branch's; the branch admin owns their branch's
- * rows and nothing else — not another branch's, and not the general row they
- * are overriding (deleting that would change every other branch's list).
+ * Task 47: the price list is per branch. The super admin owns the general prices and may touch any
+ * branch's; the branch admin owns their branch's rows and nothing else — not another branch's, and
+ * not the general row they are overriding (deleting that would change every other branch's list).
  */
 class CatalogPricePolicy
 {

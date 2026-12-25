@@ -46,7 +46,7 @@ it('runs the full cycle: request, ship less, receive less with a reason', functi
     expect($transfer->status)->toBe(StockTransferStatusEnum::REQUESTED)
         ->and($transfer->transfer_number)->toStartWith('TR-');
 
-    // المرسل يسلّم 8 من 10 حسب المتوفر.
+    // The sender hands over 8 of 10 according to what is available.
     $this->actingAs($this->senderAccountant)
         ->post(route('inventory.stock-transfers.ship', $transfer), ['lines' => [['id' => $line->id, 'shipped_qty' => 8]]])
         ->assertSessionHasNoErrors();
@@ -54,7 +54,8 @@ it('runs the full cycle: request, ship less, receive less with a reason', functi
     expect($this->source->fresh()->current_stock)->toBe(12.0)
         ->and($transfer->fresh()->status)->toBe(StockTransferStatusEnum::IN_TRANSIT);
 
-    // «قيد النقل» يظهر للمستلم ولا يدخل رصيده — والصف لم يُنشأ بعد، فيُقرأ من البطاقة.
+    // "In transit" appears for the receiver and does not enter their balance — and the row has not
+    // been created yet, so it is read from the card.
     $this->actingAs($this->receiverAdmin)->post(route('inventory.stock-transfers.receive', $transfer), [
         'lines' => [['id' => $line->id, 'received_qty' => 7]],
     ])->assertSessionHasErrors("lines.{$line->id}");
@@ -103,13 +104,13 @@ it('keeps each step to its own branch', function () {
     $transfer = requestTransfer();
     $lineId = $transfer->lines()->value('id');
 
-    // المستلم لا يسلّم طلبه بنفسه، والمرسل لا يلغيه.
+    // The receiver does not hand over their own request, and the sender does not cancel it.
     $this->actingAs($this->receiverAdmin)
         ->post(route('inventory.stock-transfers.ship', $transfer), ['lines' => [['id' => $lineId, 'shipped_qty' => 1]]])
         ->assertForbidden();
     $this->actingAs($this->senderAccountant)->post(route('inventory.stock-transfers.cancel', $transfer))->assertForbidden();
 
-    // الرفض يحتاج سبباً.
+    // Rejection needs a reason.
     $this->post(route('inventory.stock-transfers.reject', $transfer), [])->assertSessionHasErrors('reason');
     $this->post(route('inventory.stock-transfers.reject', $transfer), ['reason' => 'غير متوفر'])->assertSessionHasNoErrors();
     expect($transfer->fresh()->status)->toBe(StockTransferStatusEnum::REJECTED)
@@ -143,12 +144,14 @@ it('filters transfers by product and «open», and preselects the product of a q
     $this->get(route('inventory.stock-transfers.index', ['master' => $master]))
         ->assertInertia(fn ($page) => $page->count('transfers.data', 2));
 
-    // «طلب نقل إلى فرعي»: أصناف المرسل تحمل بطاقتها فتختار الواجهة صنف الخلية.
+    // "Request a transfer to my branch": the sender's items carry their card, so the UI picks the
+    // cell's item.
     $this->get(route('inventory.stock-transfers.index', ['request_master' => $master, 'from_branch' => $this->sender->id]))
         ->assertInertia(fn ($page) => $page->where('filters.request_master', (string) $master)
             ->reloadOnly('sourceProducts', fn ($reload) => $reload->where('sourceProducts', fn ($products) => collect($products)->contains('masterId', $master))));
 
-    // طلب النقل لموظفي الفرع وحدهم (StockTransferPolicy::create)، فلا يظهر الخيار للسوبر أدمن.
+    // Requesting a transfer is for the branch's staff alone (StockTransferPolicy::create), so the
+    // option does not appear for the super admin.
     $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('canRequestTransfer', true));
     $superAdmin = User::factory()->create();
     $superAdmin->addRole(Roles::SUPER_ADMIN->value);
@@ -156,7 +159,8 @@ it('filters transfers by product and «open», and preselects the product of a q
 });
 
 it('suggests a transfer from a branch with surplus before purchasing (task 268)', function () {
-    // الناسخ 100 وحدّه 30، والذهبية صفر ⇒ فائض 70 يُقترح نقله.
+    // Alnaasik has 100 with a minimum of 30, and Al-Dhahabiya zero ⇒ a surplus of 70 is suggested
+    // for transfer.
     app(RecordStockMovementAction::class)->handle($this->source, StockMovementTypeEnum::ADJUSTMENT_IN, 80, ['created_by' => $this->senderAccountant->id]);
     $this->source->update(['min_stock_level' => 30]);
     $mine = Product::factory()->create(['branch_id' => $this->receiver->id, 'product_master_id' => $this->source->product_master_id, 'current_stock' => 0]);

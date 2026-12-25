@@ -13,7 +13,7 @@ import { Separator } from '@/components/ui/separator';
 import { Toaster } from '@/components/ui/sonner';
 import AppLayout from '@/layouts/app-layout';
 import { invoiceTotals, tierFor } from '@/lib/invoice';
-import { formatCurrency, formatQty } from '@/lib/utils';
+import { formatCurrency, formatQty, searchPosItems } from '@/lib/utils';
 import product from '@/routes/pos/product';
 import quotations from '@/routes/quotations';
 import { type BreadcrumbItem, type SharedData } from '@/types';
@@ -50,9 +50,12 @@ interface Props {
     paymentMethods: PosPaymentMethod[];
     vatPct: number;
     loyalty: PosLoyalty;
-    /** موجودة حين يعيد مدير الفرع أو مدير النظام فتح فاتورة قائمة للتعديل — أو، بلا `id`، مبذورةً من عرض سعر. */
+    /**
+     * Present when the branch manager or super admin reopens an existing invoice for editing — or,
+     * without an `id`, seeded from a quotation.
+     */
     invoice?: EditProductInvoice;
-    /** عرض سعر: يُحرَّر هنا بلا دفع، أو يُحوَّل إلى فاتورة جديدة. */
+    /** A quotation: edited here without payment, or converted to a new invoice. */
     quotation?: PosQuotation;
 }
 
@@ -68,27 +71,34 @@ const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 const lineTotal = (line: CartLine) => round2(line.qty * line.unitPrice * (1 - line.discountPct / 100));
 
-/** سطرٌ بالمتر (مربع أو طولي) — كميته مشتقّة من المقاس لا مِعداد لها. */
+/**
+ * A line by the meter (square or linear) — its quantity is derived from the dimensions and has no
+ * stepper.
+ */
 const isMeasured = (line: { pricingType: CartLine['pricingType'] }) => line.pricingType !== 'unit';
 const isLinear = (line: { pricingType: CartLine['pricingType'] }) => line.pricingType === 'linear';
-/** «م²» أو «م» بجانب الرقم. */
+/** "m²" or "m" next to the number. */
 const meterSuffix = (line: { pricingType: CartLine['pricingType'] }) => (isLinear(line) ? 'م' : 'م²');
 
-/** مقاس القطعة الواحدة بالمتر: المساحة للمربع، والطول (widthCm) للطولي. */
+/** A single piece's measure in meters: the area for square, and the length (widthCm) for linear. */
 const pieceMeasure = (line: CartLine) => (isLinear(line) ? (line.widthCm ?? 0) / 100 : ((line.widthCm ?? 0) / 100) * ((line.heightCm ?? 0) / 100));
 
-/** السطر المقاس اكتمل مقاسه: الطول للطولي، والعرض والطول للمربع. */
+/**
+ * A measured line's dimensions are complete: the length for linear, and the width and height for
+ * square.
+ */
 const hasMeasure = (line: CartLine) => !!line.widthCm && (isLinear(line) || !!line.heightCm);
 
 /**
- * الكمية المحاسَب عليها لسطرٍ ما — مطابقة لاشتقاق الخادم حرفياً: سطر المتر
- * كميته المقاس × عدد القطع (مدوّرة قبل الضرب في السعر)، وسواه عدد قطعه.
+ * A line's billed quantity — literally matching the server's derivation: a meter line's quantity is
+ * its measure × the piece count (rounded before multiplying by the price), and any other's is its
+ * piece count.
  */
 const derivedQty = (line: CartLine) => (isMeasured(line) ? round2(pieceMeasure(line) * line.pieces) : line.qty);
 
 export default function ProductPos({ products, agents, paymentMethods, vatPct, loyalty, invoice, quotation }: Props) {
     const isEditing = !!invoice?.id;
-    // تحرير عرض سعر: النموذج نفسه بلا حالةٍ ولا دفعٍ ولا نقاط.
+    // Editing a quotation: the same form without a status, payment or points.
     const quoting = quotation?.mode === 'edit';
     const converting = quotation?.mode === 'convert';
     const breadcrumbs: BreadcrumbItem[] = quotation
@@ -105,7 +115,8 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
     const { props } = usePage<SharedData>();
     const [search, setSearch] = useState('');
     const [searchFocused, setSearchFocused] = useState(false);
-    // عرض السعر لا يخصم من المخزون، فلا سقف لكمياته — المخزون يُفحص عند التحويل.
+    // A quotation does not deduct from stock, so its quantities have no ceiling — stock is checked
+    // on conversion.
     const stockCap = (p: PosProduct) => (quoting ? null : p.currentStock);
     const [cart, setCart] = useState<CartLine[]>(() => (invoice?.lines ?? []).map((l) => (quoting ? { ...l, maxStock: null } : l)));
     // The chosen customer is held in full (fetched on demand) rather than looked up
@@ -126,7 +137,8 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
     const [redeemPoints, setRedeemPoints] = useState(invoice?.pointsRedeemed ? String(invoice.pointsRedeemed) : '');
     // Remark about the whole order, printed under the lines table.
     const [notes, setNotes] = useState(invoice?.notes ?? '');
-    // تاسك 95: ملاحظة داخلية للموظفين والإدارة — لا تصل العميل ولا تُطبع.
+    // Task 95: an internal note for employees and management — it neither reaches the customer nor
+    // is printed.
     const [internalNotes, setInternalNotes] = useState(invoice?.internalNotes ?? '');
     const [submitting, setSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -153,14 +165,11 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
 
     const fetchCustomers = useCallback(fetchCustomerOptions, []);
 
-    const filteredProducts = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        if (!term) return [];
-        return products.filter((p) => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term)).slice(0, 8);
-    }, [products, search]);
+    const filteredProducts = useMemo(() => searchPosItems(products, search), [products, search]);
 
     const subtotal = useMemo(() => round2(cart.reduce((sum, l) => sum + lineTotal(l), 0)), [cart]);
-    // تاسك 276: سطورٌ تمسّ ما تحجزه فواتير خدمات الفرع غير المسدّدة — تنبيهٌ لا منع (أجوبة 17/12).
+    // Task 276: lines touching what the branch's unsettled service invoices reserve — a warning,
+    // not a block (answers of 17/12).
     const reservedHits = useMemo(
         () =>
             quoting
@@ -206,9 +215,9 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
         if (pts <= 0) return 0;
         return round2(Math.min(pts / loyalty.redemptionRate, afterAgent));
     }, [loyaltyOn, redeemPoints, loyalty.redemptionRate, afterAgent]);
-    // الأسعار المُدخلة شاملة للضريبة: ما يبقى بعد الخصومات هو الإجمالي الذي
-    // يدفعه العميل، والضريبة تُستخرج من داخله بالطرح. مطابق للخادم حرفياً.
-    // الخصم الإضافي المسجَّل عند التحصيل يبقى عند تعديل الفاتورة — كالخادم.
+    // The prices entered include VAT: what remains after the discounts is the total the customer
+    // pays, and VAT is extracted from within it by subtraction. It matches the server literally.
+    // The extra discount recorded at collection stays when the invoice is edited — like the server.
     const manualDiscount = useMemo(
         () => round2(Math.min(invoice?.manualDiscount ?? 0, afterAgent - pointsDiscount)),
         [invoice?.manualDiscount, afterAgent, pointsDiscount],
@@ -217,7 +226,7 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
     // The rebate is earned on the value net of VAT — mirrors the server.
     const netBeforeVat = useMemo(() => round2(total / (1 + vatPct / 100)), [total, vatPct]);
     const vatAmount = useMemo(() => round2(total - netBeforeVat), [total, netBeforeVat]);
-    // تفكيك ما يُعرض للكاشير — نفس اشتقاق شاشة الفاتورة والطباعة.
+    // The breakdown shown to the cashier — the same derivation as the invoice screen and the print.
     const totals = useMemo(
         () =>
             invoiceTotals({
@@ -246,7 +255,8 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
         setCart((prev) => {
             const existing = prev.find((l) => l.productId === p.id);
             if (existing) {
-                // سطر المتر تُزاد قطعُه لا كميتُه — المقاس يُشتقّ منها.
+                // A meter line has its pieces increased, not its quantity — the measure is derived
+                // from them.
                 if (isMeasured(existing)) {
                     const next = { ...existing, pieces: existing.pieces + 1 };
                     if (derivedQty(next) > p.currentStock) {
@@ -269,7 +279,8 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                     name: p.name,
                     sku: p.sku,
                     unitPrice: p.sellingPrice,
-                    // سطر المتر يبدأ بكمية صفر: لا مقاس قبل إدخاله.
+                    // A meter line starts with zero quantity: there are no dimensions before they
+                    // are entered.
                     qty: isMeasured(p) ? 0 : 1,
                     discountPct: 0,
                     maxStock: stockCap(p),
@@ -309,14 +320,18 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
         ]);
     }
 
-    /** تاسك 241: شريحة كمية السطر تملأ سعره ما لم يكتبه الكاشير — اقتراحٌ لا قيد على المحاسب. */
+    /**
+     * Task 241: the line quantity's tier fills its price unless the cashier typed one — a
+     * suggestion, not a restriction on the accountant.
+     */
     function applyTier(line: CartLine): CartLine {
         const tier = line.tierPriced ? tierFor(products.find((p) => p.id === line.productId)?.priceTiers, line.qty) : null;
         return tier ? { ...line, unitPrice: tier.price } : line;
     }
 
     function updateLine(key: string, patch: Partial<CartLine>) {
-        // سعرٌ يكتبه الكاشير يوقف ملء الشريحة؛ وتغيّر الكمية أو المقاس يعيد حسابها.
+        // A price the cashier types stops the tier from filling it; and a change of quantity or
+        // dimensions recomputes it.
         const tierPriced = (l: CartLine) => patch.tierPriced ?? ('unitPrice' in patch ? false : l.tierPriced);
         setCart((prev) => prev.map((l) => (l.key === key ? applyTier({ ...l, ...patch, tierPriced: tierPriced(l) }) : l)));
     }
@@ -333,7 +348,8 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
             maxStock: stockCap(p),
             unitName: p.unitName,
             pricingType: p.pricingType,
-            // منتج بالمتر: الكمية تنتظر المقاس؛ ومنتج بالقطعة يعود لكميته.
+            // A product by the meter: the quantity waits for the dimensions; and a product by the
+            // piece goes back to its quantity.
             ...(isMeasured(p)
                 ? { qty: 0, widthCm: null, heightCm: null, pieces: 1 }
                 : {
@@ -355,8 +371,9 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
     }
 
     /**
-     * تحديث مقاس سطر المتر أو عدد قطعه، وإعادة اشتقاق كميته معه — فالكمية
-     * هي ما يُحاسَب عليه وما يُخصم من المخزون، ولا تُكتب يدوياً على هذا السطر.
+     * Updates a meter line's dimensions or piece count and rederives its quantity with it — the
+     * quantity is what is billed and what is deducted from stock, and is not typed by hand on this
+     * line.
      */
     function setSqmLine(line: CartLine, patch: Partial<Pick<CartLine, 'widthCm' | 'heightCm' | 'pieces'>>) {
         const next = { ...line, ...patch };
@@ -371,10 +388,11 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
     }
 
     /**
-     * الإجمالي مكتوباً والسعر مشتقّاً منه — عكس اتجاه الحساب المعتاد. الرقم الذي
-     * يكتبه الكاشير هو ما سيدفعه العميل على السطر: شاملاً الضريبة و**بعد** الخصم،
-     * فتُخرَج نسبة الخصم من المقسوم عليه ليبقى الخصم كما كتبه. وسطر المتر المربع
-     * كميّته مساحته فيُشتقّ له سعر المتر. والسعر يُقرَّب لخانتين كسائر الأسعار.
+     * The total typed and the price derived from it — the reverse of the usual direction. The
+     * number the cashier types is what the customer will pay for the line: including VAT and
+     * **after** the discount, so the discount percentage is taken out of the divisor to keep the
+     * discount as typed. A square meter line's quantity is its area, so a meter price is derived
+     * for it. The price is rounded to two decimals like every price.
      */
     function setLineTotal(line: CartLine, total: number) {
         const divisor = line.qty * (1 - line.discountPct / 100);
@@ -445,7 +463,8 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
             toast.error('اختر طريقة الدفع قبل حفظ الفاتورة');
             return;
         }
-        // الفاتورة المعدَّلة التي تحمل إيصالاً بالطريقة نفسها لا تطلبه مرة ثانية.
+        // An edited invoice that carries a receipt with the same method does not ask for it a
+        // second time.
         if (!quoting && requiresReceipt && receipts.length === 0 && !(invoice?.hasReceipt && paymentMethodId === invoice.paymentMethodId)) {
             toast.error('يجب إرفاق إيصال التحويل لطريقة الدفع المحددة');
             return;
@@ -462,7 +481,8 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
         router.post(
             url,
             {
-                // التعديل لا يغيّر الحالة، ويُرسَل PUT مموّهاً لأن الإيصال ملف.
+                // Editing does not change the status, and is sent as a spoofed PUT because the
+                // receipt is a file.
                 ...(isEditing || (quoting && quotation!.id) ? { _method: 'put' } : quoting ? {} : { status }),
                 quotation_id: converting ? quotation!.id : null,
                 customer_id: customerId === 'none' ? null : Number(customerId),
@@ -479,8 +499,9 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                 lines: cart.map((l) => ({
                     product_id: l.productId,
                     name: l.productId ? null : l.name.trim(),
-                    // كمية سطر المتر المربع يعيد الخادم اشتقاقها من المقاس؛ تُرسل
-                    // هنا لأن التحقق يطلبها، والمعتمَد ما يحسبه الخادم.
+                    // The server derives a square meter line's quantity again from the dimensions;
+                    // it is sent here because validation requires it, and what counts is what the
+                    // server computes.
                     qty: l.qty,
                     width_cm: isMeasured(l) ? l.widthCm : null,
                     height_cm: isMeasured(l) && !isLinear(l) ? l.heightCm : null,
@@ -553,7 +574,9 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                 onChange={(_v, option) => {
                                     const picked = option?.data ?? null;
 
-                                    // عميلٌ من فرعٍ آخر وُجد بجواله: يُملأ عابراً، ويربطه حفظ الفاتورة بهذا الفرع.
+                                    // A customer from another branch was found by their mobile:
+                                    // filled in as a walk-in, and saving the invoice links them to
+                                    // this branch.
                                     if (picked && !picked.linked) {
                                         setWalkinName(picked.fullName);
                                         setWalkinPhone(picked.phone);
@@ -776,7 +799,7 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                             <p className="text-muted-foreground text-xs">تُطبع أسفل جدول البنود في الفاتورة.</p>
                             {errors.notes && <p className="text-destructive text-xs">{errors.notes}</p>}
 
-                            {/* تاسك 95: ملاحظة داخلية — يحذفها الخادم من حمولة الطباعة. */}
+                            {/* Task 95: an internal note — the server removes it from the print payload. */}
                             {!quoting && (
                                 <div className="mt-4 space-y-1.5 border-t pt-4">
                                     <Label htmlFor="invoice-internal-notes" className="flex items-center gap-1.5 text-sm">
@@ -865,9 +888,11 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                             onFocus={() => setSearchFocused(true)}
                             onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
                             onKeyDown={(e) => {
-                                if (e.key === 'Enter' && filteredProducts[0]) addProduct(filteredProducts[0]);
+                                if (e.key !== 'Enter') return;
+                                e.preventDefault();
+                                if (filteredProducts[0]) addProduct(filteredProducts[0]);
                             }}
-                            placeholder="بحث بالـ SKU أو اسم المنتج..."
+                            placeholder="بحث بالاسم أو الباركود أو SKU..."
                             className="pr-9"
                         />
                         {showResults && (
@@ -942,11 +967,13 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                 getMaxDiscount={() => 100}
                                 getLineTotal={lineTotal}
                                 onTotalChange={setLineTotal}
-                                // سعر سطر المنتج من بطاقة المنتج لا من الكاشير، فلا يُحرَّر
-                                // إجماليه أيضاً — تحريره تحريرٌ للسعر بطريقٍ آخر. ويبقى
-                                // السطر اليدوي، وله كميةٌ يُقسم عليها.
+                                // A product line's price comes from the product's card, not the
+                                // cashier, so its total is not editable either — editing it is
+                                // editing the price by another route. That leaves the manual line,
+                                // which has a quantity to divide by.
                                 isTotalEditable={(line) => (isEditing || line.isManual) && line.qty > 0}
-                                // كمية سطر المتر مشتقّة من المقاس، فلا مِعداد لها.
+                                // A meter line's quantity is derived from the dimensions, so it has
+                                // no stepper.
                                 renderQtyControl={(line) =>
                                     isMeasured(line) ? (
                                         <LineReadout tone={line.qty > 0 ? 'info' : 'neutral'}>
@@ -959,8 +986,9 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                 onDiscountChange={(line, value) => updateLine(line.key, { discountPct: Math.min(100, Math.max(0, value || 0)) })}
                                 onRemove={removeLine}
                                 onAddManual={addManualLine}
-                                // سطر المتر المربع بلا كمية حتى يُدخَل مقاسه — يُفتح فوراً
-                                // كي لا يبحث الكاشير عن الحقول.
+                                // A square meter line has no quantity until its dimensions are
+                                // entered — it opens at once so the cashier does not search for the
+                                // fields.
                                 isLineDetailsInitiallyOpen={(line) => isMeasured(line) && !hasMeasure(line)}
                                 renderLineSummary={(line) => {
                                     if (!isMeasured(line)) return null;

@@ -15,8 +15,8 @@ class CustomerResource extends JsonResource
     public function toArray(Request $request): array
     {
         $isSuperAdmin = $request->user()?->roleName?->isSuperAdmin() === true;
-        // ما يخصّ الفرع من الحسابات المحمَّلة (حساب فرع المستخدم، أو فروعه كلها
-        // للسوبر أدمن) — انظر Customer::accountsSummary().
+        // The branch-specific part of the loaded accounts (the user's branch account, or all
+        // branches for the super admin) — see Customer::accountsSummary().
         $summary = $this->relationLoaded('accounts') ? $this->accountsSummary() : null;
         $account = $summary['account'] ?? null;
 

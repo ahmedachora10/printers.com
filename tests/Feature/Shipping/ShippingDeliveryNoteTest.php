@@ -78,7 +78,7 @@ describe('Delivery note and the shipping line on screen', function () {
         $this->actingAs($this->admin);
     });
 
-    // ── سطر التوصيل في العرض والطباعة ─────────────────────────────
+    // ── The delivery line in the view and print ─────────────────────────────
 
     it('shows the shipping fee on the invoice screen', function () {
         $this->get(route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id]))
@@ -99,7 +99,7 @@ describe('Delivery note and the shipping line on screen', function () {
     });
 
     it('draws no shipping line on a service invoice without delivery (task 109)', function () {
-        // shipping_fee افتراضيّه 0 — كان يُرسم «التوصيل: مجاني» على كل فاتورة خدمات.
+        // shipping_fee defaults to 0 — "Delivery: free" used to be drawn on every service invoice.
         $plain = ServiceInvoice::create([
             'invoice_number' => 'SINV-001-00003',
             'branch_id' => $this->branch->id,
@@ -126,8 +126,8 @@ describe('Delivery note and the shipping line on screen', function () {
     });
 
     it('reports no shipping on a product invoice', function () {
-        // المورد متعدّد الأشكال: فاتورة المنتجات بلا أعمدة شحن، فتقرأ null
-        // ولا يُطبع لها سطر توصيل.
+        // The resource is polymorphic: a product invoice has no shipping columns, so they read null
+        // and no delivery line is printed for it.
         $product = ProductInvoice::create([
             'invoice_number' => 'INV-001-00001',
             'branch_id' => $this->branch->id,
@@ -145,7 +145,7 @@ describe('Delivery note and the shipping line on screen', function () {
             ->assertInertia(fn ($page) => $page->where('invoice.shippingFee', null));
     });
 
-    // ── بيان التوصيل ──────────────────────────────────────────────
+    // ── The delivery note ──────────────────────────────────────────────
 
     it('renders the delivery note with what the driver needs', function () {
         $this->get(route('invoices.service.delivery-note', [$this->invoice, $this->shipment]))
@@ -169,17 +169,18 @@ describe('Delivery note and the shipping line on screen', function () {
         $this->get(route('invoices.service.delivery-note', [$this->invoice, $this->shipment]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                // السائق طرفٌ خارجيّ: لا يرى بم باع المركز ولا ما كسبه الموظف.
+                // The driver is an external party: they see neither what the center sold for nor
+                // what the employee earned.
                 ->missing('note.lines.0.unitPrice')
                 ->missing('note.lines.0.subtotal')
                 ->missing('note.subtotal')
                 ->missing('note.totalAmount')
                 ->missing('note.employeeCommission')
-                // ولا رقم ضريبي: بيانٌ داخليّ لا فاتورة ضريبية.
+                // And no tax number: an internal note, not a tax invoice.
                 ->where('branch.taxNumber', null));
     });
 
-    // تاسك 170 — بيانٌ لكل طلب: الثاني يحمل سائقه وعنوانه وقيمته هو.
+    // Task 170 — a note per delivery: the second carries its own driver, address and fee.
     it('prints a separate note for each shipment of the invoice', function () {
         $other = DeliveryProvider::factory()->create(['branch_id' => $this->branch->id, 'name' => 'شركة ثريا']);
         $second = $this->invoice->shipments()->create(['provider_id' => $other->id, 'address' => 'حي الملقا', 'fee' => 35]);
@@ -220,7 +221,7 @@ describe('Delivery note and the shipping line on screen', function () {
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);
 
-        // الورقة في مجموعة الفواتير لا نقطة البيع، فيبلغها المحاسب.
+        // The sheet is in the invoices group, not the POS, so the accountant reaches it.
         $this->actingAs($accountant)
             ->get(route('invoices.service.delivery-note', [$this->invoice, $this->shipment]))
             ->assertOk();

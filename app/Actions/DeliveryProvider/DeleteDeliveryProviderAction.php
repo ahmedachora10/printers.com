@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * الحذف ناعم، ويُمنع متى كان المزوّد مذكوراً على فاتورة: بيان التوصيل المطبوع
- * يحمل اسمه، فحذفه يترك فاتورةً تشير إلى لا شيء.
+ * The delete is soft, and refused once the provider is mentioned on an invoice: the printed
+ * delivery statement carries its name, so deleting it leaves an invoice pointing at nothing.
  */
 class DeleteDeliveryProviderAction
 {

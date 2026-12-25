@@ -59,7 +59,7 @@ const detailColumns: ColumnDef<AgentCommissionLine>[] = [
         key: 'invoiceNumber',
         header: 'رقم الفاتورة',
         className: 'font-mono text-xs',
-        // تاسك 163: الرقم رابطٌ لصفحة الفاتورة.
+        // Task 163: the number is a link to the invoice page.
         cell: (line) =>
             line.invoiceId ? (
                 <Link href={`/invoices/${line.type}/${line.invoiceId}`} className="text-primary hover:underline" dir="ltr">

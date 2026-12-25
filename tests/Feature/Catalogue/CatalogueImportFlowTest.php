@@ -265,7 +265,8 @@ describe('destination of the sheet', function () {
     });
 });
 
-// تاسك 122 — الصور تسافر داخل ملف Excel نفسه: تصديرٌ يضمّنها، واستيرادٌ يقرؤها.
+// Task 122 — images travel inside the Excel file itself: an export that embeds them, and an import
+// that reads them.
 describe('images in the sheet', function () {
     it('round-trips category and subcategory pictures through the exported sheet', function () {
         Storage::fake('public');

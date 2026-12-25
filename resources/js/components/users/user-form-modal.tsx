@@ -247,7 +247,7 @@ export default function UserFormModal({ open, onOpenChange, user, roles, branche
                                 dir="ltr"
                             />
                             <InputError message={errors.salary} />
-                            {/* تاسك 257: راتبٌ جديد يسري من شهرٍ — هذا الشهر أو بعده، وما مضى يبقى براتبه. */}
+                            {/* Task 257: a new salary effective from a month — this month or later, and the past keeps its salary. */}
                             {isEdit && Number(data.salary) !== user.salary && (
                                 <div className="space-y-1 pt-1">
                                     <Label htmlFor="user-salary-from" className="text-muted-foreground text-xs">
@@ -324,11 +324,12 @@ export default function UserFormModal({ open, onOpenChange, user, roles, branche
                         <InputError message={errors.notes} />
                     </div>
 
-                    {/* المرفقات تُرفع بمسارها المستقلّ فور اختيارها، فلا تُعرض
-                        إلا لمستخدمٍ محفوظ — ولا معرّف قبل الحفظ أصلاً. */}
+                    {/* Attachments are uploaded through their own route as soon as they are chosen,
+                        so they are shown only for a saved user — there is no id before saving
+                        anyway. */}
                     {isEdit && user && <UserAttachmentsSection userId={user.id} canManage />}
 
-                    {/* دورٌ ثانٍ فوق الدور الأساسي: يظهر في قوائم المناديب، وتُضبط شروطه من صفحة المناديب. */}
+                    {/* A second role on top of the main one: it appears in the agent lists, and its terms are set from the agents page. */}
                     {data.role && data.role !== 'agent' && (
                         <div className="flex items-center gap-2">
                             <Checkbox

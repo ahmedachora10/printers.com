@@ -11,11 +11,11 @@ use Illuminate\Support\Carbon;
 uses(RefreshDatabase::class);
 
 /**
- * اليوم التجاري بتوقيت الرياض (تاسك 33).
+ * The business day in Riyadh time (Task 33).
  *
- * تحت UTC كان اليوم يبدأ الساعة ٣:٠٠ فجراً بتوقيت الرياض، ففاتورة تُحرَّر
- * ١٢:٠١ ص تُخزَّن بيوم الأمس وتغيب عن تقرير اليوم. هذه الاختبارات تثبّت أن
- * المنطقة الزمنية صارت Asia/Riyadh وأن حدود اليوم في التقارير تبعتها.
+ * Under UTC the day used to start at 3:00 a.m. Riyadh time, so an invoice issued at 12:01 a.m. was
+ * stored under yesterday and was missing from today's report. These tests pin that the time zone
+ * became Asia/Riyadh and that the day boundaries in the reports followed it.
  */
 function riyadhInvoice(Branch $branch, User $user): ServiceInvoice
 {
@@ -53,7 +53,7 @@ describe('Riyadh business day', function () {
     });
 
     it('starts the day at midnight Riyadh, not at 3 AM', function () {
-        // ١٢:٣٠ ص بتوقيت الرياض = 21:30 من اليوم السابق بتوقيت UTC.
+        // 12:30 a.m. Riyadh time = 21:30 of the previous day in UTC.
         $this->travelTo(Carbon::parse('2026-08-10 00:30', 'Asia/Riyadh'));
 
         expect(Carbon::today()->toDateString())->toBe('2026-08-10')
@@ -67,21 +67,21 @@ describe('Riyadh business day', function () {
 
         expect($invoice->created_at->toDateString())->toBe('2026-08-10');
 
-        // التقرير بلا فلاتر يفتح على «اليوم» — ويجب أن يجد الفاتورة فيه.
+        // The report without filters opens on "today" — and it must find the invoice in it.
         $this->actingAs($this->admin)
             ->get(route('reports.daily'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('defaultDate', '2026-08-10')
                 ->where('rows.0.date', '2026-08-10')
-                // شاملة الضريبة منذ التاسك 58 — 100 لا 86.96.
+                // Including VAT since Task 58 — 100, not 86.96.
                 ->where('totals.services', fn ($v) => round((float) $v, 2) === 100.0));
 
-        // ولا أثر لها في تقرير الأمس.
+        // And it has no effect on yesterday's report.
         $this->actingAs($this->admin)
             ->get(route('reports.daily', ['from' => '2026-08-09', 'to' => '2026-08-09']))
             ->assertOk()
-            // Inertia يُرسل 0.0 رقماً صحيحاً، فتُقارَن القيمة بعد التحويل.
+            // Inertia sends 0.0 as an integer, so the value is compared after casting.
             ->assertInertia(fn ($page) => $page->where('totals.services', fn ($v) => (float) $v === 0.0));
     });
 

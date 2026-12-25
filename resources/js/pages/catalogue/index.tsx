@@ -76,9 +76,9 @@ export default function PublicCatalogue({ categories, whatsappNumber, branches, 
                         <p className="text-sm text-muted-foreground">دليل الخدمات والأسعار</p>
                     </div>
                     <div className="flex w-full items-center gap-2 sm:w-auto">
-                        {/* تاسك 47: each branch prices its own list, so the visitor
-                            says which one they are asking about. Until they do,
-                            the general price list is what is shown. */}
+                        {/* Task 47: each branch prices its own list, so the visitor says which one
+                            they are asking about. Until they do, the general price list is what is
+                            shown. */}
                         {branches.length > 1 && (
                             <Select
                                 value={selectedBranchId === null ? GENERAL : String(selectedBranchId)}

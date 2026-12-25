@@ -24,13 +24,14 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * What each مندوب earned, for the people who owe it to them — the branch admin
- * (task 189 took the accountant out). The agent portal answers the same question for the agent;
- * this is the other side of that counter.
+ * What each agent earned, for the people who owe it to them — the branch admin (task 189 took the
+ * accountant out). The agent portal answers the same question for the agent; this is the other side
+ * of that counter.
  *
- * تاسك 217: يُقرأ من دفتر المندوب (AgentCommissionEntry) كما تقرؤه دفعة المندوب:
- * كل مبلغ في شهر تحصيله — فاتورة أكتوبر المسدَّدة في نوفمبر في نوفمبر، والجزئية بقدر
- * كل دفعة — والمبيعات والخصم معه بالنسبة نفسها. القيود المختومة هي المصروف.
+ * Task 217: read from the agent's ledger (AgentCommissionEntry) as the agent payout reads it: every
+ * amount in the month it was collected — an October invoice settled in November is in November, and
+ * a partial one for the value of each payment — with sales and discount in the same ratio. Stamped
+ * entries are the paid ones.
  */
 class AgentCommissionReportController extends Controller
 {
@@ -60,7 +61,7 @@ class AgentCommissionReportController extends Controller
                 'to' => $scope['to']->toDateString(),
                 'agent' => implode(',', $scope['agentIds']) ?: null,
                 'user' => implode(',', $scope['userIds']) ?: null,
-                // تاسك 233: أكثر من فرع — ?branch=3,7.
+                // Task 233: more than one branch — ?branch=3,7.
                 'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
             ],
             'defaultDate' => now()->toDateString(),
@@ -84,13 +85,13 @@ class AgentCommissionReportController extends Controller
     }
 
     /**
-     * Report scope: the shared branch/date resolution plus the agent and
-     * employee pickers. Employees have no business here — this is other people's money.
+     * Report scope: the shared branch/date resolution plus the agent and employee pickers.
+     * Employees have no business here — this is other people's money.
      *
-     * The employee is the invoice's creator (تاسك 179). One from another branch
-     * needs no check: the branch condition already leaves nothing to match.
+     * The employee is the invoice's creator (Task 179). One from another branch needs no check: the
+     * branch condition already leaves nothing to match.
      *
-     * تاسك 246: المندوب والموظف قائمتان («3,7»)، فارغة = الكل.
+     * Task 246: agent and employee are lists ("3,7"), empty = all.
      *
      * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, agentIds: list<int>, userIds: list<int>, from: Carbon, to: Carbon}
      */
@@ -108,7 +109,7 @@ class AgentCommissionReportController extends Controller
     }
 
     /**
-     * One row per مندوب: their invoices' rows summed.
+     * One row per agent: their invoices' rows summed.
      *
      * @param  Collection<int, AgentCommissionEntry>  $perInvoice
      * @return Collection<int, array<string, mixed>>
@@ -120,7 +121,8 @@ class AgentCommissionReportController extends Controller
         return $perInvoice->groupBy('agent_id')
             ->map(function (Collection $rows) use ($productShares) {
                 $sum = fn (string $column) => round((float) $rows->sum($column), 2);
-                // أجوبة العميل (السؤال 5): ما يخصّ بنود المنتجات من عمولات البنود.
+                // Client answers (question 5): the part of the line commissions belonging to
+                // product lines.
                 $productLineCommission = round((float) $rows->sum(fn (AgentCommissionEntry $e) => $e->invoice_type === ProductInvoice::class
                     ? (float) $e->line_commission
                     : (float) $e->line_commission * ($productShares[$e->invoice_id.'-'.$e->agent_id] ?? 0.0)), 2);
@@ -145,7 +147,8 @@ class AgentCommissionReportController extends Controller
     }
 
     /**
-     * قيود المندوب في نطاق التقرير. الموظف صاحب الفاتورة (تاسك 179) على الفاتورة نفسها.
+     * The agent's entries within the report scope. The employee owning the invoice (Task 179) is on
+     * the invoice itself.
      *
      * @param  array<string, mixed>  $scope
      * @return Builder<AgentCommissionEntry>
@@ -190,11 +193,12 @@ class AgentCommissionReportController extends Controller
     }
 
     /**
-     * حصة بنود المنتجات من عمولة بنود كل (فاتورة خدمة × مندوب): القيد يحفظ
-     * المجموع على الفاتورة، والبنود تقول كم منه لخدمةٍ مربوطة بمنتج.
+     * The product lines' share of the line commission of each (service invoice × agent): the entry
+     * stores the sum on the invoice, and the lines say how much of it is for a service linked to a
+     * product.
      *
      * @param  Collection<int, AgentCommissionEntry>  $perInvoice
-     * @return array<string, float> مفتاحه "invoiceId-agentId"
+     * @return array<string, float> keyed "invoiceId-agentId"
      */
     private function productLineShares(Collection $perInvoice): array
     {

@@ -29,14 +29,17 @@ export interface TablePaginationProps {
     totalPages: number;
     totalItems: number;
     /**
-     * تاسك 78: مدى الصفحة كما حسبه الخادم (`meta.from` و`meta.to`). يُفضَّل على
-     * أي حساب هنا: الكنترولرات تصفّح بـ8 و12 و15 و20، فأي حجمٍ مفترض في الواجهة
-     * يكذب على كل شاشةٍ لا تصفّح به — وهو ما أنتج «عرض 11‑16 من أصل 16» في صفحةٍ
-     * تحمل صفّاً واحداً.
+     * Task 78: the page range as the server computed it (`meta.from` and `meta.to`). Preferred over
+     * any computation here: the controllers paginate by 8, 12, 15 and 20, so any size assumed in
+     * the UI is wrong on every screen that does not paginate by it — which is what produced
+     * "showing 11‑16 of 16" on a page carrying a single row.
      */
     from?: number | null;
     to?: number | null;
-    /** احتياطيٌّ لمن لا يمرّر from/to — ويبقى تخميناً ما لم يُمرَّر معه حجمُ الصفحة الفعلي. */
+    /**
+     * A fallback for those not passing from/to — it stays a guess unless the actual page size is
+     * passed with it.
+     */
     pageSize?: number;
     onPageChange: (page: number) => void;
     className?: string;
@@ -65,13 +68,16 @@ export interface DataTableProps<T extends object> {
      */
     mobileCards?: boolean;
     /**
-     * تاسك 132: عمود «م» أولَ الجدول، مفعَّلٌ افتراضياً على كل القوائم.
-     * ⚠️ من يمرّر `footer` يضع في صفّه خليةً فارغةً أولى مقابله.
+     * Task 132: the serial number column at the start of the table, on by default in every list. ⚠️
+     * Whoever passes `footer` puts an empty first cell in its row to match it.
      */
     numbered?: boolean;
-    /** إزاحة المسلسل على الجداول المصفَّحة (`meta.from - 1`) ليكمل العدّ عبر الصفحات. */
+    /**
+     * The serial's offset on paginated tables (`meta.from - 1`), so counting continues across
+     * pages.
+     */
     rowOffset?: number;
-    /** صفوفٌ لا تأخذ رقماً ولا تستهلكه — كصفّ إجمالي اليوم داخل البيانات. */
+    /** Rows that neither take nor consume a number — like a day's total row within the data. */
     unnumbered?: (row: T) => boolean;
 }
 
@@ -109,7 +115,8 @@ export function TablePagination({ currentPage, totalPages, totalItems, from, to,
         }, []);
     }, [totalPages, currentPage]);
 
-    // الأرقام المرسلة تُعرض كما هي؛ وحين لا تصل يُحسب المدى بالحجم الاحتياطي.
+    // Numbers that were sent are shown as is; when they do not arrive, the range is computed from
+    // the fallback size.
     const firstItem = from ?? (currentPage - 1) * pageSize + 1;
     const lastItem = to ?? Math.min(currentPage * pageSize, totalItems);
     const rangeLabel = totalItems === 0 ? 'لا توجد نتائج' : `عرض ${firstItem}‑${lastItem} من أصل ${totalItems}`;
@@ -218,7 +225,7 @@ export function DataTable<T extends object>({
         });
     }, [data, sort]);
 
-    // المسلسل يتبع الترتيب المعروض (بعد الفرز)، ويتخطّى صفوف unnumbered.
+    // The serial follows the displayed order (after sorting) and skips unnumbered rows.
     const serials = useMemo(() => {
         let n = rowOffset;
         return sorted.map((row) => (unnumbered?.(row) ? null : ++n));

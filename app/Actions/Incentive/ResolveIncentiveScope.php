@@ -7,21 +7,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 /**
- * المرشِّحات المشتركة بين شاشة الحوافز وتقريرها: الفرع والموظف والمدى والحالة.
+ * Filters shared by the incentives screen and its report: branch, employee, range and status.
  *
- * أسماء المعاملات هي أسماء صفحات التقارير نفسها (`branch`, `employee`, `from`,
- * `to`) كي تعمل مكوّنات التصفية الجاهزة — `useReportFilters` وشريط المدى — على
- * الشاشتين بلا ترجمةٍ بينهما. وحدود الفرع تُطوى هنا كما في ResolveReportScope:
- * السوبر أدمن وحده يختار فرعاً، وغيره مثبَّتٌ على فرعه.
+ * The parameter names are those of the report pages (`branch`, `employee`, `from`, `to`) so the
+ * ready-made filter components — `useReportFilters` and the range bar — work on both screens
+ * without translation. Branch limits are applied here as in ResolveReportScope: only the super
+ * admin picks a branch, everyone else is pinned to their own.
  *
- * والمدى هنا **اختياري**: شاشة الحوافز قائمةُ إدارةٍ تُفتح على كل الفترات، بخلاف
- * التقارير التي تُفتح على اليوم. من أراد افتراضاً غير الفراغ مرّره صراحةً.
+ * The range here is **optional**: the incentives screen is a management list that opens on all
+ * periods, unlike the reports, which open on today. Whoever wants a non-empty default passes it
+ * explicitly.
  */
 class ResolveIncentiveScope
 {
     /**
-     * تاسك 246: الفرع والموظف والحالة قوائم («3,7»)، فارغة = الكل. و`branchId` هو
-     * الفرع حين يكون واحداً (لقوائم الخيارات)، وإلا null.
+     * Task 246: branch, employee and status are lists ("3,7"), empty = all. `branchId` is the
+     * branch when there is exactly one (for the option lists), otherwise null.
      *
      * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, userIds: list<int>, from: ?Carbon, to: ?Carbon, statuses: list<string>}
      */

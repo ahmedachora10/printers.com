@@ -31,8 +31,9 @@ class AgentPortalController extends Controller
                 ? (int) $request->input('branch')
                 : null;
 
-        // تاسك 217: من دفتر المندوب — كل مبلغ بتاريخ تحصيله، والجزئية بقدر كل دفعة.
-        // صفٌّ لكل فاتورة، الأحدث تحصيلاً أولاً؛ والقيود المختومة هي المصروف.
+        // Task 217: from the agent's ledger — every amount on its collection date, and a partial
+        // one for the value of each payment. One row per invoice, most recently collected first;
+        // stamped entries are the paid ones.
         $perInvoice = AgentCommissionEntry::perInvoice(AgentCommissionEntry::query()
             ->where('agent_id', $agent->id)
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
@@ -48,7 +49,8 @@ class AgentPortalController extends Controller
             'rebateOutstanding' => round($earned - $paid, 2),
         ];
 
-        // تاسك 235: إجمالي الفاتورة ليس من شأن المندوب — لا يُرسَل للبوابة أصلاً.
+        // Task 235: the invoice total is none of the agent's business — it is never sent to the
+        // portal.
         $recentInvoices = $perInvoice->take(20)
             ->map(fn (AgentCommissionEntry $row) => Arr::except($row->invoiceRow(), 'invoiceTotal'))
             ->values();

@@ -76,9 +76,9 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
         }
     }, [branchService, open]);
 
-    // ── خدمة جديدة يضيفها مدير الفرع بنفسه (تاسك 45) ──────────────────
-    // الخدمة تُنشأ مملوكةً لفرعه على الخادم، ثم تُنتقى تلقائياً حين تعود ضمن
-    // القائمة المحدَّثة — فلا يخرج من المودال ليعود إليه.
+    // ── A new service the branch manager adds themselves (Task 45) ─────────
+    // The service is created owned by their branch on the server, then selected automatically when
+    // it comes back in the refreshed list — so they do not leave the modal and return to it.
     const [addingTemplate, setAddingTemplate] = useState(false);
     const [templateName, setTemplateName] = useState('');
     const [templateError, setTemplateError] = useState<string | undefined>();
@@ -195,7 +195,7 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                {/* تاسك 236: الفرع لا يرى الخدمات العامة — يُنشئ خدمته أو يستورد ملفاً. */}
+                                {/* Task 236: the branch does not see general services — it creates its own or imports a file. */}
                                 {serviceTemplates.length === 0 && !addingTemplate && (
                                     <p className="text-muted-foreground text-xs">لا توجد خدمات — أضف خدمة جديدة أو استورد ملف خدمات من فرعٍ قائم.</p>
                                 )}
@@ -291,7 +291,7 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
                             <SelectContent>
                                 <SelectItem value="unit">بالوحدة</SelectItem>
                                 <SelectItem value="sqm">بالمتر المربع</SelectItem>
-                                {/* تاسك 80: بُعدٌ واحد — نقطة البيع تطلب الطول وحده. */}
+                                {/* Task 80: a single dimension — the POS asks for the length alone. */}
                                 <SelectItem value="linear">بالمتر الطولي</SelectItem>
                             </SelectContent>
                         </Select>
@@ -332,7 +332,7 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
                         </div>
                     )}
 
-                    {/* سقف سعر البيع — يُلزِم الموظف وحده، وفارغه يترك السعر مفتوحاً */}
+                    {/* The selling price cap — binds the employee alone, and empty leaves the price open */}
                     <div className="space-y-1">
                         <Label htmlFor="bs-max-price">
                             {data.pricing_type === 'unit' ? 'أعلى سعر للبيع (ر.س)' : `أعلى سعر ${meterLabel(data.pricing_type)} (ر.س)`}
@@ -358,8 +358,9 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
                         <InputError message={errors.max_selling_price} />
                     </div>
 
-                    {/* أرضية السعر (تاسك 64) — مرآة السقف أعلاه. والأرضية الفعلية في
-                        نقطة البيع أعلى هذا الرقم وتكلفةِ خامات السطر (تاسك 65). */}
+                    {/* The price floor (Task 64) — the mirror of the cap above. The effective floor
+                        in the POS is the higher of this number and the line's materials cost (Task
+                        65). */}
                     <div className="space-y-1">
                         <Label htmlFor="bs-min-price">
                             {data.pricing_type === 'unit' ? 'أقل سعر للبيع (ر.س)' : `أقل سعر ${meterLabel(data.pricing_type)} (ر.س)`}
@@ -385,7 +386,7 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
                         <InputError message={errors.min_selling_price} />
                     </div>
 
-                    {/* تاسك 241: شرائح السعر حسب الكمية — بوحدة تسعير الخدمة. */}
+                    {/* Task 241: price tiers by quantity — in the service's pricing unit. */}
                     <PriceTiersField
                         value={data.price_tiers ?? []}
                         onChange={(next) => setData('price_tiers', next)}
@@ -399,8 +400,8 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
 
                     {/* Materials + Active switches */}
                     <div className="flex flex-col gap-3 pt-1">
-                        {/* الخامات: التكلفة الافتراضية تُعبّئ خانة السطر في نقطة البيع
-                            وتبقى قابلة للتعديل هناك. تُخصم من عمولة الموظف وحدها. */}
+                        {/* Materials: the default cost fills the line's field in the POS and stays
+                            editable there. It is deducted from the employee's commission alone. */}
                         <div className="flex items-center justify-between">
                             <Label htmlFor="bs-materials" className="cursor-pointer">
                                 لها خامات
@@ -410,8 +411,9 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
 
                         {data.has_materials && (
                             <div className="grid gap-2">
-                                {/* وحدة المبلغ تتبع نوع التسعير (تاسك 63): خدمةٌ بالمتر
-                                    المربع تكلفة خامتها للمتر وتُضرب في مساحة السطر. */}
+                                {/* The amount's unit follows the pricing type (Task 63): a service
+                                    by the square meter has its material cost per meter, multiplied
+                                    by the line's area. */}
                                 <Label htmlFor="bs-materials-cost">
                                     {data.pricing_type === 'unit'
                                         ? 'تكلفة الخامات للوحدة (ر.س)'
@@ -433,7 +435,7 @@ export default function BranchServiceFormModal({ open, onOpenChange, userBranch,
                                     {data.pricing_type === 'sqm' && ' تُضرب في مساحة السطر: خامة 10 ر.س على مقاس 100×70 سم = 7 ر.س.'}
                                     {data.pricing_type === 'linear' && ' تُضرب في طول السطر: خامة 10 ر.س على طول 200 سم = 20 ر.س.'}
                                 </p>
-                                {/* تاسك 77: الصفر معناه «تُحدَّد وقت البيع» لا «بلا خامات». */}
+                                {/* Task 77: zero means "set at sale time", not "no materials". */}
                                 <p className="text-muted-foreground text-xs">اتركها صفراً ليُدخلها الموظف مع كل فاتورة.</p>
                             </div>
                         )}

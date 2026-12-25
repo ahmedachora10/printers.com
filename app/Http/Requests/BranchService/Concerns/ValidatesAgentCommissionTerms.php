@@ -5,10 +5,13 @@ namespace App\Http\Requests\BranchService\Concerns;
 use App\Enums\LineAgentCommissionTypeEnum;
 use Illuminate\Validation\Validator;
 
-/** تاسك 153 — قيود نوع عمولة المندوب، مشتركة بين نافذة الخدمة ونافذة المندوب. */
+/**
+ * Task 153 — constraints on the agent commission type, shared by the service dialog and the agent
+ * dialog.
+ */
 trait ValidatesAgentCommissionTerms
 {
-    /** @param  callable(array<string, mixed>): bool  $measured  هل خدمة هذا الصفّ بالمتر؟ */
+    /** @param  callable(array<string, mixed>): bool  $measured  Is this row's service priced by the meter? */
     protected function validateAgentTerms(Validator $validator, callable $measured): void
     {
         foreach ((array) $this->input('commissions') as $i => $row) {

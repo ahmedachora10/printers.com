@@ -5,8 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 259 — طلب الموظف يصل بلا فئة، ويختارها المحاسب عند قبوله. null لا يوجد
- * إلا على طلبٍ معلّق، والمعلّق خارج كل حساب (Expense::counted()).
+ * Task 259 — an employee's request arrives without a category, and the accountant chooses it when
+ * accepting. null exists only on a pending request, and pending ones are outside every computation
+ * (Expense::counted()).
  */
 return new class extends Migration
 {

@@ -15,11 +15,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * تاسك 74: سجلّ حسومات الموظفين، معروضاً تحت بند الحوافز والمكافآت.
+ * Task 74: the employee deductions record, shown under the incentives and bonuses item.
  *
- * القراءة تعيش في `IncentiveController::index` مع الخطط (شاشةٌ واحدة بتبويبين)،
- * فليس هنا إلا الكتابة. و`destroy` حذفٌ soft، إلغاءً لحسمٍ سُجّل خطأً، و`update`
- * (تاسك 126) تصحيحٌ لقيمةٍ أو سببٍ أو تاريخ — دون نقل الحسم إلى موظفٍ آخر.
+ * Reading lives in `IncentiveController::index` with the plans (one screen with two tabs), so only
+ * writing is here. `destroy` is a soft delete cancelling a deduction recorded by mistake, and
+ * `update` (Task 126) corrects an amount, reason or date — without moving the deduction to another
+ * employee.
  */
 class EmployeeDeductionController extends Controller
 {
@@ -44,8 +45,9 @@ class EmployeeDeductionController extends Controller
     }
 
     /**
-     * تاسك 253: سبب حسم جديد من نافذة الحسم نفسها — المجموعة role:branch-admin|super-admin
-     * تحصره في الإدارة، والنافذة تختاره بعد العودة.
+     * Task 253: a new deduction reason from the deduction dialog itself — the
+     * role:branch-admin|super-admin group limits it to management, and the dialog selects it on
+     * return.
      */
     public function storeReason(StoreDeductionReasonRequest $request): RedirectResponse
     {
@@ -57,10 +59,11 @@ class EmployeeDeductionController extends Controller
     }
 
     /**
-     * تاسك 126 — تصحيح القيد. الموظف المحسوم عليه خارج الطلب عمداً.
+     * Task 126 — correcting the entry. The employee it was deducted from is left out of the request
+     * on purpose.
      *
-     * بلا Action: صفٌّ واحد يُحدَّث، و`LogsActivity` يكتب سجلّه — فلا معاملة
-     * تلفّ عبارةً واحدة ولا طبقةٌ تمرّر `$data` وتعود.
+     * No Action: a single row is updated and `LogsActivity` writes its log — so no transaction
+     * around one statement, and no layer passing `$data` through and back.
      */
     public function update(UpdateEmployeeDeductionRequest $request, EmployeeDeduction $employeeDeduction): RedirectResponse
     {

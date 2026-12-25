@@ -37,8 +37,9 @@ function sanitize(value: string): string {
 }
 
 /**
- * تاسك 118: فاتورة الزحمة — مبلغ ← Enter ← إرسال وطباعة ← تصفير، بلا ماوس.
- * الفاتورة معلّقة كأي فاتورة موظف، وتُرسل إلى service.store نفسه فلا حساب ثانٍ.
+ * Task 118: the rush-hour invoice — amount ← Enter ← send and print ← reset, without a mouse. The
+ * invoice is pending like any employee's, and is sent to service.store itself, so there is no
+ * second computation.
  */
 export default function QuickInvoice({ services, eligibleServices, defaultServiceId }: Props) {
     const { props } = usePage<{ success?: string }>();
@@ -56,7 +57,8 @@ export default function QuickInvoice({ services, eligibleServices, defaultServic
         if (props.success) toast.success(props.success);
     }, [props.success]);
 
-    // F1–F12 تختار الخدمة بترتيبها على الشاشة، والتركيز يبقى في خانة المبلغ.
+    // F1–F12 choose the service by its order on the screen, and the focus stays in the amount
+    // field.
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             const match = /^F([1-9]|1[0-2])$/.exec(e.key);
@@ -102,11 +104,12 @@ export default function QuickInvoice({ services, eligibleServices, defaultServic
                 preserveScroll: true,
                 onSuccess: (page) => {
                     setAmount('');
-                    // الافتراضية تعود بعد كل فاتورة؛ وبلا افتراضية تبقى آخر خدمة.
+                    // The default comes back after every invoice; and without a default the last
+                    // service stays.
                     if (defaultServiceId) setServiceId(defaultServiceId);
                     const printId = page.props.printInvoiceId as number | null;
-                    // مسار الطباعة القائم في إطارٍ خفيّ: يطبع نفسه عند التحميل،
-                    // والصفحة لا تُغادَر ولا تحجبها نافذةٌ منبثقة.
+                    // The existing print route in a hidden frame: it prints itself on load, and the
+                    // page is neither left nor covered by a popup.
                     if (printId && printFrame.current) printFrame.current.src = service.print(printId).url;
                 },
                 onError: (errors) => toast.error(Object.values(errors)[0] ?? 'تعذّر حفظ الفاتورة'),
@@ -118,7 +121,7 @@ export default function QuickInvoice({ services, eligibleServices, defaultServic
         );
     }
 
-    // نفس مفضّلات فاتورة الخدمة (تاسك 76): المفضّلة تظهر هنا وحدها.
+    // The service invoice's own favorites (Task 76): only favorites show here.
     function toggleFavorite(id: number) {
         router.post(service.favorites.toggle(id).url, {}, { preserveState: true, preserveScroll: true });
     }
@@ -129,7 +132,8 @@ export default function QuickInvoice({ services, eligibleServices, defaultServic
 
     const selected = services.find((s) => s.id === serviceId);
     const pickerList = eligibleServices.filter((s) => (s.name ?? '').includes(search.trim()));
-    // أزرار الشاشة لا تسرق التركيز من خانة المبلغ — لا بالنقر ولا بـTab.
+    // The screen's buttons do not steal the focus from the amount field — neither by clicking nor
+    // with Tab.
     const keepFocus = { tabIndex: -1, onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
 
     return (
@@ -324,7 +328,7 @@ export default function QuickInvoice({ services, eligibleServices, defaultServic
             <iframe
                 ref={printFrame}
                 title="طباعة الفاتورة"
-                // لا display:none — بعض المتصفحات تطبع الإطار المخفيّ صفحةً فارغة.
+                // Not display:none — some browsers print a hidden frame as a blank page.
                 className="pointer-events-none fixed bottom-0 left-0 size-px opacity-0"
                 onLoad={() => {
                     const win = printFrame.current?.contentWindow;

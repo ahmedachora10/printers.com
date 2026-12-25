@@ -14,8 +14,9 @@ use Illuminate\Validation\Validator;
 class RunDeploymentRequest extends FormRequest
 {
     /**
-     * الشاشة تعرض نموذج المفتاح لمن لا إذن له، أما هذا المسار فيُنفِّذ، فيردّ
-     * 403 صريحاً: لا معنى لعرض نموذجٍ على طلبٍ يريد أن يبدأ نشراً.
+     * The screen shows the token form to those without permission, whereas this route executes, so
+     * it answers with an explicit 403: showing a form to a request that wants to start a deployment
+     * makes no sense.
      */
     public function authorize(): bool
     {
@@ -23,12 +24,12 @@ class RunDeploymentRequest extends FormRequest
     }
 
     /**
-     * هذا المسار يُستدعى بـ fetch لا بزيارة Inertia، فالردّ الافتراضي على
-     * خطأ التحقّق — إعادة توجيهٍ تُعيد الصفحة كاملة — كان يصل إلى الواجهة
-     * ردّاً ناجحاً (200) فتُدفَع صفحة HTML كلها إلى صندوق المخرجات.
+     * This route is called with fetch rather than an Inertia visit, so the default response to a
+     * validation error — a redirect returning the whole page — used to reach the UI as a successful
+     * (200) response, pushing an entire HTML page into the output box.
      *
-     * ولا يُعوَّل على ترويسة Accept: expectsJson() يقرأ أوّل نوعٍ فيها، وهي
-     * هنا text/plain لأن النشر الناجح يُدفَق نصّاً. فيُفرض الشكل هنا.
+     * The Accept header cannot be relied on: expectsJson() reads its first type, which here is
+     * text/plain because a successful deployment streams text. So the shape is forced here.
      */
     protected function failedValidation(ValidatorContract $validator): void
     {
@@ -88,16 +89,16 @@ class RunDeploymentRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                // أسماء الزارعات تُطابَق بقاعدة in أولاً؛ فإن سقط منها اسمٌ
-                // فلا معنى لسؤال المجهول أتجريبيٌّ هو.
+                // Seeder names are matched by the `in` rule first; if one fails it, there is no
+                // point asking whether an unknown one is a demo seeder.
                 if ($validator->errors()->isNotEmpty() || ! $this->boolean('options.seed', true)) {
                     return;
                 }
 
                 $seeders = $this->input('seeders', []);
 
-                // غياب faker يُعالجه تثبيت حزم التطوير في خطوة composer؛
-                // فالمانع أن تُطفأ تلك الخطوة أو يغيب composer عن الخادم.
+                // The absence of faker is solved by installing dev packages in the composer step;
+                // the blocker is that step being switched off or composer missing from the server.
                 $canInstall = $this->boolean('options.composer', true) && ComposerBinary::available();
 
                 if (($blocked = DeploySeeders::blocked($seeders, $canInstall)) !== []) {
@@ -109,9 +110,9 @@ class RunDeploymentRequest extends FormRequest
                     return;
                 }
 
-                // التأكيد الثاني يُطلب من الخادم لا من الشاشة وحدها: زرُّ
-                // «تأكيد» في المتصفّح يُتجاوَز بطلبٍ مصنوع، وزارعُ بياناتٍ
-                // تجريبية على فرعٍ عامل لا يُنقض بعد وقوعه.
+                // The second confirmation is required by the server, not the screen alone: the
+                // browser's "confirm" button is bypassed by a crafted request, and a demo data
+                // seeder on a working branch cannot be undone.
                 if (! $this->boolean('demoConfirmed') && DeploySeeders::anyDemo($seeders)) {
                     $validator->errors()->add('seeders', 'اخترتَ زارعَ بياناتٍ تجريبية — يلزم تأكيدٌ صريح قبل تشغيله.');
                 }

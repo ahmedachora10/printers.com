@@ -33,8 +33,8 @@ class StoreCustomerRequest extends FormRequest
                 'exists:branches,id',
             ],
             'full_name' => ['required', 'string', 'max:255'],
-            // جوالٌ مسجَّل في فرعٍ آخر يربط ذلك العميل بهذا الفرع (CreateCustomerAction)؛
-            // المرفوض أن يكون من عملاء هذا الفرع أصلاً.
+            // A phone registered in another branch links that customer to this one
+            // (CreateCustomerAction); what is refused is a customer already in this branch.
             'phone' => [
                 'required',
                 new PhoneNumber,

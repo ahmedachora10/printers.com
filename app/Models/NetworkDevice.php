@@ -6,7 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** تاسك 146 — جهاز شبكة (نقطة بيع) لفرع؛ واحدٌ افتراضي لكل فرع يُعبَّأ في المطابقة الجديدة. */
+/**
+ * Task 146 — a branch's network (POS) device; one default per branch is filled into a new
+ * reconciliation.
+ */
 class NetworkDevice extends Model
 {
     use SoftDeletes;

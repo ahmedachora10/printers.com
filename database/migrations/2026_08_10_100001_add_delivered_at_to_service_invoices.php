@@ -5,9 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تسليم العمل فعلاً للعميل (تاسك 31) — مقابل `delivery_at` الذي هو الموعد
- * المتوقَّع وحده. ختم `delivered_at` هو ما يقلب حالة عمود موعد التسليم إلى
- * «تم تسليم العمل»، و`delivered_by` يحفظ مَن سلّمه.
+ * The work's actual delivery to the customer (Task 31) — as opposed to `delivery_at`, which is only
+ * the expected date. The `delivered_at` stamp is what turns the delivery date column's status to
+ * "work delivered", and `delivered_by` keeps who delivered it.
  */
 return new class extends Migration
 {
@@ -17,7 +17,8 @@ return new class extends Migration
             $table->timestamp('delivered_at')->nullable()->after('delivery_at');
             $table->foreignId('delivered_by')->nullable()->after('delivered_at')
                 ->constrained('users')->nullOnDelete();
-            // قائمة الفواتير تُرشَّح بـ «تم التسليم»، وأمر التذكير يُسقط المُسلَّم.
+            // The invoice list is filtered by "delivered", and the reminder command skips delivered
+            // ones.
             $table->index('delivered_at');
         });
     }

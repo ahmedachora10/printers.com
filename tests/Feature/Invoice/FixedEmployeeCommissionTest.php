@@ -18,8 +18,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * أجوبة العميل (السؤال 5): عمولة الموظف مبلغٌ ثابت للوحدة — 5 × 3 = 15 بلا خصم
- * خامات، وتُكتب بنسبة المحصَّل كالنسبة تماماً.
+ * Client answers (question 5): the employee's commission is a fixed amount per unit — 5 × 3 = 15
+ * without deducting materials, and it is written in proportion to what was collected, exactly like
+ * the percentage.
  */
 beforeEach(function () {
     $this->withoutVite();
@@ -70,7 +71,8 @@ it('saves a fixed amount from the employees editor and pays amount × qty in ste
     $invoice = ServiceInvoice::firstOrFail();
     $line = $invoice->lines()->firstOrFail();
 
-    // 300 شاملة، خامات 30: النسبة كانت ستُحسب على 230.87 — الثابت لا يرى ذلك.
+    // 300 inclusive, materials 30: the percentage would have been computed on 230.87 — the fixed
+    // amount does not see that.
     expect((float) $line->commission_amount)->toBe(15.0)
         ->and((float) $line->commission_fixed)->toBe(5.0)
         ->and((float) $invoice->employee_commission)->toBe(15.0);
@@ -105,7 +107,7 @@ it('splits the commission report into products and services that add up to the t
     $category = ProductCategory::factory()->create();
     $unit = ProductUnit::factory()->create();
 
-    // الخدمة الثانية تبقى خدمة، والأولى تصير منتجاً برصيد.
+    // The second service stays a service, and the first becomes a product with a balance.
     $plainTemplate = ServiceTemplate::factory()->create(['branch_id' => $this->branch->id]);
     BranchService::create([
         'branch_id' => $this->branch->id, 'service_template_id' => $plainTemplate->id, 'base_commission_pct' => 0,
@@ -138,7 +140,7 @@ it('splits the commission report into products and services that add up to the t
 
     $this->actingAs($this->branchAdmin)->get(route('reports.commissions'))
         ->assertInertia(fn ($page) => $page
-            // منتج: 5 × 2 = 10. خدمة: 10% من 115 صافيةً من الضريبة (100) = 10.
+            // A product: 5 × 2 = 10. A service: 10% of 115 net of VAT (100) = 10.
             ->where('totals.productEarned', 10)
             ->where('totals.serviceEarned', 10)
             ->where('totals.earned', 20)

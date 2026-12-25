@@ -30,7 +30,7 @@ function quickService(Branch $branch, string $name, int $sort, array $attributes
 }
 
 /**
- * تاسك 118: الفاتورة السريعة — مبلغ ← Enter ← فاتورة معلّقة ← الشاشة نفسها.
+ * Task 118: the quick invoice — an amount ← Enter ← a pending invoice ← the same screen.
  */
 describe('Quick invoice', function () {
     beforeEach(function () {
@@ -78,13 +78,13 @@ describe('Quick invoice', function () {
                     $services[6]->id,
                     $services[0]->id, $services[1]->id, $services[2]->id, $services[3]->id, $services[4]->id, $services[5]->id, $services[7]->id,
                 ])
-                // المسعّرة بالمتر تظهر في القائمة آخراً، معطّلةً بسببها.
+                // Those priced by the meter appear last in the list, disabled with the reason.
                 ->has('eligibleServices', 10)
                 ->where('eligibleServices.0.disabledReason', null)
                 ->where('eligibleServices.9.name', 'لوحة بالمتر')
                 ->where('eligibleServices.9.disabledReason', fn ($r) => str_contains($r, 'بالمتر')));
 
-        // الضغطة الثانية تُلغي الافتراضية.
+        // The second press unsets the default one.
         $this->post(route('pos.service.quick.default', $services[6]->id));
         expect($this->employee->fresh()->quick_service_id)->toBeNull();
     });

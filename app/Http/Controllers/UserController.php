@@ -88,7 +88,8 @@ class UserController extends Controller
 
         return Inertia::render('users/show', [
             'user' => new UserResource($user),
-            // تاسك 257: سجلّ الراتب، الأحدث أولاً — والمستقبلي منه ظاهرٌ قبل سريانه.
+            // Task 257: the salary record, newest first — with future ones visible before they take
+            // effect.
             'salaryHistory' => $user->salaryChanges->reverse()->map(fn (SalaryChange $change) => [
                 'id' => $change->id,
                 'month' => substr($change->effective_from, 0, 7),
@@ -162,8 +163,8 @@ class UserController extends Controller
     }
 
     /**
-     * عمولة المندوب على كل خدمة في فروعه (agent_branch) التي يديرها الطالب —
-     * الوجه الآخر لنافذة «عمولات المناديب» في صفحة الخدمات، والجدول واحد.
+     * The agent's commission on each service in the branches (agent_branch) the requester manages —
+     * the other side of the "agent commissions" dialog on the services page, over the same table.
      */
     public function showAgentCommissions(User $user): JsonResponse
     {
@@ -178,7 +179,8 @@ class UserController extends Controller
             ->with(['serviceTemplate:id,name,sort_order', 'branch:id,name'])
             ->get()
             ->filter(fn (BranchService $bs) => $bs->serviceTemplate !== null)
-            // أجوبة العميل (السؤال 5): منتجات كل فرع بعد خدماته، في قسمٍ وحدها.
+            // Client answers (question 5): each branch's products after its services, in a section
+            // of their own.
             ->sortBy([['branch_id', 'asc'], [fn (BranchService $bs) => $bs->product_id !== null, 'asc'], [fn (BranchService $bs) => $bs->serviceTemplate->sort_order, 'asc']])
             ->map(fn (BranchService $bs) => [
                 'branchServiceId' => $bs->id,
@@ -362,7 +364,7 @@ class UserController extends Controller
                 'baseCommissionPct' => (float) $bs->base_commission_pct,
                 'commissionPct' => $overrides->has($bs->id) ? (float) $overrides[$bs->id]->commission_override_pct : null,
                 'commissionAmount' => ($amount = $overrides->get($bs->id)?->commission_amount) !== null ? (float) $amount : null,
-                // أجوبة العميل (السؤال 5): المنتجات في قسمٍ وحدها.
+                // Client answers (question 5): products in a section of their own.
                 'isProduct' => $bs->product_id !== null,
             ])
             ->filter(fn (array $row) => $row['serviceName'] !== null)

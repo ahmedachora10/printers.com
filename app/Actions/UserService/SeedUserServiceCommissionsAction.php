@@ -9,22 +9,23 @@ use App\Models\UserService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 85: ربطُ خدمةٍ جديدة بفرعٍ يكتب لكل موظف فيه صفَّ عمولة بقيمة عمولته
- * الأساسية (`users.base_commission_pct`).
+ * Task 85: attaching a new service to a branch writes a commission row for each of its employees at
+ * their base commission (`users.base_commission_pct`).
  *
- * ⚠️ والقاعدة نفسها لم تُنقض: «لا صفَّ في `user_services` = صفر بالمئة» كما هي
- * (راجع {@see UserService} و`CalculateServiceInvoiceAction`). ما تغيّر أن الصفّ
- * يُكتب فعلاً لا أن الاحتياطي صار يقرأ العمولة الأساسية — ولو قرأها الاحتياطي
- * لكسب موظفٌ لم يُقرَّ له بخدمةٍ عمولةً عليها بأثر رجعي في كل فاتورة قديمة
- * تُعاد قراءتها. والرقم المكتوب هنا يبقى مرئياً في شاشة الموظف وقابلاً للتعديل
- * والحذف، بخلاف احتياطيٍّ خفيّ لا يظهر في أي مكان.
+ * ⚠️ The rule itself is not repealed: "no row in `user_services` = zero percent" stands (see {@see
+ * UserService} and `CalculateServiceInvoiceAction`). What changed is that the row is actually
+ * written, not that the fallback now reads the base commission — had the fallback read it, an
+ * employee never granted a service would earn commission on it retroactively in every old invoice
+ * that is read again. The number written here stays visible on the employee screen and can be
+ * edited or deleted, unlike a hidden fallback that shows nowhere.
  */
 class SeedUserServiceCommissionsAction
 {
     /**
-     * @param  float|null  $pct  نسبةٌ واحدة للجميع بدل عمولة كلٍّ منهم الأساسية —
-     *                           منتجٌ يُباع كخدمة يُفعَّل بنسبته (SellProductAsServiceAction).
-     * @return int عدد الصفوف المكتوبة
+     * @param  float|null  $pct  One rate for everyone instead of each one's base commission —
+     *                           a product sold as a service is activated with its rate
+     *                           (SellProductAsServiceAction).
+     * @return int Number of rows written
      */
     public function handle(BranchService $branchService, ?float $pct = null): int
     {
@@ -35,15 +36,16 @@ class SeedUserServiceCommissionsAction
                 ->whereHas('roles', fn ($q) => $q->where('name', Roles::EMPLOYEE->value))
                 ->pluck('base_commission_pct', 'id')
                 ->when($pct !== null, fn ($rates) => $rates->map(fn () => $pct))
-                // عمولةٌ صفر لا تُكتب: الصفّ الصفري كغيابه، ولا داعي لصفوفٍ بلا
-                // أثر تُثقل الشاشة.
+                // A zero commission is not written: a zero row equals its absence, and there is no
+                // need for rows with no effect cluttering the screen.
                 ->filter(fn ($rate) => (float) $rate > 0);
 
             if ($employees->isEmpty()) {
                 return 0;
             }
 
-            // صفٌّ موجود لا يُكتب فوقه: تعديلٌ يدويٌّ سابق لا يمحوه ربطٌ جديد.
+            // An existing row is not overwritten: a new link does not erase an earlier manual
+            // change.
             $existing = UserService::query()
                 ->where('branch_service_id', $branchService->id)
                 ->whereIn('user_id', $employees->keys())
@@ -65,7 +67,7 @@ class SeedUserServiceCommissionsAction
                 return 0;
             }
 
-            // إدراجٌ جماعيٌّ واحد — لا استعلامٌ لكل موظف في فرعٍ قد يضمّ عشرات.
+            // One bulk insert — not a query per employee in a branch that may have dozens.
             UserService::query()->insert($rows);
 
             return count($rows);

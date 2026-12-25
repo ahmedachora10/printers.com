@@ -14,7 +14,7 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     expenseCategory?: ExpenseCategory;
-    /** للسوبر أدمن وحده: يختار فرعاً أو عدّة فروع، أو يتركها عامة (تاسك 238). */
+    /** For the super admin alone: chooses one branch or several, or leaves it general (Task 238). */
     branches?: { id: number; name: string }[] | null;
 }
 
@@ -71,7 +71,7 @@ export default function ExpenseCategoryFormModal({ open, onOpenChange, expenseCa
                 </DialogHeader>
 
                 <form id="expense-category-form" onSubmit={handleSubmit} className="space-y-4 py-2">
-                    {/* تاسك 231/238: السوبر أدمن يحدّد الفروع عند الإنشاء والتعديل؛ لا شيء = عامة. */}
+                    {/* Task 231/238: the super admin sets the branches when creating and editing; none = general. */}
                     {branches && (
                         <BranchScopeField
                             value={data.branch_ids}

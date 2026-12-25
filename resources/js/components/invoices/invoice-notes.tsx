@@ -1,10 +1,9 @@
 /**
  * The invoice-level remark for the customer, rendered under the lines table.
  *
- * Deliberately unlike the per-line detail (تاسك 5), which is muted 10px text
- * tucked under the item name: this one is a labelled, framed block at normal
- * size, so a reader can never mistake a note about the whole order for a note
- * about one item.
+ * Deliberately unlike the per-line detail (Task 5), which is muted 10px text tucked under the item
+ * name: this one is a labelled, framed block at normal size, so a reader can never mistake a note
+ * about the whole order for a note about one item.
  */
 export default function InvoiceNotes({ notes, variant = 'screen' }: { notes: string | null | undefined; variant?: 'screen' | 'a4' | 'thermal' }) {
     if (!notes || notes.trim() === '') return null;

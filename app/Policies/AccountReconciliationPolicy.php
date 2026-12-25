@@ -6,8 +6,8 @@ use App\Models\AccountReconciliation;
 use App\Models\User;
 
 /**
- * تاسك 121 — المحاسب يُدخل ويحفظ في فرعه؛ مدير الفرع (فرعه) والسوبر أدمن
- * يعتمدان ويلغيان الاعتماد. نفس نمط المصروفات (تاسك 113).
+ * Task 121 — the accountant enters and saves in their branch; the branch manager (their branch) and
+ * the super admin approve and unapprove. The same pattern as expenses (Task 113).
  */
 class AccountReconciliationPolicy
 {

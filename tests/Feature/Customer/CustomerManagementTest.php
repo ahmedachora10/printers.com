@@ -33,7 +33,7 @@ describe('Customer Management', function () {
         $this->actingAs($this->branchAdmin);
     });
 
-    // ── المحاسب خارج سجلّ العملاء (تاسك 40) ────────────────────────
+    // ── The accountant is outside the customer registry (Task 40) ─────
 
     it('keeps the accountant out of the customer register', function () {
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
@@ -58,7 +58,7 @@ describe('Customer Management', function () {
     });
 
     it('still lets the accountant look a customer up from the product POS', function () {
-        // ⚠️ البيع الآجل يتوقّف على هذين المسارين — إخفاء الشاشة يجب ألا يمسّهما.
+        // ⚠️ Selling on credit depends on these two routes — hiding the screen must not touch them.
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole('accountant');
         Customer::factory()->create(['branch_id' => $this->branch->id, 'full_name' => 'شركة الأفق']);

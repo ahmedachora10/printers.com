@@ -15,9 +15,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 94 — تكلفة الخامات وعمولة السطر والشريحة كانت مكتوبة في القاعدة منذ
- * تاسك 7 ولا تخرج من InvoiceLineResource، فلم تعرضها شاشة قط. الآن تخرج
- * للمراجعين ولصاحب الفاتورة وحدهم، ولا تُطبع لأحد.
+ * Task 94 — the materials cost, the line commission and the tier had been written in the database
+ * since Task 7 without coming out of InvoiceLineResource, so no screen ever showed them. Now they
+ * come out for the reviewers and the invoice owner alone, and are printed for nobody.
  */
 function invoiceWithMaterials(int $branchId, int $userId, ?int $paymentMethodId = null): ServiceInvoice
 {
@@ -75,7 +75,8 @@ describe('Internal line costs on the invoice viewer', function () {
         $this->invoice = invoiceWithMaterials($this->branch->id, $this->owner->id, $this->method->id);
     });
 
-    // ملاحظات 30/10/2026: العمولة لصاحبها وللمديرَين — المحاسب يرى الخامات والشريحة دونها.
+    // Notes of 30/10/2026: the commission is for its owner and the two managers — the accountant
+    // sees the materials and the tier without it.
     it('shows the accountant the materials cost and the tier, but not the line commission', function () {
         $this->actingAs($this->accountant)
             ->get(route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id]))
@@ -99,8 +100,8 @@ describe('Internal line costs on the invoice viewer', function () {
     });
 
     it('withholds it from an employee whose invoice it is not', function () {
-        // ServiceInvoicePolicy::view تسمح لكل موظفي الفرع بفتح الفاتورة —
-        // فالحجب هنا هو الفارق الوحيد بين صاحبها وغيره.
+        // ServiceInvoicePolicy::view allows all the branch's employees to open the invoice — so the
+        // hiding here is the only difference between its owner and others.
         $this->actingAs($this->otherEmployee)
             ->get(route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id]))
             ->assertOk()
@@ -120,7 +121,7 @@ describe('Internal line costs on the invoice viewer', function () {
                     ->where('invoice.lines.0.materialsTotal', null)
                     ->where('invoice.lines.0.commissionAmount', null)
                     ->where('invoice.lines.0.tierApplied', null)
-                    // ولا تُمسّ بقية بيانات السطر.
+                    // And the rest of the line's data is not touched.
                     ->where('invoice.lines.0.name', 'اكريليك')
                     ->where('invoice.lines.0.subtotal', 300));
         }
@@ -149,8 +150,8 @@ describe('Internal line costs on the invoice viewer', function () {
             'subtotal' => 50,
         ]);
 
-        // سطور المنتجات لا تحمل خامات ولا شريحة — الحقول موجودة في الشكل
-        // الموحَّد وقيمتها null، فلا تتفرّع الواجهة على النوع.
+        // Product lines carry neither materials nor a tier — the fields exist in the unified shape
+        // with a null value, so the UI does not branch on the type.
         $this->actingAs($this->accountant)
             ->get(route('invoices.show', ['type' => 'product', 'id' => $product->id]))
             ->assertInertia(fn ($page) => $page

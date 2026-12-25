@@ -6,8 +6,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * تاسك 273: إجراءٌ واحد على صفوف فروعٍ محدّدة. الفئة مشتركة على البطاقة والربط بفروعٍ أخرى،
- * فكلاهما لمدير النظام؛ والسعر والحدّ والتفعيل لصفّ الفرع (ProductPolicy::update لكل صفّ).
+ * Task 273: one action on specific branch rows. The category is shared on the card and linking
+ * concerns other branches, so both are for the super admin; price, minimum and activation belong to
+ * the branch row (ProductPolicy::update on each).
  */
 class BulkProductsRequest extends FormRequest
 {

@@ -24,8 +24,8 @@ use Inertia\Response;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * البطاقات الرئيسية للمنتجات (أجوبة 10 ديسمبر). الإنشاء يمرّ بنموذج المنتج نفسه
- * (ProductController::store) فيُنشئ البطاقة وصفوف فروعها معاً.
+ * Master product cards (answers 10 December). Creation goes through the product form itself
+ * (ProductController::store), which creates the card and its branch rows together.
  */
 class ProductMasterController extends Controller
 {
@@ -35,7 +35,7 @@ class ProductMasterController extends Controller
 
         $user = $request->user();
         $superAdmin = (bool) $user->roleName?->isSuperAdmin();
-        // مدير الفرع لا يرى أسعار الفروع الأخرى ولا أرصدتها.
+        // A branch manager does not see other branches' prices or balances.
         $branchRows = fn ($q) => $q->with('branch:id,name,vat_rate_override')->when(! $superAdmin, fn ($q) => $q->where('branch_id', $user->branchId))->orderBy('branch_id');
 
         $masters = ProductMaster::query()
@@ -71,7 +71,7 @@ class ProductMasterController extends Controller
         return back()->with('success', 'تم تحديث البطاقة في كل الفروع');
     }
 
-    /** ربط البطاقة بفرع أو أكثر — مدير الفرع بفرعه وحده. */
+    /** Link the card to one or more branches — a branch manager to theirs only. */
     public function link(LinkProductMasterRequest $request, ProductMaster $productMaster, CreateProductAction $action): RedirectResponse
     {
         Gate::authorize('viewAny', ProductMaster::class);
@@ -101,7 +101,10 @@ class ProductMasterController extends Controller
         return back()->with('success', 'تم رفع الصور');
     }
 
-    /** تاسك 263: حذفٌ مع المتغيّرات وصفوف الفروع — يُرفض إن بيعت أو اشتُريت أو نُقلت. */
+    /**
+     * Task 263: delete along with variants and branch rows — refused if sold, purchased or
+     * transferred.
+     */
     public function destroy(ProductMaster $productMaster, DeleteProductMasterAction $action): RedirectResponse
     {
         Gate::authorize('update', $productMaster);
@@ -111,7 +114,7 @@ class ProductMasterController extends Controller
         return back()->with('success', 'تم حذف البطاقة');
     }
 
-    /** البديل حين يُرفض الحذف: «إيقاف في كل الفروع». */
+    /** The alternative when deletion is refused: "stop in all branches". */
     public function deactivate(ProductMaster $productMaster, DeleteProductMasterAction $action): RedirectResponse
     {
         Gate::authorize('update', $productMaster);

@@ -15,10 +15,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * صمّام الأمان لقاعدة «السعر المُدخل شامل ضريبة القيمة المضافة»: ما يكتبه الموظف
- * في نقطة البيع هو ما يدفعه العميل بالضبط، والضريبة مستخرَجة من داخله. الاختبار
- * يثبّت الحدّين معاً — أن الإجمالي لا يزيد على المُدخل، وأن (الصافي + الضريبة)
- * يساوي الإجمالي بالقرش مهما وقع التقريب.
+ * The safety valve of the "entered price includes VAT" rule: what the employee types at the POS is
+ * exactly what the customer pays, and the VAT is extracted from inside it. The test pins both ends
+ * — that the total does not exceed what was entered, and that (net + VAT) equals the total to the
+ * halala wherever the rounding falls.
  */
 describe('VAT-inclusive pricing', function () {
     beforeEach(function () {
@@ -61,15 +61,16 @@ describe('VAT-inclusive pricing', function () {
 
         $invoice = ProductInvoice::firstOrFail();
 
-        // 100 ÷ 1.15 = 86.9565 → 86.96 صافياً، والضريبة الباقية 13.04.
+        // 100 ÷ 1.15 = 86.9565 → 86.96 net, and the remaining VAT 13.04.
         expect((float) $invoice->total_amount)->toBe(100.00)
             ->and((float) $invoice->vat_amount)->toBe(13.04)
             ->and(round((float) $invoice->total_amount - (float) $invoice->vat_amount, 2))->toBe(86.96);
     });
 
     it('keeps net + VAT equal to the total to the halala across awkward prices', function () {
-        // أسعار مختارة لإيقاع التقريب في الحرج: كسور، وأرقام تنتهي بـ 5، ومبالغ
-        // قسمتها على 1.15 لا تنتهي. الضريبة تُحسب بالطرح فلا يظهر فرق قرش.
+        // Prices chosen to put rounding in a tight spot: fractions, figures ending in 5, and
+        // amounts whose division by 1.15 does not terminate. VAT is computed by subtraction, so no
+        // halala difference appears.
         $prices = [0.01, 0.05, 0.33, 1, 1.01, 3.33, 7, 9.99, 10, 12.35, 33.33, 50, 66.67, 99.99, 100, 123.45, 250.05, 777.77, 1000, 1234.56];
 
         foreach ($prices as $price) {
@@ -104,7 +105,7 @@ describe('VAT-inclusive pricing', function () {
 
         $invoice = ProductInvoice::firstOrFail();
 
-        // خصم السطر 10% على 100 = 90 يدفعها العميل، ضريبتها المستخرجة 11.74.
+        // A line discount of 10% on 100 = 90 the customer pays, its extracted VAT 11.74.
         expect((float) $invoice->total_amount)->toBe(90.00)
             ->and((float) $invoice->vat_amount)->toBe(11.74);
     });

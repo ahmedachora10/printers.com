@@ -12,13 +12,13 @@ use RuntimeException;
 use Throwable;
 
 /**
- * نسخةٌ احتياطية من قاعدة البيانات قبل أي هجرة.
+ * A database backup before any migration.
  *
- * تُفضَّل أداة mysqldump متى وُجدت، وإن غابت — وهو الغالب على الاستضافات
- * المشتركة التي تعطّل proc_open — سقطنا إلى تفريغٍ خالصٍ بلغة PHP يمرّ على
- * الجداول صفاً صفاً بمؤشّرٍ غير مخزَّن، فلا يبتلع الذاكرة.
+ * mysqldump is preferred when present; when it is not — usually the case on shared hosting that
+ * disables proc_open — we fall back to a pure PHP dump that walks the tables row by row with an
+ * unbuffered cursor, so it does not swallow memory.
  *
- * النسخة تُكتب مضغوطةً في storage/app/backups، وهو خارج المسار العام.
+ * The backup is written compressed to storage/app/backups, outside the public path.
  */
 class BackupDatabaseAction
 {
@@ -33,7 +33,7 @@ class BackupDatabaseAction
     private const ROW_CHUNK = 200;
 
     /**
-     * @return string مسار ملف النسخة الاحتياطية
+     * @return string Path of the backup file
      */
     public function handle(?string $connection = null, int $keep = 10): string
     {
@@ -75,7 +75,7 @@ class BackupDatabaseAction
             throw new RuntimeException('ملف قاعدة بيانات SQLite غير موجود، فلا نسخة تُؤخذ.');
         }
 
-        // نُفرغ سجلّ الكتابة المؤجّلة قبل النسخ حتى لا نلتقط ملفاً نصف مكتوب.
+        // Flush the write-ahead log before copying so we do not capture a half-written file.
         DB::connection($connection)->statement('PRAGMA wal_checkpoint(TRUNCATE)');
 
         if (! File::copy($database, $path)) {
@@ -96,8 +96,8 @@ class BackupDatabaseAction
             try {
                 return $this->dumpWithMysqldump($binary, $config, $path);
             } catch (Throwable $e) {
-                // على الاستضافات المشتركة تُمنع الأداة أحياناً بعد أن تُوجد،
-                // فلا نُسقط النشر لأجلها ما دام لدينا بديلٌ يعمل.
+                // On shared hosting the tool is sometimes blocked even though it exists, so do not
+                // fail the deployment over it while we have a working alternative.
                 report($e);
             }
         }
@@ -110,7 +110,7 @@ class BackupDatabaseAction
      */
     private function dumpWithMysqldump(string $binary, array $config, string $path): string
     {
-        $plain = substr($path, 0, -3); // نكتب SQL خاماً ثم نضغطه تدفّقاً
+        $plain = substr($path, 0, -3); // Write raw SQL, then compress it as a stream
 
         $command = [
             $binary,

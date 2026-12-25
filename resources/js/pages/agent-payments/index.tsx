@@ -21,14 +21,17 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'مدفوعات المناديب
 
 const PAGE_URL = '/agent-payments';
 
-/** «15/08» من YYYY-MM-DD — يوم/شهر يكفيان لوصف المدى فوق البطاقة. */
+/** "15/08" from YYYY-MM-DD — day/month are enough to describe the range above the card. */
 function shortDate(iso: string): string {
     const [, month, day] = iso.split('-');
 
     return `${day}/${month}`;
 }
 
-/** وصف المدى المطبَّق؛ بلا مدى يُقال «كل الفترات» صراحةً حتى لا يُقرأ الرقم على أنه اليوم. */
+/**
+ * The applied range's description; without a range it says "all periods" explicitly so the number
+ * is not read as today's.
+ */
 function rangeLabel(from: string, to: string): string {
     if (!from && !to) return 'كل الفترات';
     if (from && to) return `${shortDate(from)} — ${shortDate(to)}`;
@@ -38,10 +41,13 @@ function rangeLabel(from: string, to: string): string {
 
 interface Props {
     agents: AgentOutstanding[];
-    /** كل مناديب نطاق البطاقة قبل تصفية due_agents — لفلتر البطاقة وفلتر السجلّ. */
+    /**
+     * All the agents in the card's scope before filtering by due_agents — for the card's filter and
+     * the log's filter.
+     */
     agentOptions: FilterOption[];
     payments: PaginatedAgentPayment;
-    /** إجماليات **المدى المطبَّق** لا الصفحة المعروضة. */
+    /** The totals of the **applied range**, not the displayed page. */
     paymentTotals: { paymentsCount: number; paidTotal: number };
     filters: {
         from?: string | null;
@@ -49,21 +55,22 @@ interface Props {
         agent?: string | null;
         sort: string;
         dir: 'asc' | 'desc';
-        /** تاسك 232: فلاتر بطاقة «العمولات المستحقة» وحدها. */
+        /** Task 232: the filters of the due commissions card alone. */
         due_from?: string | null;
         due_to?: string | null;
-        /** تاسك 245: قائمتان «3,7» (فارغ = الكل). */
+        /** Task 245: two lists "3,7" (empty = all). */
         due_branch?: string | null;
         due_agents?: string | null;
         due_sort?: string | null;
     };
-    /** للسوبر أدمن وحده. */
+    /** For the super admin alone. */
     branches: { id: number; name: string }[] | null;
 }
 
 export default function AgentPaymentsIndex({ agents, agentOptions, payments, paymentTotals, filters, branches }: Props) {
     const [payingKey, setPayingKey] = useState<string | null>(null);
-    // الصفّ يُقرأ من الخصائص الحيّة: تغيير الفترة داخل النافذة يعيد تحميل المستحق.
+    // The row is read from the live props: changing the period inside the dialog reloads what is
+    // due.
     const paying = agents.find((a) => `${a.id}-${a.branchId}` === payingKey) ?? null;
 
     const applied: FilterValues = {
@@ -79,9 +86,9 @@ export default function AgentPaymentsIndex({ agents, agentOptions, payments, pay
         due_sort: filters.due_sort ?? 'name',
     };
 
-    // الفرز الافتراضي (paid_at تنازلياً) لا يُكتب في الرابط — وإلا حمل كل تنقّل
-    // معاملين لا يغيّران شيئاً.
-    // فلاتر البطاقة (due_*) في الخطّاف نفسه كي لا يُسقطها التنقّل بفلاتر السجلّ، والعكس.
+    // The default sort (paid_at descending) is not written in the link — otherwise every navigation
+    // would carry two parameters that change nothing. The card's filters (due_*) are in the same
+    // hook so that navigating with the log's filters does not drop them, and vice versa.
     const f = useReportFilters(PAGE_URL, applied, {
         from: '',
         to: '',
@@ -95,13 +102,14 @@ export default function AgentPaymentsIndex({ agents, agentOptions, payments, pay
         due_sort: 'name',
     });
 
-    // مدى معكوس يرفضه الخادم — يُنتظر حتى يستقيم.
+    // A reversed range is refused by the server — wait until it is put right.
     const setDueRange = (from: string, to: string) => {
         if (!from || !to || from <= to) f.replaceMany({ due_from: from, due_to: to });
     };
     const hasDueFilter = !!applied.due_from || !!applied.due_to || !!applied.due_branch || !!applied.due_agents || applied.due_sort !== 'name';
 
-    // النقرة الأولى على عمودٍ تفرزه تنازلياً (الأحدث/الأكبر أولاً)، والثانية تقلبه.
+    // The first click on a column sorts it descending (newest/largest first), and the second flips
+    // it.
     const handleSort = (key: string) =>
         f.replaceMany({ sort: key, dir: applied.sort === key && applied.dir === 'desc' ? 'asc' : 'desc' });
 
@@ -170,7 +178,7 @@ export default function AgentPaymentsIndex({ agents, agentOptions, payments, pay
                                 ? `المستحق ${rangeLabel(applied.due_from, applied.due_to)} — ما استُحقّ في هذه الفترة ولم يُصرف.`
                                 : 'رصيد قائم منذ آخر تسوية — لا يتأثر بالمدى التاريخي المطبَّق على سجل الدفعات.'}
                         </p>
-                        {/* تاسك 232: فلاتر البطاقة وحدها. */}
+                        {/* Task 232: the card's filters alone. */}
                         <div className="flex flex-wrap items-center gap-2 pt-2">
                             <Input
                                 type="date"
@@ -289,7 +297,7 @@ export default function AgentPaymentsIndex({ agents, agentOptions, payments, pay
                                 ))}
                             </SelectContent>
                         </Select>
-                        {/* حقل type="date" لا يُفرَّغ بالكتابة، فالمسح يحتاج زرّاً. */}
+                        {/* A type="date" field cannot be emptied by typing, so clearing needs a button. */}
                         {(hasRange || applied.agent) && (
                             <Button type="button" variant="ghost" size="sm" onClick={() => f.replaceMany({ from: '', to: '', agent: '' })}>
                                 <X className="size-3" /> مسح التصفية
@@ -320,8 +328,8 @@ export default function AgentPaymentsIndex({ agents, agentOptions, payments, pay
                     totalItems={payments.meta.total as number}
                     from={payments.meta.from as number}
                     to={payments.meta.to as number}
-                    // router.reload يحتفظ بمعاملات الرابط الحالية، فالمدى والفرز
-                    // لا يضيعان عند تغيير الصفحة.
+                    // router.reload keeps the link's current parameters, so the range and sort are
+                    // not lost when the page changes.
                     onPageChange={(page) => router.reload({ data: { page } })}
                 />
             </div>

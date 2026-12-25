@@ -17,7 +17,7 @@ interface Props {
     types: EnumOption[];
     branches: ShippingBranchOption[];
     isSuperAdmin: boolean;
-    /** الفرع المختار في الفلتر — بذرةٌ لحقل الفرع عند الإضافة. */
+    /** The branch chosen in the filter — a seed for the branch field when adding. */
     defaultBranchId?: number | null;
 }
 
@@ -41,8 +41,8 @@ export default function DeliveryProviderFormModal({
         is_active: provider?.isActive ?? true,
     });
 
-    // إعادة البذر عند فتح النافذة على صفٍّ آخر — بغيرها يبقى النموذج على
-    // بيانات الصفّ السابق في وضع التعديل.
+    // Reseeds when the dialog opens on another row — otherwise the form keeps the previous row's
+    // data in edit mode.
     useEffect(() => {
         if (provider) {
             setData({
@@ -85,8 +85,8 @@ export default function DeliveryProviderFormModal({
                 </DialogHeader>
 
                 <form id="delivery-provider-form" onSubmit={handleSubmit} className="space-y-4 py-2">
-                    {/* الفرع للسوبر أدمن وحده عند الإضافة: مدير الفرع يُثبَّت فرعه
-                        في الخادم، والفرع لا يُنقل بالتعديل. */}
+                    {/* The branch is for the super admin alone when adding: a branch manager's
+                        branch is pinned on the server, and a branch is not moved by editing. */}
                     {isSuperAdmin && !isEdit && (
                         <div className="space-y-1">
                             <Label htmlFor="dp-branch">الفرع</Label>

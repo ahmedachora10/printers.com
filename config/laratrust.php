@@ -35,8 +35,8 @@ return [
         |           This method doesn't support cache yet.
         | - class that extends Laratrust\Checkers\User\UserChecker
         */
-        // يحفظ أدوار المستخدم لعمر الطلب: فحصٌ واحد بأربعة أدوار
-        // كان يقرأ الكاش أربع مرّات — أي أربعة استعلامات.
+        // Keeps the user's roles for the request's lifetime: a single check with four roles used to
+        // read the cache four times — that is, four queries.
         'user' => \App\Support\Laratrust\MemoizedUserChecker::class,
 
         /*

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
-/** فاتورة خدمة مدفوعة (1150 شاملة) للموظف، بعمولة 100 غير مدفوعة. */
+/** A paid service invoice (1150 inclusive) of the employee, with an unpaid commission of 100. */
 function paidInvoiceForReturnRequest(Branch $branch, User $employee): ServiceInvoice
 {
     $invoice = ServiceInvoice::create([
@@ -124,7 +124,7 @@ describe('طلبات الاسترجاع (تاسك 135)', function () {
             ->and((float) CommissionLedger::sum('amount'))->toBe(0.00)
             ->and($this->employee->notifications()->count())->toBe(1);
 
-        // لا اعتماد ثانٍ لطلبٍ أُتمّ.
+        // No second approval for a completed request.
         $this->post(route('refunds.requests.approve', $request), ['payment_method_id' => $this->method])
             ->assertSessionHasErrors('status');
         expect(Refund::count())->toBe(1);
@@ -182,7 +182,7 @@ describe('طلبات الاسترجاع (تاسك 135)', function () {
             ->and(Refund::count())->toBe(0)
             ->and($this->employee->notifications()->sole()->data['body'])->toContain('العمل سُلِّم');
 
-        // بعد الرفض يستطيع الموظف رفع طلبٍ جديد.
+        // After a rejection the employee can raise a new request.
         $this->actingAs($this->employee)->post(route('pos.service.return', $this->invoice))->assertSessionHasNoErrors();
         expect(InvoiceReturnRequest::count())->toBe(2);
     });

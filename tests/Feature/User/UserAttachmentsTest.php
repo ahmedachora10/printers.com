@@ -11,13 +11,13 @@ use Illuminate\Support\Facades\Storage;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 86: مرفقات ملفّ الموظف — على القرص الخاص خلف مسارٍ محميّ بسياسة، فالسيرة
- * الذاتية بيانٌ شخصي لا يُخدم من رابطٍ مفتوح.
+ * Task 86: the employee file's attachments — on the private disk behind a policy-protected route,
+ * as a CV is personal data that is not served from an open link.
  */
 describe('user attachments', function () {
     beforeEach(function () {
         $this->withoutVite();
-        // القرص الخاص يُزيَّف كي لا يخلّف الاختبار ملفات في storage/app/private.
+        // The private disk is faked so the test leaves no files in storage/app/private.
         Storage::fake('local');
         $this->seed(RolesAndPermissionsSeeder::class);
 
@@ -49,7 +49,7 @@ describe('user attachments', function () {
             ->and($media->first()->disk)->toBe('local')
             ->and($media->first()->file_name)->toBe('cv.pdf');
 
-        // القرص الخاص هو storage/app/private — لا public/ ولا رابطٌ مباشر.
+        // The private disk is storage/app/private — not public/ and no direct link.
         Storage::disk('local')->assertExists($media->first()->id.'/cv.pdf');
     });
 
@@ -152,7 +152,7 @@ describe('user attachments', function () {
 
         $media = $other->refresh()->getFirstMedia(User::ATTACHMENTS_COLLECTION);
 
-        // المستدعي يملك صلاحية الاطّلاع على الموظف الأول — والمعرّف وحده لا يكفي.
+        // The caller has permission to view the first employee — and the id alone is not enough.
         $this->actingAs($this->branchAdmin)
             ->get(route('users.attachments.download', [$this->employee->id, $media->id]))
             ->assertNotFound();
@@ -191,11 +191,11 @@ describe('user attachments', function () {
         $media = $this->employee->refresh()->getFirstMedia(User::ATTACHMENTS_COLLECTION);
         $path = $media->id.'/cv.pdf';
 
-        // الحذف اللين يُبقي الملف مع صاحبه (فالاستعادة تعيده كاملاً)…
+        // A soft delete keeps the file with its owner (so restoring brings them back whole)…
         $this->employee->delete();
         Storage::disk('local')->assertExists($path);
 
-        // …والحذف النهائي وحده يمحو الملف من القرص.
+        // …and only the permanent delete erases the file from the disk.
         $this->employee->forceDelete();
         Storage::disk('local')->assertMissing($path);
     });

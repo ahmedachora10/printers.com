@@ -159,7 +159,7 @@ describe('Dashboard', function () {
             ->assertInertia(fn ($page) => $page->where('kpis.todaySales', 115));
     });
 
-    // تاسك 128 — فلتر الفروع للسوبر أدمن.
+    // Task 128 — the branch filter for the super admin.
     it('lets a super-admin narrow the dashboard to chosen branches', function () {
         $third = Branch::factory()->create();
         dashProductInvoice($this->branch, $this->branchAdmin, ['total_amount' => 115]);
@@ -200,7 +200,8 @@ describe('Dashboard', function () {
                 ->where('kpis.monthSales', 230));
     });
 
-    // تاسكات 202 و204 — الدفعة الجزئية بقدرها، وحصة المساعد له لا لصاحب الفاتورة.
+    // Tasks 202 and 204 — a partial payment by its amount, and the helper's share is theirs, not
+    // the invoice owner's.
     it('counts partial payments and splits the helper share on the employee month tile', function () {
         $helper = User::factory()->create(['branch_id' => $this->branch->id]);
         $helper->addRole(Roles::EMPLOYEE->value);
@@ -213,7 +214,7 @@ describe('Dashboard', function () {
             'invoice_type' => ServiceInvoice::class, 'invoice_id' => $invoice->id, 'branch_id' => $this->branch->id,
             'amount' => 500, 'paid_at' => now(), 'recorded_by' => $this->branchAdmin->id,
         ]);
-        // 260.87 صافية = 300 شاملة الضريبة = 30% من الفاتورة.
+        // 260.87 net = 300 including VAT = 30% of the invoice.
         $invoice->helpers()->create([
             'user_id' => $helper->id, 'branch_service_id' => BranchService::query()->insertGetId(['branch_id' => $this->branch->id, 'service_template_id' => ServiceTemplate::factory()->create()->id, 'base_commission_pct' => 0, 'max_discount_pct' => 0, 'is_active' => true]), 'service_name' => 'x',
             'share_type' => 'percentage', 'share_value' => 30, 'share_net' => 260.87,
@@ -280,13 +281,13 @@ describe('Dashboard', function () {
                 ->where('paymentMethods.0.total', 115));
     });
 
-    // تاسك 117 — شريحة «غير محدد» كانت مالاً حقيقياً فقدت طريقتُه: الفاتورة
-    // المسدَّدة بدفعات طريقتُها على صفوفها لا على رأسها.
+    // Task 117 — the "unspecified" slice was real money whose method got lost: an invoice settled
+    // by payments has its method on its rows, not on its header.
     it('splits an invoice settled by two deposits across both their methods', function () {
         $cash = PaymentMethod::factory()->create(['name' => 'نقدًا']);
         $transfer = PaymentMethod::factory()->create(['name' => 'تحويل']);
 
-        // رأسها بلا طريقة — كما تتركه RecordInvoicePaymentAction::settle.
+        // Its header has no method — as RecordInvoicePaymentAction::settle leaves it.
         $invoice = dashServiceInvoice($this->branch, $this->branchAdmin, [
             'payment_method_id' => null,
             'total_amount' => 230,
@@ -310,14 +311,15 @@ describe('Dashboard', function () {
                 $methods = collect($page->toArray()['props']['paymentMethods'])
                     ->pluck('total', 'name');
 
-                // Inertia يُنزل 130.0 إلى 130 في الـJSON، فـtoEqual لا toBe.
+                // Inertia sends 130.0 down as 130 in the JSON, so toEqual, not toBe.
                 expect($methods->get('تحويل'))->toEqual(130)
                     ->and($methods->get('نقدًا'))->toEqual(100)
                     ->and($methods->keys())->not->toContain('غير محدد (فواتير قديمة)');
             });
     });
 
-    // تاسك 283 — المرتجع يُطرح بطريقة ردّه، فيطابق الرسمُ بطاقة المبيعات.
+    // Task 283 — the refund is subtracted by the method it was refunded with, so the chart matches
+    // the sales card.
     it('nets refunds out of the method the money went back by, matching the sales card', function () {
         $cash = PaymentMethod::factory()->create(['name' => 'نقدًا']);
         $network = PaymentMethod::factory()->create(['name' => 'شبكة']);
@@ -329,7 +331,7 @@ describe('Dashboard', function () {
             'amount' => $amount, 'reason' => 'مرتجع', 'payment_method_id' => $cash->id,
         ]);
         $refund(15);
-        $refund(40)->delete(); // تُراجع عنه: لا أثر له.
+        $refund(40)->delete(); // It was undone: it has no effect.
 
         $this->actingAs($this->branchAdmin)
             ->get(route('dashboard'))
@@ -363,7 +365,8 @@ describe('Dashboard', function () {
             'total_amount' => 115,
         ]);
 
-        // دفعةٌ واحدة بكامل المبلغ: تُعدّ من صفّها لا من رأس الفاتورة كذلك.
+        // A single payment of the full amount: counted from its row, not from the invoice header as
+        // well.
         InvoicePayment::create([
             'invoice_id' => $invoice->id,
             'invoice_type' => ProductInvoice::class,

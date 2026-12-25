@@ -1,6 +1,9 @@
 import { formatCurrency } from '@/lib/utils';
 
-/** ما يحتاجه المكوّن من السطر — تقبله شاشة الفاتورة وطابور المراجعة معاً. */
+/**
+ * What the component needs from the line — accepted by the invoice screen and the review queue
+ * alike.
+ */
 interface InternalCostLine {
     materialsCost: number | null;
     materialsTotal: number | null;
@@ -9,12 +12,12 @@ interface InternalCostLine {
 }
 
 /**
- * تاسك 94 — أرقام السطر الداخلية: تكلفة الخامة، وعمولة الموظف عنه، والشريحة
- * المطبَّقة. الخادم يُرسلها null لمن لا يملك رؤيتها ولكل ورقة طباعة، فلا شيء
- * هنا يُخفي شيئاً — إن وصل الرقم فصاحبُه يستحقّ رؤيته.
+ * Task 94 — the line's internal figures: the material cost, the employee's commission on it, and
+ * the tier applied. The server sends them null to whoever may not see them and to every printed
+ * sheet, so nothing here hides anything — if the number arrived, its reader is entitled to see it.
  *
- * تُرسم سطوراً مكتومة تحت اسم الصنف على منوال سطر «صاحب العمولة»، لا أعمدةً
- * جديدة: الجدول يُعرض بطاقاتٍ على الجوال ولا يحتمل عموداً سادساً.
+ * Drawn as muted lines under the item name along the lines of the commission owner line, not as new
+ * columns: the table is shown as cards on mobile and cannot bear a sixth column.
  */
 export default function LineInternals({ line }: { line: InternalCostLine }) {
     const hasMaterials = line.materialsTotal != null && line.materialsTotal > 0;

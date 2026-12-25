@@ -12,9 +12,9 @@ import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 /**
- * «نسخ من فرع» (super admin): one branch's own categories, services and prices
- * become the target branch's independent rows. Preview first — the server runs
- * the real copy and rolls it back — then confirm.
+ * Copy from a branch (super admin): one branch's own categories, services and prices become the
+ * target branch's independent rows. Preview first — the server runs the real copy and rolls it back
+ * — then confirm.
  */
 export default function CopyBranchDialog({
     open,

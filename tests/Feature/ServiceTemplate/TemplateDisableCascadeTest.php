@@ -10,7 +10,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** خدمةُ فرعٍ من قالبٍ بعينه — الـPivot لا يعيد المفتاح عند الإنشاء فتُعاد قراءتها. */
+/**
+ * A branch service from a particular template — the Pivot does not return the key on creation, so
+ * it is read back.
+ */
 function attachTemplate(Branch $branch, ServiceTemplate $template, bool $active = true): BranchService
 {
     BranchService::create([
@@ -26,7 +29,7 @@ function attachTemplate(Branch $branch, ServiceTemplate $template, bool $active 
         ->firstOrFail();
 }
 
-/** موظف بائع في فرع، مربوطٌ بخدمةٍ بنسبة عمولة. */
+/** A selling employee in a branch, linked to a service with a commission percentage. */
 function seller(Branch $branch): User
 {
     $user = User::factory()->create(['branch_id' => $branch->id]);
@@ -36,9 +39,9 @@ function seller(Branch $branch): User
 }
 
 /**
- * تاسك 116: تعطيل القالب من مدير النظام = تعطيلٌ شاملٌ على كل الفروع، وحالةُ كل
- * فرعٍ باقيةٌ تحته — فإعادة التفعيل تُرجع كل فرعٍ إلى ما كان عليه بلا جدول
- * «حالة سابقة».
+ * Task 116: the super admin disabling the template = a blanket disabling on all branches, with each
+ * branch's status remaining underneath it — so re-enabling returns every branch to what it was
+ * without a "previous status" table.
  */
 describe('Service template disable cascades to every branch', function () {
     beforeEach(function () {
@@ -74,7 +77,7 @@ describe('Service template disable cascades to every branch', function () {
     });
 
     it('restores each branch to the state it was already in', function () {
-        // الفرع B عطّله مديره قبل تعطيل القالب.
+        // Branch B was disabled by its manager before the template was disabled.
         $this->serviceB->update(['is_active' => false]);
 
         $this->template->update(['is_active' => false]);
@@ -84,7 +87,7 @@ describe('Service template disable cascades to every branch', function () {
             ->get(route('pos.service.create'))
             ->assertInertia(fn ($page) => $page->has('services', 1));
 
-        // ولم تُدهس حالته: يبقى معطَّلاً بعد عودة القالب.
+        // And its status was not trampled: it stays disabled after the template returns.
         $this->actingAs($this->sellerB)
             ->get(route('pos.service.create'))
             ->assertInertia(fn ($page) => $page->has('services', 0));

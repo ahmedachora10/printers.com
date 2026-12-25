@@ -7,10 +7,9 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * تاسك 47: each branch builds its own catalogue tree. The super admin owns the
- * general rows every branch inherits; the branch admin owns the rows they
- * created and may not touch a general row — editing or deleting one would
- * change every other branch's catalogue.
+ * Task 47: each branch builds its own catalogue tree. The super admin owns the general rows every
+ * branch inherits; the branch admin owns the rows they created and may not touch a general row —
+ * editing or deleting one would change every other branch's catalogue.
  */
 class CatalogCategoryPolicy
 {

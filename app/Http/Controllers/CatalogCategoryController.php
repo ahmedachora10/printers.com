@@ -94,13 +94,12 @@ class CatalogCategoryController extends Controller
     }
 
     /**
-     * Export the catalogue (categories → subcategories → prices) as a single
-     * flat Excel sheet, holding **the rows the user owns** — a branch admin
-     * gets their branch's, the super admin the general ones or a branch's,
-     * following the filter on screen (تاسك 47). Exporting what you own rather
-     * than what you see is what lets the sheet be re-imported unchanged: an
-     * effective view would copy inherited rows into branch-owned duplicates
-     * and silently cut the branch off from later general edits.
+     * Export the catalogue (categories → subcategories → prices) as a single flat Excel sheet,
+     * holding **the rows the user owns** — a branch admin gets their branch's, the super admin the
+     * general ones or a branch's, following the filter on screen (Task 47). Exporting what you own
+     * rather than what you see is what lets the sheet be re-imported unchanged: an effective view
+     * would copy inherited rows into branch-owned duplicates and silently cut the branch off from
+     * later general edits.
      */
     public function export(Request $request): BinaryFileResponse
     {
@@ -136,15 +135,18 @@ class CatalogCategoryController extends Controller
         return $this->commitImport($request, $this->catalogueImport($request));
     }
 
-    /** The import gets the file's path too: the pictures embedded in it are read from there (تاسك 122). */
+    /**
+     * The import gets the file's path too: the pictures embedded in it are read from there (Task
+     * 122).
+     */
     private function catalogueImport(Request $request): Closure
     {
         return fn (bool $dryRun, UploadedFile $file) => new CatalogueImport($this->catalogueWriteScope($request), $dryRun, $file->getRealPath());
     }
 
     /**
-     * «نسخ من فرع» — super admin only: branch admins never see another branch's
-     * prices. `dry_run` previews the very same copy and rolls it back.
+     * "Copy from branch" — super admin only: branch admins never see another branch's prices.
+     * `dry_run` previews the very same copy and rolls it back.
      */
     public function copy(Request $request, CopyCatalogueAction $action): JsonResponse
     {

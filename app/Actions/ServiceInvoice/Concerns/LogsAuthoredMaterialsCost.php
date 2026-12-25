@@ -5,11 +5,12 @@ namespace App\Actions\ServiceInvoice\Concerns;
 use App\Models\ServiceInvoice;
 
 /**
- * تاسك 77: يسجّل في سجلّ النشاط من كتب تكلفة خامات سطرٍ «مفتوح التكلفة».
+ * Task 77: logs who typed the materials cost of an "open cost" line in the activity log.
  *
- * الرقم يقرّر أرضية سعر البيع (تاسك 65) ويُخصم من أساس عمولة كاتبه (تاسك 54)،
- * فكتابتُه بيد صاحب المصلحة تستوجب أثراً يُراجَع — والفاتورة نفسها لا تحمل
- * عموداً يميّز رقماً كتبه الموظف من رقمٍ جاء من تعريف الخدمة.
+ * The number sets the selling price floor (Task 65) and comes off the commission base of whoever
+ * typed it (Task 54), so having an interested party write it calls for a reviewable trace — and the
+ * invoice itself has no column telling a number the employee typed from one that came from the
+ * service definition.
  */
 trait LogsAuthoredMaterialsCost
 {

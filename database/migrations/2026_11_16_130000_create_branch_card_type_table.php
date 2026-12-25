@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 243 — نوع البطاقة لفرعٍ أو عدّة فروع. بلا صفوف = عام؛ الأنواع القائمة تبقى عامة
- * حتى يحصرها السوبر أدمن يدوياً.
+ * Task 243 — a card type for one branch or several. No rows = general; existing types stay general
+ * until the super admin restricts them by hand.
  */
 return new class extends Migration
 {

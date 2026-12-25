@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 157 — طلب مصروف من الموظف. requested_by غير فارغ = طلب، ولا يُحسب حتى
-     * يقبله المحاسب (accepted_at). القبول غير الاعتماد (approved_at، قفلٌ للمديرين).
+     * Task 157 — an employee's expense request. A non-empty requested_by = a request, not counted
+     * until the accountant accepts it (accepted_at). Acceptance is not approval (approved_at, a
+     * lock for managers).
      */
     public function up(): void
     {

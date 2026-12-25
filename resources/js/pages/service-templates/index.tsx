@@ -58,9 +58,10 @@ export default function ServiceTemplatesIndex({ templates, branches, branchEmplo
     }
 
     /**
-     * تاسك 82: تحريك صفٍّ خطوةً واحدة. الجدول مصفَّح بخمسة عشر صفّاً فيُرسل
-     * ترتيب الصفحة الظاهرة، والخادم يضعها في مواضعها من التسلسل العامّ —
-     * فالترتيب عامّ لا داخل الصفحة، وحدّاه أوّل الصفحة وآخرها لا أوّل الجدول.
+     * Task 82: moving a row one step. The table is paginated by fifteen rows, so the visible page's
+     * order is sent, and the server puts them in their places in the overall sequence — so the
+     * order is global, not within the page, and its bounds are the page's first and last, not the
+     * table's first.
      */
     const move = useCallback(
         (templateId: number, direction: -1 | 1) => {
@@ -77,9 +78,10 @@ export default function ServiceTemplatesIndex({ templates, branches, branchEmplo
     );
 
     /**
-     * تاسك 83: نسخةٌ كاملة بشروط فروعها. تصل غير نشطة باسم «… — نسخة»، فتُفتح
-     * نافذة تعديلها فوراً ليسمّيها المستخدم قبل تفعيلها — النسخة توأمٌ لا صفٌّ
-     * جديد يُملأ من الصفر، وهو مقصد الطلب: ثمانية أسطر لا تختلف إلا في المقاس.
+     * Task 83: a full copy with its branches' terms. It arrives inactive with a copy suffix on its
+     * name, so its edit dialog opens at once for the user to name it before activating it — the
+     * copy is a twin, not a new row filled from scratch, which is the point of the request: eight
+     * lines that differ only in size.
      */
     const duplicateTemplate = useCallback((template: ServiceTemplate) => {
         router.post(
@@ -90,8 +92,8 @@ export default function ServiceTemplatesIndex({ templates, branches, branchEmplo
                 preserveState: true,
                 onSuccess: (page) => {
                     const list = (page.props.templates as PaginatedServiceTemplate).data;
-                    // النسخة أحدثُ صفٍّ يحمل اسم الأصل ولاحقته — وقد تقع خارج
-                    // الصفحة إن انقسم الترتيب، فلا يُفتح شيء حينها.
+                    // The copy is the latest row carrying the original's name and its suffix — it
+                    // may fall outside the page if the ordering splits it, and then nothing opens.
                     const copy = list
                         .filter((t) => t.id !== template.id && t.name.startsWith(`${template.name} — نسخة`))
                         .sort((a, b) => b.id - a.id)[0];
@@ -155,7 +157,7 @@ export default function ServiceTemplatesIndex({ templates, branches, branchEmplo
                     <div>
                         <p className="font-medium">
                             {template.name}
-                            {/* خدمة أنشأها مدير فرع لفرعه وحده (تاسك 45) */}
+                            {/* A service a branch manager created for their branch alone (Task 45) */}
                             {template.ownerBranchName && (
                                 <span className="text-muted-foreground me-2 text-xs font-normal">— خاصة بـ {template.ownerBranchName}</span>
                             )}
@@ -261,7 +263,7 @@ export default function ServiceTemplatesIndex({ templates, branches, branchEmplo
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-bold">إدارة قوالب الخدمات</h1>
-                        {/* تاسك 82: الترتيب عامّ عبر الصفحات، فالسهم في آخر صفّ ينقله إلى الصفحة التالية. */}
+                        {/* Task 82: the order is global across pages, so the arrow on the last row moves it to the next page. */}
                         <p className="text-muted-foreground mt-1 text-xs">
                             الترتيب يسري على نقطة البيع وخدمات الفرع، وهو ترتيب عامّ عبر كل الصفحات لا داخل الصفحة وحدها.
                         </p>

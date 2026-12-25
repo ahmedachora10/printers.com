@@ -5,11 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 121 — أرقام مطابقة الحسابات على هيكل التاسك 122.
+ * Task 121 — the account reconciliation figures on Task 122's structure.
  *
- * أرقام النظام (system_net و auto_total) nullable: تُحسب حيّةً حتى الاعتماد،
- * ثم تُجمَّد على الصف فلا تغيّر فاتورةٌ تُصحَّح غداً نتيجةَ يومٍ أُقفل.
- * الحالة (مطابق/عجز/زيادة) مشتقّةٌ من الفرق فلا تُخزَّن.
+ * The system figures (system_net and auto_total) are nullable: computed live until approval, then
+ * frozen on the row, so an invoice corrected tomorrow does not change the outcome of a closed day.
+ * The status (matched/shortage/surplus) is derived from the difference, so it is not stored.
  */
 return new class extends Migration
 {
@@ -22,7 +22,7 @@ return new class extends Migration
         Schema::table('account_reconciliations', function (Blueprint $table) {
             $table->decimal('system_net', 12, 2)->nullable()->after('date');
             $table->decimal('auto_total', 12, 2)->nullable()->after('system_net');
-            // سطور «التلقائي» كما كانت ساعة الاعتماد: [{name, total}].
+            // The "automatic" lines as they were at approval time: [{name, total}].
             $table->json('auto_breakdown')->nullable()->after('auto_total');
             $table->decimal('devices_total', 12, 2)->default(0)->after('auto_total');
             $table->text('notes')->nullable()->after('devices_total');

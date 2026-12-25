@@ -38,7 +38,10 @@ export interface DashboardIncentive {
     status: string;
 }
 
-/** ما حُسم على الموظف: حسومات الشهر الجاري، ومجملها، وآخر سببٍ حُسم لأجله. */
+/**
+ * What was deducted from the employee: the current month's deductions, their total, and the last
+ * reason they were deducted for.
+ */
 export interface DashboardDeductions {
     monthTotal: number;
     monthCount: number;
@@ -53,8 +56,8 @@ export interface DashboardRecentInvoice {
     invoiceNumber: string;
     customerName: string | null;
     total: number;
-    // نفس اتحاد حالات الفاتورة لا نسخة منه: أي حالة جديدة في InvoiceStatusEnum
-    // تكسر البناء هنا بدل أن تسقط الصفحة وقت التشغيل.
+    // The invoice statuses' own union, not a copy of it: any new case in InvoiceStatusEnum breaks
+    // the build here instead of the page failing at runtime.
     status: InvoiceStatus;
     createdAt: string | null;
 }

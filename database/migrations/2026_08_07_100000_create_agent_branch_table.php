@@ -6,15 +6,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Links an agent (مندوب) to several branches at once. Until now an agent lived
- * in exactly one branch via users.branch_id, so the same person dealing with two
- * branches had to be created twice under two accounts — splitting their dues and
- * their reports.
+ * Links an agent to several branches at once. Until now an agent lived in exactly one branch via
+ * users.branch_id, so the same person dealing with two branches had to be created twice under two
+ * accounts — splitting their dues and their reports.
  *
- * Each pivot row carries the terms negotiated with that branch, so the rate and
- * the discount mode may differ per branch. users.branch_id stays as the agent's
- * primary branch (every reader of it keeps working); this table is what decides
- * where the agent is actually available and on what terms.
+ * Each pivot row carries the terms negotiated with that branch, so the rate and the discount mode
+ * may differ per branch. users.branch_id stays as the agent's primary branch (every reader of it
+ * keeps working); this table is what decides where the agent is actually available and on what
+ * terms.
  */
 return new class extends Migration
 {

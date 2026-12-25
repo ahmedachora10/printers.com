@@ -15,14 +15,14 @@ interface AgentServiceCommission {
     branchServiceId: number;
     branchName: string | null;
     serviceName: string;
-    /** خدمة بالمتر المربع/الطولي — وحدها تقبل «لكل وحدة قياس» */
+    /** A service by the square/linear meter — only it accepts "per measuring unit" */
     measured: boolean;
     isProduct: boolean;
     type: LineAgentCommissionType | null;
     value: number | null;
 }
 
-// النوع '' = بلا إعداد — الموظف يكتب العمولة يدوياً في نقطة البيع.
+// Type '' = no setting — the employee types the commission by hand in the POS.
 type Term = { type: LineAgentCommissionType | ''; value: string };
 
 interface Props {
@@ -32,8 +32,9 @@ interface Props {
 }
 
 /**
- * عمولة المندوب على كل خدمة في فروعه — على منوال «عمولات الخدمات» للموظف،
- * والجدول نفسه (agent_services) الذي تكتبه نافذة المناديب في صفحة الخدمات.
+ * The agent's commission on each service in their branches — along the lines of the employee's
+ * service commissions, and the same table (agent_services) the agents dialog writes on the services
+ * page.
  */
 export default function AgentServiceCommissionsModal({ user, open, onOpenChange }: Props) {
     const [services, setServices] = useState<AgentServiceCommission[] | null>(null);
@@ -72,7 +73,8 @@ export default function AgentServiceCommissionsModal({ user, open, onOpenChange 
 
     const rows = services ?? [];
     const multiBranch = new Set(rows.map((s) => s.branchName)).size > 1;
-    // تاسك 188: التحديد والتطبيق الجماعي على الظاهر وحده؛ الحفظ يرسل كل الخدمات.
+    // Task 188: bulk selection and apply are on the visible ones alone; saving sends all the
+    // services.
     const term = search.trim().toLowerCase();
     const visible = term ? rows.filter((s) => s.serviceName.toLowerCase().includes(term)) : rows;
     const selectedRows = visible.filter((s) => selected.has(s.branchServiceId));
@@ -91,7 +93,8 @@ export default function AgentServiceCommissionsModal({ user, open, onOpenChange 
         });
     }
 
-    // يملأ الخانات ولا يحفظ (تاسك 84). «لكل وحدة قياس» تتخطّى الخدمة بالقطعة.
+    // Fills the fields and does not save (Task 84). "Per measuring unit" skips a service sold by
+    // the piece.
     function apply(targets: AgentServiceCommission[], term: Term) {
         const eligible = targets.filter((s) => term.type !== 'per_sqm' || s.measured);
         setTerms((prev) => ({ ...prev, ...Object.fromEntries(eligible.map((s) => [s.branchServiceId, term])) }));

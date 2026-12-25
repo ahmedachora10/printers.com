@@ -6,14 +6,15 @@ use App\Models\Product;
 use Illuminate\Support\Collection;
 
 /**
- * تاسك 268: قبل الشراء — فائض البطاقة نفسها في الفروع الأخرى، ليُطلب نقلاً داخلياً. الفائض =
- * الرصيد − حد إعادة الطلب − المحجوز (تاسك 276)، ويظهر الموجب منه وحده. للتنبيه فقط.
+ * Task 268: before buying — the surplus of the same card in other branches, to be requested as an
+ * internal transfer. Surplus = balance − reorder level − reserved (Task 276), and only positive
+ * ones show. A hint only.
  */
 class ResolveTransferSurplusAction
 {
     /**
-     * @param  Collection<int, Product>  $products  صفوف الفروع (id، branch_id، product_master_id)
-     * @return Collection<int, list<array{branch: string, qty: float}>> productId ⇒ الفروع ذات الفائض (فارغة إن لا فائض)، الأكبر أولاً
+     * @param  Collection<int, Product>  $products  Branch rows (id, branch_id, product_master_id)
+     * @return Collection<int, list<array{branch: string, qty: float}>> productId ⇒ branches with a surplus (empty if none), largest first
      */
     public function handle(Collection $products): Collection
     {

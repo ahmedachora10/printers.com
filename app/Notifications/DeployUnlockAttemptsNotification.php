@@ -5,10 +5,10 @@ namespace App\Notifications;
 use Illuminate\Notifications\Notification;
 
 /**
- * يُخبر المديرين العامّين أنّ أحداً يُجرّب مفاتيح على شاشة النشر.
+ * Tells the super admins that someone is trying keys on the deployment screen.
  *
- * الخنق يردّ المحاولة ولا يُخبر بها أحداً، وسجلّ النشاط لا يُقرأ إلا بعد
- * وقوع شيء. فيُرفع الخبر مرّةً واحدة في النافذة: تنبيهٌ لا إزعاج.
+ * Throttling refuses the attempt but tells no one about it, and the activity log is only read after
+ * something has happened. So the news is raised once per window: an alert, not a nuisance.
  */
 class DeployUnlockAttemptsNotification extends Notification
 {

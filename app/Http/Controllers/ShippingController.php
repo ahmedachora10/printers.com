@@ -15,13 +15,13 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * تاسك 93 — شاشة التوصيل: المزوّدون والشرائح في صفحةٍ واحدة بتبويبين.
+ * Task 93 — the delivery screen: providers and zones on one page with two tabs.
  *
- * صفحةٌ مستقلة لا تبويبٌ في `/app-settings`: الشرائح جدولُ تسعيرٍ يُراجَع
- * ويُعدَّل، لا إعدادٌ يُضبط مرّة.
+ * A page of its own rather than a tab in `/app-settings`: zones are a price table that gets
+ * reviewed and edited, not a setting adjusted once.
  *
- * القراءة هنا والكتابة في كنترولرَي المزوّد والشريحة — فكلٌّ منهما مورد
- * قائمٌ بذاته له سياسته وطلباته، والشاشة تجمع عرضَهما فقط.
+ * Reading is here and writing in the provider and zone controllers — each is a resource in its own
+ * right with its policy and requests, and the screen only gathers their display.
  */
 class ShippingController extends Controller
 {
@@ -32,8 +32,8 @@ class ShippingController extends Controller
         $user = $request->user();
         $isSuperAdmin = (bool) $user?->roleName->isSuperAdmin();
 
-        // السوبر أدمن يقرأ الفروع كلها ما لم يختر فرعاً؛ ومدير الفرع مقيَّدٌ
-        // بفرعه مهما أرسل في الطلب — فالفرع يُقرأ من المستخدم لا من الاستعلام.
+        // The super admin reads all branches unless they pick one; a branch manager is bound to
+        // theirs whatever they send — the branch is read from the user, not the query.
         $branchId = $isSuperAdmin
             ? ($request->filled('branch_id') ? (int) $request->input('branch_id') : null)
             : $user?->branchId;
@@ -57,8 +57,8 @@ class ShippingController extends Controller
             'zoneTypes' => $this->options(DeliveryZoneTypeEnum::cases()),
             'canManage' => Gate::allows('create', DeliveryProvider::class),
             'isSuperAdmin' => $isSuperAdmin,
-            // منتقي الفرع للسوبر أدمن وحده: العمود إلزاميّ ولا فرع له هو،
-            // فلا بدّ أن يختار فرعاً قبل الإضافة.
+            // The branch picker is for the super admin only: the column is mandatory and they have
+            // no branch, so they must pick one before adding.
             'branches' => $isSuperAdmin
                 ? Branch::query()->orderBy('name')->get(['id', 'name'])
                 : [],

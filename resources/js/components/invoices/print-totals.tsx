@@ -2,33 +2,33 @@ import { invoiceTotals } from '@/lib/invoice';
 import { formatCurrency } from '@/lib/utils';
 
 /**
- * الحد الأدنى الذي يحتاجه تفكيك الإجمالي — يغطّي الفاتورة المحفوظة وفاتورة
- * نقطة البيع معاً، فكلتاهما تحملان أعمدة الخصومات الأربعة نفسها.
+ * The minimum the total breakdown needs — covers the saved invoice and the POS invoice alike, since
+ * both carry the same four discount columns.
  */
 export interface PrintTotalsSource {
     tierDiscountAmount: number;
     couponDiscount: number;
     agentDiscount: number;
     pointsDiscount: number;
-    /** خصمٌ إضافي بعد البيع (عند التحصيل) — ApplyInvoiceDiscountAction. */
+    /** An extra discount after the sale (at collection) — ApplyInvoiceDiscountAction. */
     manualDiscount: number;
     vatPct: number;
     vatAmount: number;
     totalAmount: number;
     /**
-     * رسم التوصيل شاملاً الضريبة (تاسك 93) — غائبٌ أو صفرٌ على فواتير المنتجات
-     * وعلى كل فاتورة خدماتٍ بلا شحن، فلا يظهر لها سطر.
+     * The delivery fee including VAT (Task 93) — absent or zero on product invoices and on every
+     * service invoice without shipping, so no line shows for it.
      */
     shippingFee?: number | null;
 }
 
-/** تسميات الخصومات بترتيب مصفوفة invoiceTotals. */
+/** The discount labels, in the order of the invoiceTotals array. */
 const DISCOUNT_LABELS = ['خصم الفئة', 'خصم الكوبون', 'خصم المندوب', 'استبدال النقاط', 'خصم إضافي'];
 
 /**
- * تفكيك الإجمالي المعروض على أي ورقة: يعتمد الأرقام المخزّنة على الفاتورة
- * (vat_amount و total_amount) لا إعادة احتساب من مجموع الأسطر، فيوافق المطبوعُ
- * شاشةَ العرض ورمزَ الاستجابة الضريبي.
+ * The total breakdown shown on any sheet: it relies on the figures stored on the invoice
+ * (vat_amount and total_amount), not a recomputation from the sum of the lines, so what is printed
+ * agrees with the view screen and the tax QR code.
  */
 export function printTotals(invoice: PrintTotalsSource) {
     return invoiceTotals({
@@ -41,8 +41,8 @@ export function printTotals(invoice: PrintTotalsSource) {
 }
 
 /**
- * كتلة «المجموع الفرعي / الخصومات / الضريبة / الإجمالي» في الإيصال الحراري —
- * مصدر واحد لصفحة طباعة الفاتورة ولإيصالَي نقطة البيع.
+ * The "subtotal / discounts / VAT / total" block on the thermal receipt — a single source for the
+ * invoice print page and the two POS receipts.
  */
 export function ThermalTotals({ invoice }: { invoice: PrintTotalsSource }) {
     const totals = printTotals(invoice);
@@ -61,8 +61,9 @@ export function ThermalTotals({ invoice }: { invoice: PrintTotalsSource }) {
                     </div>
                 ) : null,
             )}
-            {/* تاسك 93: التوصيل سطرٌ مستقلٌّ واضح — إضافةٌ لا خصم. يظهر ولو كان
-                صفراً متى وُجد شحن، فيقرأ العميل أن التوصيل كان مجّانياً. */}
+            {/* Task 93: delivery is a clear separate line — an addition, not a discount. It shows
+                even at zero whenever there is shipping, so the customer reads that delivery was
+                free. */}
             {invoice.shippingFee !== undefined && invoice.shippingFee !== null && (
                 <div className="flex justify-between">
                     <span>التوصيل</span>

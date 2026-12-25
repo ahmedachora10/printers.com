@@ -8,13 +8,14 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * تاسك 228: فرعٌ انتهى اشتراكه ومهلته يصير «قراءة فقط» لكل مستخدميه — يرون
- * ويطبعون ويصدّرون، ولا يكتبون شيئاً. موضعٌ واحد لكل طلبات الكتابة بدل شرطٍ في
- * كل متحكّم.
+ * Task 228: a branch whose subscription and grace period have ended becomes "read-only" for all its
+ * users — they view, print and export but write nothing. One place for all write requests instead
+ * of a condition in every controller.
  *
- * يمرّ دائماً: القراءة، وتسجيل الخروج، والإشعارات، والملف الشخصي وكلمة المرور،
- * والسوبر أدمن منتحلاً (ليصلح ما يلزم)، والمندوب (بوابته للقراءة ويخدم أكثر من فرع).
- * الرفض خطأ تحقّقٍ لا صفحة 403: النموذج يبقى بما فيه، واللافتة أعلى الصفحة تشرح السبب.
+ * Always allowed: reading, logging out, notifications, profile and password, an impersonating super
+ * admin (to fix what is needed), and the agent (their portal is read-only and serves more than one
+ * branch). The refusal is a validation error rather than a 403 page: the form keeps its contents,
+ * and the banner at the top of the page explains why.
  */
 class EnsureBranchSubscriptionActive
 {

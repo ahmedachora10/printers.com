@@ -26,9 +26,9 @@ enum PurchaseRequestStatusEnum: string
     }
 
     /**
-     * Only an approved request may become a purchase order, and only once.
-     * The status alone is not the whole answer since تاسك 68 — see
-     * PurchaseRequest::canConvert(), which also refuses an already-fed request.
+     * Only an approved request may become a purchase order, and only once. The status alone is not
+     * the whole answer since Task 68 — see PurchaseRequest::canConvert(), which also refuses an
+     * already-fed request.
      */
     public function canConvert(): bool
     {

@@ -12,14 +12,12 @@ use Inertia\Response;
 class CatalogueController extends Controller
 {
     /**
-     * Public, no-auth service catalogue. Server-side rendered with the full
-     * active category → subcategory → price tree so the page works without
-     * an additional client fetch.
+     * Public, no-auth service catalogue. Server-side rendered with the full active category →
+     * subcategory → price tree so the page works without an additional client fetch.
      *
-     * Prices belong to a branch since تاسك 47, so the page carries a branch
-     * picker. With no branch picked it shows the general price list — the
-     * safe default for a public page that has no way to know the visitor's
-     * branch.
+     * Prices belong to a branch since Task 47, so the page carries a branch picker. With no branch
+     * picked it shows the general price list — the safe default for a public page that has no way
+     * to know the visitor's branch.
      */
     public function index(Request $request, GetActiveCatalogueTreeAction $tree): Response
     {

@@ -15,8 +15,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 83: تكرار الصنف بنفس الأسعار والمواصفات — نسخةٌ بفروعها وشروط كلٍّ منها،
- * تبدأ غير نشطة كي لا تصل نقطة البيع باسم «— نسخة».
+ * Task 83: duplicating the item with the same prices and specifications — a copy with its branches
+ * and the terms of each, starting inactive so it does not reach the POS under the name "— copy".
  */
 describe('Service template duplication', function () {
     beforeEach(function () {
@@ -68,7 +68,7 @@ describe('Service template duplication', function () {
 
         expect($copy->name)->toBe('استاند رول آب مقاس 200×200 — نسخة')
             ->and($copy->is_active)->toBeFalse()
-            // ترتيب الأصل نفسه، فتقع النسخة بجواره لا في ذيل القائمة.
+            // The original's own order, so the copy lands beside it, not at the end of the list.
             ->and($copy->sort_order)->toBe($this->template->sort_order)
             ->and($copy->branches()->count())->toBe(2);
 
@@ -116,8 +116,9 @@ describe('Service template duplication', function () {
 
         $rates = UserService::query()->where('branch_service_id', $copied->id)->get();
 
-        // من له نسبة يرثها، ومن استُثني من الأصل يبقى مستثنى في التوأم — لا
-        // تُكتب له العمولة الأساسية (تاسك 85 يخصّ خدمةً جديدة لا نسخة).
+        // Whoever has a percentage inherits it, and whoever was excluded from the original stays
+        // excluded in the twin — the base commission is not written for them (Task 85 concerns a
+        // new service, not a copy).
         expect($rates)->toHaveCount(1)
             ->and($rates->first()->user_id)->toBe($employee->id)
             ->and((float) $rates->first()->commission_override_pct)->toBe(6.25);

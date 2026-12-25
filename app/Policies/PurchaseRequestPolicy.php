@@ -20,9 +20,8 @@ class PurchaseRequestPolicy
     }
 
     /**
-     * Admins and the accountant see every request in their scope — the
-     * accountant sees without deciding (تاسك 108); an employee only ever sees
-     * the requests they raised themselves.
+     * Admins and the accountant see every request in their scope — the accountant sees without
+     * deciding (Task 108); an employee only ever sees the requests they raised themselves.
      */
     public function view(User $user, PurchaseRequest $purchaseRequest): bool
     {

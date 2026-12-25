@@ -10,10 +10,11 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 191 — أمرٌ لمرّة واحدة: الفواتير المدفوعة جزئياً كُتبت عمولتها كاملةً (تاسك
- * 182)، فتُعاد إلى نسبة المحصَّل بتاريخ آخر دفعة. يُعكس غير المصروف وحده؛ ما صُرف
- * يبقى، والدفعات اللاحقة لا تضيف عمولةً حتى تتجاوز نسبتُها ما صُرف. ما لم يبلغ
- * محصَّلُه الخاماتِ يبقى بلا عمولة كما لو رُفضت دفعته اليوم.
+ * Task 191 — a one-off command: partially paid invoices had their commission written in full (Task
+ * 182), so they are brought back to the collected ratio dated on the last payment. Only the unpaid
+ * part is reversed; what was paid stays, and later payments add no commission until their ratio
+ * exceeds it. One whose collected amount does not reach the materials is left without commission,
+ * as if its payment were refused today.
  */
 class RebasePartialCommissionsCommand extends Command
 {
@@ -34,7 +35,7 @@ class RebasePartialCommissionsCommand extends Command
                     return;
                 }
 
-                // خطأٌ يُنهي الأمر قبل commit، فتُلغى المعاملة المفتوحة معه.
+                // An error ends the command before commit, cancelling the open transaction with it.
                 DB::beginTransaction();
                 $before = round((float) $invoice->ledgerEntries()->sum('amount'), 2);
                 $markPaid->syncCommissionLedger($invoice, Date::parse($invoice->payments()->max('paid_at') ?? now()));
@@ -48,7 +49,8 @@ class RebasePartialCommissionsCommand extends Command
                         number_format($invoice->paidAmount(), 2).' / '.number_format((float) $invoice->total_amount, 2),
                         number_format($before, 2),
                         number_format($after, 2),
-                        // العكس لا يتجاوز غير المصروف، فبقاءُ المصروف وحده يعني أنه بلغ النسبة أو تجاوزها.
+                        // The reversal never exceeds the unpaid part, so only the paid part
+                        // remaining means it reached or exceeded the ratio.
                         $paid > 0 && $paid >= $after ? 'صُرف '.number_format($paid, 2).' — لا يُستردّ' : '',
                     ];
                 }

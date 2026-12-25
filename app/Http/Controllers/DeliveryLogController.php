@@ -18,17 +18,18 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * تاسك 93 — «كشف توصيلات اليوم»: متابعةٌ تشغيلية لا تسويةُ مستحقّات.
+ * Task 93 — "today's delivery log": operational follow-up, not a settlement of dues.
  *
- * طلبه العميل ليعرف كل صباحٍ ما على كل سائق: كم طلباً، وإلى أين، وبكم.
+ * The client asked for it to know every morning what each driver has: how many deliveries, where
+ * to, and for how much.
  *
- * تاسك 111: تسوية أجر السائق **لكل طلب** (DeliverySettlementController) — مصروفٌ
- * مربوطٌ بالطلب لا رصيدٌ للسائق. ما زال خارج الكشف: أرصدة السائقين والدفعات
- * المجمَّعة، وأيّ منهما يفتح باباً لنظام مناديب ثانٍ (M26).
+ * Task 111: the driver's wage is settled **per delivery** (DeliverySettlementController) — an
+ * expense linked to the delivery, not a driver balance. Still outside the log: driver balances and
+ * bulk payments, either of which would open the door to a second agent system (M26).
  *
- * والاستعلام واحدٌ على `service_invoice_shipments` مع فاتورته — التوصيل على
- * الخدمات وحدها، فلا اتحاد مع جدول المنتجات. وتاسك 170: الصفّ طلبُ توصيل لا
- * فاتورة، ففاتورةٌ بسائقين صفّان.
+ * One query on `service_invoice_shipments` with its invoice — delivery is for services only, so no
+ * union with the products table. Task 170: a row is a delivery, not an invoice, so an invoice with
+ * two drivers is two rows.
  */
 class DeliveryLogController extends Controller
 {
@@ -38,32 +39,35 @@ class DeliveryLogController extends Controller
 
     public function index(Request $request, ResolveReportScope $resolveScope): Response
     {
-        // تاسك 127: قراءة الكشف — المحاسب فيها، وإدارة السائقين ليست.
+        // Task 127: reading the log — the accountant included, unlike managing drivers.
         Gate::authorize('viewDeliveries', DeliveryProvider::class);
 
         $scope = $resolveScope->handle($request);
 
         $providerId = $request->filled('provider') ? (int) $request->input('provider') : null;
 
-        // ⚠️ كل عمودٍ مؤهَّلٌ باسم جدوله: `byProvider()` تضمّ `delivery_providers`
-        // وفيه `branch_id` كذلك، فعمودٌ مجرَّد يجعل الاستعلام ملتبساً ويسقط.
+        // ⚠️ Every column is qualified with its table name: `byProvider()` joins
+        // `delivery_providers`, which also has a `branch_id`, so a bare column makes the query
+        // ambiguous and it fails.
         $base = ServiceInvoiceShipment::query()
             ->approved()
             ->join('service_invoices', 'service_invoices.id', '=', 'service_invoice_shipments.service_invoice_id')
             ->whereNull('service_invoices.deleted_at')
-            // الطلب بلا مزوّد لم يُشحن أصلاً، فلا محلّ له في كشف السائقين.
+            // A delivery without a provider was never shipped, so it has no place in the drivers'
+            // log.
             ->whereNotNull('service_invoice_shipments.provider_id')
-            // الملغاة والمرتجعة لا رحلة عليها تُتابَع.
+            // Cancelled and returned ones have no trip to follow.
             ->whereNotIn('service_invoices.status', ['cancelled', 'returned'])
             ->when($scope['branchId'], fn ($q, $branchId) => $q->where('service_invoices.branch_id', $branchId))
             ->when($providerId, fn ($q, $id) => $q->where('service_invoice_shipments.provider_id', $id))
-            // التاريخ بيوم إنشاء الطلب: الرحلة تتبع الطلب لا تحصيله.
+            // Dated by the day the order was created: the trip follows the order, not its
+            // collection.
             ->whereBetween('service_invoices.created_at', [$scope['from'], $scope['to']]);
 
         $rows = (clone $base)
             ->select('service_invoice_shipments.*')
             ->with([
-                // تاسك 193: invoicePaid يقرأ الدفعات المحمّلة — بلا N+1.
+                // Task 193: invoicePaid reads the loaded payments — no N+1.
                 'invoice.payments:id,invoice_id,invoice_type,amount',
                 'invoice.customer:id,full_name,phone',
                 'invoice.branch:id,name',
@@ -77,8 +81,8 @@ class DeliveryLogController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
-        // التجميع بالسائق على المدى كلّه لا على الصفحة المعروضة: كشفٌ يقول
-        // «لأبي محمد ثلاث رحلات» ثم يعرض اثنتين في الصفحة الأولى كشفٌ يكذب.
+        // Grouped by driver over the whole range rather than the displayed page: a log that says
+        // "three trips for Abu Mohammed" then shows two on the first page is lying.
         $byProvider = $this->byProvider(clone $base);
 
         return Inertia::render('shipping/deliveries', [
@@ -87,7 +91,7 @@ class DeliveryLogController extends Controller
                 'invoiceId' => $shipment->service_invoice_id,
                 'invoiceNumber' => $shipment->invoice->invoice_number,
                 'createdAt' => $shipment->invoice->created_at?->toIso8601String(),
-                // الموظف الذي أصدر الفاتورة.
+                // The employee who issued the invoice.
                 'employeeName' => $shipment->invoice->user?->name,
                 'customerName' => $shipment->invoice->customer?->full_name,
                 'customerPhone' => $shipment->invoice->customer?->phone,
@@ -100,13 +104,14 @@ class DeliveryLogController extends Controller
                 'branchName' => $shipment->invoice->branch?->name,
                 'statusLabel' => $shipment->invoice->status->label(),
                 'branchId' => $shipment->invoice->branch_id,
-                // تاسك 111 — تسوية أجر السائق، مستقلةٌ عن حالة سداد العميل أعلاه.
+                // Task 111 — settling the driver's wage, independent of the customer payment status
+                // above.
                 'settlement' => $shipment->settlementSummary(),
                 'invoicePaid' => $shipment->invoice->remainingAmount() == 0,
             ]),
             'byProvider' => $byProvider,
-            // الجُمل مقروءةٌ من صفوف السائقين نفسها — استعلامٌ ثالثٌ يعيد جمع
-            // ما جُمع للتوّ.
+            // The totals are read from the driver rows themselves — a third query would add up what
+            // was just added up.
             'totals' => [
                 'deliveries' => array_sum(array_column($byProvider, 'deliveries')),
                 'fees' => round(array_sum(array_column($byProvider, 'fees')), 2),
@@ -117,9 +122,9 @@ class DeliveryLogController extends Controller
                 ? Branch::query()->orderBy('name')->get(['id', 'name'])
                 : [],
             'isSuperAdmin' => $scope['isSuper'],
-            // الزرّ يتبع السياسة (المديران والمحاسب، تاسك 152)، وهي تُعاد فحصها
-            // في DeliverySettlementController. والفرع
-            // الفارغ لا يقع إلا للسوبر أدمن، وهو يمرّ على `isSuperAdmin` أولاً.
+            // The button follows the policy (the two managers and the accountant, Task 152), which
+            // is rechecked in DeliverySettlementController. An empty branch only happens for the
+            // super admin, who passes `isSuperAdmin` first.
             'canSettle' => Gate::allows('settle', [DeliveryProvider::class, (int) $scope['branchId']]),
             'expenseCategories' => ExpenseCategory::activeOptionsFor($scope['branchId']),
             'bankAccounts' => BankAccount::optionsFor($scope['branchId']),
@@ -134,7 +139,7 @@ class DeliveryLogController extends Controller
     }
 
     /**
-     * صفٌّ لكل سائق: عدد رحلاته وجملة ما تحمّله العميل عليها.
+     * One row per driver: their number of trips and the total the customer was charged for them.
      *
      * @param  Builder<ServiceInvoiceShipment>  $base
      * @return array<int, array<string, mixed>>
@@ -163,8 +168,8 @@ class DeliveryLogController extends Controller
     }
 
     /**
-     * مزوّدو الفرع للفلتر — النشط منهم وغيره، فكشفُ الأمس يبقى مقروءاً بعد
-     * تعطيل سائقٍ اليوم.
+     * The branch's providers for the filter — active or not, so yesterday's log stays readable
+     * after a driver is disabled today.
      *
      * @return Collection<int, DeliveryProvider>
      */

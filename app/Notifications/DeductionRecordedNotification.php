@@ -6,8 +6,8 @@ use App\Models\EmployeeDeduction;
 use Illuminate\Notifications\Notification;
 
 /**
- * تاسك 74: الموظف يُعلَم بالحسم وبسببه — نظير BonusPaidNotification المعاكس.
- * الحسم بلا إشعارٍ مفاجأةٌ في كشف الراتب.
+ * Task 74: the employee is told of the deduction and its reason — the opposite counterpart of
+ * BonusPaidNotification. A deduction without a notification is a surprise on the payslip.
  */
 class DeductionRecordedNotification extends Notification
 {

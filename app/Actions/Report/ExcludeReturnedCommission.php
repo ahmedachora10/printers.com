@@ -8,17 +8,20 @@ use App\Models\ServiceInvoiceLine;
 use Illuminate\Database\Query\Builder;
 
 /**
- * القاعدة المشتركة لمعاملة عمولة الفاتورة المرتجعة (تاسك 10)، يستدعيها تقرير
- * العمولات والتقرير اليومي معاً حتى لا يعطيا رقمين مختلفين لليوم نفسه.
+ * The shared rule for treating a returned invoice's commission (Task 10), called by both the
+ * commission report and the daily report so they do not give two different figures for the same
+ * day.
  *
- * الاسترجاع يكتب صفاً سالباً مقابلاً بدل تعديل الـ ledger (فهو جدول للإضافة
- * فقط)، فالمقاصّة وحدها لا تستقيم إلا إذا صادف أن نافذة التقرير ضمّت الاستحقاق
- * والاسترجاع معاً. إسقاط الصفّين معاً يجعل «المستحق» صحيحاً في كل نافذة.
+ * A return writes an opposite negative row instead of modifying the ledger (an insert-only table),
+ * so offsetting alone only works if the report window happens to include both the earning and the
+ * return. Dropping both rows makes "due" correct in every window.
  *
- * أما ما **صُرِف** فعلاً فيبقى محسوباً: ذلك مال خرج من الصندوق ولا يُسترد (M14).
+ * What was actually **paid**, however, stays counted: that money left the drawer and is not
+ * recovered (M14).
  *
- * تاسك 283: وغيرُ مصروفٍ مجموعُه سالبٌ على السطر يبقى كذلك — نقصٌ رُحِّل إلى الصرف
- * القادم بتعديل مرتجعٍ بعد صرف عمولته، وإسقاطه يُظهر مستحقاً أكبر ممّا سيُصرف.
+ * Task 283: unpaid rows whose sum on the line is negative stay as well — a decrease carried to the
+ * next payout by revising a refund after its commission was paid, and dropping it would show more
+ * due than will be paid.
  */
 class ExcludeReturnedCommission
 {
@@ -51,7 +54,7 @@ class ExcludeReturnedCommission
      */
     public static function returnedInvoice(Builder $query): Builder
     {
-        // الصفّ لسطر الفاتورة (صاحبها) أو لأحد مساعديها.
+        // The row belongs to an invoice line (its owner) or to one of its helpers.
         return $query->selectRaw('1')
             ->from('service_invoices')
             ->where('service_invoices.status', InvoiceStatusEnum::RETURNED->value)

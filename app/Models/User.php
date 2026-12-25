@@ -70,14 +70,13 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     ];
 
     /**
-     * تاسك 86: مرفقات ملفّ الموظف — سيرة ذاتية، عقد، شهادة. على القرص الخاص
-     * وحده: هذه بياناتٌ شخصية لا تُخدم من رابطٍ مفتوح يُخمَّن، فالتنزيل يمرّ
-     * بمسارٍ محميّ بسياسة كما تفعل إيصالات التحويل.
+     * Task 86: the employee file's attachments — a CV, a contract, a certificate. On the private
+     * disk alone: this is personal data that is not served from an open guessable link, so the
+     * download goes through a policy-protected route, as transfer receipts do.
      *
-     * ولا تُقيَّد الأنواع هنا: التحقّق في
-     * {@see StoreUserAttachmentRequest} برسائل عربية،
-     * بينما `acceptsMimeTypes` ترفض بصمتٍ ملفاً صحيحاً اختلف تخمين نوعه
-     * (docx تُقرأ zip أحياناً).
+     * Types are not restricted here: validation is in {@see StoreUserAttachmentRequest} with Arabic
+     * messages, whereas `acceptsMimeTypes` silently refuses a valid file whose type was guessed
+     * differently (docx is sometimes read as zip).
      */
     public const ATTACHMENTS_COLLECTION = 'attachments';
 
@@ -122,7 +121,7 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     }
 
     /**
-     * تاسك 257: سجلّ الراتب بشهر سريانه، الأقدم أولاً.
+     * Task 257: the salary record by effective month, oldest first.
      *
      * @return HasMany<SalaryChange, $this>
      */
@@ -132,8 +131,8 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     }
 
     /**
-     * راتب الشهر: آخر تغييرٍ سرى في أوله أو قبله، وإلا صفر (قبل التعيين). من
-     * العلاقة المحمّلة — من يقرأ أشهراً لموظفين كثيرين يحمّلها مرّةً واحدة.
+     * The month's salary: the last change effective at its start or before, otherwise zero (before
+     * hiring). From the loaded relation — whoever reads months for many employees loads it once.
      */
     public function salaryFor(CarbonImmutable $month): float
     {
@@ -142,15 +141,16 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
         return (float) ($this->salaryChanges->last(fn (SalaryChange $change) => $change->effective_from <= $start)?->salary ?? 0);
     }
 
-    /** الراتب الساري هذا الشهر. */
+    /** The salary in effect this month. */
     public function currentSalary(): float
     {
         return $this->salaryFor(CarbonImmutable::now());
     }
 
     /**
-     * يسجّل راتباً يسري من أول الشهر المعطى. لا شيء إن كان هو الساري فيه أصلاً؛
-     * وتغييرٌ ثانٍ للشهر نفسه يستبدل صفّه (تصحيح).
+     * Records a salary effective from the first of the given month. Does nothing if it is already
+     * the one in effect then; and a second change for the same month replaces its row (a
+     * correction).
      */
     public function setSalary(float|int|string $salary, CarbonImmutable $from): void
     {
@@ -212,8 +212,8 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     }
 
     /**
-     * فروع المندوب التي يدير $actor عمولاتها: كلّها للسوبر أدمن، وفرعه وحده
-     * لمدير الفرع.
+     * The agent's branches whose commissions $actor manages: all of them for the super admin, and
+     * only their own branch for a branch manager.
      *
      * @return list<int>
      */
@@ -229,11 +229,11 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     public function roleName(): Attribute
     {
         return Attribute::make(
-            // لاراتراست يقرأ الأدوار مرّةً واحدةً ويحفظها على نسخة المستخدم، فقراءة
-            // الدور من عنده تُلغي استعلاماً ثانياً لنفس الصفّ — وتغييرُ الدور يُفرغ
-            // كاشه فلا يبقى دورٌ قديم.
-            // «مندوب» دورٌ إضافيٌّ يُضاف فوق دور الموظف، فالدور الأساسي هو غيرُه
-            // متى وُجد؛ والمندوب الصِّرف وحده يرجع AGENT. صفةُ المندوب تُقرأ بـ isAgent().
+            // Laratrust reads the roles once and keeps them on the user instance, so reading the
+            // role from it saves a second query for the same row — and changing the role flushes
+            // its cache, so no old role lingers. "Agent" is an extra role added on top of the
+            // employee's role, so the main role is the other one whenever there is one; only a pure
+            // agent returns AGENT. Being an agent is read with isAgent().
             get: function () {
                 $roles = $this->getRoles();
 
@@ -249,9 +249,10 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     }
 
     /**
-     * «مندوب أيضاً» من صفحة المستخدم يعطي الدور فقط، وقائمة مناديب الفاتورة تشترط
-     * ربطاً في agent_branch — فنربطه بفرعه بشروطٍ صفرية إن لم يكن مربوطاً بأي فرع،
-     * وتُضبط الشروط لاحقاً من صفحة المناديب. ربطٌ قائم لا يُمسّ.
+     * "Also an agent" on the user page grants the role only, while the invoice's agent list
+     * requires a link in agent_branch — so we link them to their branch with zero terms if they are
+     * not linked to any branch, and the terms are set later from the agents page. An existing link
+     * is not touched.
      */
     public function ensureAgentBranch(): void
     {
@@ -320,8 +321,8 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
     }
 
     /**
-     * Who can have raised an invoice, for a report's «الموظف» filter: the active
-     * users of the branch or branches (all branches when empty). Agents never create invoices.
+     * Who can have raised an invoice, for a report's "employee" filter: the active users of the
+     * branch or branches (all branches when empty). Agents never create invoices.
      *
      * @return \Illuminate\Support\Collection<int, array{id: int, name: string}>
      */

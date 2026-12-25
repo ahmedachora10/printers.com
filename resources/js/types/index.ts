@@ -10,7 +10,7 @@ export interface Impersonating {
 export interface AuthBranch {
     name: string;
     logoUrl: string | null;
-    /** تاسك 228 — null بلا اشتراك محدَّد (وللمندوب). */
+    /** Task 228 — null with no subscription set (and for an agent). */
     subscription: {
         state: SubscriptionState;
         endsAt: string;
@@ -42,7 +42,10 @@ export interface NavItem {
     url: string;
     icon?: LucideIcon | null;
     isActive?: boolean;
-    /** تاسك 196 — مفتاحه في pendingCounts، ووجهة البند ما دام عليه معلّق (البند نفسه إن غابت). */
+    /**
+     * Task 196 — its key in pendingCounts, and the item's destination while something is pending on
+     * it (the item itself if absent).
+     */
     pending?: { key: string; url?: string };
 }
 
@@ -51,9 +54,12 @@ export interface SharedData {
     quote: { message: string; author: string };
     auth: Auth;
     notifications?: NotificationsShared;
-    /** تاسك 196 — عدد المعلّق في كل طابور يقرّر فيه المستخدم. */
+    /** Task 196 — the number pending in each queue the user decides on. */
     pendingCounts?: Record<string, number>;
-    /** تاسك 189 — أقدم يومٍ يبلغه المحاسب في التقارير (YYYY-MM-DD)؛ null لغيره، وغائبٌ خارج التقارير. */
+    /**
+     * Task 189 — the oldest day the accountant can reach in reports (YYYY-MM-DD); null for others,
+     * and absent outside reports.
+     */
     reportMinDate?: string | null;
     [key: string]: unknown;
 }
@@ -74,24 +80,24 @@ export interface Agent {
     name: string;
 }   
 
-/** ترويسة الترقيم التي تُصاحب كل جدول مرقَّم قادم من BuildsPagedProps. */
+/** The pagination header accompanying every paginated table coming from BuildsPagedProps. */
 export interface PageMeta {
     current_page: number;
     last_page: number;
     total: number;
     per_page: number;
-    /** مدى الصفحة كما حسبه الخادم (تاسك 78) — null على صفحةٍ بلا نتائج. */
+    /** The page range as the server computed it (Task 78) — null on a page without results. */
     from: number | null;
     to: number | null;
 }
 
-/** خيارُ enum قادمٌ من الخادم: القيمة المخزَّنة وتسميتها العربية. */
+/** An enum option coming from the server: the stored value and its Arabic label. */
 export interface EnumOption<T extends string = string> {
     value: T;
     label: string;
 }
 
-/** جدولٌ مرقَّم: صفوف الصفحة الحالية وترويستها. */
+/** A paginated table: the current page's rows and its header. */
 export interface Paginated<T> {
     data: T[];
     meta: PageMeta;

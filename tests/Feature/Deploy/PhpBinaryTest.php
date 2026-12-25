@@ -14,7 +14,8 @@ afterEach(function () {
 it('يرجع إلى المُفسِّر الحالي حين لا يُضبط شيء ولا يوجد ea-php83', function () {
     $php = PhpBinary::describe();
 
-    // على هذا الجهاز لا وجود لمسارات cPanel، فالمنتظر هو المُفسِّر العامل.
+    // The cPanel paths do not exist on this machine, so what is expected is the running
+    // interpreter.
     expect($php['path'])->toBe(PHP_BINARY)
         ->and($php['versionId'])->toBe(PHP_VERSION_ID);
 });
@@ -50,8 +51,8 @@ it('يبني سطر تشغيلٍ مطلق الطرفين', function () {
 });
 
 it('يذكر المُفسِّر الصحيح في التحقّق المسبق حين تكون النسخة أقدم من المطلوب', function () {
-    // لا سبيل إلى تشغيل الاختبار على 8.2، فنكتفي بأن الحدّ هو المعلن عنه
-    // وأن الرسالة تُبنى من المسار المطلق لا من كلمة php المجرّدة.
+    // There is no way to run the test on 8.2, so it is enough that the limit is the declared one
+    // and that the message is built from the absolute path, not from the bare word php.
     expect(PhpBinary::MINIMUM)->toBe(80300)
         ->and(PhpBinary::artisanCommand())->not->toStartWith('php ');
 });

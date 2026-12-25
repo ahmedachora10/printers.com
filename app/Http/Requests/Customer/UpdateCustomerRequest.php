@@ -24,7 +24,7 @@ class UpdateCustomerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // السوبر أدمن يختار الفرع الذي تُعدَّل حقوله (الائتمان، المندوب، الملاحظات).
+            // The super admin picks the branch whose fields are edited (credit, agent, notes).
             'branch_id' => ['nullable', 'integer'],
             'full_name' => ['required', 'string', 'max:255'],
             'phone' => ['required', new PhoneNumber, Customer::uniquePhoneRule($this->route('customer'))],

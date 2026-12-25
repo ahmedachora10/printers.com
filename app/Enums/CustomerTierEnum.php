@@ -20,9 +20,9 @@ enum CustomerTierEnum: string
     }
 
     /**
-     * Ordinal rank used to compare two tiers. The engine no longer treats a
-     * lower rank as impossible — the tier follows cumulative spend up *and*
-     * down — so this only answers «أترقية هي أم تنزيل؟» for reporting.
+     * Ordinal rank used to compare two tiers. The engine no longer treats a lower rank as
+     * impossible — the tier follows cumulative spend up *and* down — so this only answers "is it a
+     * promotion or a demotion?" for reporting.
      */
     public function rank(): int
     {

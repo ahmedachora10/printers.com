@@ -38,7 +38,7 @@ class DashboardController extends Controller
             return redirect()->route('agent-portal.index');
         }
 
-        // تاسك 125: ولا لوحة لمراجع الحسابات — شاشاته المبيعات والتقارير.
+        // Task 125: no dashboard for the auditor either — their screens are sales and reports.
         if ($role === Roles::AUDITOR) {
             return redirect()->route('reports.sales');
         }
@@ -48,8 +48,8 @@ class DashboardController extends Controller
         $isAccountant = $role === Roles::ACCOUNTANT;
         $isEmployee = $role?->isEmployee() ?? false;
 
-        // Super-admin sees every branch, or those he picks (تاسك 128); everyone
-        // else is pinned to their own — ResolveReportScope folds both rules.
+        // Super-admin sees every branch, or those he picks (Task 128); everyone else is pinned to
+        // their own — ResolveReportScope folds both rules.
         $branchIds = $resolveScope->handle($request)['branchIds'];
         // Employees only ever see their own sales, dues and commissions.
         $userId = $isEmployee ? $user->id : null;
@@ -82,8 +82,9 @@ class DashboardController extends Controller
             'topServices' => $this->topServices($branchIds, $userId, $windowStart),
             'recentInvoices' => $this->recentInvoices($branchIds, $userId),
             'incentive' => $isEmployee ? $this->incentive($user->id) : null,
-            // الخصومات تُعرض للموظف دائماً ولو كانت صفراً: الغرض ألّا يفاجئه الحسم
-            // في كشف الراتب، وكارتٌ يختفي عند الصفر لا يُطمئن أحداً.
+            // Deductions are always shown to the employee even when zero: the point is that a
+            // deduction does not surprise them on the payslip, and a card that disappears at zero
+            // reassures no one.
             'deductions' => $isEmployee ? $this->deductions($user->id) : null,
             'scope' => [
                 'isSuper' => $isSuper,
@@ -91,7 +92,7 @@ class DashboardController extends Controller
                 'userName' => $user->name,
                 'trendDays' => self::TREND_DAYS,
             ],
-            // تاسك 128: فلتر الفروع للسوبر أدمن وحده — قائمةٌ مفصولةٌ بفواصل.
+            // Task 128: the branch filter is for the super admin only — a comma-separated list.
             'branches' => $isSuper ? Branch::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : [],
             'filters' => ['branch' => $isSuper && $branchIds ? implode(',', $branchIds) : null],
         ]);
@@ -110,9 +111,9 @@ class DashboardController extends Controller
     }
 
     /**
-     * تاسك 202 — أحداث التحصيل (CollectionEvents) لجدول فواتير في نافذة: كل
-     * دفعة بقدرها يوم قبضها، والمرتجع سالباً يوم تسجيله. للموظف نصيبه منها
-     * بعد توزيع حصص المساعدين (تاسك 204).
+     * Task 202 — collection events (CollectionEvents) for an invoice table within a window: each
+     * payment for its value on the day received, and a refund negative on the day recorded. The
+     * employee gets their part after the helpers' shares are distributed (Task 204).
      */
     private function salesEvents(string $table, array $branchIds, ?int $userId, Carbon $from, ?Carbon $to = null): Builder
     {
@@ -167,8 +168,8 @@ class DashboardController extends Controller
             }
         }
 
-        // أجوبة العميل (السؤال 7): حصة المنتجات من فواتير الخدمات — بلا الشحن —
-        // تنتقل إلى خط المنتجات؛ مجموع الخطّين لا يتغيّر.
+        // Client answers (question 7): the products' share of service invoices — without shipping —
+        // moves to the products line; the sum of the two lines does not change.
         $moved = $this->salesEvents('service_invoices', $branchIds, $userId, $windowStart)
             ->joinSub(ServiceInvoiceLine::productShares(), 'pf', 'pf.invoice_id', '=', 'events.invoice_id')
             ->groupBy(DB::raw('DATE(events.realized_at)'))
@@ -189,14 +190,15 @@ class DashboardController extends Controller
     }
 
     /**
-     * Net collected revenue per payment method over the window, merged across
-     * both tables.
+     * Net collected revenue per payment method over the window, merged across both tables.
      *
-     * تاسكا 117/283 — أحداث التحصيل لا رؤوس الفواتير: طريقة كل دفعة على صفّها، والمرتجع
-     * سالبٌ بطريقة ردّه يوم تسجيله. فمجموع الرسم = مبيعات المدى (salesBetween).
+     * Tasks 117/283 — collection events, not invoice headers: each payment's method is on its row,
+     * and a refund is negative by its refund method on the day recorded. So the chart's sum = the
+     * range's sales (salesBetween).
      *
-     * وما بقي بلا طريقة بعد ذلك فواتيرُ قديمة سابقة لإلزام طريقة الدفع (تاسك 59):
-     * تبقى شريحتها ظاهرةً موسومةً — حذف إيرادٍ حقيقي من رسمٍ أسوأ من إظهاره.
+     * What still has no method after that are old invoices from before the payment method became
+     * mandatory (Task 59): their slice stays visible and labelled — dropping real revenue from a
+     * chart is worse than showing it.
      *
      * @return array<int, array{name: string, total: float}>
      */
@@ -292,7 +294,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * ما حُسم على الموظف هذا الشهر، ومجمله، وآخر سببٍ حُسم لأجله.
+     * What was deducted from the employee this month, overall, and the last reason for a deduction.
      *
      * @return array{monthTotal: float, monthCount: int, total: float, lastReason: ?string, lastDate: ?string}
      */

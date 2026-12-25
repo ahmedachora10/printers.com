@@ -17,7 +17,7 @@ class UpdateCatalogSubcategoryRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        // A row never changes owner nor parent (تاسك 47).
+        // A row never changes owner nor parent (Task 47).
         $subcategory = $this->route('subcategory');
 
         return [

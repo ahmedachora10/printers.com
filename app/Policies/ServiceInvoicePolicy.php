@@ -47,7 +47,7 @@ class ServiceInvoicePolicy
             || $user->roleName->isAccountant();
     }
 
-    /** تاسك 125 — طوابير المراجعة (طلبات الاسترجاع): من يعتمد، ومراجع الحسابات يطّلع. */
+    /** Task 125 — the review queues (return requests): whoever approves, and the auditor may view. */
     public function viewReviewQueue(User $user): bool
     {
         return $this->review($user) || $user->roleName->isAuditor();
@@ -60,11 +60,12 @@ class ServiceInvoicePolicy
     }
 
     /**
-     * تاسك 99 — تغيير طريقة الدفع، قبل الاعتماد وبعده: خطأ الكاشير في الطريقة
-     * يُكتشف غالباً بعد إقفال الفاتورة. لا يمسّ الملغاة ولا المرتجعة — قصّتهما
-     * أُغلقت. وما عداهما فهي سلطةُ الاعتماد نفسها في أي حالة: المحاسب هو من
-     * يحصّل ويسجّل الدفعات، فتصحيح الطريقة — على الفاتورة أو على صفّ دفعةٍ
-     * منها — من عمله (يلغي قَصْرَ تاسك 107 على مدير الفرع بعد الإقفال).
+     * Task 99 — changing the payment method, before approval and after: a cashier's mistake in the
+     * method is usually found after the invoice is closed. It does not touch cancelled or returned
+     * ones — their story is over. Otherwise it is the approval authority itself in any status: the
+     * accountant is the one who collects and records payments, so correcting the method — on the
+     * invoice or on one of its payment rows — is their job (this lifts Task 107's restriction to
+     * the branch manager after closing).
      */
     public function changePaymentMethod(User $user, ServiceInvoice $invoice): bool
     {
@@ -87,8 +88,8 @@ class ServiceInvoicePolicy
     }
 
     /**
-     * توصيلٌ بعد اعتماد الفاتورة: يطلبه كلُّ من في الفرع عدا مراجع الحسابات،
-     * ويُضاف إلى الفاتورة حين يعتمده المحاسب (approveShipment).
+     * Delivery after the invoice is approved: requested by anyone in the branch except the auditor,
+     * and added to the invoice when the accountant approves it (approveShipment).
      */
     public function requestShipment(User $user, ServiceInvoice $invoice): bool
     {
@@ -103,8 +104,9 @@ class ServiceInvoicePolicy
     }
 
     /**
-     * الخصم الإضافي: من يحصّل، والموظف على فاتورته هو — وخصمه لا ينزل بسعر
-     * سطرٍ تحت أرضية الخدمة (ApplyInvoiceDiscountAction).
+     * The extra discount: whoever collects, and the employee on their own invoice — and their
+     * discount does not bring a line's price below the service's floor
+     * (ApplyInvoiceDiscountAction).
      */
     public function discount(User $user, ServiceInvoice $invoice): bool
     {
@@ -113,24 +115,23 @@ class ServiceInvoicePolicy
     }
 
     /**
-     * Who may re-edit an invoice — its services, quantities, prices and the
-     * materials cost — and only while it is still DUE: its owning employee, or
-     * a branch admin (or super admin) in its branch correcting it before
-     * approval — تاسك 70. The materials cost is the case that needs it: it comes
-     * off the employee's own commission base, so تاسك 54 bars the employee from
-     * typing it, leaving the branch admin as the only one who can.
+     * Who may re-edit an invoice — its services, quantities, prices and the materials cost — and
+     * only while it is still DUE: its owning employee, or a branch admin (or super admin) in its
+     * branch correcting it before approval — Task 70. The materials cost is the case that needs it:
+     * it comes off the employee's own commission base, so Task 54 bars the employee from typing it,
+     * leaving the branch admin as the only one who can.
      *
-     * **The accountant is deliberately out.** He reviews the money, not the
-     * work: on the employee's invoice he may correct the customer details and
-     * name the payment method — updateCustomer() and updateStatus() below — but
-     * a service, a price or a materials cost is not his to move. Letting him
-     * edit here would let him rewrite the base of a commission he then approves.
+     * **The accountant is deliberately out.** They review the money, not the work: on the
+     * employee's invoice they may correct the customer details and name the payment method —
+     * updateCustomer() and updateStatus() below — but a service, a price or a materials cost is not
+     * theirs to move. Letting them edit here would let them rewrite the base of a commission they
+     * then approve.
      *
-     * بعد الاعتماد (مدفوعة أو مدفوعة جزئياً) يعدّلها مدير الفرع ومدير النظام
-     * وحدهما — كفاتورة المنتجات (ProductInvoicePolicy::update) — ما لم تُلغَ أو
-     * تُرتجع كاملةً؛ والمرتجع الجزئي لا يمنع (تاسك 285). والتعديل يفكّ ما كتبه
-     * الاعتماد ثم يعيد كتابته (UpdateServiceInvoiceAction)، وحرّاس العمولة
-     * المصروفة ودفعة المندوب والمرتجعات هناك.
+     * After approval (paid or partially paid) only the branch manager and the super admin edit it —
+     * like a product invoice (ProductInvoicePolicy::update) — unless it is cancelled or fully
+     * returned; a partial refund does not block it (Task 285). The edit undoes what the approval
+     * wrote and then writes it again (UpdateServiceInvoiceAction), and the guards for paid
+     * commission, agent payouts and refunds are there.
      */
     public function update(User $user, ServiceInvoice $invoice): bool
     {
@@ -158,10 +159,10 @@ class ServiceInvoicePolicy
     }
 
     /**
-     * Who may stamp "تم تسليم العمل" (تاسك 31): whoever hands the finished work
-     * over the counter — the employee who raised the invoice, or a branch admin
-     * or accountant in its branch. An already-delivered, cancelled or returned
-     * invoice has nothing left to deliver, so the control disappears with it.
+     * Who may stamp "work delivered" (Task 31): whoever hands the finished work over the counter —
+     * the employee who raised the invoice, or a branch admin or accountant in its branch. An
+     * already-delivered, cancelled or returned invoice has nothing left to deliver, so the control
+     * disappears with it.
      */
     public function deliver(User $user, ServiceInvoice $invoice): bool
     {
@@ -179,9 +180,10 @@ class ServiceInvoicePolicy
     }
 
     /**
-     * تاسك 100 — من يرى المحادثة الداخلية: مَن يرى أرقام الفاتورة الداخلية
-     * (المراجعون وصاحبها، قاعدة InvoiceResource::showsInternalCostsTo)، ومعهم
-     * موظفٌ أُشير إليه في الخيط فصار مشاركاً. المندوب خارج `view` أصلاً.
+     * Task 100 — who sees the internal thread: whoever sees the invoice's internal figures (the
+     * reviewers and its owner, the InvoiceResource::showsInternalCostsTo rule), plus an employee
+     * who was mentioned in the thread and so became a participant. The agent is outside `view` to
+     * begin with.
      */
     public function viewMessages(User $user, ServiceInvoice $invoice): bool
     {
@@ -194,20 +196,26 @@ class ServiceInvoicePolicy
             || DB::table('invoice_thread_participants')->where(['user_id' => $user->id, 'service_invoice_id' => $invoice->id])->exists();
     }
 
-    /** المحادثة المغلقة تُقرأ ولا يُكتب فيها حتى يفتحها مدير الفرع. */
+    /** A closed thread is read but not written in until the branch manager reopens it. */
     public function postMessage(User $user, ServiceInvoice $invoice): bool
     {
         return $invoice->messages_closed_at === null && $this->viewMessages($user, $invoice);
     }
 
-    /** تعديل الرسائل وحذفها وإغلاق المحادثة: مدير فرع الفاتورة والسوبر أدمن. */
+    /**
+     * Editing and deleting messages and closing the thread: the invoice's branch manager and the
+     * super admin.
+     */
     public function moderateMessages(User $user, ServiceInvoice $invoice): bool
     {
         return $user->roleName->isSuperAdmin()
             || ($user->roleName->isBranchAdmin() && $user->branchId === $invoice->branch_id);
     }
 
-    /** «تم الإجراء» يضعها من يرى الخيط على رسالةِ غيره — لا المرسل على رسالته. */
+    /**
+     * "Done" is set by whoever sees the thread on someone else's message — not by the sender on
+     * their own.
+     */
     public function actionMessage(User $user, ServiceInvoice $invoice, InvoiceMessage $message): bool
     {
         return $message->user_id !== $user->id && $this->viewMessages($user, $invoice);
@@ -225,7 +233,7 @@ class ServiceInvoicePolicy
             && $user->id === $invoice->user_id
             && $invoice->status !== InvoiceStatusEnum::CANCELLED
             && $invoice->status !== InvoiceStatusEnum::RETURNED
-            // تاسك 135: طلبٌ مفتوح واحد لكل فاتورة.
+            // Task 135: a single open request per invoice.
             && ! $invoice->returnRequests()->where('status', ReturnRequestStatusEnum::PENDING)->exists();
     }
 }

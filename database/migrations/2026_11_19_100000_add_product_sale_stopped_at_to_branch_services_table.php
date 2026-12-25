@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * «إيقاف البيع كخدمة»: الخدمة المربوطة بالمنتج لا تُحذف — فواتيرها القديمة
-     * وعمولاتها تشير إليها — بل يُختم إيقافها، وإعادة التحويل تمحو الختم.
+     * "Stop selling as a service": the service linked to the product is not deleted — its old
+     * invoices and commissions point to it — but is stamped as stopped, and converting again clears
+     * the stamp.
      */
     public function up(): void
     {

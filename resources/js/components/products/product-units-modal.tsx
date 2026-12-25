@@ -15,8 +15,8 @@ interface Props {
 }
 
 /**
- * وحدات القياس العامة (قطعة، متر طولي، رول، كرتون…) — للسوبر أدمن وحده.
- * إضافة وإعادة تسمية وحذف وحدة غير مستعملة، بلا صفحة مستقلة.
+ * The general measuring units (piece, linear meter, roll, carton…) — for the super admin alone.
+ * Adding, renaming and deleting an unused unit, without a separate page.
  */
 export default function ProductUnitsModal({ open, onOpenChange, units }: Props) {
     const add = useForm({ name: '' });

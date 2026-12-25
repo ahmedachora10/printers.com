@@ -7,11 +7,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 214: كل شريحة تُصرف مستقلّةً — صفٌّ في bonus_payments لكل شريحة، والفهرس
- * الفريد يمنع صرف الشريحة نفسها مرتين.
+ * Task 214: each tier is paid independently — a row in bonus_payments per tier, and the unique
+ * index prevents paying the same tier twice.
  *
- * الصفوف القديمة: خطة الشريحة الواحدة = 1، وذات الشرائح صُرفت فيها الأعلى المبلوغة
- * وحدها (تاسك 105) — والخطة مجمَّدة منذ الصرف، فرقمها يُشتقّ من achieved_amount.
+ * Old rows: a single-tier plan = 1, and in one with tiers only the highest reached was paid (Task
+ * 105) — and the plan is frozen since payment, so its number is derived from achieved_amount.
  */
 return new class extends Migration
 {

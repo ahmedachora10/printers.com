@@ -13,12 +13,15 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * تاسك 86: مرفقات ملفّ الموظف. الملفات على القرص الخاص، ولا رابط مباشر لأيّها —
- * كلّ تنزيلٍ يمرّ من هنا بعد سياسة، تماماً كإيصالات التحويل.
+ * Task 86: employee file attachments. The files are on private storage with no direct link to any
+ * of them — every download goes through here after a policy check, exactly like transfer receipts.
  */
 class UserAttachmentController extends Controller
 {
-    /** قائمة المرفقات كـJSON — النافذة تقرأها وتُحدّثها بعد كل رفعٍ أو حذف. */
+    /**
+     * The attachment list as JSON — the dialog reads it and refreshes it after every upload or
+     * deletion.
+     */
     public function index(User $user): JsonResponse
     {
         Gate::authorize('viewAttachments', $user);
@@ -41,7 +44,10 @@ class UserAttachmentController extends Controller
         return back()->with('success', 'تم رفع المرفقات بنجاح');
     }
 
-    /** بثّ الملف بعد التحقّق أنه مرفقُ **هذا** المستخدم لا مرفقٌ بمعرّفٍ صحيح فحسب. */
+    /**
+     * Streams the file after verifying it is an attachment of **this** user, not merely one with a
+     * valid id.
+     */
     public function download(User $user, Media $media, Request $request): Response
     {
         Gate::authorize('viewAttachments', $user);
@@ -59,8 +65,8 @@ class UserAttachmentController extends Controller
     }
 
     /**
-     * المعرّف وحده لا يكفي: وسائطٌ تخصّ مستخدماً آخر (أو فاتورةً) لا تُبثّ من
-     * مسار مستخدمٍ يملك المستدعي صلاحيةَ الاطّلاع عليه.
+     * The id alone is not enough: media belonging to another user (or an invoice) is not streamed
+     * through the route of a user the caller may view.
      */
     private function ownedMedia(User $user, Media $media): Media
     {

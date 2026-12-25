@@ -26,7 +26,10 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 interface Props {
     items: PaginatedExpenseCategory;
-    /** للسوبر أدمن وحده — عمود «النطاق» وفلتر الفرع ومنتقي الفرع عند الإضافة. */
+    /**
+     * For the super admin alone — the scope column, the branch filter and the branch picker when
+     * adding.
+     */
     branches: { id: number; name: string }[] | null;
     filters: {
         search?: string;
@@ -70,7 +73,7 @@ export default function ExpenseCategoriesIndex({ items, branches, filters }: Pro
                 cell: (item) => (
                     <span className="flex items-center gap-2 font-medium">
                         {item.name}
-                        {/* مدير الفرع يرى الفئة العامة أو المشتركة ولا يملكها. */}
+                        {/* The branch manager sees a general or shared category and does not own it. */}
                         {!branches && !item.canEdit && (
                             <Badge variant="outline" className="text-muted-foreground font-normal">
                                 {item.branches?.length ? 'مشتركة' : 'عامة'}

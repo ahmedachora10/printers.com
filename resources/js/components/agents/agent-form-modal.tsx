@@ -37,7 +37,7 @@ interface BranchTermRow {
     discount_mode: AgentDiscountMode;
     discount_type: AgentDiscountType;
     rate: string;
-    /** تاسك 69: خصم تكلفة الخامات من قاعدة العمولة بالنسبة في هذا الفرع. */
+    /** Task 69: deducting the materials cost from the percentage commission's base in this branch. */
     deduct_materials: boolean;
 }
 
@@ -380,8 +380,8 @@ export default function AgentFormModal({ open, onOpenChange, agent, agentTypes, 
                                         />
                                     </div>
                                 </div>
-                                {/* تاسك 69: the owner's percentage can bear the line's
-                                    materials cost the way the employee's already does. */}
+                                {/* Task 69: the owner's percentage can bear the line's materials
+                                    cost the way the employee's already does. */}
                                 <label className="bg-background flex cursor-pointer items-start gap-2 rounded-md border p-2.5">
                                     <Checkbox
                                         id={`agent-deduct-materials-${index}`}

@@ -13,15 +13,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * «بيع كخدمة»: المنتج يُباع من شاشة الموظف كسطر خدمةٍ عادي، فيأخذ كل ما في
- * الخدمات — الاعتماد والعمولة والمساعدين والمندوبين والشحن والإرجاع — بالكود نفسه.
+ * "Sell as a service": the product is sold from the employee screen as an ordinary service line, so
+ * it gets everything services have — approval, commission, helpers, agents, shipping and returns —
+ * through the same code.
  *
- * تُنشأ له مرةً واحدة خدمةُ فرعٍ مربوطة به (`branch_services.product_id`) بقالبٍ
- * خاصٍّ بفرعه، وخامتُها المنتج نفسه بكمية 1 — فمنها يُسحب المخزون. ثم تتبع
- * المنتج عند كل حفظ ({@see sync()}): الاسم وسعر البيع والتكلفة والحالة.
+ * A branch service linked to it (`branch_services.product_id`) is created once, on a template
+ * private to its branch, with the product itself at quantity 1 as its material — that is where
+ * stock is drawn. It then follows the product on every save ({@see sync()}): name, selling price,
+ * cost and status.
  *
- * التكلفة تُكتب «تكلفة الخامات» فتُطرح من أساس العمولة: العمولة من الربح. ومنتجٌ
- * تكلفته صفر يصير خدمةً مفتوحة التكلفة يكتبها الموظف وقت البيع (تاسك 77).
+ * The cost is written as the "materials cost", so it comes off the commission base: commission is
+ * on the profit. A product with zero cost becomes an open-cost service whose cost the employee
+ * types at the sale (Task 77).
  */
 class SellProductAsServiceAction
 {
@@ -31,7 +34,7 @@ class SellProductAsServiceAction
         private readonly SeedUserServiceCommissionsAction $seedCommissions,
     ) {}
 
-    /** @param  float|null  $commissionPct  null = عمولة كل موظف الأساسية (تاسك 277)، ورقمٌ = للجميع. */
+    /** @param  float|null  $commissionPct  null = each employee's base commission (Task 277), a number = for everyone. */
     public function handle(Product $product, ?float $commissionPct): BranchService
     {
         return DB::transaction(function () use ($product, $commissionPct): BranchService {
@@ -41,9 +44,9 @@ class SellProductAsServiceAction
                 return $existing;
             }
 
-            // إعادة تحويلٍ بعد إيقاف: الخدمة نفسها تعود — لا قالبٌ مكرّر — والنسبة
-            // المُدخلة تسري على الموظفين جميعاً كما في التحويل الأول؛ وبلا نسبة
-            // تبقى الصفوف القائمة ويُملأ الناقص بالأساسية.
+            // Converting again after stopping: the same service comes back — no duplicate template
+            // — and the entered rate applies to all employees as in the first conversion; without a
+            // rate the existing rows stay and missing ones are filled with the base commission.
             if ($existing !== null) {
                 $existing->update([
                     'product_sale_stopped_at' => null,
@@ -70,7 +73,8 @@ class SellProductAsServiceAction
                 'product_id' => $product->id,
                 'base_commission_pct' => $commissionPct ?? 0,
                 'max_discount_pct' => 0,
-                // صفوف عمولة الموظفين بالنسبة المُدخلة، أو بعمولة كلٍّ الأساسية إن لم تُدخل.
+                // Employee commission rows at the entered rate, or each one's base commission if
+                // none was entered.
                 'seed_commission_pct' => $commissionPct,
                 ...$this->mirrored($product),
             ]);
@@ -84,12 +88,13 @@ class SellProductAsServiceAction
     }
 
     /**
-     * «تحويل إلى منتجات» (أجوبة العميل، 5 ديسمبر 2026): خدمةٌ قائمة تصير المنتجَ
-     * المربوط — **الصف نفسه** (`branch_service.id`) فلا يضيع شيءٌ عليه: عمولات
-     * الموظفين والمندوبين، المفضلة، الحدود، أمثلة الملاحظات، وكل فاتورة قديمة.
+     * "Convert to products" (client answers, 5 December 2026): an existing service becomes the
+     * linked product — on the **same row** (`branch_service.id`), so nothing on it is lost:
+     * employee and agent commissions, favourites, limits, note examples and every old invoice.
      *
-     * والقالب العام (أو المشترك مع فروع أخرى) يُنسخ للفرع ويُعاد توجيه الخدمة
-     * إليه، لأن `sync()` يعيد تسمية القالب باسم المنتج فلا يمسّ خدمات الفروع الأخرى.
+     * A general template (or one shared with other branches) is copied for the branch and the
+     * service repointed to it, because `sync()` renames the template after the product and must not
+     * affect the other branches' services.
      */
     public function adopt(BranchService $branchService, Product $product): BranchService
     {
@@ -115,7 +120,8 @@ class SellProductAsServiceAction
             $branchService->product_sale_stopped_at = null;
             $branchService->save();
 
-            // الخامات = الموجودة + المنتج نفسه بكمية 1 — منه يُسحب المخزون.
+            // Materials = the existing ones + the product itself at quantity 1 — that is where
+            // stock is drawn.
             $materials = $branchService->materials()->get(['product_id', 'qty_per_unit', 'waste_pct'])
                 ->reject(fn ($m) => $m->product_id === $product->id)
                 ->map(fn ($m) => ['product_id' => $m->product_id, 'qty_per_unit' => (float) $m->qty_per_unit, 'waste_pct' => (float) $m->waste_pct])
@@ -151,20 +157,22 @@ class SellProductAsServiceAction
     }
 
     /**
-     * «إيقاف البيع كخدمة»: يعود المنتج منتجاً فقط. الخدمة تُعطَّل ولا تُحذف —
-     * الفواتير المفتوحة عليها تكمل طبيعياً ويُسحب مخزونها عند الدفع.
+     * "Stop selling as a service": the product becomes just a product again. The service is
+     * disabled, not deleted — open invoices on it complete normally and draw their stock on
+     * payment.
      */
     public function stop(Product $product): void
     {
         $product->branchService?->update(['product_sale_stopped_at' => now(), 'is_active' => false]);
     }
 
-    /** يُستدعى من حفظ المنتج وحذفه (Product::booted). */
+    /** Called when the product is saved or deleted (Product::booted). */
     public function sync(Product $product): void
     {
         $branchService = $product->branchService()->with('serviceTemplate')->first();
 
-        // الموقوفة لا تتبع حالة المنتج، وإلا أعادها تفعيلُه إلى شاشة الموظف.
+        // A stopped service does not follow the product's status, or activating the product would
+        // bring it back to the employee screen.
         if ($branchService === null || $branchService->product_sale_stopped_at !== null) {
             return;
         }
@@ -175,14 +183,15 @@ class SellProductAsServiceAction
         });
     }
 
-    /** @return array<string, mixed> ما تأخذه الخدمة من المنتج */
+    /** @return array<string, mixed> What the service takes from the product */
     private function mirrored(Product $product): array
     {
         return [
             'pricing_type' => $product->pricing_type->value,
-            // «سعر وحدة القياس»: سعر القطعة أو سعر المتر، يملأ السطر في نقطة البيع.
+            // "Unit price": the price per piece or per meter, which fills the line in the POS.
             'price_per_sqm' => $product->selling_price,
-            // تاسك 241: شرائح الكمية بالشكل نفسه — يبيع الموظف بشرائح المنتج وحدودها.
+            // Task 241: quantity tiers in the same shape — the employee sells with the product's
+            // tiers and limits.
             'price_tiers' => $product->price_tiers,
             'has_materials' => true,
             'materials_cost' => $product->cost_price,

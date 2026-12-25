@@ -16,8 +16,8 @@ use function Pest\Laravel\get;
 uses(RefreshDatabase::class);
 
 /**
- * جدولا صفحة العميل — سجلّ الفواتير وسجلّ النقاط — كانا مقصوصين بحدٍّ ثابت
- * (100 و50) بلا سبيل إلى ما وراءه. صارا مرقَّمين، كلٌّ باسم صفحته.
+ * The customer page's two tables — the invoice log and the points log — were cut at a fixed limit
+ * (100 and 50) with no way to what is beyond. They are now paginated, each under its own page name.
  */
 function makeInvoices(string $table, int $count, string $prefix): void
 {
@@ -34,7 +34,7 @@ function makeInvoices(string $table, int $count, string $prefix): void
             'vat_amount' => 13.04,
             'total_amount' => 100,
             'status' => 'paid',
-            // ترتيب تنازلي مضمون: كلما كبر i تأخّر التاريخ.
+            // A guaranteed descending order: the larger i, the later the date.
             'created_at' => now()->subDays(100 - $i),
             'updated_at' => now(),
         ];
@@ -75,7 +75,8 @@ describe('Customer history paging', function () {
                 ->where('invoiceHistory.meta.current_page', 2));
     });
 
-    // الاتحاد يفرز على المجموع لا على كل جدول وحده، فالنوعان يتداخلان بالتاريخ.
+    // The union sorts over the whole, not over each table alone, so the two types interleave by
+    // date.
     it('interleaves both invoice types in date order', function () {
         makeInvoices('service_invoices', 6, 'SINV');
         makeInvoices('product_invoices', 6, 'INV');
@@ -89,7 +90,8 @@ describe('Customer history paging', function () {
                 rsort($sorted);
 
                 expect($dates)->toBe($sorted)
-                    // لو فُرز كل جدول وحده لجاءت الصفحة الأولى من نوع واحد
+                    // Had each table been sorted alone, the first page would have come from a
+                    // single type
                     ->and(array_unique(array_column($rows, 'type')))->toHaveCount(2);
             });
     });
@@ -136,7 +138,7 @@ describe('Customer history paging', function () {
                 ->where('loyaltyHistory.meta.current_page', 3));
     });
 
-    // مفتاحان مختلفان: التنقّل في جدول لا يُرجع الآخر إلى أوّله.
+    // Two different keys: navigating one table does not send the other back to its start.
     it('keeps the two tables on independent page keys', function () {
         makeInvoices('service_invoices', 15, 'SINV');
         LoyaltyTransaction::factory()->count(15)->create([
@@ -180,7 +182,7 @@ describe('Customer history paging', function () {
 
         get(route('customers.show', $this->customer))->assertOk();
 
-        // ثلاثة جداول تُفحص: الخدمات والمنتجات وحركات الولاء — مرة لكل منها.
+        // Three tables are checked: services, products and loyalty movements — once each.
         expect($schemaLookups)->toBe(3);
     });
 });

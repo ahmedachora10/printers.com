@@ -15,8 +15,8 @@ import { Plus, Trash2 } from 'lucide-react';
 const CUSTOM_ITEM = '__custom__';
 
 /**
- * تاسك 67: a request line is counted in the unit its product is defined with —
- * pieces, or square metres for an item stocked by the metre.
+ * Task 67: a request line is counted in the unit its product is defined with — pieces, or square
+ * metres for an item stocked by the metre.
  */
 const unitLabel = (isSqm: boolean) => (isSqm ? 'م²' : 'قطعة');
 

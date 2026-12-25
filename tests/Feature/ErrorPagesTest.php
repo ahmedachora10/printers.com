@@ -50,8 +50,9 @@ describe('Error Pages', function () {
             ->assertInertia(fn ($page) => $page->component('errors/404'));
     });
 
-    // كان العنوان المجهول يُرمى من الموجِّه قبل وسائط الويب، فتصل الصفحةُ
-    // بلا auth وتنكسر في المتصفّح. المشاركات دليلُ مرورها بالوسائط.
+    // An unknown address used to be thrown from the router before the web middleware, so the page
+    // arrived without auth and broke in the browser. The shared props are the proof that it went
+    // through the middleware.
     it('shares the usual Inertia props on the 404 page of an unknown route', function () {
         $user = User::factory()->create();
         $user->addRole('branch-admin');

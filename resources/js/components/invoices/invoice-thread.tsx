@@ -16,14 +16,14 @@ type Mentionable = Thread['mentionables'][number];
 const textareaClass =
     'border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[72px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
-// كل كتابة تعيد الخيط وحده — لا تُعاد الفاتورة ولا يقفز التمرير.
+// Every write returns the thread alone — the invoice is not reloaded and the scroll does not jump.
 const reload = { preserveScroll: true, only: ['thread'] };
 
 function firstError(errors: Record<string, string>, fallback: string): string {
     return Object.values(errors)[0] ?? fallback;
 }
 
-/** إغلاق المحادثة وفتحها — في بطاقتها وفي قائمة الملاحظات (تاسك 221). */
+/** Closing and reopening the thread — on its card and in the notes list (Task 221). */
 export function ThreadCloseButton({ invoiceId, closedAt, only }: { invoiceId: number; closedAt: string | null; only?: string[] }) {
     return (
         <Button variant="outline" size="sm" onClick={() => router.patch(messagesRoute.toggleClosed.url(invoiceId), {}, { preserveScroll: true, only })}>
@@ -34,14 +34,17 @@ export function ThreadCloseButton({ invoiceId, closedAt, only }: { invoiceId: nu
 }
 
 /**
- * تاسك 100 — المحادثة الداخلية لفاتورة الخدمات، بدل بطاقة الملاحظة الواحدة
- * (تاسك 95). رسائل تتراكم ولا تُستبدل، @ لدورٍ أو لشخص، مرفقات، و«تم الإجراء».
- * تعديل الرسائل وحذفها وإغلاق المحادثة لمدير الفرع والسوبر أدمن وحدهما.
+ * Task 100 — a service invoice's internal thread, replacing the single note card (Task 95).
+ * Messages accumulate and are not replaced, @ for a role or a person, attachments, and "done".
+ * Editing and deleting messages and closing the thread are for the branch manager and super admin
+ * alone.
  *
- * الخيط prop مستقلّ لا حقلٌ في الفاتورة، فلا يبلغ حمولة الطباعة أصلاً.
+ * The thread is a separate prop, not a field in the invoice, so it never reaches the print payload
+ * at all.
  */
 export default function InvoiceThread({ invoiceId, thread }: { invoiceId: number; thread: Thread }) {
-    // الاستطلاع يطلب الخيط وحده، وقراءته على الخادم تقدّم موضع القراءة.
+    // Polling requests the thread alone, and reading it on the server moves the read position
+    // forward.
     usePoll(30000, { only: ['thread'] });
 
     const listRef = useRef<HTMLOListElement>(null);
@@ -83,7 +86,7 @@ export default function InvoiceThread({ invoiceId, thread }: { invoiceId: number
     );
 }
 
-/** «تم الإجراء» ⟵ «مقروءة» ⟵ «جديدة» — من جهة مرسلها. */
+/** "Done" ⟵ "read" ⟵ "new" — from its sender's side. */
 function StatusBadge({ message }: { message: InvoiceMessage }) {
     if (message.deletedAt || message.authorId === null) return null;
 
@@ -248,11 +251,11 @@ function MessageItem({ message, canModerate }: { message: InvoiceMessage; canMod
 }
 
 /**
- * خانة الإرسال. «@» يفتح قائمة من يُشار إليه، والاختيار يُدرج «@الاسم» في النص
- * ويضيف رمزه إلى `mentions` — الخادم لا يحلّل النص.
+ * The composer. "@" opens the list of who can be mentioned, and choosing inserts "@name" in the
+ * text and adds their token to `mentions` — the server does not parse the text.
  *
- * تاسك 208: «#» (أو زرّ «خاصة») يفتح القائمة نفسها لاختيار من تُرسل إليه الرسالة
- * خاصةً — لا يراها غيره وغير مرسلها. بلا اختيار تبقى للجميع.
+ * Task 208: "#" (or the private button) opens the same list to choose who the message is sent to
+ * privately — no one but them and its sender sees it. Without a choice it stays for everyone.
  */
 function Composer({ invoiceId, mentionables }: { invoiceId: number; mentionables: Mentionable[] }) {
     const [body, setBody] = useState('');
@@ -268,7 +271,7 @@ function Composer({ invoiceId, mentionables }: { invoiceId: number; mentionables
     function insertMention(option: Mentionable) {
         const el = textareaRef.current;
         const caret = el?.selectionStart ?? body.length;
-        // «@» الذي فتح القائمة يُستبدل بالاسم لا يُكرَّر.
+        // The "@" that opened the list is replaced by the name, not repeated.
         const before = body.slice(0, caret).replace(/@$/, '');
         const inserted = `${before}@${option.label} `;
         setBody(inserted + body.slice(caret));
@@ -286,7 +289,7 @@ function Composer({ invoiceId, mentionables }: { invoiceId: number; mentionables
             messagesRoute.store.url(invoiceId),
             {
                 body,
-                // إشارةٌ حُذف اسمها من النص قبل الإرسال لا تُنبّه أحداً.
+                // A mention whose name was deleted from the text before sending notifies no one.
                 mentions: mentions.filter((m) => body.includes(`@${m.label}`)).map((m) => m.token),
                 private_to: privateTo?.token ?? null,
                 attachments: files,
@@ -323,7 +326,7 @@ function Composer({ invoiceId, mentionables }: { invoiceId: number; mentionables
                         className={textareaClass}
                         onChange={(e) => {
                             const typed = (e.nativeEvent as InputEvent).data;
-                            // «#» يختار المستلم ولا يبقى في النص.
+                            // "#" chooses the recipient and does not stay in the text.
                             setBody(typed === '#' ? e.target.value.replace(/#$/, '') : e.target.value);
                             if (typed === '@') setPicker('mention');
                             if (typed === '#') setPicker('private');

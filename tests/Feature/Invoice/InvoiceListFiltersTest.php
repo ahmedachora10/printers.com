@@ -20,9 +20,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 92 — الفلاتر الإضافية على /invoices: الموظف، ونوع الخدمة، وطريقة
- * الدفع، والخيار الجامع «غير مسددة (عليها متبقٍ)». النافذة الواحدة والتراكب
- * قائمان منذ تاسك 17، فالاختبار على الحقول الجديدة وتراكبها.
+ * Task 92 — the additional filters on /invoices: the employee, the service type, the payment
+ * method, and the catch-all option "unsettled (has a remainder)". The single dialog and the
+ * combining have existed since Task 17, so the test is on the new fields and how they combine.
  */
 function filterInvoice(int $branchId, int $userId, array $overrides = [], ?int $branchServiceId = null): ServiceInvoice
 {
@@ -54,8 +54,9 @@ function filterInvoice(int $branchId, int $userId, array $overrides = [], ?int $
 }
 
 /**
- * خدمةٌ مربوطة بفرع. الربط يمرّ بالعلاقة لا بـ`BranchService::create()`:
- * الموديل Pivot، فالإنشاء المباشر لا يُرجع مفتاحاً يُصفّى به.
+ * A service attached to a branch. The attachment goes through the relation rather than
+ * `BranchService::create()`: the model is a Pivot, so direct creation does not return a key to
+ * filter by.
  */
 function filterService(Branch $branch, string $name): BranchService
 {
@@ -68,7 +69,7 @@ function filterService(Branch $branch, string $name): BranchService
         ->firstOrFail();
 }
 
-/** أرقام الفواتير في حمولة القائمة. */
+/** The invoice numbers in the list payload. */
 function listedNumbers(array $items): array
 {
     return collect($items)->pluck('invoiceNumber')->sort()->values()->all();
@@ -96,7 +97,7 @@ describe('Invoice list filters', function () {
         $this->design = filterService($this->branch, 'تصميم');
     });
 
-    // ── الخيار الجامع ────────────────────────────────────────────
+    // ── The catch-all option ────────────────────────────────────────────
 
     it('gathers the due and the partially paid under one unsettled option', function () {
         $due = filterInvoice($this->branch->id, $this->alice->id);
@@ -119,7 +120,8 @@ describe('Invoice list filters', function () {
                 ->where('statusOptions.3.label', 'غير مسددة'));
     });
 
-    // تاسك 284 — المرتجع الجزئي وسمٌ لا حالة، فيُصفّى بجدول المرتجعات.
+    // Task 284 — a partial refund is a tag, not a status, so it is filtered through the refunds
+    // table.
     it('filters by partial refund, across both invoice types, and unions it with the other statuses', function () {
         $refund = fn (ServiceInvoice|ProductInvoice $invoice, float $amount) => Refund::create([
             'branch_id' => $invoice->branch_id,
@@ -144,7 +146,8 @@ describe('Invoice list filters', function () {
             'subtotal' => 50, 'vat_pct' => 15, 'vat_amount' => 6.52, 'total_amount' => 50, 'status' => InvoiceStatusEnum::PAID,
         ]);
         $refund($product, 10);
-        // مرتجعٌ جزئي لموظفٍ آخر: «أو» الحالة لا تتسرّب إلى فلتر الموظف.
+        // A partial refund of another employee: the status "or" does not leak into the employee
+        // filter.
         $refund(filterInvoice($this->branch->id, $this->bob->id, $paid), 40);
 
         foreach (['partial_refund' => [$partial, $product], 'partial_refund,returned' => [$partial, $product, $returned]] as $status => $expected) {
@@ -157,7 +160,7 @@ describe('Invoice list filters', function () {
         }
     });
 
-    // ── الحقول الأربعة ───────────────────────────────────────────
+    // ── The four fields ───────────────────────────────────────────
 
     it('filters by the employee who raised the invoice', function () {
         $hers = filterInvoice($this->branch->id, $this->alice->id);
@@ -208,7 +211,7 @@ describe('Invoice list filters', function () {
                 ->where('items.data.0.invoiceNumber', $service->invoice_number));
     });
 
-    // تاسك 207 — الرسالة المحذوفة لا تُبقي الفاتورة في الفرز.
+    // Task 207 — a deleted message does not keep the invoice in the filter.
     it('keeps only the invoices that carry internal notes', function () {
         $noted = filterInvoice($this->branch->id, $this->alice->id);
         InvoiceMessage::create(['service_invoice_id' => $noted->id, 'user_id' => $this->alice->id, 'body' => 'ملاحظة']);
@@ -223,7 +226,7 @@ describe('Invoice list filters', function () {
                 ->where('filters.messages', 'any'));
     });
 
-    // ── التراكب ──────────────────────────────────────────────────
+    // ── Combining ──────────────────────────────────────────────────
 
     it('stacks employee, service, payment method, unsettled and a date range', function () {
         $match = filterInvoice($this->branch->id, $this->alice->id, [
@@ -231,7 +234,7 @@ describe('Invoice list filters', function () {
             'status' => InvoiceStatusEnum::PARTIALLY_PAID,
         ], $this->printing->id);
 
-        // كلٌّ من هذه يخالف الفلتر في بندٍ واحد فقط.
+        // Each of these breaks the filter on one item only.
         filterInvoice($this->branch->id, $this->bob->id, ['payment_method_id' => $this->cash->id], $this->printing->id);
         filterInvoice($this->branch->id, $this->alice->id, ['payment_method_id' => $this->card->id], $this->printing->id);
         filterInvoice($this->branch->id, $this->alice->id, ['payment_method_id' => $this->cash->id], $this->design->id);
@@ -253,13 +256,13 @@ describe('Invoice list filters', function () {
                 ->where('items.data.0.invoiceNumber', $match->invoice_number));
     });
 
-    // ── الاختيار المتعدد: «أو» داخل الحقل، «و» بين الحقول ─────────
+    // ── Multiple selection: "or" within a field, "and" between fields ─────────
 
     it('takes several values per field and matches any of them', function () {
         $printedByAlice = filterInvoice($this->branch->id, $this->alice->id, ['payment_method_id' => $this->cash->id], $this->printing->id);
         $designedByBob = filterInvoice($this->branch->id, $this->bob->id, ['payment_method_id' => $this->card->id], $this->design->id);
         $cancelled = filterInvoice($this->branch->id, $this->bob->id, ['status' => InvoiceStatusEnum::CANCELLED, 'total_amount' => 999], $this->design->id);
-        // يخالف حقل الحالة وحده.
+        // It breaks the status field alone.
         filterInvoice($this->branch->id, $this->alice->id, ['status' => InvoiceStatusEnum::PAID], $this->printing->id);
 
         $this->actingAs($this->branchAdmin)
@@ -271,7 +274,7 @@ describe('Invoice list filters', function () {
             ->assertInertia(fn ($page) => $page->has('items.data', 3)
                 ->where('items.data', fn ($rows) => listedNumbers($rows->toArray())
                     === collect([$printedByAlice, $designedByBob, $cancelled])->pluck('invoice_number')->sort()->values()->all())
-                // الملغاة مختارةٌ ضمن الحالات، فتُجمع.
+                // The cancelled one is selected among the statuses, so it is summed.
                 ->where('totals.total', 1199));
 
         $this->actingAs($this->branchAdmin)
@@ -292,7 +295,7 @@ describe('Invoice list filters', function () {
                     === collect([$today, $late])->pluck('invoice_number')->sort()->values()->all()));
     });
 
-    // ── نطاق القوائم ─────────────────────────────────────────────
+    // ── The scope of the lists ─────────────────────────────────────────────
 
     it('never offers a branch admin the employees of another branch', function () {
         $other = Branch::factory()->create();
@@ -323,15 +326,15 @@ describe('Invoice list filters', function () {
                 fn ($rows) => collect($rows)->pluck('name')->intersect(['طباعة جاهزة — الفرع الأول', 'طباعة جاهزة — الفرع الثاني'])->count() === 2,
             ));
 
-        // وكل خيار يحمل فرعه ليُضيّق الفلترُ القوائمَ عند اختيار الفرع — ومدير الفرع
-        // فرعه من owner_id لا من عموده.
+        // Every option carries its branch so the filter narrows the lists when a branch is chosen —
+        // and a branch manager's branch comes from owner_id, not from their column.
         $this->actingAs($superAdmin)
             ->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page
                 ->where('filterOptions.employees', fn ($rows) => collect($rows)->firstWhere('id', $this->branchAdmin->id)['branchId'] == $this->branch->id)
                 ->where('filterOptions.services', fn ($rows) => collect($rows)->firstWhere('name', 'طباعة جاهزة — الفرع الأول')['branchId'] == $this->branch->id));
 
-        // ومدير الفرع يرى خدمات فرعه وحده، فلا لاحقة.
+        // The branch manager sees their branch's services alone, so there is no suffix.
         $this->actingAs($this->branchAdmin)
             ->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page->where(
@@ -340,14 +343,14 @@ describe('Invoice list filters', function () {
             ));
     });
 
-    // ── تاسك 171: البحث بالعميل ─────────────────────────────────
+    // ── Task 171: searching by customer ─────────────────────────────────
 
     it('finds an invoice by part of the customer name or phone (task 171)', function () {
         $customer = Customer::factory()->create(['branch_id' => $this->branch->id, 'full_name' => 'عبد الله مبروك', 'phone' => '0546576625']);
         $his = filterInvoice($this->branch->id, $this->alice->id, ['customer_id' => $customer->id]);
         filterInvoice($this->branch->id, $this->alice->id);
 
-        // والجوال بأي صيغة كُتب: مسافات أو +966.
+        // And the mobile in whatever format it was typed: spaces or +966.
         foreach (['مبروك', '657662', '+966 54 657 6625', '054 657'] as $term) {
             $this->actingAs($this->branchAdmin)
                 ->get(route('invoices.index', ['search' => $term]))
@@ -355,7 +358,7 @@ describe('Invoice list filters', function () {
                     ->where('items.data.0.invoiceNumber', $his->invoice_number));
         }
 
-        // والموظف لا يجد بالعميل نفسه فاتورةَ زميله.
+        // The employee does not find a colleague's invoice through the same customer.
         filterInvoice($this->branch->id, $this->bob->id, ['customer_id' => $customer->id]);
         $this->actingAs($this->alice)
             ->get(route('invoices.index', ['search' => 'مبروك']))
@@ -363,7 +366,7 @@ describe('Invoice list filters', function () {
                 ->where('items.data.0.invoiceNumber', $his->invoice_number));
     });
 
-    // ── البحث الموجَّه بشكل النصّ ───────────────────────────────
+    // ── Search directed by the text's shape ───────────────────────────────
 
     it('routes the search by the shape of the term', function () {
         $target = filterInvoice($this->branch->id, $this->alice->id, ['invoice_number' => 'SINV-001-00777']);
@@ -385,18 +388,19 @@ describe('Invoice list filters', function () {
             ->assertOk()
             ->viewData('page')['props']['items']['data'];
 
-        // رقمٌ كامل بصيغته ← بادئته: SINV لا تلتقط INV والعكس.
+        // A complete number in its format ← its prefix: SINV does not pick up INV and vice versa.
         expect(listedNumbers($find('SINV-001-00777')))->toBe(['SINV-001-00777'])
             ->and(listedNumbers($find('inv-001-00777')))->toBe(['INV-001-00777'])
-            // أرقامٌ وحدها ← تسلسل الفاتورة في الجدولين، والأرقام العربية كاللاتينية.
+            // Digits alone ← the invoice sequence in both tables, and Arabic digits are like Latin
+            // ones.
             ->and(listedNumbers($find('777')))->toBe(['INV-001-00777', 'SINV-001-00777'])
             ->and(listedNumbers($find('٧٧٧')))->toBe(['INV-001-00777', 'SINV-001-00777'])
-            // حروفٌ ← اسم الموظف.
+            // Letters ← the employee's name.
             ->and(listedNumbers($find('أليس')))->toBe([$target->invoice_number]);
     });
 
     it('includes both edge days of the date range', function () {
-        // created_at ليس في fillable، فيُختم بعد الإنشاء.
+        // created_at is not in fillable, so it is stamped after creation.
         $at = fn (string $time) => tap(filterInvoice($this->branch->id, $this->alice->id))
             ->forceFill(['created_at' => $time])->saveQuietly();
         $at('2026-09-30 23:59:59');
@@ -412,7 +416,7 @@ describe('Invoice list filters', function () {
             ->toBe(['2026-10-01', '2026-10-05']);
     });
 
-    // ── تاسك 169: صفّ الإجمالي ──────────────────────────────────
+    // ── Task 169: the total row ──────────────────────────────────
 
     it('totals every filtered invoice, not just the visible page (task 169)', function () {
         filterInvoice($this->branch->id, $this->alice->id, ['status' => InvoiceStatusEnum::PAID, 'total_amount' => 300]);
@@ -425,10 +429,10 @@ describe('Invoice list filters', function () {
             'paid_at' => now(),
             'recorded_by' => $this->branchAdmin->id,
         ]);
-        filterInvoice($this->branch->id, $this->alice->id, ['total_amount' => 100]); // آجلة
+        filterInvoice($this->branch->id, $this->alice->id, ['total_amount' => 100]); // Due
         filterInvoice($this->branch->id, $this->alice->id, ['status' => InvoiceStatusEnum::CANCELLED, 'total_amount' => 999]);
         filterInvoice($this->branch->id, $this->bob->id, ['total_amount' => 40]);
-        // تتجاوز صفحةً واحدة (20)، فالمجموع ليس مجموعَ الظاهر.
+        // It exceeds one page (20), so the sum is not the sum of what is visible.
         foreach (range(1, 20) as $_) {
             filterInvoice($this->branch->id, $this->alice->id, ['status' => InvoiceStatusEnum::PAID, 'total_amount' => 10]);
         }
@@ -439,18 +443,18 @@ describe('Invoice list filters', function () {
                 ->where('totals.total', 800)
                 ->where('totals.remaining', 250));
 
-        // الملغاة تُجمع حين تكون هي الحالة المختارة.
+        // Cancelled ones are summed when that is the chosen status.
         $this->actingAs($this->branchAdmin)
             ->get(route('invoices.index', ['status' => 'cancelled']))
             ->assertInertia(fn ($page) => $page->where('totals.total', 999)->where('totals.remaining', 0));
 
-        // والموظف يرى مجموع فواتيره وحده.
+        // And the employee sees the sum of their own invoices alone.
         $this->actingAs($this->bob)
             ->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page->where('totals.total', 40)->where('totals.remaining', 40));
     });
 
-    // ── تاسك 173: عمود تكلفة الخامات ────────────────────────────
+    // ── Task 173: the materials cost column ────────────────────────────
 
     it('lists the materials cost per invoice and totals it for reviewers only (task 173)', function () {
         $invoice = filterInvoice($this->branch->id, $this->alice->id, ['status' => InvoiceStatusEnum::PAID]);
@@ -477,14 +481,14 @@ describe('Invoice list filters', function () {
                 ->where('items.data', fn ($rows) => collect($rows)->firstWhere('id', $invoice->id)['materialsTotal'] == 400)
                 ->where('totals.materials', 400));
 
-        // الموظف لا يستلم العمود ولا قيمته ولا مجموعه.
+        // The employee receives neither the column nor its value nor its sum.
         $this->actingAs($this->alice)
             ->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page->missing('totals.materials')
                 ->missing('items.data.0.materialsTotal'));
     });
 
-    // ── تاسك 114: ساعاتٌ من كل يوم ──────────────────────────────
+    // ── Task 114: hours of every day ──────────────────────────────
 
     it('keeps the same hours of every day in the range, midnight-crossing windows included', function () {
         $at = fn (string $time) => tap(filterInvoice($this->branch->id, $this->alice->id), fn ($i) => $i

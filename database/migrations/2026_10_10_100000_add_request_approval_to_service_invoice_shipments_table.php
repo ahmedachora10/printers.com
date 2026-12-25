@@ -5,10 +5,12 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * توصيلٌ يُطلب بعد اعتماد الفاتورة: يسجّله أيّ مستخدم ويعتمده المحاسب.
+ * A delivery requested after the invoice is approved: recorded by any user and approved by the
+ * accountant.
  *
- * الطلب المنتظر = `requested_by` بلا `approved_at`، ولا يدخل في رسم الفاتورة ولا
- * في كشف التوصيل حتى يُعتمد. طلبات نقطة البيع لا `requested_by` لها فتبقى كما هي.
+ * A pending request = `requested_by` without `approved_at`, and it enters neither the invoice's fee
+ * nor the delivery statement until approved. POS deliveries have no `requested_by`, so they stay as
+ * they are.
  */
 return new class extends Migration
 {

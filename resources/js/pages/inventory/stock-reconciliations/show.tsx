@@ -44,7 +44,7 @@ export default function StockReconciliationShow({ reconciliation, canManage }: P
 
     const parsedCount = (line: StockReconciliationLine): number => {
         const raw = counts[line.id];
-        // كميات عشرية منذ تاسك 51 — parseInt كان يبتلع كسر المتر المربع.
+        // Decimal quantities since Task 51 — parseInt used to swallow the square meter's fraction.
         const value = Number.parseFloat(raw ?? '');
         return Number.isNaN(value) ? line.physicalQty : Math.round((value + Number.EPSILON) * 100) / 100;
     };

@@ -167,8 +167,8 @@ describe('Daily Report', function () {
     // ── AGGREGATION ────────────────────────────────────────────────
 
     it('splits sales into products and services and totals them including VAT', function () {
-        // تاسك 58: الأرقام شاملة الضريبة — 115 و230 لا 100 و200، والضريبة تبقى
-        // في عمودها للعرض.
+        // Task 58: the figures include VAT — 115 and 230, not 100 and 200, and the VAT stays in its
+        // column for display.
         dailyProductInvoice($this->branch, $this->branchAdmin);
         dailyServiceInvoice($this->branch, $this->branchAdmin);
 
@@ -182,8 +182,8 @@ describe('Daily Report', function () {
     });
 
     it('reports the discounted total, not the pre-discount subtotal', function () {
-        // مجموع فرعي 100 وخصومات 11 → إجمالي 89 شامل الضريبة. الرقم المعروض هو
-        // الإجمالي المخزَّن، فالخصومات مطروحة منه أصلاً (تاسك 58).
+        // Subtotal 100 and discounts 11 → total 89 including VAT. The figure shown is the stored
+        // total, so the discounts are already subtracted from it (Task 58).
         dailyProductInvoice($this->branch, $this->branchAdmin, [
             'tier_discount_amount' => 5,
             'coupon_discount' => 3,
@@ -198,11 +198,12 @@ describe('Daily Report', function () {
             ->assertInertia(fn ($page) => $page->where('totals.products', 89));
     });
 
-    // ── المرتجع والإلغاء في التقرير اليومي (تاسك 43) ───────────────
+    // ── Refunds and cancellation in the daily report (Task 43) ───────────────
 
     it('keeps a fully returned sale on its day and deducts the refund on the refund day', function () {
-        // تاسك 172: المرتجع الكامل يضع الحالة `returned`، وكان ذلك يُسقط البيع من
-        // يومه الأصلي ولا يخصم شيئاً يوم الإرجاع. صار كالجزئي تماماً.
+        // Task 172: a full refund sets the status to `returned`, which used to drop the sale from
+        // its original day and subtract nothing on the return day. It now behaves exactly like a
+        // partial one.
         $invoice = dailyProductInvoice($this->branch, $this->branchAdmin, [
             'status' => 'returned', 'paid_at' => now()->subDays(2), 'vat_amount' => 15, 'total_amount' => 115,
         ]);
@@ -231,7 +232,8 @@ describe('Daily Report', function () {
             ->get(route('reports.daily', $day(now())))
             ->assertInertia(fn ($page) => $page
                 ->where('totals.products', 0)
-                // تاسك 181: المحصَّل لا تُطرح منه المرتجعات — تُطرح في المتبقي.
+                // Task 181: refunds are not subtracted from the collected amount — they are
+                // subtracted in the remainder.
                 ->where('totals.collected', 0)
                 ->where('totals.vat', -15)
                 ->where('totals.refunds', 115)
@@ -263,7 +265,7 @@ describe('Daily Report', function () {
     });
 
     it('leaves out an invoice returned while still due', function () {
-        // لا تحصيل ولا يوم اعتماد ولا صفّ مرتجع (تاسك 4) — لا أثر في التقرير.
+        // No collection, no approval day and no refund row (Task 4) — no effect on the report.
         dailyProductInvoice($this->branch, $this->branchAdmin, ['status' => 'returned', 'paid_at' => null]);
 
         $this->actingAs($this->superAdmin)
@@ -292,17 +294,18 @@ describe('Daily Report', function () {
         $this->actingAs($this->superAdmin)
             ->get(route('reports.daily'))
             ->assertInertia(fn ($page) => $page
-                // تاسك 181: حُصِّل 115 ورُدَّ 40 — المحصَّل كامل والمتبقي 75.
+                // Task 181: 115 was collected and 40 refunded — the collected amount is whole and
+                // the remainder is 75.
                 ->where('totals.collected', 115)
                 ->where('totals.refunds', 40)
                 ->where('totals.remaining', 75)
-                // المبيعات المستحقة لا تتأثر: الفاتورة قائمة ولم تُرتجع كلها.
+                // Accrued sales are not affected: the invoice stands and was not returned in full.
                 ->where('totals.products', 115));
     });
 
     it('agrees with the commission report on the same day', function () {
-        // تاسك 10: عمولة فاتورة مرتجعة غير مدفوعة تسقط من التقريرين معاً، فلا
-        // يعطيان رقمين مختلفين لليوم نفسه.
+        // Task 10: an unpaid commission of a returned invoice drops from both reports, so they do
+        // not give two different figures for the same day.
         $employee = User::factory()->create(['branch_id' => $this->branch->id]);
         $employee->addRole(Roles::EMPLOYEE->value);
 
@@ -324,10 +327,11 @@ describe('Daily Report', function () {
             ->assertInertia(fn ($page) => $page->where('totals.commission', 0));
     });
 
-    // ── لا مبيعات قبل اعتماد المحاسب ───────────────────────────────
+    // ── No sales before the accountant's approval ───────────────────────────────
 
     it('counts only approved invoices, excluding due and cancelled ones', function () {
-        // الآجلة أنشأها الموظف ولم يعتمدها أحد بعد، والملغاة لم تصر بيعاً قط.
+        // The due one was created by the employee and nobody has approved it yet, and the cancelled
+        // one never became a sale.
         dailyProductInvoice($this->branch, $this->branchAdmin, ['status' => 'due', 'paid_at' => null, 'subtotal' => 100]);
         dailyProductInvoice($this->branch, $this->branchAdmin, [
             'status' => 'cancelled', 'paid_at' => null, 'subtotal' => 900, 'vat_amount' => 135, 'total_amount' => 1035,
@@ -351,7 +355,7 @@ describe('Daily Report', function () {
             ->get(route('reports.daily'))
             ->assertInertia(fn ($page) => $page->where('totals.services', 0)->where('totals.vat', 0));
 
-        // يعتمدها المحاسب الآن، فتدخل التقرير.
+        // The accountant approves it now, so it enters the report.
         $invoice->update(['status' => 'paid', 'paid_at' => now()]);
 
         $this->actingAs($this->superAdmin)
@@ -360,8 +364,8 @@ describe('Daily Report', function () {
     });
 
     it('books an invoice on its approval day, not on the day the employee created it', function () {
-        // أُنشئت قبل يومين واعتُمدت اليوم: تقرير يوم الإنشاء يبقى صفراً فلا يتغيّر
-        // تقرير يومٍ مضى بعد طباعته.
+        // Created two days ago and approved today: the creation day's report stays zero, so a past
+        // day's report does not change after it was printed.
         dailyProductInvoice($this->branch, $this->branchAdmin, [
             'created_at' => now()->subDays(2),
             'paid_at' => now(),
@@ -380,8 +384,8 @@ describe('Daily Report', function () {
     });
 
     it('counts a partially paid invoice in full on the day of its first instalment', function () {
-        // العربون اعتمادٌ بذاته: تدخل الفاتورة بكامل قيمتها في «الإجمالي»
-        // بينما «المحصَّل» لا يحمل إلا ما قُبض فعلاً.
+        // The deposit is an approval in itself: the invoice enters "total" at its full value, while
+        // "collected" carries only what was actually received.
         $invoice = dailyProductInvoice($this->branch, $this->branchAdmin, [
             'status' => 'partially_paid',
             'paid_at' => null,
@@ -393,13 +397,14 @@ describe('Daily Report', function () {
             ->get(route('reports.daily'))
             ->assertInertia(fn ($page) => $page
                 ->where('totals.products', 115)
-                // تاسك 139: الضريبة من المحصَّل — 40 × 15/115.
+                // Task 139: the VAT is from the collected amount — 40 × 15/115.
                 ->where('totals.vat', 5.22)
                 ->where('totals.collected', 40));
     });
 
     it('keeps an instalment invoice on its deposit day after the final payment settles it', function () {
-        // paid_at يصير لحظة آخر دفعة، فلولا اعتماد **أول** دفعة لقفز الصف إلى يوم آخر.
+        // paid_at becomes the moment of the last payment, so were it not for relying on the
+        // **first** payment the row would jump to another day.
         $invoice = dailyProductInvoice($this->branch, $this->branchAdmin, [
             'paid_at' => now(),
             'created_at' => now()->subDays(3),
@@ -413,11 +418,11 @@ describe('Daily Report', function () {
                 'to' => now()->toDateString(),
             ]))
             ->assertInertia(fn ($page) => $page
-                // يوم العربون يحمل كامل قيمة الفاتورة…
+                // The deposit day carries the invoice's full value…
                 ->where('rows.0.date', now()->subDays(2)->toDateString())
                 ->where('rows.0.products', 115)
                 ->where('rows.0.collected', 40)
-                // …ويوم السداد الأخير يحمل تحصيله وحده.
+                // …and the final settlement day carries its collection alone.
                 ->where('rows.2.products', 0)
                 ->where('rows.2.collected', 75));
     });
@@ -447,9 +452,9 @@ describe('Daily Report', function () {
     });
 
     it('computes remaining as gross sales minus refunds minus purchases', function () {
-        // تاسك 58: العمولة لم تعد تُطرح. 115 + 230 − 80 مشتريات = 265.
-        dailyProductInvoice($this->branch, $this->branchAdmin); // 115 شاملة الضريبة
-        dailyServiceInvoice($this->branch, $this->branchAdmin); // 230 شاملة الضريبة
+        // Task 58: the commission is no longer subtracted. 115 + 230 − 80 purchases = 265.
+        dailyProductInvoice($this->branch, $this->branchAdmin); // 115 including VAT
+        dailyServiceInvoice($this->branch, $this->branchAdmin); // 230 including VAT
         ledgerRow($this->branch, $this->branchAdmin, ['amount' => 20]);
         Expense::factory()->create(['branch_id' => $this->branch->id, 'user_id' => $this->branchAdmin->id, 'total' => 80, 'date' => today()]);
 
@@ -457,13 +462,13 @@ describe('Daily Report', function () {
             ->get(route('reports.daily'))
             ->assertInertia(fn ($page) => $page
                 ->where('totals.remaining', 265)
-                // العمولة عمود عرض لا يدخل المعادلة.
+                // The commission is a display column that does not enter the equation.
                 ->where('totals.commission', 20));
     });
 
     it('matches the client worked example: 115 - 10 - 10 = 95', function () {
-        // مثال ملاحظات 02/03/1448 صفحة 7: خدمات 115 (100 + 15 ضريبة)،
-        // مرتجعات 10، مشتريات 10، عمولة 45 → الإجمالي 115 والمتبقي 95.
+        // The example from the notes of 02/03/1448 page 7: services 115 (100 + 15 VAT), refunds 10,
+        // purchases 10, commission 45 → total 115 and remainder 95.
         $invoice = dailyServiceInvoice($this->branch, $this->branchAdmin, [
             'subtotal' => 100, 'vat_amount' => 15, 'total_amount' => 115,
         ]);
@@ -489,14 +494,14 @@ describe('Daily Report', function () {
                 ->where('totals.refunds', 10)
                 ->where('totals.purchases', 10)
                 ->where('totals.commission', 45)
-                // تاسك 139: ضريبة المحصَّل بعد المرتجع — (115 − 10) × 15/115.
+                // Task 139: the VAT of the collected amount after the refund — (115 − 10) × 15/115.
                 ->where('totals.vat', 13.7)
                 ->where('totals.remaining', 95));
     });
 
     it('takes VAT from what was collected, not from the invoice totals (task 139)', function () {
-        // لقطة ملاحظات 16/04/1448: الإجمالي 130، المرتجعات 30، المحصَّل 100 ⇒
-        // الضريبة 13.04 (= 100 × 15/115) لا 16.95 (ضريبة الـ130 كاملة).
+        // The screenshot from the notes of 16/04/1448: total 130, refunds 30, collected 100 ⇒ VAT
+        // 13.04 (= 100 × 15/115), not 16.95 (the VAT of the full 130).
         $invoice = dailyServiceInvoice($this->branch, $this->branchAdmin, [
             'subtotal' => 86.96, 'vat_amount' => 13.04, 'total_amount' => 100,
         ]);
@@ -518,14 +523,15 @@ describe('Daily Report', function () {
             ->get(route('reports.daily'))
             ->assertInertia(fn ($page) => $page
                 ->where('totals.total', 130)
-                // تاسك 181: المحصَّل كامل؛ الضريبة تبقى صافية من ضريبة المرتجع.
+                // Task 181: the collected amount is whole; the VAT stays net of the refund's VAT.
                 ->where('totals.collected', 130)
                 ->where('totals.remaining', 100)
                 ->where('totals.vat', 13.04));
     });
 
     it('computes remaining from collected and deducts commission in its own column (task 181)', function () {
-        // مثال صورة العميل: محصَّل 1650، مرتجعات 200، مشتريات 100، عمولة 500.
+        // The example from the client's picture: collected 1650, refunds 200, purchases 100,
+        // commission 500.
         $invoice = dailyServiceInvoice($this->branch, $this->branchAdmin, [
             'subtotal' => 1434.78, 'vat_amount' => 215.22, 'total_amount' => 1650,
         ]);

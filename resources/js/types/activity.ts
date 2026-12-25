@@ -1,4 +1,4 @@
-/** تاسك 115: صفٌّ من سجلّ النشاط كما يشكّله ActivityResource. */
+/** Task 115: an activity log row as ActivityResource shapes it. */
 export interface ActivityChange {
     field: string;
     label: string;
@@ -6,7 +6,10 @@ export interface ActivityChange {
     new: string;
 }
 
-/** مفتاحٌ وقيمة بلا مقابلٍ قديم — مبلغ حسمٍ محذوف، عدد المصروفات المعتمَدة، السبب. */
+/**
+ * A key and value with no old counterpart — a deleted deduction's amount, the number of approved
+ * expenses, the reason.
+ */
 export interface ActivityDetail {
     label: string;
     value: string;
@@ -16,11 +19,11 @@ export interface ActivityEntry {
     id: number;
     logName: string | null;
     logLabel: string | null;
-    /** الفعل بالعربية: أنشأ / عدّل / اعتمد / سجّل الدخول … */
+    /** The verb in Arabic: created / edited / approved / signed in … */
     action: string;
     causerId: number | null;
     causerName: string;
-    /** نوع السجلّ المتأثّر — فارغ للأحداث التي لا سجلَّ لها (كالدخول). */
+    /** The affected record's type — empty for events with no record (like signing in). */
     subjectType: string | null;
     subjectLabel: string | null;
     subjectUrl: string | null;
@@ -32,7 +35,7 @@ export interface ActivityEntry {
     at: string;
     changes: ActivityChange[];
     details: ActivityDetail[];
-    /** عملية تمسّ المال أو الحالة أو الصلاحية — تُميَّز بصرياً للمراجعة. */
+    /** An operation touching money, status or permission — visually marked for review. */
     isSensitive: boolean;
 }
 

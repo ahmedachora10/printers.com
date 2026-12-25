@@ -6,7 +6,10 @@ use App\Actions\BranchService\BulkUpsertBranchServicesAction;
 use App\Models\ServiceTemplate;
 use Illuminate\Validation\Rule;
 
-/** قيم الخانات نفسها قواعدُ التعديل الفردي؛ يُضاف إليها الفروع والمجموعات المختارة. */
+/**
+ * The field values follow the single edit's rules; the branches and chosen groups are added to
+ * them.
+ */
 class BulkUpsertBranchServicesRequest extends UpdateBranchServiceRequest
 {
     /** @return array<string, mixed> */
@@ -17,7 +20,7 @@ class BulkUpsertBranchServicesRequest extends UpdateBranchServiceRequest
         return [
             ...parent::rules(),
             'branch_ids' => ['required', 'array', 'min:1'],
-            // قالبٌ مملوك لفرع (تاسك 45) لا يُربط إلا بفرعه.
+            // A template owned by a branch (Task 45) is only attached to that branch.
             'branch_ids.*' => [
                 'integer',
                 'distinct',

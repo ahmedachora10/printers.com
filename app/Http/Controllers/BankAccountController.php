@@ -9,8 +9,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * تاسك 187 — حسابات الشركة البنكية (تبويب في الإعدادات). الحذف ناعم: المصروفات
- * القديمة تبقى تحمل اسم حسابها.
+ * Task 187 — the company's bank accounts (a settings tab). Deletion is soft: old expenses keep
+ * their account's name.
  */
 class BankAccountController extends Controller
 {

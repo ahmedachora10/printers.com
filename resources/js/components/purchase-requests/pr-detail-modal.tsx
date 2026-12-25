@@ -22,7 +22,7 @@ interface Props {
     request: PurchaseRequest | null;
     onOpenChange: (open: boolean) => void;
     suppliers: PrSupplierOption[];
-    /** تاسك 68: the approver links each line to an inventory product. */
+    /** Task 68: the approver links each line to an inventory product. */
     products: PrProductOption[];
 }
 
@@ -38,13 +38,14 @@ interface SettledLine {
 
 type Panel = 'none' | 'reject' | 'convert';
 
-/** تاسك 67: pieces stay whole, square metres keep their two decimals. */
+/** Task 67: pieces stay whole, square metres keep their two decimals. */
 const unitLabel = (isSqm: boolean) => (isSqm ? 'م²' : 'قطعة');
 const formatQty = (qty: number) => (Number.isInteger(qty) ? qty.toString() : qty.toFixed(2));
 
 /**
- * تاسك 89: سطرٌ مكتوم يعرض ما طُلب أصلاً حين يخالفه ما اعتُمد. الطلب واقعةٌ
- * والقرار واقعةٌ أخرى، فيبقيان معاً بدل أن يمحو أحدهما الآخر.
+ * Task 89: a muted line showing what was originally requested when what was approved differs. The
+ * request is one fact and the decision another, so they stay together instead of one erasing the
+ * other.
  */
 function RequestedHint({ children }: { children: React.ReactNode }) {
     return <p className="text-muted-foreground mt-0.5 text-[11px]">المطلوب: {children}</p>;
@@ -58,10 +59,9 @@ export default function PrDetailModal({ request, onOpenChange, suppliers, produc
     const rejectForm = useForm({ decision_reason: '' });
     const convertForm = useForm({ supplier_id: '', order_date: new Date().toISOString().slice(0, 10), expected_delivery: '' });
 
-    // تاسك 68: approving writes one purchase_in movement per line, so the
-    // approver first settles what each line is, how much of it is approved and
-    // what it costs. A line the requester left free-text starts empty and has
-    // to be linked by hand.
+    // Task 68: approving writes one purchase_in movement per line, so the approver first settles
+    // what each line is, how much of it is approved and what it costs. A line the requester left
+    // free-text starts empty and has to be linked by hand.
     const { setData: setApproveData } = approveForm;
     useEffect(() => {
         setApproveData(
@@ -124,7 +124,8 @@ export default function PrDetailModal({ request, onOpenChange, suppliers, produc
 
     const branchProducts = products.filter((p) => p.branchId === request.branchId);
 
-    // تاسك 89: هل اتُّخذ قرارٌ على أي سطر؟ يقرّر عرض عمود «المطلوب» المكتوم.
+    // Task 89: was a decision made on any line? Decides whether to show the muted "requested"
+    // column.
     const settledAny = (request.lines ?? []).some((line) => line.wasSettled);
     const movements = request.stockMovements ?? [];
 
@@ -270,7 +271,7 @@ export default function PrDetailModal({ request, onOpenChange, suppliers, produc
                                                     {line.approvedSku ?? line.sku}
                                                 </p>
                                             )}
-                                            {/* اسم الصنف الذي كتبه الموظف — يُعرض حين اعتُمد باسم منتج آخر. */}
+                                            {/* The item name the employee wrote — shown when it was approved under another product's name. */}
                                             {line.approvedProductName && line.approvedProductName !== line.requestedItemName && (
                                                 <RequestedHint>{line.requestedItemName}</RequestedHint>
                                             )}
@@ -296,9 +297,10 @@ export default function PrDetailModal({ request, onOpenChange, suppliers, produc
                                             )}
                                         </td>
                                         <td dir="ltr" className="p-2 text-right tabular-nums">
-                                            {/* تاسك 67: the approver has to see what they are approving —
-                                                2 pieces and 7.10 m² are not the same request. And what was
-                                                asked for is not always what is bought, so it is theirs to fix. */}
+                                            {/* Task 67: the approver has to see what they are
+                                                approving — 2 pieces and 7.10 m² are not the same
+                                                request. And what was asked for is not always what is
+                                                bought, so it is theirs to fix. */}
                                             {editable ? (
                                                 <div className="flex items-center justify-end gap-1">
                                                     <Input
@@ -367,8 +369,8 @@ export default function PrDetailModal({ request, onOpenChange, suppliers, produc
                         </table>
                     </div>
 
-                    {/* تاسك 89: الاعتماد يكتب حركات مخزون لا تُعدَّل ولا تُحذف — فهي
-                        جزءٌ من قصّة الطلب، ولم تكن معروضة في أي شاشة. */}
+                    {/* Task 89: approval writes stock movements that are neither edited nor deleted
+                        — so they are part of the request's story, and were not shown on any screen. */}
                     {movements.length > 0 && (
                         <div className="rounded-md border">
                             <p className="bg-muted/50 text-muted-foreground border-b p-2 text-xs font-medium">

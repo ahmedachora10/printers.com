@@ -6,9 +6,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * النقل بين الفروع (أجوبة 10 ديسمبر): يطلبه الفرع المستلم، يعتمده المرسل
- * ويسلّمه (فيخرج من مخزونه ويصير «قيد النقل»)، ثم يعتمد المستلم ما وصل فعلاً
- * فيدخل مخزونه — وما نقص يُقيَّد هالكاً بسببه.
+ * Transfers between branches (answers of 10 December): requested by the receiving branch, approved
+ * and handed over by the sender (so it leaves their stock and becomes "in transit"), then the
+ * receiver approves what actually arrived and it enters their stock — and what is short is recorded
+ * as waste with its reason.
  */
 return new class extends Migration
 {
@@ -38,7 +39,7 @@ return new class extends Migration
             $table->foreignId('stock_transfer_id')->constrained()->cascadeOnDelete();
             $table->foreignId('product_master_id')->constrained('product_masters');
             $table->foreignId('from_product_id')->constrained('products');
-            // صفّ المستلم يُعرف (أو يُنشأ بربط البطاقة) عند الاستلام.
+            // The receiver's row is determined (or created by linking the card) on receipt.
             $table->foreignId('to_product_id')->nullable()->constrained('products');
             $table->decimal('requested_qty', 12, 2);
             $table->decimal('shipped_qty', 12, 2)->nullable();

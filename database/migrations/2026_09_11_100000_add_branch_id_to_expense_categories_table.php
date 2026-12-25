@@ -5,10 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 102 — «فئات المصروفات تكون لكل فرع بشكل مستقل».
+ * Task 102 — "expense categories should be independent per branch".
  *
- * على قاعدة طرق الدفع في التاسك 59: NULL = فئة عامة يراها كل فرع، وقيمة = فئة
- * يملكها فرعها وحده. الفئات القائمة تبقى NULL فلا يتغيّر أي مصروف.
+ * On the payment methods rule from Task 59: NULL = a general category every branch sees, and a
+ * value = a category owned by its branch alone. Existing categories stay NULL, so no expense
+ * changes.
  */
 return new class extends Migration
 {
@@ -17,7 +18,8 @@ return new class extends Migration
         Schema::table('expense_categories', function (Blueprint $table) {
             $table->foreignId('branch_id')->nullable()->after('id')->constrained()->nullOnDelete();
             $table->timestamps();
-            // القيد لا يرى الصفّ العام NULL؛ منع تكرار الاسم العام داخل فرعٍ يتولّاه الـForm Request.
+            // The constraint does not see the general NULL row; preventing a general name from
+            // being repeated within a branch is handled by the Form Request.
             $table->unique(['branch_id', 'name']);
         });
     }

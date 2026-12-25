@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * توصيلٌ بعد اعتماد الفاتورة: يطلبه أيّ مستخدم في الفرع، ويعتمده المحاسب أو يرفضه.
+ * A delivery after the invoice was approved: requested by any user in the branch, approved or
+ * rejected by the accountant.
  */
 class ShipmentRequestController extends Controller
 {
@@ -34,7 +35,10 @@ class ShipmentRequestController extends Controller
         return back()->with('success', 'تم إرسال طلب التوصيل إلى المحاسب لاعتماده');
     }
 
-    /** `{pendingShipment}` مقيَّدٌ بـ pendingShipments() للفاتورة: طلبٌ لغيرها أو معتمدٌ = 404. */
+    /**
+     * `{pendingShipment}` is scoped to the invoice's pendingShipments(): a request belonging to
+     * another invoice, or an approved one = 404.
+     */
     public function approve(Request $request, ServiceInvoice $invoice, ServiceInvoiceShipment $pendingShipment, ApproveShipmentAction $action): RedirectResponse
     {
         Gate::authorize('approveShipment', $invoice);
@@ -45,7 +49,7 @@ class ShipmentRequestController extends Controller
         return back()->with('success', 'تم اعتماد التوصيل وإضافته إلى الفاتورة');
     }
 
-    /** الرفض = حذف الطلب المنتظر، والسبب يصل من طلبه. */
+    /** Rejecting = deleting the pending request, and the reason reaches whoever asked for it. */
     public function reject(Request $request, ServiceInvoice $invoice, ServiceInvoiceShipment $pendingShipment): RedirectResponse
     {
         Gate::authorize('approveShipment', $invoice);

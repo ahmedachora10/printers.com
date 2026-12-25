@@ -66,13 +66,14 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * تاسك 118: شاشة «إنشاء فاتورة سريعة» — مبلغٌ وخدمةٌ وEnter. للموظف وحده:
-     * فاتورته معلّقة بلا طريقة دفع، ومن فوقه يلزمه اختيار طريقة لا مكان لها هنا.
+     * Task 118: the "create quick invoice" screen — an amount, a service and Enter. For employees
+     * only: their invoice is pending with no payment method, whereas those above them must pick
+     * one, and there is no place for it here.
      *
-     * الافتراضية أولاً، ثم مفضّلات الموظف وحدها (حتى 12). وبلا مفضّلات: ثماني
-     * خدمات من الأكثر مبيعاً في فرعه آخر 30 يوماً ثم ترتيب القوالب — فلا تظهر
-     * الشاشة فارغةً لموظفٍ جديد. والخدمة
-     * المسعّرة بالمتر أو مفتوحة تكلفة الخامات خارجها: تحتاج ما لا تسأل عنه الشاشة.
+     * The default first, then the employee's favourites alone (up to 12). Without favourites: eight
+     * services from the best sellers in their branch over the last 30 days, then template order —
+     * so the screen is not empty for a new employee. Services priced by the meter or with an open
+     * materials cost are left out: they need what the screen does not ask for.
      */
     public function quick(): Response
     {
@@ -81,7 +82,7 @@ class ServiceInvoiceController extends Controller
         $user = Auth::user();
         abort_unless($user->roleName->isEmployee(), 403);
 
-        // سبب استبعاد الخدمة من الشاشة السريعة — null = تصلح لها.
+        // Why a service is excluded from the quick screen — null = it is suitable.
         $all = $this->branchServiceOptions($user->branchId, $user->id, $user->id)
             ->map(fn (array $s) => [...$s, 'disabledReason' => match (true) {
                 $s['pricingType'] !== ServicePricingTypeEnum::Unit->value => 'مسعّرة بالمتر — من شاشة فاتورة الخدمة',
@@ -101,7 +102,8 @@ class ServiceInvoiceController extends Controller
 
         $defaultId = $user->quick_service_id && $services->has($user->quick_service_id) ? (int) $user->quick_service_id : null;
 
-        // مَن اختار مفضّلاته تظهر له وحدها حتى 12 (F1–F12)؛ وإلا فالاختيار التلقائي.
+        // Whoever picked favourites sees them alone, up to 12 (F1–F12); otherwise the automatic
+        // selection.
         $favorites = $services->where('isFavorite', true)->keys();
         $ids = collect([$defaultId])
             ->merge($favorites->isNotEmpty() ? $favorites : $bestSellers->merge($services->keys()))
@@ -114,8 +116,8 @@ class ServiceInvoiceController extends Controller
                 'id' => $id,
                 'name' => $services[$id]['name'],
             ])->values(),
-            // قائمة «اختيار الخدمات»: كل خدمات الفرع — الصالحة أولاً، والباقية
-            // معطّلة بسببها كي لا يظنّها الموظف مفقودة.
+            // The "choose services" list: all of the branch's services — suitable ones first, the
+            // rest disabled with their reason so the employee does not think they are missing.
             'eligibleServices' => $all->sortBy(fn (array $s) => $s['disabledReason'] !== null)->map(fn (array $s) => [
                 'id' => $s['id'],
                 'name' => $s['name'],
@@ -128,11 +130,10 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * Re-open an invoice in the POS form: a DUE one for its owning employee or
-     * a reviewer in its branch correcting it — the materials cost above all,
-     * which the employee may not touch (تاسك 70) — and an approved one for the
-     * branch admin or super admin (ServiceInvoicePolicy::update). The form is
-     * seeded from the invoice.
+     * Re-open an invoice in the POS form: a DUE one for its owning employee or a reviewer in its
+     * branch correcting it — the materials cost above all, which the employee may not touch (Task
+     * 70) — and an approved one for the branch admin or super admin (ServiceInvoicePolicy::update).
+     * The form is seeded from the invoice.
      */
     public function edit(ServiceInvoice $invoice, ListBranchAgentsAction $listBranchAgents, ResolveAvailablePointsAction $availablePoints): Response
     {
@@ -147,9 +148,9 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * عروض الأسعار على شاشة نقطة البيع نفسها: إنشاء عرضٍ جديد، أو تعديله، أو
-     * تحويله إلى فاتورة (`?convert=1`) — والأخير يفتح فاتورةً جديدة معبّأة
-     * بالعرض تُحفظ من مسار الفاتورة العادي.
+     * Quotations on the POS screen itself: creating a new one, editing it, or converting it to an
+     * invoice (`?convert=1`) — the latter opens a new invoice filled from the quotation, saved
+     * through the ordinary invoice route.
      */
     public function quotation(Request $request, ListBranchAgentsAction $listBranchAgents, ResolveAvailablePointsAction $availablePoints, ?Quotation $quotation = null): Response
     {
@@ -171,7 +172,8 @@ class ServiceInvoiceController extends Controller
         $invoice = $quotation->load('customer.addresses', 'user:id,name', 'branch')->toInvoice();
 
         return Inertia::render('pos/service/index', [
-            // التحويل فاتورةٌ جديدة باسم من يحوّلها؛ التعديل يبقى على صاحب العرض.
+            // Converting makes a new invoice in the name of whoever converts it; editing keeps the
+            // quotation's owner.
             ...$this->posFormData($user, $listBranchAgents, $convert ? null : $invoice),
             'invoice' => [...$this->formInvoice($invoice, $availablePoints), 'id' => null],
             'quotation' => ['id' => $quotation->id, 'number' => $quotation->quotation_number, 'mode' => $convert ? 'convert' : 'edit'],
@@ -179,7 +181,7 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * الفاتورة كما تبذرها شاشة نقطة البيع — من فاتورةٍ محفوظة أو من عرض سعر
+     * The invoice as the POS screen is seeded with it — from a saved invoice or a quotation
      * (`Quotation::toInvoice()`).
      *
      * @return array<string, mixed>
@@ -192,9 +194,9 @@ class ServiceInvoiceController extends Controller
         $loyalty = LoyaltyConfig::forBranch($branchId);
         $loyaltyActive = (bool) $loyalty->is_active;
 
-        // العمولات تُقرأ بـ**موظف الفاتورة** لا بمن يعدّلها: المراجع لا يملك
-        // صفوف user_services أصلاً، فلو قُرئت به لظهرت كل النسب صفراً على الشاشة
-        // بينما يحسب الخادم عمولة الموظف الحقيقية عند الحفظ.
+        // Commissions are read for the **invoice's employee**, not whoever edits it: a reviewer has
+        // no user_services rows at all, so reading with theirs would show every rate as zero on
+        // screen while the server computes the employee's real commission on save.
         $servicesById = $this->branchServiceOptions($branchId, (int) $invoice->user_id, $user->id)->keyBy('id');
 
         $coupon = $invoice->coupon_id ? Coupon::find($invoice->coupon_id) : null;
@@ -202,20 +204,22 @@ class ServiceInvoiceController extends Controller
         return [
             'id' => $invoice->id,
             'invoiceNumber' => $invoice->invoice_number,
-            // صاحب الفاتورة — تعرضه اللافتة حين يفتحها غيرُه (تاسك 70).
+            // The invoice owner — shown by the banner when someone else opens it (Task 70).
             'employeeName' => $invoice->user?->name,
             'isOwn' => $user->id === (int) $invoice->user_id,
             'statusLabel' => $invoice->status->label(),
-            // حجز هذه الفاتورة نفسها لا يُطرح من رصيد عميلها هنا: نقاطها لها،
-            // فإعادة إرسال العدد نفسه لا تُرفض ولا يظهر الرصيد منقوصاً مرتين.
+            // This invoice's own reservation is not subtracted from its customer's balance here:
+            // its points are its own, so resubmitting the same number is not refused and the
+            // balance does not look reduced twice.
             'customer' => $invoice->customer?->toPosArray(
                 (int) $invoice->branch_id,
                 $loyalty,
                 $loyaltyActive,
                 $invoice->customer_id !== null ? $availablePoints->reserved((int) $invoice->customer_id, (int) $invoice->branch_id, $invoice) : 0,
             ),
-            // صفّ أنشأته عمولة بندٍ وحدها ليس مندوبَ فاتورة: لو عاد هنا لطُبّق
-            // وضعه (خصم) على الفاتورة كلها عند التعديل. مندوب البند محفوظ على بنده.
+            // A row created by a line commission alone is not an invoice agent: if it came back
+            // here, its mode (discount) would be applied to the whole invoice on edit. A line's
+            // agent is kept on its line.
             'agentIds' => $invoice->invoiceAgents
                 ->reject(fn ($a) => (float) $a->discount_amount == 0 && (float) $a->rebate_amount == 0 && (float) $a->line_commission_amount > 0)
                 ->pluck('agent_id')->values(),
@@ -229,12 +233,12 @@ class ServiceInvoiceController extends Controller
             'paymentMethodId' => $invoice->savedPaymentMethodId(),
             'hasReceipt' => $invoice->hasSavedReceipt(),
             'notes' => $invoice->notes,
-            // تاسك 100: لا ملاحظة داخلية تُعاد — خانة التعديل تبدأ فارغة، وما
-            // يُكتب فيها رسالةٌ جديدة في المحادثة لا استبدالٌ لما سبق.
-            // «YYYY-MM-DD HH:MM» — الصيغة التي يقرأها منتقي الموعد في الواجهة.
+            // Task 100: no internal note is returned — the edit field starts empty, and what is
+            // typed in it is a new thread message rather than a replacement. "YYYY-MM-DD HH:MM" —
+            // the format the date picker in the UI reads.
             'deliveryAt' => $invoice->delivery_at?->format('Y-m-d H:i'),
-            // تاسك 93 — التوصيل يعود إلى الشاشة كما حُفظ، فإعادة الحفظ لا
-            // تُسقط سائقاً ولا عنواناً. تاسك 170: بمعرّف كل طلب، فتبقى تسويته.
+            // Task 93 — delivery returns to the screen as saved, so saving again drops neither
+            // driver nor address. Task 170: with each delivery's id, so its settlement stays.
             'shipments' => $invoice->shipments->map(fn ($shipment) => [
                 'id' => $shipment->id,
                 'providerId' => $shipment->provider_id,
@@ -258,10 +262,9 @@ class ServiceInvoiceController extends Controller
                     'name' => $line->service_name,
                     'notes' => $line->notes,
                     'qty' => $line->qty,
-                    // السطر المسعّر بمقاس — مربعاً كان أم طولياً (تاسك 80) —
-                    // يعود إلى نقطة البيع بسعر وحدة قياسه، والسطر القديم الذي
-                    // حُفظ بسعر القطعة يُقسم على قياسه أولاً فلا يتغيّر إجماليه
-                    // لمجرد إعادة حفظه.
+                    // A line priced by dimensions — square or linear (Task 80) — returns to the POS
+                    // at its unit price, and an old line saved at a piece price is first divided by
+                    // its measure so its total does not change just by saving it again.
                     'unitPrice' => ServicePricingTypeEnum::tryFrom($service['pricingType'] ?? 'unit')?->isMeasured()
                         ? $line->unitPricePerSqm()
                         : (float) $line->unit_price,
@@ -276,8 +279,8 @@ class ServiceInvoiceController extends Controller
                     'priceTiers' => $service['priceTiers'] ?? [],
                     'agentCommissionPerSqm' => (float) ($service['agentCommissionPerSqm'] ?? 0),
                     'noteExamples' => $service['noteExamples'] ?? [],
-                    // الخامات تأتي من السطر المحفوظ لا من الخدمة: اللقطة هي
-                    // الحقيقة عند التعديل، فقد عُدّل المبلغ وقت الفوترة.
+                    // Materials come from the saved line, not the service: the snapshot is the
+                    // truth on edit, since the amount was adjusted at invoicing time.
                     'hasMaterials' => (float) $line->materials_cost > 0,
                     'materialsCost' => (float) $line->materials_cost,
                     'materialsCostIsOpen' => (bool) ($service['materialsCostIsOpen'] ?? false),
@@ -310,8 +313,8 @@ class ServiceInvoiceController extends Controller
             );
         }
 
-        // تاسك 118: الشاشة السريعة لا تُغادَر — تعود إليها، ورقمُ ما يُطبع يصلها
-        // لتطبعه في إطارٍ خفيّ.
+        // Task 118: the quick screen is never left — it returns to itself, and receives the number
+        // of what to print so it prints it in a hidden frame.
         if ($request->boolean('quick')) {
             return to_route('pos.service.quick')
                 ->with('success', "تم حفظ الفاتورة {$invoice->invoice_number} بنجاح")
@@ -347,10 +350,9 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * Return (استرجاع) an employee's own invoice, before or after approval: the
-     * invoice keeps its row and moves to RETURNED while its accruals are unwound
-     * and — for a settled invoice — an M14 refund is booked. Only the invoice's
-     * owner may do this, never an accountant.
+     * Return an employee's own invoice, before or after approval: the invoice keeps its row and
+     * moves to RETURNED while its accruals are unwound and — for a settled invoice — an M14 refund
+     * is booked. Only the invoice's owner may do this, never an accountant.
      */
     public function returnInvoice(
         ReturnServiceInvoiceRequest $request,
@@ -360,8 +362,9 @@ class ServiceInvoiceController extends Controller
     ): RedirectResponse {
         Gate::authorize('returnInvoice', $invoice);
 
-        // تاسك 135: ما حُصِّل منه مالٌ لا يُردّ إلا بطلبٍ يعتمده المحاسب أو الإدارة؛
-        // الآجلة بلا تحصيل تُسترجع فوراً كما كانت.
+        // Task 135: an invoice with collected money is only refunded through a request approved by
+        // the accountant or management; a due one with nothing collected is returned immediately,
+        // as before.
         if ($action->refundableCollected($invoice) > 0) {
             $returnRequest = $createRequest->handle($invoice, Auth::user(), $request->validated('reason'));
 
@@ -381,8 +384,8 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * ختم «تم تسليم العمل» (تاسك 31) — يُترك المستخدم حيث هو، فالزر يُضغط من
-     * قائمة الفواتير كما يُضغط من صفحة الفاتورة.
+     * The "work delivered" stamp (Task 31) — the user stays where they are, since the button is
+     * pressed from the invoice list as well as from the invoice page.
      */
     public function deliver(ServiceInvoice $invoice, MarkServiceInvoiceDeliveredAction $action): RedirectResponse
     {
@@ -398,8 +401,9 @@ class ServiceInvoiceController extends Controller
     {
         Gate::authorize('updateStatus', $invoice);
 
-        // فاتورة قُبض عليها عربون تُغلق بتسجيل دفعة المتبقي، لا باعتماد مجمل — وإلا
-        // صارت «مدفوعة» ومجموع دفعاتها أقل من إجمالها.
+        // An invoice with a deposit is closed by recording the remaining payment, not by a blanket
+        // approval — otherwise it would become "paid" with payments adding up to less than its
+        // total.
         if ($invoice->status === InvoiceStatusEnum::PARTIALLY_PAID) {
             throw ValidationException::withMessages([
                 'status' => 'الفاتورة مدفوعة جزئياً — سجّل دفعة بالمتبقي ('.number_format($invoice->remainingAmount(), 2).' ر.س) لإغلاقها.',
@@ -409,8 +413,9 @@ class ServiceInvoiceController extends Controller
         $this->assertPaymentMethodChosen($invoice);
         $this->assertReceiptAttached($invoice);
 
-        // العجز في خامات المخزون يوقف الاعتماد مرةً واحدة ويعرض الناقص؛ فإن أقرّه
-        // المعتمِد أعاد الإرسال بهذا المفتاح فيمرّ، ويُسجَّل إقراره في سجلّ النشاط.
+        // A stock materials shortage stops approval once and shows what is missing; if the approver
+        // acknowledges it they resubmit with this key and it passes, with the acknowledgement
+        // recorded in the activity log.
         $action->handle($invoice, null, $request->boolean('confirm_materials_shortage'));
 
         Notification::send(
@@ -424,12 +429,13 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * تاسك 59 — لا تُعتمد فاتورة بلا طريقة دفع.
+     * Task 59 — no invoice is approved without a payment method.
      *
-     * كانت تُعتمد وطريقة دفعها «—»، فيخرج تقرير المبيعات بمبلغ لا ينسبه إلى نقد
-     * ولا شبكة ولا تحويل. الفحص على **الخادم** لأن تعطيل الزرّ وحده يُلتفّ عليه
-     * بطلب مباشر. ويُشترط أن تكون الطريقة ضمن طرق الفرع المفعّلة، وإلا اعتُمدت
-     * فاتورة بطريقة عطّلها الفرع أو تخصّ فرعاً آخر.
+     * Invoices used to be approved with "—" as their method, leaving the sales report with an
+     * amount attributed to neither cash, network nor transfer. The check is on the **server**
+     * because disabling the button alone is bypassed by a direct request. The method must be among
+     * the branch's enabled ones, or an invoice would be approved with a method the branch disabled
+     * or that belongs to another branch.
      */
     private function assertPaymentMethodChosen(ServiceInvoice $invoice): void
     {
@@ -449,11 +455,11 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * لا تُعتمد فاتورةُ تحويلٍ بلا إثبات تحويلها.
+     * A transfer invoice is not approved without proof of the transfer.
      *
-     * الشبكة الأمانية الأخيرة: نموذجُ تعديل الطريقة يفرض الإيصال ساعةَ اختيارها،
-     * لكن تبقى فواتيرُ أُنشئت قبل تفعيل العَلَم على الطريقة، وتبقى الطلباتُ التي
-     * تتخطّى الواجهة. والمعتمِد يُرفق الإيصال من نفس الشاشة ثم يعتمد.
+     * The last safety net: the method edit form requires the receipt when it is chosen, but there
+     * remain invoices created before the flag was set on the method, and requests that bypass the
+     * UI. The approver attaches the receipt from the same screen, then approves.
      */
     private function assertReceiptAttached(ServiceInvoice $invoice): void
     {
@@ -483,8 +489,9 @@ class ServiceInvoiceController extends Controller
         $customer = $invoice->customer;
 
         if ($customer === null) {
-            // من الفاتورة لا من السجلّ: المحاسب يسجّل عميل الفاتورة التي يراجعها
-            // وإن كان ممنوعاً من شاشة العملاء (تاسك 40).
+            // From the invoice, not the customer records: the accountant registers the customer of
+            // the invoice they are reviewing even though the customers screen is closed to them
+            // (Task 40).
             Gate::authorize('createFromInvoice', Customer::class);
 
             $attachAction->handle($invoice, $request->validated());
@@ -551,19 +558,21 @@ class ServiceInvoiceController extends Controller
     }
 
     /**
-     * تاسك 93 — «بيان توصيل»: الورقة التي تُسلَّم للسائق.
+     * Task 93 — the "delivery statement": the sheet handed to the driver.
      *
-     * تحمل ما يحتاجه ليصل ويسلّم — العميل وجوّاله وعنوانه، ورقم الطلب وبنوده،
-     * واسمه هو، وقيمة التوصيل — و**لا تحمل أسعار البنود ولا أي عمولة**: السائق
-     * طرفٌ خارجيّ لا يرى ما باع به المركز.
+     * It carries what they need to get there and hand over — the customer, their phone and address,
+     * the order number and lines, the driver's own name, and the delivery value — and **carries
+     * neither line prices nor any commission**: the driver is an outside party who does not see
+     * what the center sold for.
      *
-     * ورقةٌ مستقلّة بزرٍّ مستقلّ لا تُطبع تلقائياً مع الفاتورة، بنصّ قرار العميل.
+     * A separate sheet with its own button, not printed automatically with the invoice, by the
+     * client's decision.
      */
     public function deliveryNote(ServiceInvoice $invoice, ServiceInvoiceShipment $shipment): Response
     {
         Gate::authorize('view', $invoice);
 
-        // بيانٌ بلا سائق لا معنى له — الورقة كلّها موجّهةٌ إليه.
+        // A statement without a driver is meaningless — the whole sheet is addressed to them.
         abort_if($shipment->provider_id === null, 404, 'لا يوجد سائق على هذا الطلب.');
 
         $invoice->load([
@@ -577,28 +586,32 @@ class ServiceInvoiceController extends Controller
             'note' => [
                 'invoiceNumber' => $invoice->invoice_number,
                 'createdAt' => $invoice->created_at?->toIso8601String(),
-                // موعد تسليم العمل — يفيد السائق متى كان الطلب مرتبطاً بموعد.
+                // The work delivery date — useful to the driver when the order is tied to an
+                // appointment.
                 'deliveryAt' => $invoice->delivery_at?->toIso8601String(),
                 'customerName' => $invoice->customer?->full_name,
                 'customerPhone' => $invoice->customer?->phone,
-                // اللقطة النصّية لا الدفتر: ما كُتب وقت الفوترة هو ما يُطبع.
+                // The text snapshot, not the address book: what was typed at invoicing is what gets
+                // printed.
                 'address' => $shipment->address,
                 'zoneName' => $shipment->zone?->name,
                 'distanceKm' => $shipment->distance_km !== null ? (float) $shipment->distance_km : null,
                 'providerName' => $shipment->provider?->name,
                 'providerPhone' => $shipment->provider?->phone,
-                // قيمة هذا الطلب وحده — لا رسوم طلبات الفاتورة الأخرى.
+                // The value of this delivery alone — not the fees of the invoice's other
+                // deliveries.
                 'shippingFee' => (float) $shipment->fee,
-                // ملاحظة العميل تفيد السائق (طابق، بوابة…)؛ والداخلية لا تخرج.
+                // The customer note helps the driver (floor, gate…); the internal one does not go
+                // out.
                 'notes' => $invoice->notes,
-                // البنود بأسمائها وكمّياتها وحدها — بلا سعرٍ ولا إجمالي.
+                // The lines by name and quantity only — no price and no total.
                 'lines' => $invoice->lines->map(fn ($line) => [
                     'name' => $line->service_name,
                     'notes' => $line->notes,
                     'qty' => $line->qty,
                 ])->values(),
             ],
-            // بيانٌ داخليّ لا فاتورة ضريبية: لا رقم ضريبي ولا رمز ZATCA.
+            // An internal statement, not a tax invoice: no tax number and no ZATCA code.
             'branch' => [...Branch::printIdentity($invoice->branch), 'taxNumber' => null],
         ]);
     }
@@ -620,7 +633,7 @@ class ServiceInvoiceController extends Controller
         return Inertia::render('pos/service/print', $this->printProps($invoice));
     }
 
-    /** ورقة عرض السعر — الورقة نفسها، بعنوان «عرض سعر» وبلا رقمٍ ضريبي. */
+    /** The quotation sheet — the same sheet, titled as a quotation and without a tax number. */
     public function quotationPrint(Quotation $quotation, Request $request): Response
     {
         abort_unless($quotation->type === InvoiceTypeEnum::SERVICE, 404);
@@ -636,8 +649,8 @@ class ServiceInvoiceController extends Controller
      */
     private function printProps(ServiceInvoice $invoice): array
     {
-        // ما لم يُقبض منه شيء ورقتُه ليست فاتورة ضريبية — فلا تحمل الرقم
-        // الضريبي للفرع. والعربون سداد، فالمدفوعة جزئياً فاتورة ضريبية.
+        // With nothing received, the sheet is not a tax invoice — so it does not carry the branch's
+        // tax number. A deposit is a payment, so a partially paid one is a tax invoice.
         $isQuotation = ! $invoice->status->isTaxDocument();
 
         return [
@@ -655,13 +668,15 @@ class ServiceInvoiceController extends Controller
                 'vatPct' => (float) $invoice->vat_pct,
                 'vatAmount' => (float) $invoice->vat_amount,
                 'totalAmount' => (float) $invoice->total_amount,
-                // تاسك 93: سطر التوصيل يُطبع مستقلاً فوق الإجمالي — لطلبٍ له توصيل (تاسك 109).
+                // Task 93: the delivery row prints separately above the total — for an order with
+                // delivery (Task 109).
                 'shippingFee' => $invoice->hasShipping() ? (float) $invoice->shipping_fee : null,
-                // العربون وما بقي على العميل — يُطبعان تحت الإجمالي متى قُبضت دفعة.
+                // The deposit and what the customer still owes — printed below the total once a
+                // payment was received.
                 'hasPayments' => $invoice->payments->isNotEmpty(),
                 'paidAmount' => $invoice->paidAmount(),
                 'paymentRemaining' => $invoice->remainingAmount(),
-                // الموظف صاحب الفاتورة — مَن أنشأها لا مَن يطبعها.
+                // The employee owning the invoice — whoever created it, not whoever prints it.
                 'userName' => $invoice->user?->name,
                 'customerName' => $invoice->customer?->full_name,
                 'customerPhone' => $invoice->customer?->phone,
@@ -711,8 +726,9 @@ class ServiceInvoiceController extends Controller
         $loyalty = $branchId ? LoyaltyConfig::forBranch($branchId) : null;
 
         $methods = $branch ? $branch->enabledPaymentMethods() : collect();
-        // تاسك 249: الطريقة المحفوظة تبقى زرّاً مختاراً وإن عُطّلت للفرع بعدها —
-        // الخادم يقبلها (UpdateServiceInvoiceRequest::allowedPaymentMethodIds).
+        // Task 249: the saved method stays as a selected button even if it was disabled for the
+        // branch since — the server accepts it
+        // (UpdateServiceInvoiceRequest::allowedPaymentMethodIds).
         $savedMethodId = $invoice?->savedPaymentMethodId();
         if ($savedMethodId !== null && ! $methods->contains('id', $savedMethodId)) {
             $methods = $methods->push(PaymentMethod::find($savedMethodId))->filter();
@@ -724,8 +740,8 @@ class ServiceInvoiceController extends Controller
         ])->values();
 
         return [
-            // العمولات بموظف الفاتورة، والمفضّلة بمن يفتح الشاشة: تفضيلٌ شخصيّ
-            // لمن يبيع الآن لا لصاحب الفاتورة (تاسك 76).
+            // Commissions follow the invoice's employee, favourites whoever opens the screen: a
+            // personal preference of whoever is selling now, not of the invoice owner (Task 76).
             'services' => $this->branchServiceOptions($branchId, $commissionUserId, $user->id),
             'agents' => $listBranchAgents->handle($branchId, $commissionUserId),
             'paymentMethods' => $paymentMethods,
@@ -735,14 +751,15 @@ class ServiceInvoiceController extends Controller
                 'redemptionRate' => (float) ($loyalty?->redemption_rate ?? 0),
                 'minRedemptionPoints' => (int) ($loyalty?->min_redemption_points ?? 0),
             ],
-            // تاسك 93 — التوصيل: استعلامان ثابتان بجوار طرق الدفع، لا واحدٌ لكل
-            // خدمة، فلا يزيدان عدد استعلامات الشاشة بعدد الخدمات.
+            // Task 93 — delivery: two fixed queries beside the payment methods, not one per
+            // service, so the screen's query count does not grow with the services.
             'shippingProviders' => DeliveryProvider::posOptions($branchId),
             'shippingZones' => DeliveryZone::posOptions($branchId),
-            // من يملك كتابة قيمة التوصيل يدوياً: الإدارة لا الموظف. الواجهة
-            // تُقفل الحقل، والخادم يتجاهل ما يُرسله الموظف على أي حال.
+            // Who may type the delivery value manually: management, not the employee. The UI locks
+            // the field, and the server ignores what an employee sends anyway.
             'canEditShippingFee' => ! $user->roleName->isEmployee(),
-            // المساعدون: موظفو الفرع النشطون (دور «موظف» وحده) عدا صاحب الفاتورة.
+            // Helpers: the branch's active employees (the "employee" role alone) except the invoice
+            // owner.
             'helperOptions' => User::query()
                 ->where('branch_id', $branchId)
                 ->where('is_active', true)
@@ -766,7 +783,7 @@ class ServiceInvoiceController extends Controller
             ->get(['branch_service_id', 'commission_override_pct', 'commission_amount'])
             ->keyBy('branch_service_id');
 
-        // تاسك 76: مفضّلات من يفتح الشاشة — استعلامٌ واحد لا واحدٌ لكل خدمة.
+        // Task 76: the favourites of whoever opens the screen — one query, not one per service.
         $favorites = $favoriteUserId === null
             ? collect()
             : UserFavoriteService::query()
@@ -776,30 +793,33 @@ class ServiceInvoiceController extends Controller
 
         $services = BranchService::query()
             ->where('branch_services.branch_id', $branchId)
-            // تاسك 116: صفُّ الفرع نشط وقالبه نشط — تعطيل مدير النظام يُخفيها من كل فرع.
+            // Task 116: the branch row is active and so is its template — disabling it by the super
+            // admin hides it from every branch.
             ->sellable()
             ->with([
                 'serviceTemplate:id,name,sort_order',
-                // خامات المخزون ومتاحُها — استعلامان ثابتان لا واحدٌ لكل خدمة.
+                // Stock materials and their availability — two fixed queries, not one per service.
                 'materials.product:id,name,unit_id,pricing_type,current_stock',
                 'materials.product.unit:id,name',
                 'agentCommissions',
-                // تصنيف المنتج المبيع كخدمة — يجمع بطاقاته في تبويب «المنتجات كخدمة».
-                'product:id,category_id,product_master_id',
+                // The category of a product sold as a service — groups its cards in the "products
+                // as services" tab.
+                'product:id,category_id,product_master_id,sku,barcode',
                 'product.category:id,name',
-                // تاسك 281: صورة بطاقة المنتج في سطر الفاتورة.
+                // Task 281: the product card's image on the invoice line.
                 'product.master.media',
             ])
-            // تاسك 82: ترتيب البائع هو ترتيب القالب — ضمٌّ صريح لأن الترتيب
-            // على جدول القوالب لا على خدمات الفرع. ترتيبٌ لا يراه البائع لا قيمة له.
+            // Task 82: the seller's order is the template order — an explicit join because the
+            // order is on the templates table, not the branch services. An order the seller does
+            // not see is worthless.
             ->join('service_templates', 'service_templates.id', '=', 'branch_services.service_template_id')
             ->orderBy('service_templates.sort_order')
             ->orderBy('service_templates.name')
             ->select('branch_services.*')
             ->get();
 
-        // تاسك 282: كميات بطاقة المنتج في الفروع الأخرى — كميات فقط، فالأسعار لمدير النظام
-        // (أجوبة العميل 17/12). استعلامٌ واحد لكل البطاقات.
+        // Task 282: the product card's quantities in other branches — quantities only, since prices
+        // are for the super admin (client answers 17/12). One query for all cards.
         $otherBranchesStock = Product::query()
             ->join('branches', 'branches.id', '=', 'products.branch_id')
             ->whereNull('branches.deleted_at')
@@ -810,7 +830,8 @@ class ServiceInvoiceController extends Controller
             ->get(['products.product_master_id', 'products.current_stock', 'branches.name as branch_name'])
             ->groupBy('product_master_id');
 
-        // تاسك 276: ما تحجزه فواتير الفرع غير المسدّدة من كل خامة — تنبيهٌ لا منع.
+        // Task 276: what the branch's unpaid invoices reserve of each material — an alert, not a
+        // block.
         $reserved = app(ResolveReservedStockAction::class)->handle($services->flatMap->materials->pluck('product_id'));
 
         return $services
@@ -818,41 +839,47 @@ class ServiceInvoiceController extends Controller
                 'id' => $service->id,
                 'name' => $service->serviceTemplate?->name,
                 'baseCommissionPct' => (float) ($commissionRates->get($service->id)?->commission_override_pct ?? 0),
-                // مبلغٌ ثابت للوحدة بدل النسبة (أجوبة العميل — السؤال 5).
+                // A fixed amount per unit instead of the percentage (client answers — question 5).
                 'commissionFixed' => ($fixed = $commissionRates->get($service->id)?->commission_amount) !== null ? (float) $fixed : null,
                 'maxDiscountPct' => (float) $service->max_discount_pct,
-                // حدّا سعر البيع للموظف (null = مفتوح من تلك الجهة) — تُقيَّد بهما نقطة البيع.
+                // The employee's two selling price limits (null = open on that side) — the POS is
+                // bound by them.
                 'maxSellingPrice' => $service->max_selling_price !== null ? (float) $service->max_selling_price : null,
                 'minSellingPrice' => $service->min_selling_price !== null ? (float) $service->min_selling_price : null,
                 'pricingType' => $service->pricing_type?->value ?? 'unit',
                 'pricePerSqm' => (float) $service->price_per_sqm,
-                // تاسك 241: شرائح السعر حسب الكمية.
+                // Task 241: price tiers by quantity.
                 'priceTiers' => $service->price_tiers ?? [],
                 'productId' => $service->product_id,
+                // Task 288: the POS search by code.
+                'sku' => $service->product?->sku,
+                'barcode' => $service->product?->barcode,
                 'productCategory' => $service->product?->category?->name,
                 'imageUrl' => $service->product?->master?->getFirstMediaUrl('images') ?: null,
                 'otherBranchesStock' => $otherBranchesStock->get($service->product?->product_master_id, collect())
                     ->map(fn (Product $p) => ['branchName' => $p->branch_name, 'stock' => (float) $p->current_stock])
                     ->all(),
                 'agentCommissionPerSqm' => (float) $service->agent_commission_per_sqm,
-                // تاسك 153: عمولة كل مندوب المحدَّدة لهذه الخدمة — تُعبَّأ وتُقفل على الموظف.
+                // Task 153: each agent's commission set for this service — filled in and locked for
+                // the employee.
                 'agentTerms' => $service->agentCommissions->mapWithKeys(fn (AgentService $t) => [
                     $t->agent_id => ['type' => $t->commission_type->value, 'value' => (float) $t->commission_value],
                 ])->all(),
                 // Ready-made detail phrases; the POS joins them into the
                 // placeholder of the line's free-text detail box.
                 'noteExamples' => array_values($service->note_examples ?? []),
-                // خدمة رفعها هذا الموظف أعلى قائمته (تاسك 76).
+                // A service this employee pinned to the top of their list (Task 76).
                 'isFavorite' => $favorites->has($service->id),
-                // تكلفة الخامات الافتراضية — تُعبّئ خانة السطر وتبقى قابلة للتعديل.
+                // The default materials cost — fills the line's field and stays editable.
                 'hasMaterials' => $service->has_materials,
                 'materialsCost' => (float) $service->materials_cost,
-                // تاسك 77: صفرٌ في التعريف = «تُحدَّد وقت البيع»، فتُفتح الخانة
-                // للموظف على هذا السطر وحده.
+                // Task 77: zero in the definition = "set at the sale", so the field opens for the
+                // employee on this line alone.
                 'materialsCostIsOpen' => CalculateServiceInvoiceAction::materialsCostIsOpen($service),
-                // خامات المخزون التي ستُخصم عند اعتماد الفاتورة، ومتاحُ كلٍّ منها
-                // لحظةَ فتح الشاشة. إرشاديّ لا مانع: الموظف يُنشئ فاتورة آجلة،
-                // والخصم والفحص الحقيقي يقعان عند الاعتماد على الخادم.
+                // Stock materials that will be deducted when the invoice is approved, with each
+                // one's availability at the moment the screen opens. Informative, not blocking: the
+                // employee creates a due invoice, and the real deduction and check happen on the
+                // server at approval.
                 'materials' => $service->materials
                     ->filter(fn (BranchServiceMaterial $m) => $m->product !== null)
                     ->map(fn (BranchServiceMaterial $m) => [

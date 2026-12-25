@@ -7,9 +7,10 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * تاسك 74: «للإدارة صلاحية تطبيق الخصم» — أي السوبر أدمن ومدير الفرع وحدهما،
- * ومدير الفرع داخل فرعه فقط. و`delete` و`update` لمن يملك التطبيق نفسه:
- * الحذف soft، والتعديل مكتوبٌ في سجلّ النشاط — فالأثر باقٍ في الحالتين.
+ * Task 74: "management has the permission to apply a deduction" — meaning the super admin and
+ * branch manager alone, and the branch manager only within their branch. `delete` and `update` are
+ * for whoever may apply it: deletion is soft, and an edit is written in the activity log — so the
+ * trace remains in both cases.
  */
 class EmployeeDeductionPolicy
 {
@@ -25,7 +26,7 @@ class EmployeeDeductionPolicy
         return $this->viewAny($user);
     }
 
-    /** الموظف المحسوم عليه لا بدّ أن يكون في فرع المطبِّق — إلا للسوبر أدمن. */
+    /** The deducted employee must be in the applier's branch — except for the super admin. */
     public function applyTo(User $user, User $employee): bool
     {
         if ($user->roleName->isSuperAdmin()) {
@@ -46,15 +47,18 @@ class EmployeeDeductionPolicy
     }
 
     /**
-     * ملاحظات العميل: «إمكانية حذف الخصومات». من يملك تطبيق الحسم يملك إلغاءه،
-     * وفي فرعه وحده — تماماً كشرط `applyTo`.
+     * Client notes: "the ability to delete deductions". Whoever may apply a deduction may cancel
+     * it, and in their own branch alone — exactly like the `applyTo` condition.
      */
     public function delete(User $user, EmployeeDeduction $deduction): bool
     {
         return $this->view($user, $deduction);
     }
 
-    /** تاسك 126: «إضافة زر التعديل عند تسجيل حسم» — بنفس شرط الحذف. */
+    /**
+     * Task 126: "add an edit button when recording a deduction" — with the same condition as
+     * deletion.
+     */
     public function update(User $user, EmployeeDeduction $deduction): bool
     {
         return $this->view($user, $deduction);

@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * تاسك 273: التعديل الجماعي. المعاينة والاعتماد يمرّان بالحساب نفسه، والاعتماد يكتب عبر
- * UpdateProductAction/CreateProductAction فيُسجَّل كلُّ صفٍّ في سجل العمليات (LogsActivity).
+ * Task 273: bulk edit. Preview and approval go through the same computation, and approval writes
+ * through UpdateProductAction/CreateProductAction so every row is recorded in the activity log
+ * (LogsActivity).
  */
 class BulkUpdateProductsAction
 {
@@ -32,7 +33,8 @@ class BulkUpdateProductsAction
     {
         [$field, $value] = match ($data['action']) {
             'category' => ['category_id', (int) $data['category_id']],
-            // ponytail: المبلغ السالب لا يُنزل السعر تحت الصفر — يُقصّ إليه وتُظهره المعاينة.
+            // ponytail: a negative amount does not bring the price below zero — it is clamped, and
+            // the preview shows it.
             'price' => [$data['field'], max(0, round($data['mode'] === 'percent'
                 ? $product->{$data['field']} * (1 + $data['amount'] / 100)
                 : $product->{$data['field']} + $data['amount'], 2))],
@@ -53,7 +55,8 @@ class BulkUpdateProductsAction
     }
 
     /**
-     * ربط البطاقة بالفروع غير المربوطة بأسعار الصفّ المحدَّد وحدّه (260).
+     * Link the card to branches it is not linked to, with the selected row's prices and minimum
+     * (260).
      *
      * @param  Collection<int, Product>  $products
      * @param  array<int, int>  $branchIds

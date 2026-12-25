@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 interface Props {
-    /** نص العجز الآتي من الخادم — null يعني لا عجز، فلا حوار */
+    /** The shortage text coming from the server — null means no shortage, so no dialog */
     message: string | null;
     processing?: boolean;
     onCancel: () => void;
@@ -11,11 +11,13 @@ interface Props {
 }
 
 /**
- * وقفةُ عجز الخامات قبل اعتماد فاتورة خدمة: الخادم يرفض الاعتماد الأول ويردّ
- * الناقص، فيُعرض هنا ويُعاد الإرسال بإقرارٍ صريح.
+ * The materials shortage pause before approving a service invoice: the server refuses the first
+ * approval and returns what is short, so it is shown here and resubmitted with an explicit
+ * acknowledgement.
  *
- * ليست منعاً: الشغل قد سُلِّم للعميل فعلاً، ورفضُ اعتماده يعلّق الفاتورة في قائمة
- * المراجعة بلا مخرج — لكن المرور صامتاً يُخفي أن رصيد الخامة صار سالباً.
+ * Not a block: the work may already have been delivered to the customer, and refusing to approve it
+ * would leave the invoice stuck in the review list with no way out — but passing silently would
+ * hide that the material's balance went negative.
  */
 export default function MaterialsShortageDialog({ message, processing = false, onCancel, onConfirm }: Props) {
     return (

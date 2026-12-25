@@ -5,8 +5,7 @@ namespace App\Actions\Agent\Concerns;
 use App\Models\User;
 
 /**
- * Writes the agent↔branch links that decide where an agent (مندوب) may be
- * invoiced and on what terms.
+ * Writes the agent↔branch links that decide where an agent may be invoiced and on what terms.
  */
 trait SyncsAgentBranches
 {

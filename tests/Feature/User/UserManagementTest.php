@@ -226,11 +226,11 @@ describe('User Management', function () {
             ...$extra,
         ];
 
-        // شهرٌ مضى ⇒ مرفوض (لا أثر رجعي).
+        // A past month ⇒ refused (no retroactive effect).
         $this->put(route('users.update', $user), $payload(['salary' => 2500, 'salary_from' => now()->subMonth()->format('Y-m')]))
             ->assertSessionHasErrors('salary_from');
 
-        // يسري من الشهر القادم ⇒ هذا الشهر براتبه القديم.
+        // It takes effect from next month ⇒ this month has its old salary.
         $this->put(route('users.update', $user), $payload(['salary' => 2500, 'salary_from' => now()->addMonth()->format('Y-m')]))
             ->assertSessionHasNoErrors();
         $user->refresh();
@@ -238,7 +238,7 @@ describe('User Management', function () {
             ->and($user->salaryFor(CarbonImmutable::now()->addMonth()))->toEqual(2500.0)
             ->and($user->salaryChanges)->toHaveCount(2);
 
-        // حفظ النموذج بلا تغيير الراتب لا يُضيف صفّاً.
+        // Saving the form without changing the salary does not add a row.
         $this->put(route('users.update', $user), $payload(['salary' => 2000, 'salary_from' => now()->format('Y-m')]))
             ->assertSessionHasNoErrors();
         expect($user->fresh()->salaryChanges)->toHaveCount(2);

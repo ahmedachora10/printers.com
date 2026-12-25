@@ -17,7 +17,7 @@ class ProductCategory extends Model
     /** @use HasFactory<ProductCategoryFactory> */
     use HasFactory;
 
-    /** تاسك 237: فرعٌ أو عدّة فروع، وبلا فروع = عامة يراها كل فرع. */
+    /** Task 237: one branch or several, and no branches = general, seen by every branch. */
     use ScopedToBranches;
 
     public $timestamps = false;
@@ -38,7 +38,8 @@ class ProductCategory extends Model
     }
 
     /**
-     * تاسك 262(ب): الفروع التي أُوقفت فيها الفئة — لا تُعرض عند إضافة منتج جديد فيها.
+     * Task 262(b): the branches the category was stopped in — not offered when adding a new product
+     * there.
      *
      * @return BelongsToMany<Branch, $this>
      */
@@ -48,8 +49,9 @@ class ProductCategory extends Model
     }
 
     /**
-     * خيارات نموذج المنتج: النشطة ({@see activeOptionsFor}) ومعها فروع إيقافها — كلّها لمدير النظام
-     * (يصفّي بالفروع المختارة)، وفرعه وحده لمدير الفرع.
+     * The product form's options: the active ones ({@see activeOptionsFor}) with the branches they
+     * were stopped in — all of those for the super admin (who filters by the chosen branches), and
+     * only their own branch for a branch manager.
      *
      * @return Collection<int, array{id: int, name: string, branchIds: list<int>, stoppedBranchIds: list<int>}>
      */
@@ -73,7 +75,7 @@ class ProductCategory extends Model
     }
 
     /**
-     * فلاتر الشاشة — تقرؤها الشاشة والتصدير معاً.
+     * The screen's filters — read by the screen and the export alike.
      *
      * @param  Builder<$this>  $query
      * @param  array<string, mixed>  $filters

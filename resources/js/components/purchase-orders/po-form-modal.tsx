@@ -19,9 +19,9 @@ export interface PoProductOption {
     id: number;
     name: string;
     sku: string | null;
-    /** تكلفة وحدة الشراء */
+    /** The purchase unit's cost */
     costPrice: number;
-    /** «كرتون» حين يُشترى بوحدة غير وحدة المنتج، ومعاملها */
+    /** "Carton" when bought in a unit other than the product's, with its factor */
     purchaseUnitName: string | null;
     purchaseFactor: number;
     masterId: number | null;

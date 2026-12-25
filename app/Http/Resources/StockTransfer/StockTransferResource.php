@@ -26,7 +26,7 @@ class StockTransferResource extends JsonResource
             'status' => $this->status->value,
             'statusLabel' => $this->status->label(),
             'notes' => $this->notes,
-            // السجل: من فعل ماذا ومتى (أجوبة 10 ديسمبر — الرقابة والمتابعة).
+            // The log: who did what and when (answers 10 December — oversight and follow-up).
             'requestedByName' => $this->requestedBy?->name,
             'requestedAt' => $at($this->created_at),
             'shippedByName' => $this->shippedBy?->name,

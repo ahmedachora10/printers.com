@@ -11,12 +11,11 @@ use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * Shared payment-receipt media handling for everything that carries a transfer
- * proof: the two invoice models, an invoice payment and a refund. Receipts are
- * private files served only through the authorization-gated receipt routes —
- * never a public URL.
+ * Shared payment-receipt media handling for everything that carries a transfer proof: the two
+ * invoice models, an invoice payment and a refund. Receipts are private files served only through
+ * the authorization-gated receipt routes — never a public URL.
  *
- * تاسك 229: حتى MAX_RECEIPTS إيصالات لكل موضع؛ الجديد يُضاف ولا يستبدل.
+ * Task 229: up to MAX_RECEIPTS receipts per place; a new one is added and does not replace.
  */
 trait HasReceiptMedia
 {
@@ -39,8 +38,8 @@ trait HasReceiptMedia
     ];
 
     /**
-     * قواعد حقل `receipts` الواحدة لكل طلبٍ يقبل إيصالات — رسائلها في lang/ar/validation.php،
-     * والواجهة مرآتها في receipt-field.tsx.
+     * The single set of rules for the `receipts` field for every request that accepts receipts —
+     * their messages are in lang/ar/validation.php, and the UI mirrors them in receipt-field.tsx.
      *
      * @return array<string, array<int, string>>
      */
@@ -53,8 +52,8 @@ trait HasReceiptMedia
     }
 
     /**
-     * يضيف الإيصالات إلى ما هو مرفق. الحدّ يُقاس على المجموع (المرفق + الجديد)،
-     * فيُستدعى داخل معاملة الحفظ ليتراجع كل شيء إن تجاوزه.
+     * Adds the receipts to what is attached. The limit is measured on the total (attached + new),
+     * so it is called inside the save transaction so that everything rolls back if it is exceeded.
      *
      * @param  array<int, UploadedFile>  $files
      */
@@ -69,7 +68,7 @@ trait HasReceiptMedia
         }
     }
 
-    /** الإيصال المطلوب بمعرّفه من إيصالات هذا السجلّ وحده، أو الأول. */
+    /** The receipt requested by id from this record's receipts alone, or the first one. */
     public function receipt(?int $mediaId = null): ?Media
     {
         return $mediaId
@@ -102,7 +101,7 @@ trait HasReceiptMedia
     }
 
     /**
-     * كل الإيصالات بروابطها المحميّة.
+     * All the receipts with their protected links.
      *
      * @return list<array{id: int, name: string, url: string}>
      */

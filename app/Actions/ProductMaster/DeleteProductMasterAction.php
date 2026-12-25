@@ -12,9 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * حذف البطاقة الرئيسية مع متغيّراتها وصفوف فروعها (تاسك 263، أجوبة العميل 17/12):
- * فقط إن لم تُبع ولم تُشترَ ولم تُنقل — الرصيد الافتتاحي والتسويات لا تمنع (أُضيفت
- * بالخطأ). وإلا تُوقف في كل الفروع ({@see deactivate}) حفاظاً على السجلات.
+ * Delete a master card with its variants and branch rows (Task 263, client answers 17/12): only if
+ * it was never sold, purchased or transferred — an opening balance and adjustments do not block it
+ * (they were added by mistake). Otherwise it is stopped in all branches ({@see deactivate}) to
+ * preserve the records.
  */
 class DeleteProductMasterAction
 {
@@ -34,15 +35,18 @@ class DeleteProductMasterAction
         }
 
         DB::transaction(fn () => $masters->each(function (ProductMaster $m): void {
-            // يتحرّر الرمز لمنتجٍ جديد: UNIQUE على البطاقة وعلى (الرمز، الفرع) يشمل المحذوف،
-            // والحفظ يكتبه على صفوف الفروع كلها (pushToBranches).
+            // Frees the SKU for a new product: UNIQUE on the card and on (SKU, branch) includes
+            // deleted rows, and saving writes it to all branch rows (pushToBranches).
             $m->update(['sku' => "{$m->sku}-DEL{$m->id}"]);
             $m->products->each->delete();
             $m->delete();
         }));
     }
 
-    /** «إيقاف في كل الفروع»: صفوف البطاقة ومتغيّراتها — بأحداثها، فتتوقف خدمة المنتج معها. */
+    /**
+     * "Stop in all branches": the rows of the card and its variants — with their events, so the
+     * product's service stops with them.
+     */
     public function deactivate(ProductMaster $master): void
     {
         DB::transaction(fn () => Product::query()

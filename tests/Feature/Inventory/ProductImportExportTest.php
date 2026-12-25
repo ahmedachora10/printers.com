@@ -21,24 +21,24 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 72: استيراد/تصدير المنتجات وفئاتها.
+ * Task 72: import/export of products and their categories.
  *
- * الانحدار الذي تثبّته هذه الاختبارات هو نفسه الذي عضّ دليل الخدمات: العناوين
- * العربية تُسلَّك إلى لاتينية عند القراءة، فورقةٌ صُدِّرت لتوّها كانت تُستورد صفرَ
- * صفوف وتُبلّغ بالنجاح. لذلك تُبنى كل ورقة هنا من عناوين التصدير نفسها.
+ * The regression these tests pin is the same one that bit the service catalogue: Arabic headings
+ * are slugged to latin when read, so a sheet exported a moment ago used to import zero rows and
+ * report success. That is why every sheet here is built from the export's own headings.
  */
 function importedSheet(array $headings, array $rows, string $name): UploadedFile
 {
     $spreadsheet = new Spreadsheet;
-    // strictNullComparison: بدونها تقارن fromArray كل خلية بـnull مقارنةً رخوة،
-    // فخليّة قيمتها 0 (عمود «نشط») تُعدّ فارغة وتُحذف من الورقة.
+    // strictNullComparison: without it fromArray compares every cell to null loosely, so a cell
+    // whose value is 0 (the "active" column) counts as empty and is dropped from the sheet.
     $spreadsheet->getActiveSheet()->fromArray([$headings, ...$rows], null, 'A1', true);
 
     $path = tempnam(sys_get_temp_dir(), 'import').'.xlsx';
     (new Xlsx($spreadsheet))->save($path);
 
-    // ورقة xlsx حقيقية لا CSV: كشف نوع ملف CSV عربي من سطرٍ واحد متقلّب،
-    // فيسقط على قاعدة `mimes` قبل أن يصل الاستيراد أصلاً.
+    // A real xlsx sheet, not CSV: detecting the type of a one-line Arabic CSV file is erratic, so
+    // it fails the `mimes` rule before the import is even reached.
     return new UploadedFile($path, $name, null, null, true);
 }
 
@@ -104,7 +104,7 @@ describe('product categories', function () {
     });
 
     it('updates a category of the same name instead of duplicating it', function () {
-        // تاسك 237: مدير الفرع يحدّث فئات فرعه وحدها.
+        // Task 237: the branch manager updates their branch's categories alone.
         $this->category->branches()->sync([$this->branch->id]);
 
         $this->post(route('product-categories.import'), [
@@ -115,7 +115,8 @@ describe('product categories', function () {
             ->and($this->category->refresh()->is_active)->toBeFalse();
     });
 
-    // تاسك 237: الجديدة لفرع المستورِد، والعامة لا يعدّلها مدير الفرع.
+    // Task 237: a new one goes to the importer's branch, and the branch manager does not edit a
+    // general one.
     it('creates new categories for the importing branch and skips general ones', function () {
         $response = $this->post(route('product-categories.import'), [
             'file' => exportedCategoriesSheet([['قرطاسية', 0], ['ورق', 1]]),
@@ -246,7 +247,7 @@ describe('products', function () {
 
         $response = $this->post(route('inventory.products.import'), [
             'file' => exportedProductsSheet([
-                // العمود الأخير «المخزون الحالي» يحمل 999 — ويُتجاهل بصوتٍ عالٍ.
+                // The last column, "current stock", carries 999 — and is ignored out loud.
                 ['SKU-S', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', '999'],
             ]),
         ])->assertOk();
@@ -262,7 +263,7 @@ describe('products', function () {
         $other = Branch::factory()->create();
 
         $this->post(route('inventory.products.import'), [
-            'branch' => $other->id, // مُهمَل: الوجهة تأتي من الخادم لا من الطلب
+            'branch' => $other->id, // Ignored: the destination comes from the server, not from the request
             'file' => exportedProductsSheet([
                 ['SKU-P', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', ''],
             ]),

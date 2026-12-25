@@ -19,9 +19,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * عميلٌ واحد في فرعٍ أو أكثر (customer_branch). الهوية واحدة، وحساب كل فرع —
- * نقاطه ومستواه وإنفاقه وائتمانه ومندوبه وملاحظاته وفواتيره — لذلك الفرع وحده،
- * والسوبر أدمن وحده يرى الكل.
+ * One customer in one branch or more (customer_branch). The identity is one, and each branch's
+ * account — their points, tier, spend, credit, agent, notes and invoices — is for that branch
+ * alone, and only the super admin sees everything.
  */
 function multiBranchAdmin(Branch $branch): User
 {
@@ -121,7 +121,7 @@ describe('One customer across branches', function () {
             ->and(account($this->customer, $this->branchB->id)->credit_limit)->toBe('200.00')
             ->and(account($this->customer, $this->branchA->id)->credit_limit)->toBe('1000.00');
 
-        // مرّةً ثانية في الفرع نفسه: مسجَّلٌ فيه أصلاً.
+        // A second time in the same branch: already registered in it.
         $this->actingAs($this->adminB)->post(route('customers.store'), [
             'full_name' => 'سارة', 'phone' => '0551234567', 'customer_type' => 'individual',
         ])->assertSessionHasErrors('phone');

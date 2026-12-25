@@ -7,17 +7,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * عميلٌ واحد ينتمي لفرعٍ أو أكثر. الهوية (الاسم، الجوال، البريد، النوع، الشركة،
- * الرقم الضريبي) تبقى على customers، وما يخصّ كل فرع (النقاط، الإنفاق، المستوى،
- * حد الائتمان، المندوب، الملاحظات، النشاط) ينتقل إلى حسابه في customer_branch.
+ * One customer belongs to one branch or more. The identity (name, mobile, email, type, company, tax
+ * number) stays on customers, and what is specific to each branch (points, spend, tier, credit
+ * limit, agent, notes, active state) moves to their account in customer_branch.
  *
- * البيانات أولاً: حسابٌ لكل صفٍّ حيّ من فرعه، ثم دمج صفوف الجوال الواحد (نسخ
- * الفروع التي صنعها PR #139) في عميلٍ واحد تتبعه فواتيره وحركاته وعناوينه، ثم
- * تُحذف الأعمدة المنقولة. لا رجوع: خذ نسخةً احتياطية قبل النشر.
+ * Data first: an account for each live row from its branch, then rows with the same mobile (the
+ * branch copies PR #139 made) are merged into one customer, followed by their invoices, movements
+ * and addresses, and then the moved columns are dropped. There is no going back: take a backup
+ * before deploying.
  */
 return new class extends Migration
 {
-    /** الأعمدة التي تنتقل من customers إلى حساب الفرع. */
+    /** The columns that move from customers to the branch account. */
     private const ACCOUNT_COLUMNS = ['points_balance', 'cumulative_spend', 'tier', 'credit_limit', 'agent_id', 'notes', 'is_active'];
 
     private const IDENTITY_COLUMNS = ['full_name', 'email', 'customer_type', 'company_name', 'tax_number'];
@@ -76,7 +77,10 @@ return new class extends Migration
         });
     }
 
-    /** حسابٌ لكل عميلٍ حيّ في فرعه؛ والمحذوف بلا حساب (مفصولٌ عن فرعه). */
+    /**
+     * An account for each live customer in their branch; a deleted one has none (detached from its
+     * branch).
+     */
     private function backfill(): void
     {
         DB::table('customers')->whereNull('deleted_at')->orderBy('id')
@@ -96,9 +100,9 @@ return new class extends Migration
     }
 
     /**
-     * صفوف الجوال الواحد عميلٌ واحد. الباقي: الحيّ أولاً، ثم اسمٌ غير «عميل عابر»،
-     * ثم الأحدث تعديلاً. صفوف الجوال الواحد في فروعٍ مختلفة (الفهرس القديم)، فلا
-     * تتصادم حساباتها.
+     * Rows with the same mobile are one customer. The one kept: a live one first, then a name other
+     * than the walk-in customer's, then the most recently edited. Rows with the same mobile are in
+     * different branches (the old index), so their accounts do not collide.
      */
     private function mergeSamePhone(): void
     {
@@ -118,7 +122,8 @@ return new class extends Migration
                 DB::table('activity_log')->where('subject_type', 'App\\Models\\Customer')
                     ->whereIn('subject_id', $others)->update(['subject_id' => $keep->id]);
 
-                // يُملأ الفارغ من هوية الباقي من صفوفه الأخرى، ولا يُكتب فوق المسجَّل.
+                // Blanks in the kept one's identity are filled from their other rows, and nothing
+                // recorded is overwritten.
                 $filled = collect(self::IDENTITY_COLUMNS)
                     ->filter(fn ($column) => $keep->{$column} === null)
                     ->mapWithKeys(fn ($column) => [$column => $sorted->pluck($column)->filter()->first()])

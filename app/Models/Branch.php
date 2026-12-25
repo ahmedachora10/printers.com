@@ -47,8 +47,9 @@ class Branch extends Model implements HasMedia
     protected static $recordEvents = ['updated'];
 
     /**
-     * تاسك 228: سجلّ التجديدات والتجميد هو سجلّ النشاط — لا جدول خاصّ، وتعديلاتٌ فقط
-     * (إنشاء الفرع ليس تجديداً). بقيّة الأعمدة يسجّلها UpdateBranchProfileAction يدوياً.
+     * Task 228: the renewal and freeze log is the activity log — no dedicated table, and updates
+     * only (creating a branch is not a renewal). The other columns are logged by
+     * UpdateBranchProfileAction by hand.
      */
     public function getActivitylogOptions(): LogOptions
     {
@@ -60,8 +61,9 @@ class Branch extends Model implements HasMedia
     }
 
     /**
-     * تاسك 228: الأيام من اليوم إلى نهاية الاشتراك — تُحسب عند كل طلب، فالعدّاد
-     * «يتحدّث يومياً» بلا عمود ولا أمر. سالبٌ بعد الانتهاء، null بلا اشتراك محدَّد.
+     * Task 228: the days from today to the end of the subscription — computed on every request, so
+     * the counter "updates daily" with no column and no command. Negative after expiry, null with
+     * no subscription set.
      */
     public function subscriptionDaysLeft(): ?int
     {
@@ -71,8 +73,9 @@ class Branch extends Model implements HasMedia
     }
 
     /**
-     * تاسك 228: المصدر الوحيد لحالة الاشتراك — يقرؤه الوسيط والواجهة والتنبيه.
-     * يوم النهاية نفسه ما زال ضمن الاشتراك، ويوم نهاية المهلة كذلك.
+     * Task 228: the single source of the subscription status — read by the middleware, the UI and
+     * the alert. The end day itself is still within the subscription, and so is the last day of the
+     * grace period.
      *
      * @return 'active'|'expiring'|'grace'|'expired'|null
      */
@@ -95,13 +98,13 @@ class Branch extends Model implements HasMedia
     }
 
     /**
-     * مسار شعار الفرع، محفوظاً لعمر الطلب بمعرّف الفرع.
+     * The branch logo's path, kept for the request's lifetime by branch id.
      *
-     * الشعار يُقرأ مرّتين في صفحة الفاتورة: مرّةً في ترويسة النظام من فرع
-     * المستخدم، ومرّةً على المستند من فرع الفاتورة — وهما نسختان مختلفتان من
-     * الصفّ نفسه، فكانت كلٌّ منهما تستعلم عن `media` على حدة. الحفظ في الحاوية
-     * لا في متغيّرٍ ساكن: لارافل يُفرغه بين الطلبات وبين مهامّ الطابور، فلا
-     * يبقى شعارٌ قديمٌ بعد رفع شعارٍ جديد.
+     * The logo is read twice on the invoice page: once in the system header from the user's branch,
+     * and once on the document from the invoice's branch — two different instances of the same row,
+     * so each used to query `media` separately. It is kept in the container, not in a static
+     * variable: Laravel flushes it between requests and between queue jobs, so no old logo survives
+     * uploading a new one.
      */
     public function logoUrl(): ?string
     {
@@ -113,8 +116,9 @@ class Branch extends Model implements HasMedia
     }
 
     /**
-     * ترويسة كل ورقة تُطبع (تاسك 36): بيانات الشركة كما يعرضها BranchIdentity —
-     * وتاسك 122 أضاف السجل التجاري. فرعٌ محذوف يُطبع بلا بيانات لا بخطأ.
+     * The header of every printed sheet (Task 36): the company data as BranchIdentity shows it —
+     * and Task 122 added the commercial register. A deleted branch prints without data rather than
+     * with an error.
      *
      * @return array{name: ?string, phone: ?string, address: ?string, commercialRegNo: ?string, taxNumber: ?string, logoUrl: ?string}
      */
@@ -162,7 +166,8 @@ class Branch extends Model implements HasMedia
     {
         $ids = json_decode(Setting::get('enabled_payment_methods', $this->id, '[]'), true) ?? [];
 
-        // تاسك 59: الفرع لا يرى إلا الطرق العامة وما أضافه هو — لا طرق فرع آخر.
+        // Task 59: the branch sees only the general methods and those it added — not another
+        // branch's.
         $query = PaymentMethod::where('is_active', true)->visibleToBranch($this->id);
 
         if (! empty($ids)) {

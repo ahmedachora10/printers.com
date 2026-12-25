@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Notification;
 
 uses(RefreshDatabase::class);
 
-// تاسك 228: اشتراك الفرع — العدّاد، التنبيه، المهلة، القراءة فقط، والتجميد.
+// Task 228: the branch subscription — the counter, the alert, the grace period, read-only mode and
+// freezing.
 
 beforeEach(function () {
     $this->withoutVite();

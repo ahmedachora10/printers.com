@@ -6,9 +6,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 242 — «يكون لكل فرع طرق دفع خاصة به». يستبدل branch_id الواحد (تاسك 59)
- * بجدول وسيط: بلا صفوف = عامة. طرق الفروع تنتقل بفرعها، والعامة تبقى عامة حتى
- * يحصرها السوبر أدمن يدوياً (جواب العميل 16/11).
+ * Task 242 — "each branch has its own payment methods". Replaces the single branch_id (Task 59)
+ * with a pivot table: no rows = general. Branch methods move with their branch, and general ones
+ * stay general until the super admin restricts them by hand (client answer, 16/11).
  */
 return new class extends Migration
 {
@@ -38,7 +38,8 @@ return new class extends Migration
             $table->foreignId('branch_id')->nullable()->after('id')->constrained()->nullOnDelete();
         });
 
-        // طريقةٌ لعدّة فروع تعود إلى أوّلها — لا يحمل العمود الواحد أكثر.
+        // A method for several branches goes back to the first of them — a single column holds no
+        // more.
         foreach (DB::table('branch_payment_method')->orderBy('branch_id')->get() as $row) {
             DB::table('payment_methods')->where('id', $row->payment_method_id)->whereNull('branch_id')
                 ->update(['branch_id' => $row->branch_id]);

@@ -9,12 +9,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
 /**
- * إطلاق النشر من جهاز المطوّر — يُنادي مسار ‎/deploy‎ على الخادم بمفتاحه،
- * ويطبع ما يكتبه الأمر هناك سطراً سطراً كأنّه يعمل هنا.
+ * Trigger the deployment from the developer's machine — calls the server's /deploy route with its
+ * token, and prints what the command there writes line by line as if it ran here.
  *
- * لا شيء من العمل يجري محلياً: السحب والبناء والهجرات والنسخة الاحتياطية
- * كلها على الخادم. هذا بابٌ فحسب، فائدته أن يُطلق النشر ويُري صاحبه أين
- * وصل، ويردّ برمز خروجٍ يفهمه خطُّ التكامل بدل صفحةٍ تُقرأ بالعين.
+ * None of the work happens locally: the pull, build, migrations and backup are all on the server.
+ * This is only a door, useful for launching the deployment and showing how far it got, and for
+ * returning an exit code a CI pipeline understands instead of a page read by eye.
  */
 class DeployRemoteCommand extends Command
 {
@@ -59,8 +59,8 @@ class DeployRemoteCommand extends Command
 
         $this->newLine();
 
-        // بيئة هذا الجهاز محليةٌ دائماً، فسؤال التأكيد المعتاد لا ينفع هنا:
-        // الوجهة هي الإنتاج ولو كان المُطلِق جالساً في بيته.
+        // This machine's environment is always local, so the usual confirmation prompt does not
+        // help here: the target is production even if whoever launches it is sitting at home.
         if (! $dry && ! $this->option('force') && ! $this->confirm('سيجري النشر على '.$url.'. أتُتابع؟', false)) {
             $this->components->warn('أُلغي النشر.');
 
@@ -111,9 +111,9 @@ class DeployRemoteCommand extends Command
     }
 
     /**
-     * المخرجات تصل مُقطَّعة، فنكتبها فور وصولها ولا ننتظر آخرها. ورمز الخروج
-     * يُقرأ من السطر الختامي الذي يكتبه الخادم، إذ الترويسة سبقت النشر كلّه
-     * فلا تحمل خبر نجاحه.
+     * The output arrives in chunks, so write it as it comes rather than waiting for the end. The
+     * exit code is read from the closing line the server writes, since the header preceded the
+     * whole deployment and says nothing about its success.
      */
     private function stream(StreamInterface $body): int
     {
@@ -129,7 +129,7 @@ class DeployRemoteCommand extends Command
 
                 $this->output->write($chunk, false, OutputInterface::OUTPUT_RAW);
 
-                // يكفي ذيلٌ قصير للعلامة الختامية، فلا نحتفظ بالمخرجات كلها.
+                // A short tail is enough for the closing marker, so do not keep the whole output.
                 $tail = substr($tail.$chunk, -512);
             }
         } catch (Throwable $e) {

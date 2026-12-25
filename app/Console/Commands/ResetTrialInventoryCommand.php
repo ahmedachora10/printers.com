@@ -15,16 +15,17 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * أجوبة العميل (5 ديسمبر 2026) — السؤال 3: أرصدة المخزون الحالية تجريبية،
- * تُصفَّر ثم تُدخل الأرصدة الافتتاحية الصحيحة من جديد. يُشغَّل مرةً واحدة بعد
- * نسخة احتياطية كاملة.
+ * Client answers (5 December 2026) — question 3: current stock balances are trial ones, to be
+ * zeroed before the correct opening balances are entered again. Run once after a full backup.
  *
- * تصفيرٌ «هجين» يحترم دفتر المخزون غير القابل للتعديل:
- *  1. كل منتج رصيده ≠ 0 ← حركة تسوية بالفرق (لا يُحذف شيء من stock_movements).
- *  2. منتج لم يُستعمل قط ← يُحذف حذفاً ناعماً.
- *  3. المستعمل (في فاتورة، أو مربوط بخدمة، أو خامة خدمة، أو سُحب لبيع) يبقى برصيد صفر.
+ * A "hybrid" reset that respects the immutable stock ledger:
+ *  1. every product with a balance ≠ 0 → an adjustment movement for the difference (nothing is
+ *     deleted from stock_movements).
+ *  2. a product never used → soft-deleted.
+ *  3. a used one (on an invoice, linked to a service, a service material, or drawn for a sale)
+ *     stays with a zero balance.
  *
- * بدون --force يعرض الأعداد فقط.
+ * Without --force it only shows the counts.
  */
 class ResetTrialInventoryCommand extends Command
 {
@@ -89,8 +90,8 @@ class ResetTrialInventoryCommand extends Command
     }
 
     /**
-     * منتجاتٌ لها أثرٌ لا يُمحى: سطر فاتورة منتجات، خدمة مربوطة به («بيع كخدمة»)،
-     * خامةٌ في خدمة، أو سحبٌ/إرجاعٌ لبيع.
+     * Products with a trace that cannot be erased: a product invoice line, a service linked to it
+     * ("sell as a service"), a material in a service, or a draw/return for a sale.
      *
      * @return array<int, true>
      */

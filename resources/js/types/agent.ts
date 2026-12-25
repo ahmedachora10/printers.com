@@ -13,7 +13,7 @@ export interface AgentBranchTerms {
     discountMode: AgentDiscountMode | null;
     discountType: AgentDiscountType | null;
     rate: number;
-    /** تاسك 69: طرح تكلفة خامات السطر من قاعدة العمولة بالنسبة. */
+    /** Task 69: subtracting the line's materials cost from the percentage commission's base. */
     deductMaterials: boolean;
 }
 

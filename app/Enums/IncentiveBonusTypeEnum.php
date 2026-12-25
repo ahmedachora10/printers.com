@@ -11,7 +11,7 @@ enum IncentiveBonusTypeEnum: string
     {
         return match ($this) {
             self::Fixed => 'مبلغ ثابت',
-            // تاسك 73: النسبة تُقاس على الهدف لا على المبيعات المحقّقة.
+            // Task 73: the percentage is measured on the target, not on achieved sales.
             self::Percentage => 'نسبة من الهدف',
         };
     }

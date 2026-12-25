@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\Notification;
 uses(RefreshDatabase::class);
 
 /**
- * توصيلٌ يطلبه العميل بعد اعتماد فاتورته: يطلبه أيّ مستخدم، ويعتمده المحاسب فيُضاف
- * رسمه متبقّياً على الفاتورة المدفوعة، ويُحصَّل من «تسجيل دفعة» بلا إعادة اعتماد.
+ * A delivery the customer requests after their invoice was approved: any user requests it, and the
+ * accountant approves it, so its fee is added as a remainder on the paid invoice, and is collected
+ * from "record payment" without approving again.
  */
 describe('Shipment requested after approval', function () {
     beforeEach(function () {
@@ -37,7 +38,8 @@ describe('Shipment requested after approval', function () {
         $this->driver = DeliveryProvider::factory()->create(['branch_id' => $this->branch->id]);
         $this->zone = DeliveryZone::factory()->create(['branch_id' => $this->branch->id, 'price' => 23]);
 
-        // فاتورة 115 بعمولة 10، معتمدةٌ فعلاً: العمولة في الدفتر.
+        // An invoice of 115 with a commission of 10, actually approved: the commission is in the
+        // ledger.
         $this->invoice = ServiceInvoice::create([
             'invoice_number' => 'SINV-SHIP-00001',
             'branch_id' => $this->branch->id,
@@ -65,7 +67,7 @@ describe('Shipment requested after approval', function () {
     it('keeps a request out of the invoice until the accountant approves it', function () {
         Notification::fake();
 
-        // الموظف لا يكتب الرسم: يُؤخذ سعر الشريحة.
+        // The employee does not type the fee: the zone's price is taken.
         ($this->request)($this->employee, ['fee' => 1])->assertSessionHasNoErrors();
 
         $invoice = $this->invoice->fresh();
@@ -96,7 +98,8 @@ describe('Shipment requested after approval', function () {
         $invoice = $this->invoice->fresh();
         $paidAt = $invoice->paid_at->toIso8601String();
 
-        // ما حُصِّل عند الاعتماد صار صفّاً بيومه، والرسم متبقٍّ والفاتورة ما تزال مدفوعة.
+        // What was collected on approval became a row on its own day, the fee is a remainder, and
+        // the invoice is still paid.
         expect($invoice->status)->toBe(InvoiceStatusEnum::PAID)
             ->and((float) $invoice->total_amount)->toBe(138.0)
             ->and((float) $invoice->shipping_fee)->toBe(23.0)
@@ -106,7 +109,8 @@ describe('Shipment requested after approval', function () {
             ->and($invoice->remainingAmount())->toBe(23.0)
             ->and($invoice->owesAfterApproval())->toBeTrue();
 
-        // السائق يعود بالرسم: دفعةٌ عادية تُغلق المتبقي، والعمولة لا تُكتب ثانيةً.
+        // The driver comes back with the fee: a regular payment closes the remainder, and the
+        // commission is not written again.
         $this->actingAs($this->accountant)
             ->post(route('invoices.payments.store', ['type' => 'service', 'id' => $invoice->id]), ['amount' => 23, 'payment_method_id' => $this->cash->id])
             ->assertSessionHasNoErrors();
@@ -117,7 +121,7 @@ describe('Shipment requested after approval', function () {
             ->and($invoice->paid_at->toIso8601String())->toBe($paidAt)
             ->and(CommissionLedger::count())->toBe(1);
 
-        // ولا دفعة بعدها: المتبقي صفر.
+        // And no payment after it: the remainder is zero.
         $this->actingAs($this->accountant)
             ->post(route('invoices.payments.store', ['type' => 'service', 'id' => $invoice->id]), ['amount' => 1, 'payment_method_id' => $this->cash->id])
             ->assertForbidden();

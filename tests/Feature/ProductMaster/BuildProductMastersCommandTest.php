@@ -5,7 +5,10 @@ use App\Models\Product;
 use App\Models\ProductMaster;
 use Illuminate\Support\Facades\DB;
 
-/** صفوف «ما قبل البطاقات»: تُكتب مباشرةً بلا بطاقة، كما هي في قاعدة الإنتاج قبل الأمر. */
+/**
+ * "Pre-card" rows: written directly without a card, as they are in the production database before
+ * the command.
+ */
 function legacyProduct(Branch $branch, string $sku, string $name): Product
 {
     $template = Product::factory()->make(['branch_id' => $branch->id]);
@@ -29,8 +32,8 @@ beforeEach(function () {
 
 it('groups branch copies by SKU then by normalised name, and reports only without --force', function () {
     $paper = legacyProduct($this->a, 'PAPER', 'ورق A4');
-    legacyProduct($this->b, 'PAPER', 'ورق A4 أبيض');          // نفس الرمز
-    legacyProduct($this->c, 'SKU-3-0000009', 'ورق  a4');       // نفس الاسم بعد التطبيع
+    legacyProduct($this->b, 'PAPER', 'ورق A4 أبيض');          // The same SKU
+    legacyProduct($this->c, 'SKU-3-0000009', 'ورق  a4');       // The same name after normalization
     legacyProduct($this->a, 'CUP', 'كوب');
 
     $this->artisan('inventory:build-masters')->assertSuccessful();

@@ -10,10 +10,11 @@ enum StockMovementTypeEnum: string
     case ADJUSTMENT_IN = 'adjustment_in';
     case ADJUSTMENT_OUT = 'adjustment_out';
     case OPENING_STOCK = 'opening_stock';
-    // النقل بين الفروع: يخرج من المرسل عند التسليم، ويدخل المستلم عند الاستلام.
+    // Transfer between branches: leaves the sender on shipping, enters the receiver on receipt.
     case TRANSFER_OUT = 'transfer_out';
     case TRANSFER_IN = 'transfer_in';
-    // تاسك 276: نقصٌ بالتلف أو الهدر — يُختار من نافذة تعديل المخزون ويُجمع في «الكمية التالفة».
+    // Task 276: a decrease through damage or waste — chosen in the stock adjustment dialog and
+    // summed in the "damaged quantity".
     case DAMAGE_OUT = 'damage_out';
 
     public function label(): string

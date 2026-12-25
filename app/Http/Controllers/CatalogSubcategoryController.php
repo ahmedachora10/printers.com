@@ -29,7 +29,7 @@ class CatalogSubcategoryController extends Controller
         $subcategories = $category->subcategories()
             ->with('branch:id,name')
             // Counted through the very same scope as the list — see
-            // CatalogCategoryController::index (تاسك 47).
+            // CatalogCategoryController::index (Task 47).
             ->withCount(['prices' => fn ($q) => $this->scopeCatalogueQuery($q, $request)])
             ->tap(fn ($q) => $this->scopeCatalogueQuery($q, $request))
             ->when($request->input('search'), fn ($q) => $q->where('name_ar', 'like', '%'.$request->input('search').'%'))

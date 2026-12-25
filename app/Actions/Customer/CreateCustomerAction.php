@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\DB;
 class CreateCustomerAction
 {
     /**
-     * عميلٌ مسجَّل بجواله في فرعٍ آخر يُربط بهذا الفرع ولا يُنسخ: هويته المسجَّلة
-     * تبقى (المكتوب يملأ فارغها)، وحقول الفرع من النموذج على حسابه الجديد.
+     * A customer whose phone is registered in another branch is linked to this branch, not copied:
+     * their registered identity stays (the input fills its blanks), and the form's branch fields go
+     * on their new account.
      *
      * @param  array<string, mixed>  $data
      */

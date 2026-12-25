@@ -46,7 +46,7 @@ class ProductController extends Controller
 {
     use BuildsPagedProps, RunsExcelImports;
 
-    /** فلاتر الشاشة التي يتبعها التصدير أيضاً — انظر Product::scopeFilteredBy(). */
+    /** The screen filters the export follows as well — see Product::scopeFilteredBy(). */
     private const LIST_FILTERS = ['search', 'category_id', 'status', 'stock', 'days', 'ids'];
 
     public function index(Request $request, BuildServiceCommissionEditorsAction $editors, ResolveReservedStockAction $reserveStock): Response
@@ -61,17 +61,18 @@ class ProductController extends Controller
             ->withStockParts()
             ->with(['category', 'unit', 'purchaseUnit', 'branchService'])
             ->filteredBy($request->only(self::LIST_FILTERS))
-            // تاسك 269: كمية المرتَّب بها حين يُختار «الأكثر/الأقل مبيعاً».
+            // Task 269: the quantity sorted by when "best/least selling" is chosen.
             ->when(in_array($request->input('stock'), ['top', 'least'], true), fn ($q) => $q
                 ->addSelect(['sold_qty' => Product::soldSince(Product::filterSince($request->only(self::LIST_FILTERS)))]))
             ->orderBy('name')
             ->paginate(12);
 
-        // تاسك 276: المحجوز لفواتير الخدمات غير المسدّدة — لصفوف الصفحة وحدها.
+        // Task 276: reserved for unpaid service invoices — for the page's rows only.
         $reserved = $reserveStock->handle($items->getCollection()->modelKeys());
         $items->getCollection()->each(fn (Product $p) => $p->setAttribute('reserved_qty', $reserved->get($p->id, 0.0)));
 
-        // تاسك 272: للراكد، الفرع الأكثر استهلاكاً للبطاقة في المدّة نفسها — يُقترح نقله إليه.
+        // Task 272: for slow-moving stock, the branch that consumed the card most over the same
+        // period — suggested as the transfer destination.
         if ($request->input('stock') === 'stagnant') {
             $consumers = Product::query()
                 ->join('branches', 'branches.id', '=', 'products.branch_id')
@@ -88,15 +89,17 @@ class ProductController extends Controller
             });
         }
 
-        // تاسك 237: فئات فرع المستخدم (العامة + ما يشمله)؛ السوبر أدمن يرى الكل
-        // بفروعها، فيصفّيها نموذج المنتج بالفروع المختارة (تاسك 262).
+        // Task 237: the categories of the user's branch (general + those covering it); the super
+        // admin sees all with their branches, and the product form filters them by the chosen
+        // branches (Task 262).
         $categories = ProductCategory::productFormOptionsFor($request->user()->roleName->isSuperAdmin() ? null : $request->user()->branchId);
 
         $units = ProductUnit::query()
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        // المنتج المربوط بخدمة: نافذتا العمولات كما في شاشة الخدمات — لمن يدير الخدمات وحده.
+        // A product linked to a service: the two commission dialogs as on the services screen —
+        // only for whoever manages services.
         $role = $request->user()->roleName;
         $linked = $items->getCollection()->pluck('branchService')->filter();
         $commissionEditors = $role?->isSuperAdmin() || $role?->isBranchAdmin()
@@ -109,24 +112,27 @@ class ProductController extends Controller
             'stats' => $this->stats($branchId, $request->input('days')),
             'categories' => $categories,
             'units' => $units,
-            // تاسك 72: نطاق التصدير/الاستيراد. السوبر أدمن وحده يختار الفرع،
-            // ومدير الفرع يُقال له اسم فرعه بدل أن يُخيَّر فيما لا خيار فيه.
+            // Task 72: the export/import scope. Only the super admin picks the branch; a branch
+            // manager is told their branch's name instead of being offered a choice that does not
+            // exist.
             'branches' => $this->isSuperAdmin($request)
                 ? Branch::query()->active()->orderBy('name')->get(['id', 'name'])
                 : null,
-            // تاسك 261: فروع بطاقة المنتج في نافذة «تعديل منتج» — النافذة تضع ?master= في الرابط
-            // فتبقى الصفوف محدّثةً بعد كل تعديلٍ أو ربطٍ منها.
+            // Task 261: the branches of the product card in the "edit product" dialog — the dialog
+            // puts ?master= in the URL so the rows stay fresh after every edit or link made from
+            // it.
             'masterBranches' => $this->isSuperAdmin($request) && $request->filled('master')
                 ? fn () => ProductMasterResource::make(ProductMaster::with('products.branch:id,name,vat_rate_override')->findOrFail($request->integer('master')))->resolve()
                 : null,
-            // تاسك 265: «العرض الموحّد» — صفٌّ لكل بطاقة وعمودٌ لرصيد كل فرع؛ كمياتٌ فقط يراها
-            // موظفو الفروع المرتبطة (أجوبة 17/12).
-            // تاسك 266: نسبة التنبيه (الأصفر) من الإعدادات العامة.
+            // Task 265: the "unified view" — a row per card and a column with each branch's
+            // balance; quantities only, visible to employees of the linked branches (answers
+            // 17/12). Task 266: the alert percentage (yellow) comes from the shared settings.
             'stockWarningPct' => (float) Setting::get('stock_warning_pct', null, 50),
-            // تاسك 267: «طلب نقل إلى فرعي» من خلية الرصيد — لمن يملك طلب النقل.
+            // Task 267: "request a transfer to my branch" from the balance cell — for whoever may
+            // request a transfer.
             'canRequestTransfer' => Gate::allows('create', StockTransfer::class),
-            // تاسك 273: التحديد والتعديل الجماعي لمن يعدّل المنتجات (ProductPolicy::update).
-            // تاسك 275: أعمدة الجدول كما رتّبها المستخدم وأخفاها.
+            // Task 273: selection and bulk edit for whoever edits products (ProductPolicy::update).
+            // Task 275: the table columns as the user ordered and hid them.
             'columnPrefs' => $request->user()->table_columns['products'] ?? null,
             'canBulkEdit' => $request->user()->roleName->isSuperAdmin() || $request->user()->roleName->isBranchAdmin(),
             'unified' => $request->input('view') === 'unified' ? $this->unifiedStock($request, $branchId) : null,
@@ -142,7 +148,8 @@ class ProductController extends Controller
     }
 
     /**
-     * البطاقات التي يراها النطاق (فرع المدير أو فلتر السوبر أدمن) بالفلاتر نفسها، ورصيدها في كل فروعها.
+     * The cards the scope sees (the manager's branch or the super admin's filter) under the same
+     * filters, with their balance in all their branches.
      *
      * @return array{branches: mixed, rows: array{data: list<mixed>, meta: array<string, int|null>}}
      */
@@ -154,7 +161,7 @@ class ProductController extends Controller
             ->whereNotNull('product_master_id')
             ->groupBy('product_master_id')
             ->selectRaw('product_master_id, min(name) as name, min(sku) as sku')
-            ->reorder() // ترتيب «الأكثر/الأقل مبيعاً» لكل صفّ لا يصحّ على البطاقة المجمَّعة.
+            ->reorder() // The per-row "best/least selling" sort does not apply to a grouped card.
             ->orderBy('name')
             ->paginate(12);
 
@@ -176,9 +183,11 @@ class ProductController extends Controller
     }
 
     /**
-     * تاسك 270: بطاقات أعلى الشاشة على نطاق الفروع وحده (لا البحث ولا الفئة). البيع شاملٌ للضريبة
-     * (تاسك 37) فيُقوَّم صافياً بضريبة كل فرع، والربح المتوقع (في الصفحة) = البيع الصافي − التكلفة. النافدة
-     * وتحت الحدّ والراكد بتعريفات فلتر 269 نفسها، فرقم البطاقة = عدد صفوف الفلتر.
+     * Task 270: the cards at the top of the screen follow the branch scope alone (not search or
+     * category). Selling prices include VAT (Task 37), so they are valued net at each branch's
+     * rate, and expected profit (on the page) = net sale − cost. Out-of-stock, below-minimum and
+     * slow-moving use the very definitions of filter 269, so a card's number = the filter's row
+     * count.
      *
      * @return array<string, float|int>
      */
@@ -195,7 +204,8 @@ class ProductController extends Controller
             ->first();
 
         return [
-            // البطاقة الرئيسية = منتجٌ واحد في كل فروعه؛ صفٌّ بلا بطاقة يُعدّ وحده.
+            // A master card = one product across all its branches; a row without a card counts on
+            // its own.
             'products' => (int) $scope()->toBase()
                 ->selectRaw('COUNT(DISTINCT product_master_id) + SUM(CASE WHEN product_master_id IS NULL THEN 1 ELSE 0 END) as n')
                 ->value('n'),
@@ -238,7 +248,10 @@ class ProductController extends Controller
         return back(fallback: route('inventory.products.index'))->with('success', 'تم حذف المنتج بنجاح');
     }
 
-    /** «بيع كخدمة»: المنتج يظهر في شاشة الموظف بسعره ونسبة العمولة المُدخلة. */
+    /**
+     * "Sell as a service": the product appears on the employee screen at its price with the entered
+     * commission rate.
+     */
     public function sellAsService(SellProductAsServiceRequest $request, Product $product, SellProductAsServiceAction $action): RedirectResponse
     {
         Gate::authorize('update', $product);
@@ -248,7 +261,10 @@ class ProductController extends Controller
         return back(fallback: route('inventory.products.index'))->with('success', 'أصبح المنتج متاحاً في نقطة البيع');
     }
 
-    /** العكس: يعود منتجاً فقط ويختفي من شاشة الموظف — الفواتير المفتوحة تكمل. */
+    /**
+     * The reverse: it becomes a product only and leaves the employee screen — open invoices
+     * complete.
+     */
     public function stopSellingAsService(Product $product, SellProductAsServiceAction $action): RedirectResponse
     {
         Gate::authorize('update', $product);
@@ -259,8 +275,9 @@ class ProductController extends Controller
     }
 
     /**
-     * تاسك 272: النقل يطلبه المستلم (StockTransferPolicy)، فاقتراح نقل الراكد تنبيهٌ لفرعٍ آخر
-     * يفتح له «طلب نقل» بالبطاقة، والاعتماد والتسليم كما هما.
+     * Task 272: a transfer is requested by the receiver (StockTransferPolicy), so suggesting a
+     * transfer of slow-moving stock alerts another branch and opens "request transfer" for it with
+     * the card; approval and shipping stay as they are.
      */
     public function suggestTransfer(Product $product, Branch $branch): RedirectResponse
     {
@@ -277,7 +294,7 @@ class ProductController extends Controller
         return back()->with('success', "أُرسل الاقتراح إلى {$branch->name}");
     }
 
-    /** تاسك 273: معاينةٌ (JSON) ثم اعتماد — الإجراء نفسه، والاعتماد وحده يكتب. */
+    /** Task 273: a preview (JSON) then approval — the same action, and only approval writes. */
     public function bulk(BulkProductsRequest $request, BulkUpdateProductsAction $action): JsonResponse|RedirectResponse
     {
         $products = Product::with('branch:id,name')->findMany($request->validated('ids'));
@@ -290,7 +307,7 @@ class ProductController extends Controller
             : back()->with('success', 'تم تطبيق التعديل على '.count($rows).' صفّاً');
     }
 
-    /** تاسك 273: ملصقات باركود المحدَّد — الباركود، أو الرمز حين لا باركود. */
+    /** Task 273: barcode labels for the selection — the barcode, or the SKU when there is none. */
     public function barcodes(Request $request): Response
     {
         Gate::authorize('viewAny', Product::class);
@@ -323,8 +340,8 @@ class ProductController extends Controller
     }
 
     /**
-     * تاسك 72: منتجات النطاق الذي يملكه المستخدم كورقة Excel — فرعه وحده، أو
-     * الفرع الذي يرشّحه فلتر السوبر أدمن (وكل الفروع حين لا يرشّح شيئاً).
+     * Task 72: the products of the user's own scope as an Excel sheet — their branch alone, or the
+     * branch chosen by the super admin's filter (all branches when nothing is filtered).
      */
     public function export(Request $request): BinaryFileResponse
     {
@@ -338,7 +355,10 @@ class ProductController extends Controller
         );
     }
 
-    /** ما الذي سيفعله استيراد هذه الورقة — يُقرأ ويُعرض ثم يُلغى قبل أن يُكتب. */
+    /**
+     * What importing this sheet would do — read, shown, then rolled back before anything is
+     * written.
+     */
     public function importPreview(Request $request): JsonResponse
     {
         Gate::authorize('create', Product::class);
@@ -348,7 +368,7 @@ class ProductController extends Controller
         return $this->previewImport($request, fn (bool $dryRun) => new ProductsImport($branchId, $dryRun, $this->isSuperAdmin($request)));
     }
 
-    /** استيراد ورقة المنتجات إلى فرعٍ واحد: إضافة وتحديث بمفتاح (sku, branch_id). */
+    /** Import the products sheet into one branch: add and update by the (sku, branch_id) key. */
     public function import(Request $request): JsonResponse
     {
         Gate::authorize('create', Product::class);
@@ -358,7 +378,7 @@ class ProductController extends Controller
         return $this->commitImport($request, fn (bool $dryRun) => new ProductsImport($branchId, $dryRun, $this->isSuperAdmin($request)));
     }
 
-    /** ورقة فارغة بعناوين هذا الاستيراد وصفٌّ مثال. */
+    /** An empty sheet with this import's headings and an example row. */
     public function importTemplate(): BinaryFileResponse
     {
         Gate::authorize('create', Product::class);
@@ -377,8 +397,8 @@ class ProductController extends Controller
     }
 
     /**
-     * الفرع الذي تُقرأ منه الشاشة والتصدير: مدير الفرع مثبَّتٌ على فرعه، والسوبر
-     * أدمن يرى الجميع ما لم يرشّح فرعاً بـ`?branch=`.
+     * The branch the screen and export read from: a branch manager is pinned to theirs, and the
+     * super admin sees all unless filtering one with `?branch=`.
      */
     private function viewScope(Request $request): ?int
     {
@@ -390,10 +410,11 @@ class ProductController extends Controller
     }
 
     /**
-     * الفرع الذي يهبط عليه الاستيراد. `products.branch_id` إلزامي، وعمود «الفرع»
-     * في ملفّ التصدير للقراءة وحده — فالوجهة تأتي من الطلب: فرع مدير الفرع، أو
-     * الفرع الذي يسمّيه السوبر أدمن صراحةً في نافذة الاستيراد. ولا استيراد بلا
-     * وجهةٍ منطوقة: صفوفٌ تهبط على فرعٍ لم يُذكر أسوأ من رفضٍ مفهوم.
+     * The branch the import lands on. `products.branch_id` is mandatory and the "branch" column in
+     * the export file is read-only — so the destination comes from the request: the branch
+     * manager's branch, or the one the super admin names explicitly in the import dialog. No import
+     * without a stated destination: rows landing on a branch nobody mentioned are worse than an
+     * understandable refusal.
      */
     private function importBranchId(Request $request): int
     {

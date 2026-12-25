@@ -11,8 +11,9 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
- * نقل مخزون بين فرعين — سجلّه الكامل في أعمدته: من طلب ومتى، من سلّم ومتى،
- * من استلم ومتى، والكميات في كل مرحلة على سطوره.
+ * A stock transfer between two branches — its full record is in its columns: who requested and
+ * when, who handed over and when, who received and when, and the quantities at each stage on its
+ * lines.
  */
 class StockTransfer extends Model
 {
@@ -91,7 +92,8 @@ class StockTransfer extends Model
     }
 
     /**
-     * مدير النظام يرى كل النقل؛ غيره ما كان فرعه طرفاً فيه — مرسلاً أو مستلماً.
+     * The super admin sees every transfer; anyone else those their branch is a party to — sender or
+     * receiver.
      *
      * @param  Builder<$this>  $query
      */

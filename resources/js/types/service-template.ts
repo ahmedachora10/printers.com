@@ -4,10 +4,10 @@ export interface ServiceTemplate {
     id: number;
     name: string;
     description: string | null;
-    /** ترتيب العرض اليدوي (تاسك 82) */
+    /** The manual display order (Task 82) */
     sortOrder: number;
     isActive: boolean;
-    /** اسم الفرع المالك للخدمة الخاصة، أو null للخدمة العامة (تاسك 45) */
+    /** The name of the branch owning a private service, or null for a general one (Task 45) */
     ownerBranchName?: string | null;
     branches?: BranchService[];
     createdAt: string;

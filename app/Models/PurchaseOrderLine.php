@@ -44,7 +44,7 @@ class PurchaseOrderLine extends Model
     }
 
     /**
-     * وحدة الشراء التي كُتب بها السطر — null حين يُشترى بوحدة المنتج.
+     * The purchase unit the line was written in — null when bought in the product's unit.
      *
      * @return BelongsTo<ProductUnit, $this>
      */

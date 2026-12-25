@@ -6,7 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreUserAttachmentRequest extends FormRequest
 {
-    /** الصلاحية تُحسم بالسياسة في الكنترولر، لا هنا. */
+    /** The permission is settled by the policy in the controller, not here. */
     public function authorize(): bool
     {
         return true;

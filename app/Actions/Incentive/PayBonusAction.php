@@ -14,12 +14,14 @@ class PayBonusAction
     public function __construct(private RecalculateIncentivePlanAction $recalculate) {}
 
     /**
-     * تاسك 230: يصرف **أعلى شريحة مبلوغة** متى بلغها المحقَّق (قبل نهاية الشهر
-     * أيضاً، تاسك 214) بالفرق بين مكافأتها وما صُرف للخطة. الشرائح الأدنى غير
-     * المصروفة مشمولةٌ بها. والخطة تُجمَّد (Paid) حين لا يبقى ما يُصرف.
+     * Task 230: pays the **highest tier reached** as soon as the achieved amount gets there (even
+     * before month end, Task 214), as the difference between its bonus and what the plan already
+     * paid. Lower unpaid tiers are included in it. The plan is frozen (Paid) once nothing is left
+     * to pay.
      *
-     * تاسك 283: وما رُحِّل على الموظف من مكافآتٍ سابقة (تعديل مرتجعٍ بعد صرفها) يُخصم هنا؛
-     * الدفعة بما خرج نقداً (قد تكون صفراً)، والتسوية على عمودَي الخطتين.
+     * Task 283: whatever was carried against the employee from earlier bonuses (a refund revised
+     * after payout) is deducted here; the payment records what left in cash (possibly zero), and
+     * the settlement goes on the columns of both plans.
      *
      * @param  array<string, mixed>  $data
      */
@@ -78,7 +80,8 @@ class PayBonusAction
                 'tier_number' => $tier['number'],
                 'paid_by' => auth()->id(),
                 'amount' => round($amount - $deducted, 2),
-                // تاسك 252: التاريخ الذي اختاره الصارف، بساعة الصرف ليبقى ترتيب الدفعات.
+                // Task 252: the date chosen by the payer, at the time of payment so payments keep
+                // their order.
                 'paid_at' => Carbon::parse($data['paid_at'] ?? now())->setTimeFrom(now()),
                 'notes' => $data['notes'] ?? null,
             ]);

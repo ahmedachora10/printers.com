@@ -72,7 +72,7 @@ interface Props {
     canCreate: boolean;
     statuses: { value: string; label: string }[];
     sourceProducts?: SourceProduct[];
-    /** تاسك 267: اسم الصنف حين تُرشَّح النقولات به (من خلية الرصيد) */
+    /** Task 267: the item's name when transfers are filtered by it (from the balance cell) */
     masterName: string | null;
     filters: { status?: string; branch?: string; master?: string; request_master?: string };
 }
@@ -86,11 +86,13 @@ const STATUS_STYLE: Record<Transfer['status'], string> = {
 };
 
 /**
- * النقل بين الفروع (أجوبة 10 ديسمبر): المستلم يطلب ← المرسل يعتمد ويسلّم (قيد
- * النقل) ← المستلم يعتمد ما وصل. مدير النظام يطّلع على الكل وسجلّ كل خطوة.
+ * Transfers between branches (answers of 10 December): the receiver requests ← the sender approves
+ * and hands over (in transit) ← the receiver approves what arrived. The super admin sees everything
+ * and the log of every step.
  */
 export default function StockTransfersIndex({ transfers, branches, myBranchId, canCreate, statuses, sourceProducts, masterName, filters }: Props) {
-    // تاسك 267: «طلب نقل إلى فرعي» من خلية الرصيد يفتح الطلب بصنفه.
+    // Task 267: "request a transfer to my branch" from the balance cell opens the request with its
+    // item.
     const [creating, setCreating] = useState(canCreate && !!filters.request_master);
     const [shipping, setShipping] = useState<Transfer | null>(null);
     const [rejecting, setRejecting] = useState<Transfer | null>(null);
@@ -196,7 +198,7 @@ export default function StockTransfersIndex({ transfers, branches, myBranchId, c
                             </div>
                         </div>
 
-                        {/* السجل: من فعل ماذا ومتى. */}
+                        {/* The log: who did what and when. */}
                         <div className="text-muted-foreground flex flex-wrap gap-x-6 gap-y-1 text-xs">
                             <span>
                                 طلب: {t.requestedByName} — {t.requestedAt}
@@ -299,7 +301,8 @@ function CreateDialog({
         router.reload({
             only: ['sourceProducts'],
             data: { from_branch: id },
-            // تاسك 267: صنف خلية الرصيد يُختار تلقائياً حين تصل أصناف الفرع المرسل.
+            // Task 267: the balance cell's item is selected automatically when the sending branch's
+            // items arrive.
             onSuccess: (page) => {
                 const match = masterId && (page.props.sourceProducts as SourceProduct[]).find((p) => p.masterId === masterId);
                 if (match) form.setData('lines', [{ product_id: String(match.id), qty: '' }]);
@@ -423,7 +426,10 @@ function CreateDialog({
     );
 }
 
-/** التسليم (بالمتوفر) والاستلام (بما وصل، والنقص بسببه) — نافذة واحدة بجدول كميات. */
+/**
+ * Handing over (what is available) and receiving (what arrived, with a shortage's reason) — one
+ * dialog with a table of quantities.
+ */
 function QuantitiesDialog({ mode, transfer, onClose }: { mode: 'ship' | 'receive'; transfer: Transfer; onClose: () => void }) {
     const ship = mode === 'ship';
     const form = useForm({

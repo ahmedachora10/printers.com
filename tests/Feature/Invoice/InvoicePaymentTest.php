@@ -19,10 +19,11 @@ use Illuminate\Testing\TestResponse;
 uses(RefreshDatabase::class);
 
 /**
- * نظام الدفعات: عربون + دفعات لاحقة على فاتورة خدمة. الفاتورة تُصبح «مدفوعة
- * جزئياً» ما دام المحصَّل أقل من الإجمالي، وتُغلق «مدفوعة» عند اكتماله — عندها
- * تُحتسب النقاط. العمولة تُكتب مرة واحدة: عند الدفعة التي تبلغ حدّ الخامات
- * والعمولات والضريبة (تاسك 182)، أو عند الاكتمال إن جاء دفعةً واحدة.
+ * The payments system: a deposit + later payments on a service invoice. The invoice becomes
+ * "partially paid" as long as what was collected is less than the total, and closes as "paid" when
+ * it is complete — which is when the points are counted. The commission is written once: at the
+ * payment that reaches the limit of materials, commissions and VAT (Task 182), or on completion if
+ * it came as a single payment.
  */
 function paymentTestInvoice(array $overrides = [], float $commission = 10): ServiceInvoice
 {
@@ -52,8 +53,8 @@ function paymentTestInvoice(array $overrides = [], float $commission = 10): Serv
 }
 
 /**
- * مطابقة مبلغ في حمولة Inertia: القيمة 40.0 تُرسَّل JSON كـ 40، فلا تصلح
- * المقارنة الصارمة — تُقارن بعد التقريب لمنزلتين.
+ * Matching an amount in the Inertia payload: the value 40.0 is sent in JSON as 40, so a strict
+ * comparison does not work — it is compared after rounding to two places.
  */
 function money(float $expected): Closure
 {
@@ -61,8 +62,9 @@ function money(float $expected): Closure
 }
 
 /**
- * POST دفعة على فاتورة خدمة. طريقة الدفع إلزامية على الخادم، فتُملأ افتراضياً
- * بالطريقة النقدية المهيّأة في beforeEach ما لم يمرّر الاختبار غيرها صراحةً.
+ * POST a payment on a service invoice. The payment method is mandatory on the server, so it is
+ * filled by default with the cash method prepared in beforeEach unless the test passes another one
+ * explicitly.
  */
 function postPayment(ServiceInvoice $invoice, array $payload): TestResponse
 {
@@ -85,22 +87,22 @@ describe('Invoice payments', function () {
         $this->accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $this->accountant->addRole(Roles::ACCOUNTANT->value);
 
-        // طريقة الدفع إلزامية على كل دفعة، فالفرع يحتاج طريقة مفعّلة واحدة على
-        // الأقل. «تحويل بنكي» تشترط إيصالاً وتُستعمل في اختبارات المرفق.
+        // The payment method is mandatory on every payment, so the branch needs at least one active
+        // method. "Bank transfer" requires a receipt and is used in the attachment tests.
         $this->cash = PaymentMethod::factory()->create(['is_active' => true, 'requires_attachment' => false]);
         $this->transfer = PaymentMethod::factory()->create(['is_active' => true, 'requires_attachment' => true]);
 
         $this->actingAs($this->accountant);
     });
 
-    // ── دفعتان تكملان الفاتورة ────────────────────────────────────
+    // ── Two payments completing the invoice ────────────────────────────────────
 
     it('settles the invoice on the second payment and writes the commission ledger once', function () {
         Notification::fake();
         $invoice = paymentTestInvoice();
 
-        // العربون: الفاتورة مدفوعة جزئياً، ونصيبه من العمولة يُكتب الآن (تاسك 191):
-        // 10 × 50 ÷ 115.
+        // The deposit: the invoice is partially paid, and its share of the commission is written
+        // now (Task 191): 10 × 50 ÷ 115.
         postPayment($invoice, ['amount' => 50])->assertRedirect();
 
         $invoice->refresh();
@@ -110,7 +112,8 @@ describe('Invoice payments', function () {
             ->and($invoice->remainingAmount())->toBe(65.0)
             ->and((float) CommissionLedger::sole()->amount)->toBe(4.35);
 
-        // دفعة المتبقي: تُغلق الفاتورة وتكتب باقي العمولة وحده.
+        // The remainder's payment: it closes the invoice and writes only the rest of the
+        // commission.
         $this->travel(1)->days();
         postPayment($invoice, ['amount' => 65])->assertRedirect();
 
@@ -120,17 +123,20 @@ describe('Invoice payments', function () {
             ->and($invoice->remainingAmount())->toBe(0.0)
             ->and($invoice->payments()->count())->toBe(2);
 
-        // صفّان للسطر الوحيد — نصيب كل دفعة — مجموعهما العمولة كاملةً، لا مرتين.
+        // Two rows for the only line — each payment's share — adding up to the full commission, not
+        // twice.
         expect(CommissionLedger::pluck('amount')->map(fn ($a) => (float) $a)->all())->toBe([4.35, 5.65]);
 
-        // تاريخ السداد لحظة آخر دفعة، لا لحظة إنشاء الفاتورة.
+        // The settlement date is the moment of the last payment, not the moment the invoice was
+        // created.
         $lastPayment = $invoice->payments()->latest('paid_at')->first();
         expect($invoice->paid_at->toIso8601String())->toBe($lastPayment->paid_at->toIso8601String());
 
         Notification::assertSentTo($this->employee, ServiceInvoiceReviewedNotification::class);
     });
 
-    // تاسك 166: دفعةٌ تُسجَّل بتاريخ سابق ⇒ العمولة بتاريخها لا بيوم إدخالها.
+    // Task 166: a payment recorded with an earlier date ⇒ the commission is on its date, not on the
+    // day it was entered.
     it('dates the commission by the settling payment, not by when it was entered', function () {
         $invoice = paymentTestInvoice();
 
@@ -140,7 +146,7 @@ describe('Invoice payments', function () {
         expect(CommissionLedger::sole()->earned_at->toDateTimeString())->toBe($collectedAt->toDateTimeString());
     });
 
-    // تاسك 191: عربون سبتمبر وإكمال أكتوبر ⇒ نصيب كلٍّ منهما في شهره.
+    // Task 191: a September deposit and an October completion ⇒ each one's share is in its month.
     it('dates each payment share of the commission by that payment', function () {
         $invoice = paymentTestInvoice();
 
@@ -160,7 +166,7 @@ describe('Invoice payments', function () {
         expect($invoice->refresh()->status)->toBe(InvoiceStatusEnum::PAID)
             ->and(CommissionLedger::count())->toBe(1);
 
-        // الحارس الأول هو السياسة: فاتورة مسدَّدة لا تقبل تحصيلاً أصلاً.
+        // The first guard is the policy: a settled invoice accepts no collection at all.
         postPayment($invoice, ['amount' => 10])->assertForbidden();
 
         expect($invoice->refresh()->status)->toBe(InvoiceStatusEnum::PAID)
@@ -168,7 +174,7 @@ describe('Invoice payments', function () {
             ->and(CommissionLedger::count())->toBe(1);
     });
 
-    // ── دفعة زائدة ────────────────────────────────────────────────
+    // ── An excess payment ────────────────────────────────────────────────
 
     it('rejects a payment that exceeds the remaining amount', function () {
         $invoice = paymentTestInvoice();
@@ -209,13 +215,14 @@ describe('Invoice payments', function () {
             ->patch(route('invoices.service.pay', $invoice))
             ->assertSessionHasErrors('status');
 
-        // صفّ العربون وحده (تاسك 182) — الاعتماد المرفوض لا يكتب شيئاً.
+        // The deposit's row alone (Task 182) — the refused approval writes nothing.
         expect($invoice->refresh()->status)->toBe(InvoiceStatusEnum::PARTIALLY_PAID)
             ->and(CommissionLedger::count())->toBe(1);
     });
 
     it('records the payment method of each instalment', function () {
-        // جدول payment_methods عام لا يحمل branch_id — الفروع تُفعّل منه ما تشاء.
+        // The payment_methods table is general and carries no branch_id — branches activate what
+        // they like from it.
         $cash = PaymentMethod::factory()->create(['is_active' => true]);
         $invoice = paymentTestInvoice();
 
@@ -229,12 +236,13 @@ describe('Invoice payments', function () {
             ->and($payment->branch_id)->toBe($this->branch->id);
     });
 
-    // ── طريقة الدفع إلزامية وإيصال التحويل (تاسك 38) ──────────────
+    // ── The payment method is mandatory, and the transfer receipt (Task 38) ──────────────
 
     it('rejects a payment with no payment method', function () {
         $invoice = paymentTestInvoice();
 
-        // دفعة بلا طريقة تسقط من تفصيل طرق الدفع في التقارير — ترفضها القاعدة.
+        // A payment without a method drops out of the payment methods breakdown in reports — the
+        // rule rejects it.
         $this->post(
             route('invoices.payments.store', ['type' => 'service', 'id' => $invoice->id]),
             ['amount' => 40],
@@ -277,7 +285,8 @@ describe('Invoice payments', function () {
         expect($payment->receipt())->not->toBeNull()
             ->and($payment->receiptUrl())->toBe(route('invoices.payments.receipt', ['payment' => $payment->id]));
 
-        // الإيصال على القرص الخاص ولا يُقدَّم إلا من المسار المحمي بالصلاحية.
+        // The receipt is on the private disk and is served only from the permission-protected
+        // route.
         $this->get($payment->receiptUrl())->assertOk();
     });
 
@@ -323,7 +332,7 @@ describe('Invoice payments', function () {
         $this->actingAs($outsider)->get($payment->receiptUrl())->assertForbidden();
     });
 
-    // ── الظهور في القائمة والتقارير ────────────────────────────────
+    // ── Appearing in the list and the reports ────────────────────────────────
 
     it('shows a deposited invoice as partially paid in the invoice list, with its remaining amount', function () {
         $invoice = paymentTestInvoice();
@@ -348,10 +357,10 @@ describe('Invoice payments', function () {
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('reports/sales/index')
-                // 40 محصَّلة من 115 — لا الإجمالي كاملاً.
+                // 40 collected out of 115 — not the full total.
                 ->where('totals.total', money(40))
                 ->where('totals.invoiceCount', 1)
-                // الأرقام الفرعية تُوزَّع بحصة الدفعة: 100 × (40/115).
+                // The sub-figures are distributed by the payment's share: 100 × (40/115).
                 ->where('totals.subtotal', money(34.78))
                 ->where('totals.vat', money(5.22)));
     });
@@ -365,17 +374,17 @@ describe('Invoice payments', function () {
             ->assertInertia(fn ($page) => $page
                 ->component('reports/daily/index')
                 ->where('totals.collected', money(40))
-                // الإجمالي يبقى على الاستحقاق: كامل الفاتورة شاملةً الضريبة
-                // (تاسك 58)، لا حصّة الدفعة المقبوضة.
+                // The total stays on accrual: the whole invoice including VAT (Task 58), not the
+                // share of the payment received.
                 ->where('totals.total', money(115)));
     });
 
-    // ── ورقة الطباعة ──────────────────────────────────────────────
+    // ── The print sheet ──────────────────────────────────────────────
 
     it('prints a deposited invoice as a tax invoice carrying the branch tax number and the ZATCA QR', function () {
         $invoice = paymentTestInvoice();
 
-        // قبل أي دفعة: عرض سعر مجرَّد من مقوّمات الفاتورة الضريبية.
+        // Before any payment: a quotation stripped of the elements of a tax invoice.
         $this->get(route('invoices.print', ['type' => 'service', 'id' => $invoice->id]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -385,7 +394,7 @@ describe('Invoice payments', function () {
 
         postPayment($invoice, ['amount' => 40])->assertRedirect();
 
-        // العربون سداد: الورقة صارت فاتورة ضريبية كاملة المقوّمات.
+        // The deposit is a payment: the sheet became a tax invoice with all its elements.
         $this->get(route('invoices.print', ['type' => 'service', 'id' => $invoice->id]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -404,7 +413,8 @@ describe('Invoice payments', function () {
         $response = $this->get(route('invoices.print', ['type' => 'service', 'id' => $invoice->id]));
         $tlv = base64_decode($response->viewData('page')['props']['zatcaQr']);
 
-        // الفاتورة مستحقة بكامل قيمتها والضريبة على كاملها — لا على المقبوض.
+        // The invoice is due at its full value with the VAT on all of it — not on what was
+        // received.
         expect($tlv)->toContain('115.00')
             ->and($tlv)->toContain('15.00')
             ->and($tlv)->not->toContain('40.00');
@@ -414,7 +424,8 @@ describe('Invoice payments', function () {
         $invoice = paymentTestInvoice();
         postPayment($invoice, ['amount' => 40])->assertRedirect();
 
-        // ورقة نقطة البيع محجوزة لمن يصدر الفواتير، لا للمحاسب الذي سجّل الدفعة.
+        // The POS sheet is reserved for whoever issues invoices, not for the accountant who
+        // recorded the payment.
         $this->actingAs($this->employee)
             ->get(route('pos.service.print', $invoice))
             ->assertOk()

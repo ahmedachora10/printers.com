@@ -9,12 +9,12 @@ use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
- * تصدير تقرير المبيعات: ورقة الفواتير (حدثُ تحصيلٍ لكل صفّ) ثم ورقة «المبيعات
- * اليومية».
+ * Sales report export: the invoices sheet (one collection event per row), then the "daily sales"
+ * sheet.
  *
- * الثانية أُضيفت مع تاسك 87: «المصروفات» و«المتبقي من النقد» (تاسك 97) تُقرأ على
- * الشاشة في جدول اليوم لا في قائمة الفواتير، فبغير ورقةٍ تقابله يصدّر المستخدم
- * ملفاً ينقصه نصفُ ما رآه.
+ * The second was added with Task 87: "expenses" and "remaining cash" (Task 97) are read on the
+ * screen in the daily table, not the invoice list, so without a matching sheet the user would
+ * export a file missing half of what they saw.
  */
 class SalesReportExport implements WithMultipleSheets
 {
@@ -39,13 +39,13 @@ class SalesReportExport implements WithMultipleSheets
     {
         return new ReportSheet(
             'الفواتير',
-            // ⚠️ العناوين موضعية: أي عمودٍ يُضاف هنا يُضاف في map أدناه بالترتيب
-            // نفسه، وإلا انزاح كل ما بعده عن عنوانه.
+            // ⚠️ Headings are positional: any column added here must be added to map below in the
+            // same order, or everything after it shifts away from its heading.
             ['رقم الفاتورة', 'النوع', 'الحركة', 'الفرع', 'الموظف', 'طريقة الدفع', 'الإجمالي قبل الخصم', 'الخصومات', 'الضريبة', 'التوصيل', 'الإجمالي', 'تاريخ الدفع'],
             $this->invoices->map(fn (array $inv) => [
                 $inv['invoiceNumber'],
                 $inv['type'],
-                // «تحصيل» أو «مرتجع» — صفوف المرتجع تحمل أرقاماً سالبة.
+                // "Collection" or "refund" — refund rows carry negative figures.
                 $inv['kind'],
                 $inv['branchName'],
                 $inv['userName'],

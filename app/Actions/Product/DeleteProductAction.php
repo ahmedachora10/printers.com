@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
- * حذف صفّ الفرع = إلغاء ربط البطاقة بالفرع (تاسك 260): حذفٌ ناعم تبقى معه
- * الحركات والفواتير، وإعادة الربط تسترجعه ({@see CreateProductAction}).
+ * Deleting the branch row = unlinking the card from the branch (Task 260): a soft delete that keeps
+ * movements and invoices, and relinking restores it ({@see CreateProductAction}).
  */
 class DeleteProductAction
 {

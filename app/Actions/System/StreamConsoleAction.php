@@ -9,19 +9,19 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * دفعُ مخرجات عملٍ طويل إلى المتصفّح كما تُكتب.
+ * Pushes a long task's output to the browser as it is written.
  *
- * يشترك فيه بابان: النشر الكامل، والأوامر المفردة. والقفل بينهما واحدٌ عمداً
- * — هجرةٌ تُشغَّل في تبويبٍ بينما نشرةٌ تعمل في آخر تترك الشجرة في حالٍ لا
- * يصفها أحد.
+ * Two doors share it: the full deployment and single commands. The lock between them is one on
+ * purpose — a migration run in one tab while a deployment runs in another leaves the tree in a
+ * state nobody can describe.
  */
 class StreamConsoleAction
 {
     public const LOCK = 'deploy:running';
 
     /**
-     * @param  callable(OutputInterface): int  $work  يُرجع رمز الخروج
-     * @param  array<string, mixed>  $context  ما يُضاف إلى سجلّ النشاط
+     * @param  callable(OutputInterface): int  $work  Returns the exit code
+     * @param  array<string, mixed>  $context  Added to the activity log
      */
     public function handle(
         callable $work,
@@ -36,14 +36,14 @@ class StreamConsoleAction
         abort_if(! $lock->get(), 409, $busyMessage);
 
         return response()->stream(function () use ($lock, $work, $context, $logName, $doneMarker, $failMarker): void {
-            // الاتصال قد ينقطع من الوسيط أو المتصفح، والعمل لا يحتمل بتراً في
-            // منتصفه، فنُكمل ولو انصرف من طلبه.
+            // The connection may be cut by a proxy or the browser, and the work cannot stand being
+            // chopped halfway, so continue even if whoever asked for it has left.
             @set_time_limit(0);
             ignore_user_abort(true);
 
-            // نفكّ التخزين المؤقت للمخرجات حتى يصل كل سطرٍ فور كتابته، فلا
-            // يقطع وسيطٌ الاتصالَ لطول صمته. أما تحت سطر الأوامر — أي في
-            // الاختبارات — فالمخزن المؤقت ملك غيرنا، فلا نمسّه.
+            // Release output buffering so each line arrives as soon as it is written, and no proxy
+            // cuts the connection over a long silence. Under the command line — that is, in tests —
+            // the buffer belongs to someone else, so leave it alone.
             if (! app()->runningInConsole()) {
                 while (ob_get_level() > 0) {
                     ob_end_flush();
@@ -57,9 +57,9 @@ class StreamConsoleAction
             try {
                 $status = $work($output);
             } catch (Throwable $e) {
-                // العملُ يرمي أحياناً بدل أن يُرجع رمزاً — نسخةٌ احتياطية
-                // تتعثّر مثلاً. والرسالة تُكتب في الدفق لا في صفحة خطأ، فقد
-                // مضى وقتٌ على إرسال الترويسة.
+                // The work sometimes throws instead of returning a code — a backup that stumbles,
+                // for example. The message is written to the stream, not an error page, since the
+                // headers were sent long ago.
                 $output->writeln('');
                 $output->writeln($e->getMessage());
                 $status = 1;

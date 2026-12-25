@@ -11,8 +11,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 82: ترتيب يدوي لقوالب الخدمات — والمقصد أن يسري حيث تُقرأ الخدمات
- * فعلاً، فترتيبٌ في شاشة الإدارة وحدها يرتّب شاشةً لا يراها البائع.
+ * Task 82: manual ordering of the service templates — and the point is that it applies where
+ * services are actually read, as an order in the management screen alone orders a screen the seller
+ * does not see.
  */
 describe('Service template ordering', function () {
     beforeEach(function () {

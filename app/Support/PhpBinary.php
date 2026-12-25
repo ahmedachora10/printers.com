@@ -6,25 +6,26 @@ use Illuminate\Support\Facades\Process;
 use Throwable;
 
 /**
- * أيُّ مُفسِّر PHP يُستعمل حين يُشغِّل النشرُ عمليةً خارجية.
+ * Which PHP interpreter is used when the deployment runs an external process.
  *
- * على cPanel اسمُ `php` في المسار قد يكون 7.4 أو 8.2 بينما الموقع يعمل على
- * 8.3، والكنية (alias) لا تُنجي: cron لا يقرأ ملفات الصدفة التفاعلية، فتقع
- * المهامُّ المجدولة على النسخة الخطأ وحدها. فالمسار يُثبَّت هنا صراحة.
+ * On cPanel the name `php` on the path may be 7.4 or 8.2 while the site runs on 8.3, and an alias
+ * does not help: cron does not read interactive shell files, so the scheduled tasks alone land on
+ * the wrong version. So the path is pinned here explicitly.
  *
- * الترتيب: ما ضُبط في البيئة أولاً — فصاحب الخادم أدرى بخادمه — ثم مواضع
- * ea-php83 المعروفة، ثم ما يجده في المسار، وآخرها المُفسِّر الذي يعمل الآن.
+ * The order: what is set in the environment first — the server's owner knows their server best —
+ * then the known ea-php83 locations, then whatever is found on the path, and lastly the interpreter
+ * running now.
  */
 class PhpBinary
 {
-    /** أدنى نسخةٍ يقبلها التطبيق. */
+    /** The lowest version the application accepts. */
     public const MINIMUM = 80300;
 
     /** @var array{path: string, version: string|null, versionId: int|null, source: string}|null */
     private static ?array $resolved = null;
 
     /**
-     * المواضع المعتادة لـ PHP 8.3 على استضافات cPanel وCloudLinux.
+     * The usual locations of PHP 8.3 on cPanel and CloudLinux hosting.
      *
      * @var list<string>
      */
@@ -37,7 +38,7 @@ class PhpBinary
     ];
 
     /**
-     * المسار الذي تُشغَّل به العمليات الخارجية.
+     * The path external processes are run with.
      */
     public static function path(): string
     {
@@ -45,7 +46,7 @@ class PhpBinary
     }
 
     /**
-     * ما استقرّ عليه البحث، ومن أين جاء — للعرض وللتحقّق المسبق.
+     * What the search settled on, and where it came from — for display and for the preflight check.
      *
      * @return array{path: string, version: string|null, versionId: int|null, source: string}
      */
@@ -55,8 +56,9 @@ class PhpBinary
     }
 
     /**
-     * هل ضُبط مسارٌ في البيئة ثم تبيّن أنه لا يصلح؟ إعدادٌ صريحٌ خاطئ يُقال
-     * ولا يُتجاوز بصمت، وإلا نُشر على مُفسِّرٍ غير الذي طُلب.
+     * Was a path set in the environment and turned out to be unfit? A wrong explicit setting is
+     * reported rather than silently bypassed, otherwise we would deploy on an interpreter other
+     * than the one asked for.
      */
     public static function misconfigured(): ?string
     {
@@ -80,15 +82,16 @@ class PhpBinary
     }
 
     /**
-     * السطر الذي يُنسخ ويُلصق حين يُشغَّل الأمر بمُفسِّرٍ خطأ — والذي يُكتب
-     * في cron. المسار مطلقٌ في طرفيه، فلا يعتمد على مجلّدٍ ولا على كنية.
+     * The line to copy and paste when the command is run with the wrong interpreter — and the one
+     * to write in cron. The path is absolute at both ends, so it depends on neither a folder nor an
+     * alias.
      */
     public static function artisanCommand(string $command = 'app:deploy'): string
     {
         return self::path().' '.base_path('artisan').' '.$command;
     }
 
-    /** يُعاد الحساب في الاختبارات بعد تبديل الإعداد. */
+    /** Recomputed in tests after switching the setting. */
     public static function forget(): void
     {
         self::$resolved = null;
@@ -112,8 +115,8 @@ class PhpBinary
 
             $versionId = self::versionId($candidate);
 
-            // مُفسِّرٌ وجدناه بأنفسنا لا يُؤخذ إلا إن ثبتت صلاحيته؛ أما ما
-            // ضُبط في البيئة فيُؤخذ كما هو ويُقال عنه في التحقّق المسبق.
+            // An interpreter we found ourselves is only taken if it proves fit; one set in the
+            // environment is taken as is and reported on in the preflight check.
             if ($versionId === null || $versionId >= self::MINIMUM) {
                 return self::describeBinary($candidate, 'الاستضافة');
             }
@@ -168,8 +171,8 @@ class PhpBinary
     }
 
     /**
-     * نسأل المُفسِّر عن نفسه. وإن كان proc_open ممنوعاً على الخادم عاد null،
-     * فيُؤخذ المسار على ظاهره بدل أن يُرفض ما لا نستطيع فحصه.
+     * We ask the interpreter about itself. If proc_open is blocked on the server this returns null,
+     * so the path is taken at face value rather than refusing what we cannot check.
      */
     private static function ask(string $binary, string $code): ?string
     {

@@ -2,9 +2,9 @@ import { formatCurrency } from '@/lib/utils';
 import { type IncentivePlan } from '@/types/incentive';
 
 /**
- * شريط إنجاز خطة الحوافز. ذات الشريحة الواحدة تُقاس على الهدف كما كانت؛ وذات
- * الشرائح (تاسك 105) تُقاس على أعلى عتبة، بعلامةٍ عند كل عتبة وسطرٍ يقول أين
- * يقف الموظف وكم بقي على التالية.
+ * The incentive plan's progress bar. A single-tier plan is measured on the target as before; one
+ * with tiers (Task 105) is measured on the highest threshold, with a mark at each threshold and a
+ * line saying where the employee stands and how much is left to the next.
  */
 export default function TierProgress({ plan }: { plan: Pick<IncentivePlan, 'tiers' | 'achievedAmount' | 'progressPct' | 'isTargetMet' | 'reachedTier' | 'nextTier'> }) {
     const multi = plan.tiers.length > 1;

@@ -10,14 +10,15 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * أجوبة العميل (10 ديسمبر): نسخ المنتج القائمة في الفروع تُجمع في بطاقة رئيسية
- * واحدة — بالرمز أولاً، ثم بالاسم المطابق بعد التطبيع. يُشغَّل مرةً واحدة بعد
- * النشر ونسخة احتياطية؛ بدون --force يعرض التقرير فقط للمراجعة مع العميل.
+ * Client answers (10 December): the existing copies of a product across branches are gathered into
+ * one master card — by SKU first, then by matching name after normalization. Run once after
+ * deployment and a backup; without --force it only shows the report for review with the client.
  *
- * - البطاقة تأخذ البيانات المشتركة من أقدم نسخة، وتُكتب على باقي النسخ (التقرير
- *   يذكر كل اختلاف في الاسم/الفئة/الوحدة/طريقة البيع قبل أن يُوحَّد).
- * - مجموعةٌ فيها نسختان لفرعٍ واحد لا تُدمج بالاسم: تُقسم بالرمز وحده وتُذكر.
- * - نسخةٌ تطابق بطاقةً موجودة (أُنشئت بعد النشر) تُربط بها.
+ * - The card takes the shared data from the oldest copy, and it is written to the others (the
+ *   report lists every difference in name/category/unit/selling method before it is unified).
+ * - A group with two copies in one branch is not merged by name: it is split by SKU alone and
+ *   mentioned.
+ * - A copy matching an existing card (created after deployment) is linked to it.
  */
 class BuildProductMastersCommand extends Command
 {
@@ -66,8 +67,9 @@ class BuildProductMastersCommand extends Command
     }
 
     /**
-     * اتحاد مجموعات: نسختان في مجموعةٍ واحدة إن اشتركتا في رمزٍ أو اسمٍ مطبَّع —
-     * إلا أن يجمع الاسمُ نسختين لفرعٍ واحد، فتُقسم تلك المجموعة بالرمز وحده.
+     * Union of groups: two copies are in one group if they share a SKU or a normalized name —
+     * unless the name gathers two copies in one branch, in which case that group is split by SKU
+     * alone.
      *
      * @param  Collection<int, Product>  $rows
      * @return array{0: Collection<int, Collection<int, Product>>, 1: Collection<int, array<int, string>>}
@@ -103,7 +105,7 @@ class BuildProductMastersCommand extends Command
             $group->groupBy('branch_id')->filter(fn ($g) => $g->count() > 1)
                 ->each(fn ($g, $branchId) => $split->push([$g->first()->name, $branchId, $g->pluck('sku')->implode('، ')]));
 
-            // الرمز فريدٌ لكل فرع، فمجموعات الرمز لا تتصادم.
+            // A SKU is unique per branch, so SKU groups do not collide.
             return $bySku->filter(fn (Collection $g) => $group->contains('id', $g->first()->id))->values();
         })->values();
 
@@ -133,7 +135,7 @@ class BuildProductMastersCommand extends Command
     {
         $oldest = $group->first();
 
-        // بطاقةٌ قائمة تصلح ما دامت لا تملك صفاً في فروع المجموعة.
+        // An existing card qualifies as long as it has no row in the group's branches.
         $free = fn ($q) => $q->whereDoesntHave('products', fn ($q) => $q->withTrashed()->whereIn('branch_id', $group->pluck('branch_id')));
 
         $master = ProductMaster::query()->whereIn('sku', $group->map(fn (Product $p) => $this->skuKey($p))->filter())->tap($free)->first()

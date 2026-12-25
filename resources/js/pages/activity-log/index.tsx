@@ -29,8 +29,9 @@ interface Props {
 }
 
 /**
- * تاسك 115: كل ما جرى في النظام — من فعله ومتى وعلى أي سجلّ. جدولٌ لأنه كثيف:
- * كل المستخدمين معاً. وسجلّ مستخدمٍ واحدٍ خطٌّ زمنيّ في users/{user}/activity.
+ * Task 115: everything that happened in the system — who did it, when and on which record. A table
+ * because it is dense: all users together. A single user's log is a timeline in
+ * users/{user}/activity.
  */
 export default function ActivityLogIndex({ activities, users: userOptions, logOptions, filters, defaultFrom, defaultTo }: Props) {
     const defaults = useMemo<FilterValues>(

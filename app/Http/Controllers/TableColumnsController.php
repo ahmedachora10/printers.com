@@ -7,7 +7,7 @@ use Illuminate\Http\Response;
 
 class TableColumnsController extends Controller
 {
-    /** تاسك 275: يُحفظ على المستخدم فيتبعه على كل جهاز (أجوبة 17/12). */
+    /** Task 275: saved on the user, so it follows them on every device (answers 17/12). */
     public function __invoke(SaveTableColumnsRequest $request): Response
     {
         $user = $request->user();

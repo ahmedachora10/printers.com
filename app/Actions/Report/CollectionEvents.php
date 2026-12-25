@@ -10,9 +10,10 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * أحداث التحصيل: كل دفعة بتاريخها، والمسدَّدة عند البيع بإجماليها يوم سدادها،
- * والمرتجع حدثٌ سالب يوم تسجيله. أساس تقرير المبيعات ولوحة التحكم والحوافز
- * (تاسكات 201–203)، فلا يختلف تعريف «المبيعات» بين شاشة وأخرى.
+ * Collection events: every payment on its date, an invoice paid at the sale for its total on its
+ * paid day, and a refund as a negative event on the day it was recorded. The basis of the sales
+ * report, the dashboard and incentives (Tasks 201–203), so the definition of "sales" does not
+ * differ between screens.
  */
 class CollectionEvents
 {
@@ -34,10 +35,11 @@ class CollectionEvents
     }
 
     /**
-     * تاسك 93 — رسم التوصيل، مقروءاً من جدول الفاتورة أو صفراً.
+     * Task 93 — the delivery fee, read from the invoice table or zero.
      *
-     * ⚠️ التقرير اتحادٌ بين جدولَي الفواتير، وفاتورة المنتجات بلا عمود شحن في
-     * هذه المرحلة: لا بدّ من `0` صريحة على فرعها وإلا اختلّت أعمدة الاتحاد.
+     * ⚠️ The report is a union of the two invoice tables, and product invoices have no shipping
+     * column at this stage: their branch needs an explicit `0`, or the union's columns fall out of
+     * line.
      */
     private function shipping(string $table, string $alias): string
     {
@@ -45,7 +47,8 @@ class CollectionEvents
     }
 
     /**
-     * وما رُدّ منه على المرتجع — بقرار المحاسب المكتوب لا باستنتاجٍ نسبيّ.
+     * And what was refunded of it on the refund — by the accountant's written decision, not a
+     * proportional inference.
      */
     private function shippingRefunded(string $table, string $alias): string
     {
@@ -74,9 +77,10 @@ class CollectionEvents
         $discounts = $this->discounts('i');
         $shipping = $this->shipping($table, 'i');
         $shippingRefunded = $this->shippingRefunded($table, 'r');
-        // حصة الدفعة من الفاتورة: تُوزَّع بها أرقامُ الفاتورة (الفرعي، الخصومات،
-        // الضريبة) فتبقى المعادلة متسقة على التحصيل الجزئي. الضرب في 1.0 يفرض
-        // قسمةً عشرية — SQLite يقسم الأعداد الصحيحة قسمةً صحيحة فتصير الحصة صفراً.
+        // The payment's share of the invoice: it distributes the invoice figures (subtotal,
+        // discounts, VAT) so the equation stays consistent under partial collection. Multiplying by
+        // 1.0 forces decimal division — SQLite divides integers as integers, which would make the
+        // share zero.
         $share = '(p.amount * 1.0) / NULLIF(i.total_amount, 0)';
 
         $payments = DB::table('invoice_payments as p')
@@ -86,10 +90,10 @@ class CollectionEvents
             ->whereIn('i.status', self::COLLECTED_STATUSES)
             ->select([
                 DB::raw('i.id as invoice_id'),
-                // تاسك 106: الدفعة تحمل إيصالها، فيُعرف الحدث بها.
+                // Task 106: a payment carries its receipt, so the event is identified by it.
                 DB::raw('p.id as payment_id'),
                 DB::raw('i.invoice_number as invoice_number'),
-                // تاسك 178: تاريخ إنشاء الفاتورة بجانب يوم تحصيلها.
+                // Task 178: the invoice creation date next to its collection day.
                 DB::raw('i.created_at as invoice_created_at'),
                 DB::raw('i.branch_id as branch_id'),
                 DB::raw('i.user_id as user_id'),
@@ -99,16 +103,16 @@ class CollectionEvents
                 DB::raw("i.subtotal * ({$share}) as subtotal_share"),
                 DB::raw("{$discounts} * ({$share}) as discounts_share"),
                 DB::raw("i.vat_amount * ({$share}) as vat_share"),
-                // التوصيل يتبع الحصّة كبقية أرقام الفاتورة: دفعةٌ جزئية تحمل
-                // جزءاً من الشحن كما تحمل جزءاً من الضريبة.
+                // Delivery follows the share like the other invoice figures: a partial payment
+                // carries part of the shipping as it carries part of the VAT.
                 DB::raw("{$shipping} * ({$share}) as shipping_share"),
                 DB::raw('0 as refunded'),
             ]);
 
         $direct = DB::table($table.' as i')
             ->whereNull('i.deleted_at')
-            // المرتجعة التي سُدّدت عند البيع تبقى بيعاً يوم سدادها (تاسك 172)؛
-            // والمرتجعة وهي آجلة لا paid_at لها فيُسقطها whereNotNull أدناه.
+            // A returned invoice that was paid at the sale remains a sale on its paid day (Task
+            // 172); one returned while due has no paid_at, so the whereNotNull below drops it.
             ->whereIn('i.status', [InvoiceStatusEnum::PAID->value, InvoiceStatusEnum::RETURNED->value])
             ->whereNotExists(fn ($q) => $q->from('invoice_payments as p')
                 ->where('p.invoice_type', $morphClass)
@@ -130,8 +134,8 @@ class CollectionEvents
                 DB::raw('0 as refunded'),
             ]);
 
-        // C. المرتجعات — أحداثٌ سالبة بحصّتها من الفاتورة، مؤرَّخةٌ بيوم الإرجاع،
-        // جزئيةً كانت أو كاملة: بيعُ الفاتورة المرتجعة بقي في الفرعين أعلاه.
+        // C. Refunds — negative events by their share of the invoice, dated on the return day,
+        // partial or full: the returned invoice's sale stayed in the two branches above.
         $refundShare = '(r.amount * 1.0) / NULLIF(i.total_amount, 0)';
 
         $refunds = DB::table('refunds as r')
@@ -146,21 +150,22 @@ class CollectionEvents
                 DB::raw('i.invoice_number as invoice_number'),
                 DB::raw('i.created_at as invoice_created_at'),
                 DB::raw('i.branch_id as branch_id'),
-                // يُنسب المرتجع إلى منشئ الفاتورة لا إلى من سجّله: الأثر على
-                // مبيعات ذلك الموظف. نفس عُرف التقرير اليومي.
+                // A refund is attributed to the invoice creator, not to whoever recorded it: it
+                // affects that employee's sales. Same convention as the daily report.
                 DB::raw('i.user_id as user_id'),
-                // تاسك 131: بطريقة الردّ المكتوبة على المرتجع — منها خرج المال،
-                // فنقدُ الدرج يُنقَص بالمرتجع النقدي وحده. والمرتجع القديم بلا
-                // طريقة يبقى على طريقة فاتورته كما كان.
+                // Task 131: by the refund method written on the refund — that is where the money
+                // left from, so drawer cash is reduced by cash refunds only. An old refund without
+                // a method stays on its invoice's method, as before.
                 DB::raw('COALESCE(r.payment_method_id, i.payment_method_id) as payment_method_id'),
                 DB::raw('r.created_at as realized_at'),
                 DB::raw('-r.amount as realized'),
                 DB::raw("-i.subtotal * ({$refundShare}) as subtotal_share"),
                 DB::raw("-{$discounts} * ({$refundShare}) as discounts_share"),
                 DB::raw("-i.vat_amount * ({$refundShare}) as vat_share"),
-                // ما رُدّ من الشحن مكتوبٌ على صفّ المرتجع بقرار المحاسب، فلا
-                // يُوزَّع نسبياً كبقية الأرقام: مرتجعٌ لم يُردّ شحنه لا يُنقص
-                // جملة التوصيل، ومرتجعٌ رُدّ يُنقصها بما رُدّ بالضبط.
+                // The refunded shipping is written on the refund row by the accountant's decision,
+                // so it is not distributed proportionally like the other figures: a refund that did
+                // not return shipping does not reduce the delivery total, and one that did reduces
+                // it by exactly what was returned.
                 DB::raw("-{$shippingRefunded} as shipping_share"),
                 DB::raw('r.amount as refunded'),
             ]);
@@ -174,10 +179,10 @@ class CollectionEvents
     }
 
     /**
-     * تاسك 204 — الأحداث نفسها موزَّعةً على المشاركين: كل حدث فاتورة خدمة
-     * يُقسم بين صاحبها ومساعديها بحصصهم (ServiceInvoiceHelper::salesShares)،
-     * فـ`events.user_id` هو من تُنسب إليه المبيعات و`events.realized` نصيبه.
-     * فواتير المنتجات بلا مساعدين فتبقى لصاحبها كما هي.
+     * Task 204 — the same events distributed over the participants: each service invoice event is
+     * split between its owner and helpers by their shares (ServiceInvoiceHelper::salesShares), so
+     * `events.user_id` is whoever the sales are attributed to and `events.realized` their part.
+     * Product invoices have no helpers, so they stay with their owner as is.
      *
      * @param  array<string, mixed>  $scope
      */
@@ -197,7 +202,7 @@ class CollectionEvents
                     'events.realized_at',
                     'sp.user_id',
                     DB::raw('events.realized * sp.factor as realized'),
-                    // خط المنتجات في لوحة التحكم ينقل حصتها بلا الشحن.
+                    // The products line on the dashboard carries over its share without shipping.
                     DB::raw('events.shipping_share * sp.factor as shipping_share'),
                 ]),
             'events',

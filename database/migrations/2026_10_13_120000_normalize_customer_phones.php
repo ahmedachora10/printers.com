@@ -6,10 +6,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * يوحّد جوالات العملاء القائمة إلى 05XXXXXXXX (Customer::normalizePhone). الجوال
- * فريدٌ لكل فرع (والمحذوف داخلٌ في الفهرس)، فالعملاء الذين تصير جوالاتهم رقماً
- * واحداً في الفرع نفسه لا تُمسّ صفوفهم، بل تُسجَّل في laravel.log لتُدمج يدوياً
- * من شاشة دمج العملاء.
+ * Unifies existing customer mobiles to 05XXXXXXXX (Customer::normalizePhone). The mobile is unique
+ * per branch (deleted ones count in the index), so customers whose mobiles become the same number
+ * in the same branch keep their rows untouched, and are logged in laravel.log to be merged by hand
+ * from the customer merge screen.
  */
 return new class extends Migration
 {
@@ -23,7 +23,7 @@ return new class extends Migration
                 $phone = Customer::normalizePhone($group->first()->phone);
 
                 if ($phone === null) {
-                    return; // بلا أرقامٍ أصلاً: لا صيغة يُوحَّد إليها، ولا «تكرار».
+                    return; // No digits at all: no format to unify to, and no "duplicate".
                 }
 
                 if ($group->count() > 1) {

@@ -5,7 +5,7 @@ namespace App\Actions\Expense;
 use App\Models\Expense;
 use Illuminate\Support\Facades\DB;
 
-/** إلغاء اعتماد مصروف: يعود إلى المحاسب ويخرج من التقارير حتى يُعتمد من جديد. */
+/** Unapprove an expense: it goes back to the accountant and leaves the reports until approved again. */
 class UnapproveExpenseAction
 {
     public function handle(Expense $expense): void

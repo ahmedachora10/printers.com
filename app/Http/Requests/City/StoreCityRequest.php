@@ -16,7 +16,8 @@ class StoreCityRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // تاسك 244: القائمة مشتركة يضيف إليها مديرو الفروع — فلا تتكرّر «الرياض».
+            // Task 244: the list is shared and branch managers add to it — so "Riyadh" does not
+            // repeat.
             'name' => ['required', 'string', 'max:255', Rule::unique('cities', 'name')],
             'is_active' => ['boolean'],
         ];

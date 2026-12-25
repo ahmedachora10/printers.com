@@ -6,12 +6,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * نقاط الولاء لا تُخصم من رصيد العميل إلا عند اعتماد الفاتورة. هذا العمود هو
- * لحظة الخصم الفعلي: ما دام فارغاً فالنقاط المسجَّلة على الفاتورة **محجوزة** لا
- * مخصومة — تُطرح من الرصيد المتاح لأي فاتورة أخرى، ولا تُمسّ في جدول العملاء.
+ * Loyalty points are only deducted from the customer's balance when the invoice is approved. This
+ * column is the moment of the actual deduction: as long as it is empty, the points recorded on the
+ * invoice are **reserved**, not deducted — subtracted from the balance available to any other
+ * invoice, and untouched in the customers table.
  *
- * الفواتير القائمة قبل هذا التغيير كانت تخصم النقاط لحظة الإنشاء، فتُختم كلها
- * بتاريخ إنشائها: أرصدتها مخصومة فعلاً، والقاعدة الجديدة تسري على ما بعدها.
+ * Invoices from before this change deducted the points at creation, so they are all stamped with
+ * their creation date: their balances were actually deducted, and the new rule applies to what
+ * comes after.
  */
 return new class extends Migration
 {

@@ -19,7 +19,7 @@ class CatalogSubcategoryResource extends JsonResource
             'nameAr' => $this->name_ar,
             'categoryId' => $this->category_id,
             'branchId' => $this->branch_id,
-            // Null branch = general row every branch inherits (تاسك 47).
+            // Null branch = general row every branch inherits (Task 47).
             'branchName' => $this->whenLoaded('branch', fn () => $this->branch?->name),
             'sortOrder' => $this->sort_order,
             'isActive' => $this->is_active,

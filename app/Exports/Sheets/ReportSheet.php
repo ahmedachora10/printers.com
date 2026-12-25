@@ -11,10 +11,10 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * ورقةٌ واحدة داخل ملفٍ متعدّد الأوراق: عنوانٌ وترويسةٌ وصفوف، لا أكثر.
+ * A single sheet inside a multi-sheet file: a title, a heading row and rows, nothing more.
  *
- * صُنعت عامّة لأن كل ورقةٍ في تقاريرنا هي هذا بعينه؛ صنفٌ مستقلٌّ لكل ورقة كان
- * سيكرّر الترويسة العريضة و`ShouldAutoSize` في كل مرّة بلا فارق.
+ * Made generic because every sheet in our reports is exactly this; a separate class per sheet would
+ * repeat the bold heading and `ShouldAutoSize` every time for no difference.
  */
 class ReportSheet implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles, WithTitle
 {

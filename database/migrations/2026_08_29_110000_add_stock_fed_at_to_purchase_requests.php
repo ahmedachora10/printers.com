@@ -5,13 +5,14 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 68: اعتماد الطلب الداخلي صار يغذّي المخزون بنفسه.
+ * Task 68: approving an internal request now feeds the stock itself.
  *
- * قبل هذا كان المخزون يصله شيء بخطوتين يدويّتين بعد الاعتماد: تحويلٌ لأمر شراء
- * (M29) ثم استلامه. وبقاء المسارين معاً يُدخل الكمية **مرّتين** في
- * `stock_movements` — وهو جدول إدراج فقط لا يُصحَّح صفٌّ فيه ولا يُحذف، فالخطأ
- * لا يُصلَح إلا بقيد تسوية. لذا يُختم الطلب المُغذّى بـ`stock_fed_at` ويُمنع
- * تحويله؛ والطلبات المعتمدة قبل هذه الهجرة تبقى بلا ختم فتُحوَّل كما كانت.
+ * Before this, something reached stock through two manual steps after approval: conversion to a
+ * purchase order (M29) and then receiving it. Keeping both paths together enters the quantity
+ * **twice** in `stock_movements` — an insert-only table where no row is corrected or deleted, so
+ * the mistake can only be fixed with an adjustment entry. So a request that fed stock is stamped
+ * with `stock_fed_at` and barred from conversion; requests approved before this migration stay
+ * unstamped and are converted as before.
  */
 return new class extends Migration
 {

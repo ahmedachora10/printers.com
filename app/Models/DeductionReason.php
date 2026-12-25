@@ -5,7 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * تاسك 253: سبب حسم — قائمة عامة تضيف إليها الإدارة من نافذة الحسم نفسها.
+ * Task 253: a deduction reason — a general list management adds to from the deduction dialog
+ * itself.
  */
 class DeductionReason extends Model
 {

@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 241 — شرائح تسعير حسب الكمية: [{to, price, min_price, max_price}] مرتّبةً بـ«إلى»،
- * والأخيرة قد تكون بلا «إلى». null = بلا شرائح كما كان.
+ * Task 241 — pricing tiers by quantity: [{to, price, min_price, max_price}] ordered by "to", and
+ * the last may have no "to". null = no tiers, as before.
  */
 return new class extends Migration
 {

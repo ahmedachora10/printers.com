@@ -7,13 +7,13 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * شاشة النشر بابٌ إلى الخادم من داخل المنتج، فتبقى معدومةً — لا ممنوعة —
- * ما لم يُرفع DEPLOY_UI_ENABLED. و404 مقصودة: لا تُخبر من يجسّ الأبواب أنّ
- * ثمّة باباً هنا أصلاً.
+ * The deployment screen is a door to the server from inside the product, so it stays nonexistent —
+ * not forbidden — until DEPLOY_UI_ENABLED is set. The 404 is deliberate: it does not tell whoever
+ * is trying doors that there is one here at all.
  *
- * ولا معنى لإخفاءٍ تنقضه فهرسةُ محرّك بحث: صفحةٌ مفتوحةٌ بلا حساب تُزحف
- * وتُفهرس، فيصير البابُ المستور نتيجةَ بحثٍ عن اسم الموقع. فتُختم كلّ ردود
- * هذه المسارات بـ X-Robots-Tag.
+ * Hiding is pointless if a search engine's index undoes it: a page open without an account gets
+ * crawled and indexed, turning the hidden door into a search result for the site's name. So every
+ * response of these routes is stamped with X-Robots-Tag.
  */
 class EnsureDeployUiEnabled
 {

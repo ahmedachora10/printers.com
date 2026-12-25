@@ -15,7 +15,7 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     productCategory?: ProductCategory;
-    /** للسوبر أدمن وحده: فرعٌ أو عدّة فروع، أو لا شيء فتكون عامة (تاسك 237). */
+    /** For the super admin alone: one branch or several, or none, making it general (Task 237). */
     branches?: { id: number; name: string }[] | null;
 }
 
@@ -29,7 +29,7 @@ export default function ProductCategoryFormModal({ open, onOpenChange, productCa
         stopped_branch_ids: productCategory?.stoppedBranchIds?.join(',') ?? '',
     });
 
-    // تاسك 262(ب): الإيقاف لكل فرع في التعديل وحده، ولمدير النظام (branches) وحده.
+    // Task 262(b): stopping per branch, in editing only, and for the super admin alone (branches).
     const stopsField = isEdit && !!branches;
     transform((d) => ({
         ...d,

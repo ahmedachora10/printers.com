@@ -12,8 +12,8 @@ use Spatie\Activitylog\Models\Activity;
 uses(RefreshDatabase::class);
 
 /**
- * التنزيل اليدوي للمستوى: المنفذ الوحيد لخفض مستوى الولاء، إذ يرقّي المحرّك
- * التلقائي ولا ينزّل أبداً.
+ * The manual tier downgrade: the only outlet for lowering a loyalty tier, since the automatic
+ * engine upgrades and never downgrades.
  */
 describe('Manual tier override', function () {
     beforeEach(function () {
@@ -45,7 +45,7 @@ describe('Manual tier override', function () {
         ])->assertRedirect();
 
         expect(account($this->customer)->tier)->toBe(CustomerTierEnum::Silver)
-            // تُرك الإنفاق فارغاً فبقي كما هو
+            // The spend was left empty, so it stayed as it is
             ->and((float) account($this->customer)->cumulative_spend)->toBe(6000.00);
     });
 
@@ -75,7 +75,8 @@ describe('Manual tier override', function () {
         expect($entry->causer_id)->toBe($this->branchAdmin->id)
             ->and($entry->properties['from_tier'])->toBe('gold')
             ->and($entry->properties['to_tier'])->toBe('none')
-            // خصائص السجلّ تمرّ بـ JSON، فتعود 6000.0 عدداً صحيحاً — toEqual لا toBe.
+            // The log's properties go through JSON, so 6000.0 comes back as an integer — toEqual,
+            // not toBe.
             ->and($entry->properties['from_cumulative_spend'])->toEqual(6000.00)
             ->and($entry->properties['to_cumulative_spend'])->toEqual(0.0)
             ->and($entry->properties['reason'])->toBe('حساب تجريبي');

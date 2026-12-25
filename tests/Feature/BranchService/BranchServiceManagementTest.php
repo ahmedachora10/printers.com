@@ -79,7 +79,8 @@ describe('BranchService Management', function () {
         ]);
     });
 
-    // تاسك 236: العامة تصل الفرع بالاستيراد أو بربط السوبر أدمن، لا من نافذة مدير الفرع.
+    // Task 236: general ones reach the branch by import or by the super admin attaching them, not
+    // from the branch manager's dialog.
     it('refuses a general template from a branch admin but not from the super-admin', function () {
         $payload = [
             'service_template_id' => $this->template->id,
@@ -207,7 +208,7 @@ describe('BranchService Management', function () {
             'is_active'           => true,
         ])->assertRedirect(route('branch-services.index'));
 
-        // تاسك 227: «التحاضير» لم تعد تُعدَّل — إرسالها لا يغيّر المحفوظ.
+        // Task 227: tahazir is no longer edited — sending it does not change what is saved.
         $this->assertDatabaseHas('branch_services', [
             'id'                  => $branchService->id,
             'base_commission_pct' => 15.00,

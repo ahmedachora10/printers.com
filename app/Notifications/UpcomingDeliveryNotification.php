@@ -6,8 +6,8 @@ use App\Enums\InvoiceTypeEnum;
 use Illuminate\Notifications\Notification;
 
 /**
- * تذكير الموظف صاحب فاتورة الخدمة بموعد تسليم عملها غداً. يُرسله الأمر المجدول
- * `invoices:notify-upcoming-deliveries` مرة واحدة لكل فاتورة.
+ * Reminds the employee owning the service invoice that its work is due for delivery tomorrow. Sent
+ * by the scheduled command `invoices:notify-upcoming-deliveries` once per invoice.
  */
 class UpcomingDeliveryNotification extends Notification
 {
@@ -28,7 +28,8 @@ class UpcomingDeliveryNotification extends Notification
     {
         return [
             'type' => 'upcoming_delivery',
-            // المعرّف هو ما يمنع تكرار التذكير لو أُعيد تشغيل الأمر في اليوم نفسه.
+            // The id is what prevents a repeated reminder if the command is run again on the same
+            // day.
             'invoiceId' => $this->invoiceId,
             'title' => 'تذكير: موعد تسليم غداً',
             'body' => "موعد تسليم عمل الفاتورة {$this->invoiceNumber} غداً {$this->deliveryAt}.",

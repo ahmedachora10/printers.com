@@ -31,7 +31,10 @@ import { toast } from 'sonner';
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'الفواتير', href: '/invoices' }];
 
 const INVOICES_URL = '/invoices';
-/** ما يتغيّر بالتصفية والترقيم — قوائم الخيارات لا تتغيّر، فلا تُعاد. */
+/**
+ * What changes with filtering and pagination — the option lists do not change, so they are not
+ * reloaded.
+ */
 const FILTERED_PROPS = ['items', 'filters', 'totals'];
 
 /** Row actions are thumb-sized on touch and shrink back to the table scale at md. */
@@ -42,8 +45,8 @@ const TYPE_COLORS: Record<string, string> = {
     service: 'border-purple-200 bg-purple-50 text-purple-700',
 };
 
-// موعد التسليم يخص فواتير الخدمات، فاختيار أيٍّ من الخيارين يُقصي فواتير
-// المنتجات من النتيجة.
+// The delivery date concerns service invoices, so choosing either option excludes product invoices
+// from the result.
 const DELIVERY_OPTIONS = [
     { value: 'today', label: 'تسليم اليوم' },
     { value: 'overdue', label: 'متأخر عن موعده' },
@@ -53,15 +56,15 @@ const DELIVERY_OPTIONS = [
 /** Modal-only filters — the search box and the date range apply on their own. */
 const MODAL_KEYS = ['type', 'branch_id', 'status', 'delivery', 'user_id', 'payment_method_id', 'branch_service_id', 'messages', 'time_from', 'time_to'];
 
-/** تاسك 207 — فرز الفواتير التي عليها ملاحظات داخلية. */
+/** Task 207 — picking out the invoices that have internal notes. */
 const MESSAGES_OPTIONS = [{ value: 'any', label: 'عليها ملاحظات' }];
 
 interface NamedOption {
     id: number;
     name: string;
-    /** null = بلا فرع (السوبر أدمن). */
+    /** null = no branch (the super admin). */
     branchId?: number | null;
-    /** تاسك 242 — طرق الدفع: فروعها، وفارغة = عامة لكل الفروع. */
+    /** Task 242 — payment methods: their branches, and empty = general for every branch. */
     branchIds?: number[];
 }
 
@@ -70,17 +73,17 @@ interface Props {
     isSuperAdmin: boolean;
     availableTypes: { value: string; label: string }[];
     branches: { id: number; name: string }[] | null;
-    /** خيارات الحالة من الخادم — لا نسخة يدوية تتخلّف عن InvoiceStatusEnum */
+    /** The status options come from the server — no manual copy to fall behind InvoiceStatusEnum */
     statusOptions: { value: string; label: string }[];
     filterOptions: { employees: NamedOption[]; paymentMethods: NamedOption[]; services: (NamedOption & { serviceName: string })[] };
     filters: InvoiceFilters;
-    /** تاسك 169: مجموع كل ما طابق التصفية، لا الصفحة الظاهرة وحدها. */
-    /** تاسك 173: materials للمراجعين وحدهم، ووجوده يُظهر عمود «تكلفة الخامات». */
+    /** Task 169: the total of everything matching the filters, not of the visible page alone. */
+    /** Task 173: materials is for reviewers alone, and its presence shows the materials cost column. */
     totals: { total: number; remaining: number; materials?: number };
 }
 
 export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, branches, statusOptions, filterOptions, filters, totals }: Props) {
-    // تاسك 125: مراجع الحسابات يطّلع ولا يطبع.
+    // Task 125: the auditor views and does not print.
     const canPrint = usePage<SharedData>().props.auth.role !== 'auditor';
     const showsMaterials = totals.materials !== undefined;
     // Filtering follows the report pages: the selects live in a modal, the date
@@ -126,8 +129,9 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
     };
     const f = useReportFilters(INVOICES_URL, applied, defaults, FILTERED_PROPS);
 
-    // اختيار السوبر أدمن فروعاً يُضيّق الموظفين والخدمات وطرق الدفع على تلك الفروع —
-    // كما يراها مدير الفرع. طرق الدفع العامة (بلا فرع) تبقى لكل فرع.
+    // The super admin choosing branches narrows employees, services and payment methods to those
+    // branches — as a branch manager sees them. General payment methods (without a branch) stay for
+    // every branch.
     const belongsTo = (branches: string, o: NamedOption, globalOk = false) => {
         const ids = branches ? branches.split(',').map(Number) : [];
         return (
@@ -142,7 +146,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
     const branchServices = filterOptions.services.filter((s) => belongsTo(f.draft.branch_id, s));
     const changeBranch = (branch: string) => {
         f.setField('branch_id', branch);
-        // اختيارٌ من فرعٍ آخر كان سيُفرغ النتيجة بصمت — فيُمسح.
+        // A choice from another branch would have silently emptied the result — so it is cleared.
         (
             [
                 ['user_id', filterOptions.employees, false],
@@ -161,7 +165,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
         });
     };
     const toOptions = (rows: NamedOption[]) => rows.map((r) => ({ value: r.id.toString(), label: r.name }));
-    /** «3,7» ← «أحمد، سالم» للشرائح. */
+    /** "3,7" ← "Ahmed, Salem" for the chips. */
     const labelsOf = (value: string, options: { value: string; label: string }[]) =>
         value
             .split(',')
@@ -171,12 +175,15 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
     const [returnItem, setReturnItem] = useState<InvoiceListItem | null>(null);
     const [returnReason, setReturnReason] = useState('');
     const [returning, setReturning] = useState(false);
-    // تاسك 135: ما حُصِّل منه مالٌ يمرّ بطلب استرجاع؛ الخادم صاحب القرار نفسه.
+    // Task 135: one on which money was collected goes through a return request; the server makes
+    // the same decision.
     const returnNeedsRequest = !!returnItem && returnItem.paidAmount - returnItem.refundedAmount > 0;
-    // «تم تسليم العمل»: ختم لا رجعة فيه، فيمرّ بتأكيد ولو كان زراً سريعاً في الصف.
+    // "Work delivered": an irreversible stamp, so it goes through a confirmation even as a quick
+    // button on the row.
     const [deliverItem, setDeliverItem] = useState<InvoiceListItem | null>(null);
     const [delivering, setDelivering] = useState(false);
-    // اعتماد الفاتورة من صفّ القائمة (تاسك 88) — بتأكيدٍ صغير، فهو قرار مالي.
+    // Approving the invoice from the list row (Task 88) — with a small confirmation, as it is a
+    // financial decision.
     const [approveItem, setApproveItem] = useState<InvoiceListItem | null>(null);
     const [approving, setApproving] = useState(false);
 
@@ -256,9 +263,9 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
     }
 
     /**
-     * الاعتماد من القائمة (تاسك 88). الفاتورة الناقصةُ حارساً لا تُرسل أصلاً —
-     * يُنقل المستخدم إلى شاشتها حيث يُستكمل الناقص، برسالةٍ تسمّيه. الفشل الصامت
-     * هو بالضبط العطل الذي أُصلح في كوميت e74d0a9.
+     * Approving from the list (Task 88). An invoice missing a guard is not sent at all — the user
+     * is taken to its screen, where what is missing is completed, with a message naming it. Silent
+     * failure is exactly the defect fixed in commit e74d0a9.
      */
     function startApprove(item: InvoiceListItem) {
         if (item.approveBlockedReason === 'method') {
@@ -285,7 +292,8 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 preserveScroll: true,
                 onSuccess: () => toast.success(`تم اعتماد الفاتورة ${item.invoiceNumber}.`),
                 onError: (e) => {
-                    // عجز الخامات له حوار إقرارٍ في شاشة الفاتورة — لا يُكرَّر هنا.
+                    // The materials shortage has an acknowledgement dialog on the invoice screen —
+                    // it is not repeated here.
                     if (e.materials_shortage) {
                         toast.error('يوجد عجز في خامات المخزون — أُقرّه من شاشة الفاتورة.');
                         router.visit(`/invoices/${item.type}/${item.id}`);
@@ -310,7 +318,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
         const label = availableTypes.find((t) => t.value === applied.type)?.label ?? applied.type;
         chips.push({ key: 'type', label: `النوع: ${label}`, onRemove: () => f.remove('type') });
     }
-    // الحقول المتعددة الاختيار: شريحةٌ لكلٍّ منها بكل قيمه.
+    // The multi-select fields: one chip for each, with all its values.
     (
         [
             ['branch_id', 'الفرع', toOptions(branches ?? [])],
@@ -323,7 +331,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
     ).forEach(([key, prefix, options]) => {
         if (f.isActive(key)) chips.push({ key, label: `${prefix}: ${labelsOf(applied[key], options)}`, onRemove: () => f.remove(key) });
     });
-    // تاسك 114: شريحةٌ واحدة للساعات، تُزيل الطرفين معاً.
+    // Task 114: a single chip for the hours, removing both ends together.
     if (f.isActive('time_from') || f.isActive('time_to')) {
         const label = `الساعة: ${applied.time_from || '00:00'} – ${applied.time_to || '23:59'}`;
         chips.push({ key: 'time', label, onRemove: () => f.replaceMany({ time_from: '', time_to: '' }) });
@@ -340,8 +348,8 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
             {
                 key: 'invoiceNumber',
                 header: 'رقم الفاتورة',
-                // تاسك 194: سطران على الأكثر حين يضيق العمود — كسرٌ واحد قبل التسلسل
-                // (SINV-016- / 01985)، لا عند كل شرطة (تاسك 184: ثلاثة أسطر).
+                // Task 194: two lines at most when the column narrows — a single break before the
+                // sequence (SINV-016- / 01985), not at every dash (Task 184: three lines).
                 cell: (item) => {
                     const cut = item.invoiceNumber.lastIndexOf('-') + 1;
                     return (
@@ -351,7 +359,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                                 <wbr />
                                 <span className="whitespace-nowrap">{item.invoiceNumber.slice(cut)}</span>
                             </Link>
-                            {/* تاسك 100: رسائل داخلية غير مقروءة على الفاتورة */}
+                            {/* Task 100: unread internal messages on the invoice */}
                             {item.unreadMessages > 0 && (
                                 <span
                                     className="inline-flex items-center gap-0.5 rounded-full bg-sky-100 px-1.5 text-xs font-medium text-sky-700 tabular-nums dark:bg-sky-950 dark:text-sky-300"
@@ -389,7 +397,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 key: 'createdAt',
                 header: 'التاريخ',
                 className: 'whitespace-nowrap',
-                // تاسك 194: رقميٌّ أضيق من «20 أكتوبر 2026».
+                // Task 194: a numeric one is narrower than "20 October 2026".
                 cell: (item) => <span>{formatDateNumeric(item.createdAt)}</span>,
             },
             {
@@ -412,8 +420,10 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 header: 'العميل',
                 cell: (item) => (
                     <div className="group flex items-start justify-start gap-1.5">
-                        {/* تاسك 184/194: break-words لا anywhere — anywhere يُنزل العرض الأدنى إلى حرف فيضغط
-                            الجدولُ العمود حتى «عم/يل». العرض الأدنى يحفظ الاسم، والطويل بلا مسافات يلتفّ. */}
+                        {/* Task 184/194: break-words, not anywhere — anywhere brings the minimum
+                            width down to one letter, so the table squeezes the column until a word
+                            splits in half. The minimum width keeps the name whole, and a long one
+                            without spaces wraps. */}
                         <div className="min-w-36 break-words md:max-w-56">
                             {item.customerName ? <span>{item.customerName}</span> : <span className="text-muted-foreground">عميل نقدي</span>}
                             {item.customerPhone && (
@@ -450,7 +460,8 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                       {
                           key: 'branchName',
                           header: 'الفرع',
-                          // تاسك 194: سطران بدل سطرٍ عريض يأخذ عرض العميل.
+                          // Task 194: two lines instead of one wide line that takes the customer's
+                          // width.
                           cell: (item: InvoiceListItem) =>
                               item.branchName ? (
                                   <span className="line-clamp-2 max-w-40" title={item.branchName}>
@@ -492,7 +503,8 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
             {
                 key: 'paymentMethodName',
                 header: 'طريقة الدفع',
-                // تاسك 136: الدفعات المتعددة تضمّ طرقها بـ«+»، فيلتفّ النص على سطرين بدل أن يمدّ الجدول.
+                // Task 136: multiple payments join their methods with "+", so the text wraps onto
+                // two lines instead of stretching the table.
                 className: 'min-w-40 max-w-56 whitespace-normal',
                 cell: (item) => (
                     <span className={cn('line-clamp-2 leading-snug', !item.paymentMethodName && 'text-muted-foreground')} title={item.paymentMethodName ?? undefined}>
@@ -544,10 +556,11 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                             badge
                         );
 
-                    // المرتجع الجزئي لا يغيّر الحالة عمداً — الفاتورة تبقى قائمة
-                    // ومحتسبة في المبيعات، ويُطرح صفُّ مرتجعها وحده. فبغير هذا
-                    // الوسم يمرّ المرتجع صامتاً في القائمة. أما المرتجع الكامل
-                    // فيقلب الحالة نفسها إلى «مرتجع» فيغني عنه.
+                    // A partial refund deliberately does not change the status — the invoice stays
+                    // standing and counted in sales, and its refund row alone is subtracted.
+                    // Without this label the refund would pass silently in the list. A full refund,
+                    // however, flips the status itself to "returned", which makes the label
+                    // unnecessary.
                     const partialRefund = item.refundedAmount > 0 && item.status !== 'returned';
 
                     if (!partialRefund && !item.hasPendingReturnRequest) {
@@ -562,7 +575,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                                     مرتجع جزئي · {formatCurrency(item.refundedAmount)}
                                 </Badge>
                             )}
-                            {/* تاسك 148 */}
+                            {/* Task 148 */}
                             {item.hasPendingReturnRequest && (
                                 <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
                                     طلب استرجاع — تحت المراجعة
@@ -577,8 +590,9 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 header: '',
                 headerClassName: 'w-32',
                 cell: (item) => {
-                    // «عرض» والإجراء الأهم (اعتماد، وإلا تسليم) ظاهران؛ والباقي في قائمة ⋯
-                    // فلا يتّسع العمود ولا يُقصّ مهما اجتمعت الصلاحيات.
+                    // "View" and the most important action (approve, otherwise deliver) are
+                    // visible; the rest are in a ⋯ menu, so the column neither widens nor gets
+                    // clipped however many permissions come together.
                     const quickDeliver = item.canDeliver && !item.canApprove;
                     const hasMenu = canPrint || (item.canDeliver && !quickDeliver) || item.canEdit || item.canReturn || item.returnLocked;
 
@@ -589,7 +603,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                                     <Eye className="h-3.5 w-3.5" />
                                 </Link>
                             </Button>
-                            {/* اعتماد الفاتورة غير المسددة من القائمة (تاسك 88). */}
+                            {/* Approving an unsettled invoice from the list (Task 88). */}
                             {item.canApprove && (
                                 <Button
                                     variant="outline"
@@ -608,7 +622,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                                     <CheckCircle2 className="h-3.5 w-3.5" />
                                 </Button>
                             )}
-                            {/* زر سريع لفواتير الخدمة الحيّة التي لم يُسلَّم عملها بعد (تاسك 31). */}
+                            {/* A quick button for live service invoices whose work has not been delivered yet (Task 31). */}
                             {quickDeliver && (
                                 <Button
                                     variant="outline"
@@ -718,7 +732,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                             allLabel="كل الموظفين"
                             options={toOptions(branchEmployees)}
                         />
-                        {/* الخدمة تخصّ فواتير الخدمات، فاختيارها يُقصي فواتير المنتجات. أكثر من خدمة = أيٌّ منها. */}
+                        {/* A service concerns service invoices, so choosing it excludes product invoices. More than one service = any of them. */}
                         <FilterMultiSelect
                             collapsible
                             label="نوع الخدمة"
@@ -727,7 +741,8 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                             allLabel="كل الخدمات"
                             options={branchServices.map((s) => ({
                                 value: s.id.toString(),
-                                // اسم الفرع مع الخدمة إلا حين يُختار فرعٌ واحد.
+                                // The branch name goes with the service unless a single branch is
+                                // chosen.
                                 label: f.draft.branch_id && !f.draft.branch_id.includes(',') ? s.serviceName : s.name,
                             }))}
                         />
@@ -754,7 +769,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                             allLabel="كل الفواتير"
                             options={MESSAGES_OPTIONS}
                         />
-                        {/* تاسك 114: الساعات نفسها من كل يوم في المدى، بوقت إنشاء الفاتورة. */}
+                        {/* Task 114: the same hours of every day in the range, by the invoice's creation time. */}
                         <FilterField label="من الساعة" htmlFor="filter-time-from">
                             <Input id="filter-time-from" type="time" value={f.draft.time_from} onChange={(e) => f.setField('time_from', e.target.value)} />
                         </FilterField>
@@ -779,8 +794,9 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                     rowClassName={(item) =>
                         item.status === 'returned' ? 'bg-red-50 hover:bg-red-100/70 dark:bg-red-950/30 dark:hover:bg-red-950/50' : undefined
                     }
-                    // تاسك 169: خليةٌ فارغة أولى مقابل «م»، ثم خليةٌ لكل عمود — فعمود الفرع
-                    // الذي يظهر للسوبر أدمن وحده لا يزيح المبالغ عن أعمدتها.
+                    // Task 169: an empty first cell for the serial column, then a cell per column —
+                    // so the branch column, which shows for the super admin alone, does not shift
+                    // the amounts off their columns.
                     footer={
                         <TableRow>
                             <TableCell />

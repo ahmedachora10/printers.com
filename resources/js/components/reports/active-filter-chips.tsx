@@ -35,7 +35,7 @@ export function ActiveFilterChips({ chips }: { chips: FilterChip[] }) {
     );
 }
 
-/** تاسك 246: أسماء ما اختير في فلترٍ متعدد («3,7») لنصّ شارته. */
+/** Task 246: the names of what was chosen in a multi-select filter ("3,7") for its chip text. */
 export function namesOf(options: { id: number | string; name: string }[], value: string): string {
     const ids = value.split(',');
     return (

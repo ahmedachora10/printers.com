@@ -13,9 +13,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 class CatalogPricesExport implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles
 {
     /**
-     * One branch's price sheet, or the general list when $branchId is null
-     * (تاسك 47) — the sheet round-trips through CatalogPricesImport into the
-     * very same scope it was exported from.
+     * One branch's price sheet, or the general list when $branchId is null (Task 47) — the sheet
+     * round-trips through CatalogPricesImport into the very same scope it was exported from.
      */
     public function __construct(
         private readonly int $subcategoryId,

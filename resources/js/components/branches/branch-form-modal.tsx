@@ -24,7 +24,10 @@ import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import InputError from '../input-error';
 
-/** تاسك 228: النهاية = البداية + المدة − يوم (اشتراك سنة من 01/01 ينتهي 31/12). */
+/**
+ * Task 228: the end = the start + the duration − a day (a one-year subscription from 01/01 ends on
+ * 31/12).
+ */
 function subscriptionEnd(start: string, months: number): string {
     const d = new Date(`${start}T00:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() + months);
@@ -60,7 +63,7 @@ export default function BranchFormModal({ open, onOpenChange, branch, cities, br
         logo: null,
     });
 
-    // المدة لا تُخزَّن — تملأ النهاية فقط، والنهاية تبقى قابلة للتعديل.
+    // The duration is not stored — it only fills the end, and the end stays editable.
     const [months, setMonths] = useState('');
 
     function setStart(start: string) {

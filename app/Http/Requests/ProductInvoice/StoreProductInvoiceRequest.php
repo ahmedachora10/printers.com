@@ -35,25 +35,28 @@ class StoreProductInvoiceRequest extends FormRequest
             'walkin_phone' => ['nullable', new PhoneNumber],
             'coupon_code' => ['nullable', 'string', 'max:100'],
             'redeem_points' => ['nullable', 'integer', 'min:0'],
-            // طريقة الدفع إلزامية على كل فاتورة، مدفوعةً كانت أو آجلة: فاتورةٌ
-            // بلا طريقة تسقط من تفصيل طرق الدفع في التقارير، ويتعثّر اعتمادها
-            // لاحقاً عند المحاسب. ولا تُقبل إلا طريقةٌ يراها فرع الفاتورة.
+            // The payment method is mandatory on every invoice, paid or due: an invoice without one
+            // drops out of the reports' payment method breakdown, and later gets stuck at the
+            // accountant's approval. Only a method the invoice's branch can see is accepted.
             'payment_method_id' => ['required', 'integer', Rule::in($this->enabledPaymentMethodIds())],
             // A bank-transfer (requires-attachment) method must carry its proof.
             ...ServiceInvoice::receiptRules($this->paymentMethodRequiresAttachment()),
             'status' => ['required', Rule::in([InvoiceStatusEnum::PAID->value, InvoiceStatusEnum::DUE->value])],
             'print' => ['nullable', 'boolean'],
-            // تحويل عرض سعر معتمد إلى فاتورة — الصلاحية والحالة تُفحصان في المتحكّم والإجراء.
+            // Converting an approved quotation to an invoice — permission and status are checked in
+            // the controller and the action.
             'quotation_id' => ['nullable', 'integer'],
             // Invoice-level remark for the customer, printed under the lines.
             'notes' => ['nullable', 'string', 'max:1000'],
-            // تاسك 95: ملاحظة داخلية للموظفين والإدارة — لا تُطبع للعميل.
+            // Task 95: an internal note for employees and management — not printed for the
+            // customer.
             'internal_notes' => ['nullable', 'string', 'max:1000'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
             'lines.*.name' => ['nullable', 'required_without:lines.*.product_id', 'string', 'max:255'],
-            // كمية عشرية منذ تاسك 51 — المنتج المسعّر بالمتر يُباع بكسور المتر.
-            // وكمية سطر ذلك المنتج يشتقّها الخادم من المقاس، فما يصل هنا لا يُعتمد له.
+            // A decimal quantity since Task 51 — a product priced by the meter is sold in fractions
+            // of a meter. The server derives that product line's quantity from its dimensions, so
+            // what arrives here is not relied on for it.
             'lines.*.qty' => ['required', 'numeric', 'min:0.01'],
             'lines.*.width_cm' => ['nullable', 'numeric', 'min:1', 'max:99999'],
             'lines.*.height_cm' => ['nullable', 'numeric', 'min:1', 'max:99999'],

@@ -3,12 +3,13 @@
 namespace App\Http\Requests\BranchService\Concerns;
 
 /**
- * حدّا سعر بيع الخدمة (تاسك 64)، مشتركان بين طلبَي الإنشاء والتحديث فلا يفترقان.
+ * A service's two selling price limits (Task 64), shared by the create and update requests so they
+ * do not diverge.
  *
- * الحدّان اختياريان وكلٌّ منهما مستقلّ: فارغُ السقف = مفتوح من الأعلى، وفارغ
- * الأرضية = مفتوح من الأسفل. والقيد الوحيد بينهما ألّا تعلو الأرضية السقفَ —
- * وإلا صارت الخدمة غير قابلة للبيع بأي رقم، وهو خطأ يُكتشف في نقطة البيع لا في
- * الشاشة التي صنعته.
+ * Both limits are optional and independent: an empty cap = open at the top, an empty floor = open
+ * at the bottom. The only constraint between them is that the floor must not exceed the cap — or
+ * the service could not be sold at any price, an error discovered in the POS rather than on the
+ * screen that made it.
  */
 trait ValidatesSellingPriceBounds
 {
@@ -17,8 +18,8 @@ trait ValidatesSellingPriceBounds
     {
         $cap = $this->input('max_selling_price');
 
-        // السقف صفراً أو فارغاً لا يُقرأ سقفاً (نفس قراءة assertPriceWithinCap)،
-        // فلا تُقاس الأرضية إليه.
+        // A zero or empty cap is not read as a cap (the same reading as assertPriceWithinCap), so
+        // the floor is not measured against it.
         return is_numeric($cap) && (float) $cap > 0 ? ['lte:max_selling_price'] : [];
     }
 

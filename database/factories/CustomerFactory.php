@@ -12,9 +12,9 @@ use Illuminate\Support\Arr;
 use WeakMap;
 
 /**
- * العميل هويةٌ واحدة، وحسابه في كل فرعٍ صفٌّ في customer_branch. الحالات والاستدعاءات
- * تمرّر `branch_id` وحقول الحساب كما كانت على العميل؛ تُنزع عند البناء وتصير حسابه
- * في ذلك الفرع بعد الإنشاء.
+ * The customer is one identity, and their account in each branch is a row in customer_branch.
+ * States and calls pass `branch_id` and the account fields as they were on the customer; they are
+ * stripped on building and become the customer's account in that branch after creation.
  *
  * @extends Factory<Customer>
  */
@@ -58,7 +58,7 @@ class CustomerFactory extends Factory
                 $account = self::$accounts[$customer] ?? [];
 
                 if (isset($account['branch_id'])) {
-                    // الحساب قائمٌ منذ أُنشئ العميل في فرعه.
+                    // The account has existed since the customer was created in their branch.
                     $customer->attachTo((int) $account['branch_id'], [
                         ...Arr::except($account, 'branch_id'),
                         'created_at' => $customer->created_at,

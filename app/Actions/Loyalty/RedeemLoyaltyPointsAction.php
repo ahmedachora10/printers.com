@@ -11,15 +11,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * يخصم نقاط الفاتورة من رصيد العميل فعلياً: يقفل صف العميل، ويعيد التحقق من
- * الرصيد (الحارس الأخير ضد استبدالين متزامنين)، ثم ينقص الرصيد ويكتب صفّ استبدالٍ
- * واحداً غير قابل للتعديل (نقاط سالبة)، ويختم الفاتورة بـ points_redeemed_at.
+ * Actually deducts the invoice's points from the customer's balance: locks the customer row,
+ * rechecks the balance (the last guard against two concurrent redemptions), then decreases it,
+ * writes a single immutable redemption row (negative points), and stamps the invoice with
+ * points_redeemed_at.
  *
- * لا يُستدعى إلا لحظة **اعتماد** الفاتورة: من MarkServiceInvoicePaidAction حين
- * يعتمد المحاسب فاتورة خدمة، ومن RecordInvoicePaymentAction حين يكتمل سداد
- * فاتورة منتجات، ومن مسار الإنشاء حين تُنشأ الفاتورة مدفوعةً من أول لحظة.
- * الفاتورة الآجلة تبقى نقاطها محجوزة (انظر ResolveAvailablePointsAction) حتى
- * يقع الاعتماد. والختم يجعل الاستدعاء غير مكرَّر الأثر مهما تعدّدت مساراته.
+ * Called only at the moment the invoice is **approved**: from MarkServiceInvoicePaidAction when the
+ * accountant approves a service invoice, from RecordInvoicePaymentAction when a product invoice is
+ * fully settled, and from the creation path when an invoice is created already paid. A due
+ * invoice's points stay reserved (see ResolveAvailablePointsAction) until approval. The stamp makes
+ * the call idempotent however many paths lead here.
  */
 class RedeemLoyaltyPointsAction
 {
@@ -44,8 +45,8 @@ class RedeemLoyaltyPointsAction
 
             $account->update(['points_balance' => $account->points_balance - $points]);
 
-            // ختم لحظة الخصم: بعده لم تعد النقاط محجوزةً بل مخصومة، وهو نفسه ما
-            // يجعل الإلغاء/الاسترجاع يعرف أن عليه ردَّها.
+            // Stamp the moment of deduction: from here on the points are deducted rather than
+            // reserved, which is also how cancellation/return knows it has to give them back.
             $invoice->forceFill(['points_redeemed_at' => now()])->save();
 
             return $account->record([

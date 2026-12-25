@@ -30,7 +30,7 @@ class BuildCustomerAnalyticsAction
     ];
 
     /** @return array<string, mixed> */
-    /** @param  int|null  $branchId  فرع المستخدم — معاملات كل فرعٍ لفرعه؛ null للسوبر أدمن. */
+    /** @param  int|null  $branchId  The user's branch — each branch sees its own transactions; null for the super admin. */
     public function handle(Customer $customer, ?int $branchId = null): array
     {
         $this->branchId = $branchId;
@@ -159,7 +159,8 @@ class BuildCustomerAnalyticsAction
             ->get()
             ->map(fn ($row) => [
                 'name' => $row->name,
-                // كمية عشرية: سطر المنتج المسعّر بالمتر يُجمع بمساحته (تاسك 51).
+                // Decimal quantity: a product line priced by the meter is summed by its area (Task
+                // 51).
                 'qty' => round((float) $row->qty, 2),
                 'total' => (float) $row->total,
             ])

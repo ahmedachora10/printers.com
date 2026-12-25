@@ -15,8 +15,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /*
- * المساعدون في الفاتورة — مثال العميل: شغلة بـ60 ريال (شاملة الضريبة)، ساعد عارف
- * بـ20. حصّة عارف تُقتطع من أساس صاحب الفاتورة، وعارف يأخذ نسبته هو على حصّته.
+ * Helpers on an invoice — the client's example: a job of 60 SAR (including VAT), Aref helped with
+ * 20. Aref's share is carved out of the invoice owner's base, and Aref takes their own percentage
+ * on their share.
  */
 
 function helperService(Branch $branch, array $attrs = []): BranchService
@@ -32,7 +33,7 @@ function helperService(Branch $branch, array $attrs = []): BranchService
         ...$attrs,
     ]);
 
-    // Pivot: create() لا يُرجع المعرّف.
+    // Pivot: create() does not return the id.
     return BranchService::where('branch_id', $branch->id)->where('service_template_id', $template->id)->firstOrFail();
 }
 
@@ -58,7 +59,8 @@ beforeEach(function () {
     $this->arif->addRole(Roles::EMPLOYEE->value);
 
     $this->service = helperService($this->branch);
-    // خدمة المساعد ليست في الفاتورة — يكفي أنها من خدمات الفرع.
+    // The helper's service is not on the invoice — it is enough that it is one of the branch's
+    // services.
     $this->helpService = helperService($this->branch);
 
     helperRate($this->employee, $this->service, 10);
@@ -82,12 +84,12 @@ it('carves a SAR helper share out of the owner base and pays the helper on it', 
     $invoice = ServiceInvoice::firstOrFail();
     $helper = ServiceInvoiceHelper::firstOrFail();
 
-    // 60 / 1.15 = 52.17 صافٍ. حصة عارف 20 / 1.15 = 17.39 → 1.74.
-    // صاحب الفاتورة على الباقي 34.78 → 3.48.
+    // 60 / 1.15 = 52.17 net. Aref's share 20 / 1.15 = 17.39 → 1.74. The invoice owner on the
+    // remaining 34.78 → 3.48.
     expect((float) $helper->share_net)->toBe(17.39)
         ->and((float) $helper->commission_amount)->toBe(1.74)
         ->and((float) $invoice->employee_commission)->toBe(3.48)
-        ->and(CommissionLedger::count())->toBe(0); // لا عمولة قبل الاعتماد
+        ->and(CommissionLedger::count())->toBe(0); // No commission before approval
 
     $this->actingAs($this->branchAdmin)->patch(route('invoices.service.pay', payable($invoice)));
 
@@ -102,7 +104,7 @@ it('reads a percentage share off the invoice total', function () {
         ]))
         ->assertSessionHasNoErrors();
 
-    // 25% من 52.17 = 13.04 → عارف 1.30؛ الباقي 39.13 → صاحبها 3.91.
+    // 25% of 52.17 = 13.04 → Aref 1.30; the remaining 39.13 → the owner 3.91.
     expect((float) ServiceInvoiceHelper::firstOrFail()->share_net)->toBe(13.04)
         ->and((float) ServiceInvoiceHelper::firstOrFail()->commission_amount)->toBe(1.30)
         ->and((float) ServiceInvoice::firstOrFail()->employee_commission)->toBe(3.91);
@@ -124,8 +126,8 @@ it('shows how each helper share and commission were computed on the invoice page
             ->where('invoice.helpers.0.commissionPct', 10)
             ->where('invoice.helpers.0.commission', 1.3));
 
-    // ملاحظات 30/10/2026: المحاسب يرى الحصّة وحدها، وصاحب الفاتورة عمولته دون عمولة
-    // مساعده، والمساعد عمولته.
+    // Notes of 30/10/2026: the accountant sees the share alone, the invoice owner their commission
+    // without their helper's, and the helper their commission.
     $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
     $accountant->addRole(Roles::ACCOUNTANT->value);
     $show = fn (User $user) => $this->actingAs($user)
@@ -145,7 +147,7 @@ it('shows how each helper share and commission were computed on the invoice page
 });
 
 it('records a helper on a zero-commission service and still carves the share out', function () {
-    $wire = helperService($this->branch); // «السلك» — لا نسبة لعارف عليه
+    $wire = helperService($this->branch); // "The wire" — Aref has no percentage on it
 
     $this->actingAs($this->employee)
         ->post(route('pos.service.store'), ($this->payload)([
@@ -164,7 +166,7 @@ it('records a helper on a zero-commission service and still carves the share out
 it('caps the helper shares at the net after materials', function () {
     $this->service->update(['has_materials' => true, 'materials_cost' => 10]);
 
-    // 52.17 − 10 خامات = 42.17؛ و50 / 1.15 = 43.48 تتجاوزه.
+    // 52.17 − 10 materials = 42.17; and 50 / 1.15 = 43.48 exceeds it.
     $this->actingAs($this->employee)
         ->post(route('pos.service.store'), ($this->payload)([
             ['user_id' => $this->arif->id, 'branch_service_id' => $this->helpService->id, 'share_type' => 'amount', 'share_value' => 50],
@@ -174,7 +176,8 @@ it('caps the helper shares at the net after materials', function () {
     expect(ServiceInvoice::count())->toBe(0);
 });
 
-// تاسك 205 — المساعد بلا خدمة مختارة (الواجهة ترسل 0) يُنبَّه بالعربية لا باسم الحقل.
+// Task 205 — a helper without a chosen service (the UI sends 0) is alerted in Arabic, not with the
+// field's name.
 it('asks in Arabic for the helper service when none was picked', function () {
     $this->actingAs($this->employee)
         ->post(route('pos.service.store'), ($this->payload)([
@@ -252,7 +255,7 @@ it('keeps helpers through an edit and rewrites their shares', function () {
         ]))
         ->assertSessionHasNoErrors();
 
-    // 30 / 1.15 = 26.09 → 2.61؛ الباقي 26.08 → 2.61.
+    // 30 / 1.15 = 26.09 → 2.61; the remaining 26.08 → 2.61.
     expect(ServiceInvoiceHelper::count())->toBe(1)
         ->and((float) ServiceInvoiceHelper::firstOrFail()->commission_amount)->toBe(2.61)
         ->and((float) $invoice->refresh()->employee_commission)->toBe(2.61);

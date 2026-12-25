@@ -6,10 +6,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 146 — أجهزة الشبكة (لكل فرع، واحدٌ افتراضي) وأنواع البطاقات (قائمة عامة).
+ * Task 146 — network devices (per branch, one default) and card types (a general list).
  *
- * صفّ موازنة المطابقة صار «جهاز + نوع بطاقة + مبلغ». الصفوف القديمة تبقى بـ
- * device_label نصّاً والعمودان الجديدان null.
+ * A reconciliation balancing row became "device + card type + amount". Old rows keep device_label
+ * as text, with the two new columns null.
  */
 return new class extends Migration
 {
@@ -18,7 +18,8 @@ return new class extends Migration
         Schema::create('network_devices', function (Blueprint $table) {
             $table->id();
             $table->foreignId('branch_id')->constrained();
-            // طريقة الدفع «شبكة» التي يُحصِّل بها الجهاز — تُنسخ إلى صفّ المطابقة.
+            // The "network" payment method the device collects through — copied to the
+            // reconciliation row.
             $table->foreignId('payment_method_id')->constrained();
             $table->string('name', 100);
             $table->string('number', 50);

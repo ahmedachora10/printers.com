@@ -18,7 +18,7 @@ class StoreEmployeeDeductionRequest extends FormRequest
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'deduction_reason_id' => ['required', 'integer', 'exists:deduction_reasons,id'],
-            // تاسك 253: الشرح إلزامي مع كل سبب، بطلب العميل.
+            // Task 253: the explanation is mandatory with every reason, at the client's request.
             'reason_note' => ['required', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

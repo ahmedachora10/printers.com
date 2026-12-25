@@ -15,10 +15,11 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
- * عرض سعر مستقل عن الفواتير. لا يدخل مبيعاً ولا عمولة ولا نقاطاً، ويتحوّل
- * إلى فاتورة عبر مسار الحفظ العادي لنقطة البيع.
+ * A quotation independent of invoices. It enters no sales, commission or points, and converts to an
+ * invoice through the POS's ordinary save path.
  *
- * `data` لقطة حاسبة الفاتورة: {attributes, lines, helpers, shipments, agent_ids}.
+ * `data` is a snapshot of the invoice calculator: {attributes, lines, helpers, shipments,
+ * agent_ids}.
  */
 class Quotation extends Model
 {
@@ -65,7 +66,7 @@ class Quotation extends Model
         return $this->belongsTo(Customer::class);
     }
 
-    /** يُستدعى داخل المعاملة. */
+    /** Called inside the transaction. */
     public static function nextNumber(int $branchId): string
     {
         $seq = self::withTrashed()->where('branch_id', $branchId)->lockForUpdate()->count() + 1;
@@ -74,8 +75,8 @@ class Quotation extends Model
     }
 
     /**
-     * فاتورةٌ غير محفوظة مبنيّة من اللقطة، فتعرضها شاشتا التعديل والطباعة
-     * القائمتان كما تعرضان أي فاتورة — بلا محرّرٍ ولا ورقةٍ ثانية.
+     * An unsaved invoice built from the snapshot, so the existing edit and print screens show it
+     * like any invoice — with no second editor or sheet.
      */
     public function toInvoice(): ServiceInvoice|ProductInvoice
     {
@@ -95,7 +96,8 @@ class Quotation extends Model
         $rows = $this->data['lines'];
         $invoice->setRelation('lines', $this->hydrate($lineClass, array_map(fn ($row) => Arr::except($row, 'agents'), $rows)));
 
-        // تاسك 251: أصحاب عمولة السطر في اللقطة صفوفٌ لا أعمدة — علاقةٌ كما في الفاتورة.
+        // Task 251: the line's commission owners in the snapshot are rows, not columns — a relation
+        // as on the invoice.
         if ($isService) {
             $invoice->lines->each(fn ($line, $i) => $line->setRelation('lineAgents', $this->hydrate(ServiceInvoiceLineAgent::class, $rows[$i]['agents'] ?? [])));
         }
@@ -119,10 +121,10 @@ class Quotation extends Model
     }
 
     /**
-     * تاسك 122 — عرض السعر يُطبع على ورقة الفاتورة نفسها (invoices/print): A4
-     * افتراضاً أو حرارياً بـ format=thermal. `$invoice` هو printProps() للفاتورة
-     * المرطَّبة من toInvoice(). ويحمل الرقم الضريبي للفرع ضمن بيانات الشركة كما
-     * طلب العميل — أما رمز ZATCA فلا: العرض ليس فاتورة ضريبية.
+     * Task 122 — a quotation prints on the invoice's own sheet (invoices/print): A4 by default, or
+     * thermal with format=thermal. `$invoice` is printProps() of the invoice hydrated by
+     * toInvoice(). It carries the branch's tax number within the company data as the client asked —
+     * but not the ZATCA code: a quotation is not a tax invoice.
      *
      * @param  array<string, mixed>  $invoice
      * @return array<string, mixed>
@@ -143,8 +145,9 @@ class Quotation extends Model
     }
 
     /**
-     * يقفل العرض ويختمه «تم تحويله» داخل معاملة إنشاء الفاتورة. لا يُحوَّل إلا
-     * عرضٌ معتمد من النوع والفرع نفسيهما — فلا تحويل مرتين.
+     * Locks the quotation and stamps it "converted" inside the invoice creation transaction. Only
+     * an approved quotation of the same type and branch is converted — so there is no converting
+     * twice.
      */
     public static function markConverted(int $id, ServiceInvoice|ProductInvoice $invoice): void
     {

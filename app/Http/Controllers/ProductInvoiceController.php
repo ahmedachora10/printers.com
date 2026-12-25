@@ -37,9 +37,9 @@ class ProductInvoiceController extends Controller
     }
 
     /**
-     * شاشة نقطة البيع نفسها مفتوحةً على فاتورة قائمة. تُبنى من فرع **الفاتورة**
-     * لا من فرع المعدِّل (مدير النظام بلا فرع)، وكميات الفاتورة نفسها تُضاف إلى
-     * المخزون المتاح لها.
+     * The POS screen itself, opened on an existing invoice. Built from the **invoice's** branch
+     * rather than the editor's (a super admin has none), with the invoice's own quantities added to
+     * the stock available to it.
      */
     public function edit(ProductInvoice $invoice, ListBranchAgentsAction $listBranchAgents, ResolveAvailablePointsAction $availablePoints): Response
     {
@@ -56,15 +56,15 @@ class ProductInvoiceController extends Controller
 
         return Inertia::render('pos/product/index', [
             ...$form,
-            // الضريبة المسجَّلة على الفاتورة، لا نسبة الفرع الحالية.
+            // The VAT recorded on the invoice, not the branch's current rate.
             'vatPct' => (float) $invoice->vat_pct,
             'invoice' => $this->formInvoice($invoice, $form, $heldQty, $availablePoints),
         ]);
     }
 
     /**
-     * عروض الأسعار على شاشة نقطة البيع نفسها: إنشاء عرضٍ جديد، أو تعديله، أو
-     * تحويله إلى فاتورة (`?convert=1`) تُحفظ من مسار الفاتورة العادي.
+     * Quotations on the POS screen itself: creating a new one, editing it, or converting it to an
+     * invoice (`?convert=1`) that is saved through the ordinary invoice route.
      */
     public function quotation(Request $request, ListBranchAgentsAction $listBranchAgents, ResolveAvailablePointsAction $availablePoints, ?Quotation $quotation = null): Response
     {
@@ -82,7 +82,8 @@ class ProductInvoiceController extends Controller
         Gate::authorize($convert ? 'convert' : 'update', $quotation);
 
         $invoice = $quotation->load('customer')->toInvoice();
-        // التحويل فاتورةٌ في فرع من يحوّلها؛ التعديل في فرع العرض.
+        // Converting makes an invoice in the branch of whoever converts it; editing stays in the
+        // quotation's branch.
         $form = $this->posFormData($convert ? Auth::user()->branchId : $quotation->branch_id, $listBranchAgents);
 
         return Inertia::render('pos/product/index', [
@@ -93,7 +94,7 @@ class ProductInvoiceController extends Controller
     }
 
     /**
-     * الفاتورة كما تبذرها شاشة نقطة البيع — من فاتورةٍ محفوظة أو من عرض سعر.
+     * The invoice as the POS screen is seeded with it — from a saved invoice or a quotation.
      *
      * @param  array<string, mixed>  $form
      * @param  array<int, float>  $heldQty
@@ -108,8 +109,8 @@ class ProductInvoiceController extends Controller
         return [
             'id' => $invoice->id,
             'invoiceNumber' => $invoice->invoice_number,
-            // حجز الفاتورة نفسها لا يُطرح من رصيد عميلها، وما خُصم عليها فعلاً
-            // يُضاف إليه: التعديل يردّه قبل أن يعيد الخصم.
+            // The invoice's own reservation is not subtracted from its customer's balance, and what
+            // was actually deducted on it is added back: an edit returns it before deducting again.
             'customer' => $invoice->customer?->toPosArray(
                 (int) $invoice->branch_id,
                 $loyalty,
@@ -140,7 +141,8 @@ class ProductInvoiceController extends Controller
                 'maxStock' => $line->product_id ? ($stock[$line->product_id] ?? $heldQty[$line->product_id] ?? null) : null,
                 'unitName' => null,
                 'isManual' => false,
-                // سطرٌ بمقاسين مربعٌ، وبطولٍ وحده طولي — كما كُتب وقت البيع.
+                // A line with two dimensions is square, and with a length alone linear — as typed
+                // at the sale.
                 'pricingType' => $line->width_cm === null ? 'unit' : ($line->height_cm === null ? 'linear' : 'sqm'),
                 'widthCm' => $line->width_cm !== null ? (float) $line->width_cm : null,
                 'heightCm' => $line->height_cm !== null ? (float) $line->height_cm : null,
@@ -202,7 +204,7 @@ class ProductInvoiceController extends Controller
         return Inertia::render('pos/product/print', $this->printProps($invoice));
     }
 
-    /** ورقة عرض السعر — الورقة نفسها، بعنوان «عرض سعر» وبلا رقمٍ ضريبي. */
+    /** The quotation sheet — the same sheet, titled as a quotation and without a tax number. */
     public function quotationPrint(Quotation $quotation, Request $request): Response
     {
         abort_unless($quotation->type === InvoiceTypeEnum::PRODUCT, 404);
@@ -218,7 +220,8 @@ class ProductInvoiceController extends Controller
      */
     private function printProps(ProductInvoice $invoice): array
     {
-        // قبل الاعتماد الورقة ليست فاتورة ضريبية — فلا تحمل الرقم الضريبي للفرع.
+        // Before approval the sheet is not a tax invoice — so it does not carry the branch's tax
+        // number.
         $isQuotation = $invoice->status !== InvoiceStatusEnum::PAID;
 
         return [
@@ -236,7 +239,7 @@ class ProductInvoiceController extends Controller
                 'vatPct' => (float) $invoice->vat_pct,
                 'vatAmount' => (float) $invoice->vat_amount,
                 'totalAmount' => (float) $invoice->total_amount,
-                // الموظف صاحب الفاتورة — مَن أنشأها لا مَن يطبعها.
+                // The employee owning the invoice — whoever created it, not whoever prints it.
                 'userName' => $invoice->user?->name,
                 'customerName' => $invoice->customer?->full_name,
                 'customerPhone' => $invoice->customer?->phone,
@@ -259,8 +262,8 @@ class ProductInvoiceController extends Controller
     }
 
     /**
-     * ما تحتاجه شاشة نقطة البيع من فرعٍ ما. `$heldQty` كميات الفاتورة المعدَّلة
-     * لكل منتج، تُضاف إلى مخزونه المتاح لها.
+     * What the POS screen needs from a branch. `$heldQty` is the edited invoice's quantity per
+     * product, added to the stock available to it.
      *
      * @param  array<int, float>  $heldQty
      * @return array<string, mixed>
@@ -273,9 +276,10 @@ class ProductInvoiceController extends Controller
             ->where('branch_id', $branchId)
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'selling_price', 'price_tiers', 'current_stock', 'unit_id', 'pricing_type']);
+            ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'price_tiers', 'current_stock', 'unit_id', 'pricing_type']);
 
-        // تاسك 276: ما تحجزه فواتير خدمات الفرع غير المسدّدة — تنبيهٌ لا منع (أجوبة 17/12).
+        // Task 276: what the branch's unpaid service invoices reserve — an alert, not a block
+        // (answers 17/12).
         $reserved = app(ResolveReservedStockAction::class)->handle($products->modelKeys());
 
         $products = $products
@@ -283,13 +287,15 @@ class ProductInvoiceController extends Controller
                 'id' => $product->id,
                 'name' => $product->name,
                 'sku' => $product->sku,
+                'barcode' => $product->barcode,
                 'sellingPrice' => (float) $product->selling_price,
-                // تاسك 241: شرائح السعر حسب الكمية.
+                // Task 241: price tiers by quantity.
                 'priceTiers' => $product->price_tiers ?? [],
                 'currentStock' => round((float) $product->current_stock + ($heldQty[$product->id] ?? 0), 2),
                 'reservedStock' => $reserved->get($product->id, 0.0),
                 'unitName' => $product->unit?->name,
-                // منتج بالمتر المربع أو الطولي: السعر أعلاه سعرُ المتر، والكاشير يُدخل المقاس.
+                // A square- or linear-meter product: the price above is per meter, and the cashier
+                // enters the dimensions.
                 'pricingType' => $product->pricing_type->value,
             ]);
 

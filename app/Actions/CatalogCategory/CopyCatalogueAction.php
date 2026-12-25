@@ -12,11 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Imports\HeadingRowFormatter;
 
 /**
- * «نسخ من فرع»: one branch's own catalogue rows into another branch, as that
- * branch's independent rows. It is literally the export of the source fed to
- * the import of the target — no file in between — so it merges exactly like
- * an Excel import does: missing names are added, existing prices updated,
- * nothing deleted, and the general rows both branches inherit are reused
+ * "Copy from branch": one branch's own catalogue rows into another branch, as that branch's
+ * independent rows. It is literally the export of the source fed to the import of the target — no
+ * file in between — so it merges exactly like an Excel import does: missing names are added,
+ * existing prices updated, nothing deleted, and the general rows both branches inherit are reused
  * rather than forked.
  */
 class CopyCatalogueAction

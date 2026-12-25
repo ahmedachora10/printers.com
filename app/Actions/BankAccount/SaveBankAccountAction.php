@@ -4,7 +4,7 @@ namespace App\Actions\BankAccount;
 
 use App\Models\BankAccount;
 
-/** تاسك 187 — حفظ حساب بنكي لفرع. */
+/** Task 187 — save a branch's bank account. */
 class SaveBankAccountAction
 {
     /** @param array{branch_id: int, name: string, bank_name?: ?string, iban_last4?: ?string, payment_method_id?: ?int} $data */

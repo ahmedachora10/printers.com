@@ -1,11 +1,14 @@
-/** تقرير المصروفات (تاسك 32) — يطابق ExpenseReportController. */
+/** The expenses report (Task 32) — matches ExpenseReportController. */
 
 export interface ExpenseReportTotals {
     expenseCount: number;
     total: number;
-    /** ما دُفع من درج الكاشير (تاسك 110) */
+    /** What was paid from the cashier's drawer (Task 110) */
     cashTotal: number;
-    /** تاسك 123 — غير المعتمد: محسوبٌ في الجملة أعلاه، وموسومٌ لأنه ما زال قابلاً للتعديل. */
+    /**
+     * Task 123 — the unapproved: counted in the total above, and labelled because it is still
+     * editable.
+     */
     pendingCount: number;
     pendingTotal: number;
     average: number;
@@ -18,7 +21,7 @@ export interface ExpenseReportCategoryRow {
     name: string;
     count: number;
     total: number;
-    /** نصيب الفئة من إجمالي المصروفات، بالمئة. */
+    /** The category's share of total expenses, in percent. */
     pct: number;
 }
 
@@ -38,7 +41,7 @@ export interface ExpenseReportRow {
     unitPrice: number;
     total: number;
     paidFromLabel: string;
-    /** تاسك 187 — null للنقدي وللتحويلات القديمة */
+    /** Task 187 — null for cash and for old transfers */
     bankAccountName: string | null;
     receiptReference: string | null;
     userName: string | null;

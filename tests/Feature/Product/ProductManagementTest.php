@@ -91,7 +91,7 @@ describe('Product Management', function () {
         ])->assertRedirect(route('inventory.products.index'));
 
         $product = Product::where('name', 'حبر طابعة')->first();
-        // رمز البطاقة الرئيسية — واحدٌ في كل الفروع.
+        // The master card's SKU — one across all branches.
         expect($product->sku)->toStartWith('P-');
     });
 
@@ -158,7 +158,8 @@ describe('Product Management', function () {
             'is_active'     => true,
         ])->assertRedirect(route('inventory.products.index'));
 
-        // البيانات الأساسية مشتركة يعدّلها مدير النظام؛ مدير الفرع يعدّل سعر فرعه.
+        // The basic data is shared and edited by the super admin; the branch manager edits their
+        // branch's price.
         $this->assertDatabaseHas('products', [
             'id'            => $product->id,
             'name'          => $product->name,

@@ -21,7 +21,7 @@ interface Option {
     name: string;
 }
 
-/** تاسك 146 — جهاز واحد بمبلغٍ لكل نوع بطاقة (المفتاح = id النوع). */
+/** Task 146 — a single device with an amount per card type (key = the type's id). */
 type DeviceBlock = {
     networkDeviceId: number | null;
     amounts: Record<number, string>;
@@ -42,12 +42,12 @@ interface SavedDevice {
     amount: number;
 }
 
-/** الصفوف المحفوظة مجمَّعةً بالجهاز؛ صفوف ما قبل تاسك 146 (بلا جهاز) خارجها. */
+/** The saved rows grouped by device; rows from before Task 146 (without a device) are outside them. */
 /**
- * تاسك 156: الجهاز يتكرّر (أكثر من موازنة له)، فلا تُجمَّع الصفوف بالجهاز. تُقرأ
- * بترتيب حفظها، وتبدأ كتلةٌ جديدة حين يتغيّر الجهاز أو يتكرّر نوع البطاقة.
- * ponytail: موازنتان متتاليتان لجهازٍ واحد ببطاقاتٍ لا تتقاطع تُعرضان كتلةً واحدة
- * (المجموع نفسه)؛ عمود block_no إن أرادوا الفصل حرفياً.
+ * Task 156: a device repeats (more than one balancing for it), so rows are not grouped by device.
+ * They are read in their saving order, and a new block starts when the device changes or a card
+ * type repeats. ponytail: two consecutive balancings of one device with non-overlapping cards show
+ * as one block (the same sum); add a block_no column if they want the literal separation.
  */
 function toBlocks(devices: SavedDevice[]): DeviceBlock[] {
     const blocks: DeviceBlock[] = [];
@@ -66,21 +66,24 @@ function toBlocks(devices: SavedDevice[]): DeviceBlock[] {
 interface HistoryRow {
     date: string;
     devicesTotal: number;
-    /** null = غير معتمدة — الرقم الحيّ يُرى بفتح اليوم */
+    /** null = not approved — the live number is seen by opening the day */
     systemNet: number | null;
-    /** الشبكة (النظام) — المطلوب مطابقته؛ null = غير معتمدة */
+    /** Network (the system) — what has to be matched; null = not approved */
     networkSystem: number | null;
     approvedBy: string | null;
-    /** null = غير معتمدة بعد — الفرق يُحسب حيّاً عند فتح اليوم */
+    /** null = not approved yet — the difference is computed live when the day is opened */
     difference: number | null;
     approved: boolean;
-    /** تاسك 283: عُدِّل مرتجعٌ في يومها بعد الاعتماد */
+    /** Task 283: a refund on its day was edited after approval */
     changed: boolean;
 }
 
 interface Props {
     filters: { branch: number | null; date: string; historyFrom: string; historyTo: string };
-    /** تاسك 144: على المعتمد ضمن مدى السجل؛ pending = غير المعتمد (لا يدخل المجموع). */
+    /**
+     * Task 144: over the approved ones within the log's range; pending = the unapproved (not in the
+     * sum).
+     */
     historyTotals: { surplus: number; shortage: number; net: number; pending: number };
     branches: Option[];
     networkDevices: NetworkDeviceOption[];
@@ -89,9 +92,9 @@ interface Props {
         systemNet: number;
         autoTotal: number;
         autoBreakdown: { name: string; total: number }[];
-        /** true = مجمَّدة ساعة الاعتماد */
+        /** true = frozen at approval time */
         frozen: boolean;
-        /** تاسك 283: صافي النظام الآن إن عُدِّل مرتجعٌ بعد الاعتماد، وإلا null */
+        /** Task 283: the system net now if a refund was edited after approval, otherwise null */
         changedNet: number | null;
     };
     reconciliation: {
@@ -112,7 +115,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'مطابقة الحسابات',
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** تاسك 121 — مساوٍ مطابق، أقل عجز، أكبر زيادة. */
+/** Task 121 — equal is matched, less is a shortage, more is a surplus. */
 function result(difference: number) {
     if (difference === 0) return { label: 'مطابق', className: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300' };
     if (difference < 0) return { label: 'عجز', className: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300' };
@@ -127,7 +130,7 @@ export default function ReconciliationIndex({ filters, branches, networkDevices,
     const form = useForm<{ branch: number | null; date: string; devices: DeviceBlock[]; notes: string }>({
         branch: filters.branch,
         date: filters.date,
-        // مطابقة جديدة تُفتح بالجهاز الافتراضي.
+        // A new reconciliation opens with the default device.
         devices: reconciliation ? toBlocks(reconciliation.devices) : defaultDevice ? [{ networkDeviceId: defaultDevice.id, amounts: {} }] : [],
         notes: reconciliation?.notes ?? '',
     });
@@ -137,23 +140,24 @@ export default function ReconciliationIndex({ filters, branches, networkDevices,
             form.data.devices.reduce((sum, b) => sum + Object.values(b.amounts).reduce((s, a) => s + (Number(a) || 0), 0), 0),
     );
     const difference = round2(devicesTotal + figures.autoTotal - figures.systemNet);
-    // لا مطابقة محفوظة ولا مبالغ مُدخلة ← لا معنى لـ«مطابق».
+    // No saved reconciliation and no amounts entered ← "matched" means nothing.
     const isEmpty = !reconciliation && !form.isDirty;
     const status = isEmpty ? { label: 'لا توجد مطابقة بعد', className: 'bg-muted/50 text-muted-foreground' } : result(difference);
     const today = new Date().toLocaleDateString('en-CA');
     const [confirmingApprove, setConfirmingApprove] = useState(false);
 
-    // تنقّلٌ داخلي أوقفته التعديلات غير المحفوظة — يُستأنف من النافذة.
+    // An in-app navigation stopped by unsaved changes — resumed from the dialog.
     const [pendingUrl, setPendingUrl] = useState<string | null>(null);
     const leaving = useRef(false);
 
-    // إغلاق التبويب/تحديثه لا يقبل إلا تنبيه المتصفح؛ التنقّل داخل التطبيق يمرّ بالنافذة.
+    // Closing/refreshing the tab accepts only the browser's warning; in-app navigation goes through
+    // the dialog.
     useEffect(() => {
         if (!form.isDirty) return;
         const warn = (e: BeforeUnloadEvent) => e.preventDefault();
         window.addEventListener('beforeunload', warn);
         const off = router.on('before', (event) => {
-            // prefetch الروابط يُطلق عند مجرد المرور بالماوس — ليس مغادرة.
+            // Link prefetching fires on mere hover — it is not leaving.
             if (leaving.current || event.detail.visit.prefetch || event.detail.visit.method !== 'get') return;
             event.preventDefault();
             setPendingUrl(event.detail.visit.url.href);
@@ -191,14 +195,15 @@ export default function ReconciliationIndex({ filters, branches, networkDevices,
     const save = (onSuccess?: () => void) => {
         form.transform((data) => ({
             ...data,
-            // صفٌّ لكل (جهاز × نوع) بمبلغٍ موجب؛ الفارغ والصفر لا يُحفظان.
+            // A row per (device × type) with a positive amount; empty and zero are not saved.
             devices: data.devices.flatMap((b) =>
                 Object.entries(b.amounts)
                     .filter(([, amount]) => Number(amount) > 0)
                     .map(([cardTypeId, amount]) => ({ network_device_id: b.networkDeviceId, card_type_id: Number(cardTypeId), amount })),
             ),
         }));
-        // بعد الحفظ تصير القيم الحالية هي «المحفوظة» فلا يعود التنبيه.
+        // After saving, the current values become the "saved" ones, so the warning does not come
+        // back.
         form.post(finance.reconciliation.store().url, {
             preserveScroll: true,
             onSuccess: () => {
@@ -282,8 +287,9 @@ export default function ReconciliationIndex({ filters, branches, networkDevices,
                         </CardHeader>
                         <CardContent className="text-xl font-semibold">{formatSar(figures.systemNet)}</CardContent>
                     </Card>
-                    {/* تاسك 158: محصَّل الشبكة في النظام = الصافي − التلقائي (التلقائي كل ما عدا الشبكة)،
-                        فيصحّ للمجمَّد أيضاً بلا عمودٍ جديد. */}
+                    {/* Task 158: the network's collected amount in the system = the net − the
+                        automatic (the automatic is everything but the network), so it holds for a
+                        frozen one too without a new column. */}
                     <Card>
                         <CardHeader className="pb-2">
                             <CardTitle className="text-muted-foreground text-sm font-medium">الشبكة (النظام) — المطلوب مطابقته</CardTitle>
@@ -397,7 +403,7 @@ export default function ReconciliationIndex({ filters, branches, networkDevices,
                                     </div>
                                 </div>
                             ))}
-                            {/* أخطاء الصفوف مفهرسةٌ على الصفوف المسطَّحة لا على الكتل — تُعرض مجمَّعة. */}
+                            {/* Row errors are indexed on the flattened rows, not the blocks — shown together. */}
                             {[...new Set(Object.entries(form.errors).filter(([key]) => key.startsWith('devices.')).map(([, message]) => message))].map((message) => (
                                 <p key={message} className="text-destructive text-xs">
                                     {message}
@@ -609,7 +615,8 @@ export default function ReconciliationIndex({ filters, branches, networkDevices,
                             disabled={form.processing}
                             onClick={() => {
                                 const url = pendingUrl;
-                                // فشل الحفظ (أخطاء تحقق) ← تُغلق النافذة ويبقى في الصفحة ليرى الأخطاء.
+                                // Saving failed (validation errors) ← the dialog closes and they
+                                // stay on the page to see the errors.
                                 setPendingUrl(null);
                                 if (url) save(() => leave(url));
                             }}

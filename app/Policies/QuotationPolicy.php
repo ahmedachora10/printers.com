@@ -8,9 +8,9 @@ use App\Models\Quotation;
 use App\Models\User;
 
 /**
- * عروض الأسعار: من يملك نقطة بيع النوع يُنشئ عرضه ويحوّله، والموظف يرى
- * عروضه وحده. لا اعتماد داخلي — «معتمد/مرفوض» قرار العميل يسجّله صاحب
- * العرض أو الإدارة.
+ * Quotations: whoever has a type's POS creates and converts its quotations, and the employee sees
+ * only their own. There is no internal approval — "approved/rejected" is the customer's decision,
+ * recorded by the quotation's owner or management.
  */
 class QuotationPolicy
 {
@@ -37,13 +37,16 @@ class QuotationPolicy
             && (! $user->roleName->isEmployee() || $user->id === $quotation->user_id);
     }
 
-    /** إنشاء عرضٍ من نوعٍ ما = صلاحية إنشاء فاتورته. */
+    /** Creating a quotation of a type = the permission to create its invoice. */
     public function create(User $user, InvoiceTypeEnum $type): bool
     {
         return $user->can('create', $type->modelClass());
     }
 
-    /** صاحب العرض قبل ردّ العميل، والإدارة في أي حالة ما لم يُحوَّل. */
+    /**
+     * The quotation's owner before the customer's reply, and management in any status unless
+     * converted.
+     */
     public function update(User $user, Quotation $quotation): bool
     {
         if (! $this->view($user, $quotation) || $quotation->status === QuotationStatusEnum::CONVERTED) {
@@ -58,7 +61,7 @@ class QuotationPolicy
             && in_array($quotation->status, [QuotationStatusEnum::NEW, QuotationStatusEnum::PENDING], true);
     }
 
-    /** تسجيل الإرسال للعميل وردّه (قبول/رفض). */
+    /** Recording that it was sent to the customer and their reply (accepted/rejected). */
     public function changeStatus(User $user, Quotation $quotation): bool
     {
         return $this->view($user, $quotation)

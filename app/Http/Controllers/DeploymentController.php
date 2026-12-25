@@ -25,22 +25,23 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * شاشة النشر: يختار السوبر أدمن ما يُنفَّذ ثم يرى المخرجات تُكتب أمامه.
+ * The deployment screen: a super admin picks what to run, then watches the output being written.
  *
- * الشاشة تُحرّك الأمر نفسه الذي يعمل من سطر الأوامر، لا نسخةً منه، فما يُقرأ
- * هنا هو ما يجري هناك. وكلُّ ما تُرسله الشاشة يُتحقَّق منه على الخادم: الشاشة
- * تُيسّر الاختيار ولا تملك الإذن.
+ * The screen drives the very command that runs from the command line, not a copy of it, so what is
+ * read here is what happens there. Everything the screen sends is validated on the server: the
+ * screen makes choosing easier but holds no authority.
  */
 class DeploymentController extends Controller
 {
     public function index(Request $request): Response
     {
-        // من لا إذن له لا يُطرد: تُعرض عليه شاشة المفتاح، فهي المقصودة به.
+        // Whoever lacks permission is not turned away: they are shown the token screen, which is
+        // meant for them.
         if (! DeployAccess::granted($request)) {
             return Inertia::render('deployment/unlock', [
                 'appName' => (string) config('app.name'),
-                // للزائر المجهول يُعرض النموذج دائماً: أن يعلم أنّ الخادم بلا
-                // مفتاحٍ خبرٌ يُفيده وحده، فيُقصر على من دخل بحساب.
+                // An anonymous visitor is always shown the form: knowing that the server has no
+                // token is information useful to them alone, so it is limited to those signed in.
                 'configured' => DeployAccess::revealsConfiguration($request)
                     ? DeployAccess::configured()
                     : true,
@@ -52,8 +53,9 @@ class DeploymentController extends Controller
             'seeders' => DeploySeeders::all(),
             'preferences' => DeployPreferences::load(),
             'history' => $this->history(),
-            // حاملُ المفتاح قد يكون زائراً بلا حساب، ولا سبيل إلى قالبٍ يعرض
-            // قائمةَ تطبيقٍ لم يدخله؛ ولا داعي أن يرى خارطته أصلاً.
+            // A token holder may be a visitor without an account, and there is no way to give them
+            // a layout showing the menu of an app they never entered; nor any need for them to see
+            // its map.
             'standalone' => ! DeployAccess::isSuperAdmin($request),
             'unlockedByToken' => DeployAccess::unlockedBySession($request),
         ]);
@@ -71,7 +73,8 @@ class DeploymentController extends Controller
             $this->alertOnRepeatedFailures($request);
 
             throw ValidationException::withMessages([
-                // ولا يُقال للمجهول إنّ الخادم بلا مفتاح؛ يستوي عنده الخطأان.
+                // An anonymous visitor is not told the server has no token either; both errors look
+                // the same to them.
                 'token' => DeployAccess::revealsConfiguration($request) && ! DeployAccess::configured()
                     ? 'لا مفتاح نشرٍ مضبوطٌ على هذا الخادم.'
                     : 'المفتاح غير صحيح.',
@@ -112,11 +115,12 @@ class DeploymentController extends Controller
     }
 
     /**
-     * الطَّرقُ المتكرّر على المفتاح يُخنق ويُسجَّل، لكنّ الخنق يردّ ولا يُخبر،
-     * والسجلّ لا يُقرأ إلا بعد وقوع شيء. فيُرفع الخبر إلى المديرين العامّين
-     * عند بلوغ الحدّ، مرّةً واحدةً في النافذة كي لا يصير التنبيه ضجيجاً.
+     * Repeated knocking on the token is throttled and logged, but throttling refuses without
+     * telling anyone, and the log is only read after something happens. So the news is raised to
+     * the super admins on reaching the limit, once per window so the alert does not become noise.
      *
-     * والعدّ لكلّ عنوانٍ على حدة، فمحاولاتُ مديرٍ نسي مفتاحه لا تُخلط بغيرها.
+     * Counted per address, so the attempts of an admin who forgot their token are not mixed with
+     * others.
      */
     private function alertOnRepeatedFailures(Request $request): void
     {
@@ -132,7 +136,7 @@ class DeploymentController extends Controller
 
         Cache::put($key, $attempts, now()->addMinutes($window));
 
-        // عند الحدّ تماماً: ما دونه مبكّر، وما فوقه تكرارٌ لخبرٍ قيل.
+        // Exactly at the limit: below it is too early, and above it repeats news already told.
         if ($attempts !== $threshold) {
             return;
         }
@@ -153,8 +157,9 @@ class DeploymentController extends Controller
     }
 
     /**
-     * ترجمة اختيارات الشاشة إلى خيارات الأمر. الشاشة تُعلّم ما تريده، والأمر
-     * يُنصت لما يُتخطّى، فالنفي يقع هنا في موضعٍ واحد بدل أن يتناثر.
+     * Translates the screen's choices into command options. The screen marks what it wants, while
+     * the command listens for what is skipped, so the negation happens here in one place instead of
+     * being scattered.
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, bool>  $options
@@ -189,7 +194,7 @@ class DeploymentController extends Controller
         } else {
             $command['--seeders'] = implode(',', $seeders);
 
-            // التأكيد جرى في التحقّق؛ وهذا ما يفتح للأمر بابه.
+            // Confirmation happened in validation; this is what opens the door for the command.
             if (DeploySeeders::anyDemo($seeders)) {
                 $command['--allow-demo-seeders'] = true;
             }
@@ -223,15 +228,15 @@ class DeploymentController extends Controller
             'env' => (string) config('app.env'),
             'url' => (string) config('app.url'),
             'php' => PHP_VERSION,
-            // المُفسِّر الذي تُشغَّل به العمليات الفرعية — قد يخالف الذي يخدم
-            // الطلب نفسه، وهو موضع الخلل المعتاد على cPanel.
+            // The interpreter used to run subprocesses — it may differ from the one serving the
+            // request itself, the usual source of trouble on cPanel.
             'phpBinary' => $php['path'],
             'phpBinaryVersion' => $php['version'],
             'phpBinarySource' => $php['source'],
             'phpBinaryOk' => $problem === null && ($php['versionId'] === null || $php['versionId'] >= PhpBinary::MINIMUM),
             'phpBinaryNote' => $problem,
-            // ما يقرّر مصير الزارع التجريبي: faker موجودة أصلاً، أو composer
-            // قادرٌ على جلبها في هذه النشرة.
+            // What decides the demo seeder's fate: faker is already there, or composer can fetch it
+            // in this deployment.
             'fakerInstalled' => DeploySeeders::fakerAvailable(),
             'composerAvailable' => ComposerBinary::available(),
             'database' => (string) config('database.default'),

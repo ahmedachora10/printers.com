@@ -20,10 +20,9 @@ use function Pest\Laravel\post;
 uses(RefreshDatabase::class);
 
 /**
- * Drives loyalty earning through the real product POS endpoint so the wiring
- * inside CreateProductInvoiceAction is exercised end-to-end. Default payload:
- * 3 × 10 = 30 إجمالاً شاملاً الضريبة، وصافيه من الضريبة 30 ÷ 1.15 = 26.09 —
- * وهو أساس النقاط والإنفاق التراكمي.
+ * Drives loyalty earning through the real product POS endpoint so the wiring inside
+ * CreateProductInvoiceAction is exercised end-to-end. Default payload: 3 × 10 = 30 total including
+ * VAT, and net of VAT 30 ÷ 1.15 = 26.09 — which is the basis of the points and cumulative spend.
  */
 function loyaltyPayload(array $overrides = []): array
 {
@@ -83,8 +82,8 @@ describe('Loyalty earning', function () {
 
         post(route('pos.product.store'), loyaltyPayload(['customer_id' => $customer->id]));
 
-        // النقاط من الصافي: 26.09 × 0.5 = 13.045 → FLOOR = 13.
-        // والإنفاق التراكمي من الإجمالي شامل الضريبة: 30.00.
+        // Points from the net: 26.09 × 0.5 = 13.045 → FLOOR = 13. And cumulative spend from the
+        // total including VAT: 30.00.
         expect(account($customer)->points_balance)->toBe(13)
             ->and((float) account($customer)->cumulative_spend)->toBe(30.00);
 
@@ -99,13 +98,13 @@ describe('Loyalty earning', function () {
         ]);
     });
 
-    // المقياسان مختلفان عن قصد: النقاط من الصافي، والإنفاق الذي تُقاس به حدود
-    // الفئات من الإجمالي كما يدفعه العميل على الفاتورة.
+    // The two measures differ on purpose: points from the net, and the spend the tier thresholds
+    // are measured by from the total as the customer pays it on the invoice.
     it('earns points net of VAT but accrues spend gross of it', function () {
         LoyaltyConfig::factory()->create(['branch_id' => $this->branch->id, 'earning_rate' => 1]);
         $customer = makeIndividual();
 
-        // 10 × 11.50 = 115 شاملة الضريبة، وصافيها 100 بالتمام
+        // 10 × 11.50 = 115 including VAT, and its net is exactly 100
         post(route('pos.product.store'), loyaltyPayload([
             'customer_id' => $customer->id,
             'lines' => [['product_id' => $this->product->id, 'qty' => 10, 'unit_price' => 11.5, 'discount_pct' => 0]],
@@ -150,9 +149,9 @@ describe('Loyalty earning', function () {
         expect(account($customer)->tier)->toBe(CustomerTierEnum::Bronze);
     });
 
-    // المستوى يُشتقّ من الإنفاق التراكمي عند كل اكتساب، فتنزيلٌ يدويٌّ يترك
-    // الإنفاق فوق العتبة يُنقض عند أول فاتورة — ولهذا يقبل التنزيلُ تصحيحاً
-    // للإنفاق معه.
+    // The tier is derived from cumulative spend on every earning, so a manual downgrade that leaves
+    // the spend above the threshold is overturned on the first invoice — which is why the downgrade
+    // accepts a correction of the spend with it.
     it('re-promotes after a manual downgrade that left the spend untouched', function () {
         LoyaltyConfig::factory()->create([
             'branch_id' => $this->branch->id,
@@ -181,8 +180,8 @@ describe('Loyalty earning', function () {
         expect(account($customer)->tier)->toBe(CustomerTierEnum::None);
     });
 
-    // القاعدة القديمة كانت «الفئة لا تنزل أبداً»، فبقي عملاء معلَّقين في فئةٍ لا
-    // يبلغها إنفاقهم. الفئة اليوم تتبع الإنفاق في الاتجاهين.
+    // The old rule was "the tier never downgrades", so customers stayed stuck in a tier their spend
+    // does not reach. Today the tier follows the spend in both directions.
     it('drops a tier the spend no longer supports', function () {
         LoyaltyConfig::factory()->create([
             'branch_id' => $this->branch->id,
@@ -191,18 +190,19 @@ describe('Loyalty earning', function () {
             'silver_threshold' => 2000,
             'gold_threshold' => 5000,
         ]);
-        // ذهبيٌّ بلا إنفاق: فاتورة صغيرة تُنزله إلى ما يبلغه إنفاقه فعلاً.
+        // A gold customer without spend: a small invoice brings them down to what their spend
+        // actually reaches.
         $customer = makeIndividual(['tier' => CustomerTierEnum::Gold, 'cumulative_spend' => 0]);
 
         post(route('pos.product.store'), loyaltyPayload(['customer_id' => $customer->id]));
 
-        // 30.00 ناقص خصم الفئة الذهبية 8% = 27.60 شاملة الضريبة: تبلغ حدّ
-        // البرونزي (20) ولا تبلغ الفضي، فينزل من الذهبي إلى البرونزي.
+        // 30.00 minus the gold tier's 8% discount = 27.60 including VAT: it reaches the bronze
+        // threshold (20) and not the silver one, so they go down from gold to bronze.
         expect(account($customer)->tier)->toBe(CustomerTierEnum::Bronze)
             ->and((float) account($customer)->cumulative_spend)->toBe(27.60);
     });
 
-    // بلوغ الحدّ يكفي، فلا يُشترط تجاوزه.
+    // Reaching the threshold is enough, exceeding it is not required.
     it('grants the tier when the spend exactly meets the threshold', function () {
         LoyaltyConfig::factory()->create([
             'branch_id' => $this->branch->id,

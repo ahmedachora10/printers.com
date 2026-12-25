@@ -10,14 +10,15 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * دفعة جديدة على فاتورة (عربون أو دفعة لاحقة). المبلغ موجب دائماً من الواجهة —
- * التصحيح بدفعة سالبة يمرّ من RecordInvoicePaymentAction مباشرةً، لا من هنا.
- * سقف المبلغ (المتبقي) تتحقق منه نفس الـ Action داخل المعاملة، حيث يكون صف
- * الفاتورة مقفلاً فلا تتسلل دفعتان متزامنتان فوق الإجمالي.
+ * A new payment on an invoice (a deposit or a later one). The amount is always positive from the UI
+ * — correcting with a negative payment goes through RecordInvoicePaymentAction directly, not here.
+ * The amount's ceiling (the remainder) is checked by the same Action inside the transaction, where
+ * the invoice row is locked so two concurrent payments cannot slip past the total.
  *
- * طريقة الدفع **إلزامية**: دفعة بلا طريقة تسقط من تفصيل طرق الدفع في التقارير،
- * فيظهر المحصَّل ناقصاً بلا سبب ظاهر. والإيصال إلزامي كذلك متى اشترطته الطريقة
- * المختارة — نفس قاعدة StoreServiceInvoiceRequest، مطبَّقة على الدفعة هذه المرة.
+ * The payment method is **mandatory**: a payment without one drops out of the reports' payment
+ * method breakdown, showing less collected for no visible reason. The receipt is mandatory too when
+ * the chosen method requires it — the same rule as StoreServiceInvoiceRequest, applied to the
+ * payment this time.
  */
 class StoreInvoicePaymentRequest extends FormRequest
 {
@@ -31,13 +32,15 @@ class StoreInvoicePaymentRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-            // خصمٌ يرافق الدفعة؛ حدوده (تحت الإجمالي، فوق المحصَّل) في ApplyInvoiceDiscountAction.
+            // A discount accompanying the payment; its limits (below the total, above the collected
+            // amount) are in ApplyInvoiceDiscountAction.
             'discount' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'payment_method_id' => ['required', 'integer', Rule::in($this->enabledPaymentMethodIds())],
             ...ServiceInvoice::receiptRules($this->paymentMethodRequiresAttachment()),
             'paid_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
-            // إقرارُ المحاسب بعجز خامات المخزون حين تُغلق هذه الدفعةُ الفاتورة.
+            // The accountant's acknowledgement of a stock materials shortage when this payment
+            // closes the invoice.
             'confirm_materials_shortage' => ['nullable', 'boolean'],
         ];
     }

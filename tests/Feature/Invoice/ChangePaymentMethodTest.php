@@ -13,7 +13,7 @@ use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
-/** تاسك 99 — فاتورة خدمات بحالةٍ معيّنة، للاختبارات أدناه وحدها. */
+/** Task 99 — a service invoice in a given status, for the tests below alone. */
 function methodChangeServiceInvoice(Branch $branch, User $owner, array $overrides = []): ServiceInvoice
 {
     return ServiceInvoice::create(array_merge([
@@ -81,13 +81,14 @@ describe('Change payment method (task 99)', function () {
             ->and($log->properties['new'])->toBe('نقد')
             ->and($log->causer_id)->toBe($this->branchAdmin->id);
 
-        // والمبلغ ينتقل في تقرير المبيعات إلى النقد.
+        // And the amount moves to cash in the sales report.
         $this->actingAs($this->accountant)
             ->get(route('reports.sales'))
             ->assertInertia(fn ($page) => $page->where('totals.cash', 230));
     });
 
-    // ── المحاسب يصحّح الطريقة في أي حالة داخل فرعه ──────────────────────
+    // ── The accountant corrects the method in any status within their branch
+    // ──────────────────────
 
     it('lets the accountant correct the method of a due, an approved and a part-paid invoice', function () {
         $due = methodChangeServiceInvoice($this->branch, $this->employee, ['status' => 'due', 'paid_at' => null, 'payment_method_id' => $this->card->id]);
@@ -215,7 +216,7 @@ describe('Change payment method (task 99)', function () {
         expect($invoice->refresh()->payment_method_id)->toBe($this->cash->id);
     });
 
-    // ── فاتورة سُدّدت بدفعات (لقطة الصفحة 4) ──────────────────────────
+    // ── An invoice settled by payments (the page 4 screenshot) ──────────────────────────
 
     it('changes the method of one payment row, never its amount or date', function () {
         $invoice = methodChangeServiceInvoice($this->branch, $this->employee, ['payment_method_id' => null]);
@@ -272,7 +273,8 @@ describe('Change payment method (task 99)', function () {
     it('finds an invoice paid by a deposit under its payment method filter', function () {
         $deposit = methodChangeServiceInvoice($this->branch, $this->employee, ['payment_method_id' => null]);
         methodChangePayment($deposit, $this->card, 230, $this->accountant);
-        // فاتورةٌ طريقتها على الفاتورة «شبكة» لكن دفعاتها نقداً — تُقرأ بدفعاتها.
+        // An invoice whose method is "network" on the invoice while its payments are cash — it is
+        // read by its payments.
         $cashRows = methodChangeServiceInvoice($this->branch, $this->employee, ['payment_method_id' => $this->card->id]);
         methodChangePayment($cashRows, $this->cash, 230, $this->accountant);
         $direct = methodChangeServiceInvoice($this->branch, $this->employee, ['payment_method_id' => $this->card->id]);

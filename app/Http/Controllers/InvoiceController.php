@@ -37,16 +37,22 @@ use Spatie\Activitylog\Models\Activity;
 class InvoiceController extends Controller
 {
     /**
-     * خيار الحالة الجامع «غير مسددة (عليها متبقٍ)» — ليس حالةً في
-     * InvoiceStatusEnum بل جمعُ الآجلة والمدفوعة جزئياً، وهو ما يبحث عنه
-     * المحاسب فعلاً حين يسأل عمّا لم يُحصَّل بعد (تاسك 92).
+     * The combined "unpaid (has a remainder)" status option — not a status in InvoiceStatusEnum but
+     * due and partially paid together, which is what the accountant is really after when asking
+     * what was not collected yet (Task 92).
      */
     private const STATUS_UNSETTLED = 'unsettled';
 
-    /** تاسك 284 — «مرتجع جزئي»: ليس حالةً بل وسمٌ، بقاعدة القائمة: عليها مرتجعٌ ولم تصر «مرتجع». */
+    /**
+     * Task 284 — "partial refund": a tag, not a status, by the list's own rule: it has a refund and
+     * did not become "returned".
+     */
     private const STATUS_PARTIAL_REFUND = 'partial_refund';
 
-    /** تاسك 147 — فلاتر آخر زيارة لقائمة الفواتير، يتنقّل بها «السابقة/التالية». */
+    /**
+     * Task 147 — the filters of the last visit to the invoice list, which "previous/next" navigates
+     * by.
+     */
     private const LIST_FILTERS_SESSION_KEY = 'invoices.list_filters';
 
     public function index(Request $request): Response
@@ -94,9 +100,9 @@ class InvoiceController extends Controller
 
         $this->labelPaymentRowMethods($invoices->getCollection());
 
-        // تاسك 100: غير المقروء من المحادثة الداخلية، لصفوف الصفحة وحدها —
-        // استعلامٌ واحد بعد الترقيم لا عمودٌ في الاتحاد. كل من يرى القائمة يرى
-        // خيوط صفوفها: المراجعون فرعهم، والموظف فواتيره.
+        // Task 100: unread messages of the internal thread, for the page's rows only — one query
+        // after pagination, not a column in the union. Whoever sees the list sees its rows'
+        // threads: reviewers their branch's, an employee their own invoices'.
         $unread = InvoiceMessage::unreadCounts($user, $invoices->getCollection()->where('type', InvoiceTypeEnum::SERVICE->value)->pluck('id')->all());
         $invoices->getCollection()->each(fn ($row) => $row->unread_messages = $row->type === InvoiceTypeEnum::SERVICE->value
             ? ($unread[(int) $row->id] ?? 0)
@@ -109,14 +115,16 @@ class InvoiceController extends Controller
                 fn (InvoiceTypeEnum $t) => ['value' => $t->value, 'label' => $t->label()],
                 $allowedTypes,
             ),
-            // Only super-admins browse across branches, so only they get the picker.
-            // دوالّ لا قيم: إعادة التحميل الجزئية من البحث والترقيم لا تطلبها فلا تُحسب.
+            // Only super-admins browse across branches, so only they get the picker. Functions
+            // rather than values: partial reloads from search and pagination do not request them,
+            // so they are not computed.
             'branches' => fn () => $isSuperAdmin
                 ? Branch::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
                 : null,
-            // خيارات الحالة من المصدر لا نسخةً يدوية في الواجهة — النسخة اليدوية
-            // هي التي تخلّفت على «آجلة» بينما الخادم يسمّيها «غير مسددة» (تاسك 92).
-            // ويتقدّمها خيارٌ جامع ليس حالةً في الـenum: كل ما على العميل متبقٍ.
+            // Status options come from the source rather than a manual copy in the UI — the manual
+            // copy is what lagged behind on "deferred" while the server calls it "unpaid" (Task
+            // 92). They are preceded by a combined option that is not a status in the enum:
+            // everything with an outstanding remainder.
             'statusOptions' => array_merge(
                 [['value' => self::STATUS_UNSETTLED, 'label' => 'غير مسددة (عليها متبقٍ)']],
                 array_map(
@@ -127,16 +135,17 @@ class InvoiceController extends Controller
             ),
             'filterOptions' => fn () => $this->filterOptions($isSuperAdmin, $branchId),
             'filters' => $filters,
-            // تاسك 173: totals.materials للمراجعين وحدهم، ووجوده يُظهر عمود «تكلفة الخامات».
+            // Task 173: totals.materials is for reviewers only, and its presence shows the
+            // "materials cost" column.
             'totals' => $this->listTotals($filtered, $this->listParam($request, 'status'), $user->roleName->seesInternalCosts()),
         ]);
     }
 
     /**
-     * تاسك 169 — صفّ الإجمالي تحت القائمة: على كل ما طابق التصفية لا على الصفحة
-     * الظاهرة. «المتبقي» بقاعدة InvoiceListResource::remainingAmount() نفسها.
-     * الملغاة والمرتجعة لا تُجمع في «الإجمالي» إلا حين تكون من الحالات المختارة،
-     * و«تكلفة الخامات» (تاسك 173) بالقاعدة نفسها.
+     * Task 169 — the totals row below the list: over everything matching the filter, not the
+     * visible page. "Remaining" follows the same rule as InvoiceListResource::remainingAmount().
+     * Cancelled and returned invoices are not summed in "total" unless they are among the chosen
+     * statuses, and "materials cost" (Task 173) follows the same rule.
      *
      * @param  list<string>  $statuses
      * @return array{total: float, remaining: float, materials?: float}
@@ -146,7 +155,8 @@ class InvoiceController extends Controller
         $cancelled = InvoiceStatusEnum::CANCELLED->value;
         $returned = InvoiceStatusEnum::RETURNED->value;
         $paid = InvoiceStatusEnum::PAID->value;
-        // ما لا يُجمع: الملغاة والمرتجعة ما لم تُختارا — ومحشوّةٌ بـ'' لعدد المواضع الثابت.
+        // What is not summed: cancelled and returned unless chosen — padded with '' for the fixed
+        // number of placeholders.
         $skipped = array_pad(array_values(array_diff([$cancelled, $returned], $statuses)), 2, '');
 
         $row = (clone $filtered)->selectRaw(
@@ -168,7 +178,7 @@ class InvoiceController extends Controller
     }
 
     /**
-     * فلترٌ متعدد الاختيار من نافذة التصفية: «3,7» ← ['3', '7']، وغيابه ← [].
+     * A multi-select filter from the filter dialog: "3,7" → ['3', '7'], and its absence → [].
      *
      * @return list<string>
      */
@@ -186,8 +196,8 @@ class InvoiceController extends Controller
     }
 
     /**
-     * تاسك 114 — [من، إلى] بصيغة H:i:s، أو null حين لا وقت. القيمة غير الصالحة
-     * تُتجاهَل كما يُتجاهل أي فلترٍ فارغ. «إلى» شاملةٌ دقيقتَها كلَّها.
+     * Task 114 — [from, to] as H:i:s, or null when there is no time. An invalid value is ignored
+     * like any empty filter. "To" includes its whole minute.
      *
      * @return array{0: ?string, 1: ?string}|null
      */
@@ -201,9 +211,9 @@ class InvoiceController extends Controller
     }
 
     /**
-     * تاسك 99 — عمود «طريقة الدفع» لفاتورةٍ سُدّدت بدفعات: طرقُ دفعاتها لا
-     * عمودُ الفاتورة (الفارغ غالباً)، كما في شاشتها وفي تقرير المبيعات. استعلامٌ
-     * واحد لكل نوع على صفوف الصفحة وحدها، لا اتحادٌ أعقد.
+     * Task 99 — the "payment method" column of an invoice settled by payments: its payments'
+     * methods, not the invoice column (usually empty), as on its own screen and in the sales
+     * report. One query per type on the page's rows only, not a more complex union.
      *
      * @param  Collection<int, object>  $rows
      */
@@ -233,9 +243,9 @@ class InvoiceController extends Controller
     }
 
     /**
-     * قوائم التصفية (تاسك 92): موظفو الفرع، وطرق الدفع، وخدمات الفرع. كلّها
-     * مقيَّدة بفرع المستخدم ما لم يكن سوبر أدمن — وإلا رأى مدير الفرع أسماء
-     * موظفي فرعٍ آخر في قائمته.
+     * Filter lists (Task 92): the branch's employees, payment methods and services. All limited to
+     * the user's branch unless a super admin — otherwise a branch manager would see another
+     * branch's employee names in their list.
      *
      * @return array<string, mixed>
      */
@@ -245,13 +255,15 @@ class InvoiceController extends Controller
             ->whereNull('users.deleted_at')
             ->when(! $isSuperAdmin, fn ($q) => $q->where('users.branch_id', $branchId))
             ->orderBy('users.name')
-            // مدير الفرع فرعُه من branches.owner_id لا من عموده — كمُحوِّل User::branchId.
+            // A branch manager's branch comes from branches.owner_id, not their own column — like
+            // the User::branchId accessor.
             ->get(['users.id', 'users.name', DB::raw(
                 'COALESCE((SELECT b.id FROM branches b WHERE b.owner_id = users.id AND b.deleted_at IS NULL LIMIT 1), users.branch_id) AS branchId'
             )]);
 
-        // الطرق العامة وما أضافه الفرع — نفس نطاق PaymentMethod::visibleToBranch
-        // الذي تقرأه شاشة الفاتورة، فلا يفترق الفلتر عن مصدره.
+        // General methods plus those the branch added — the same scope as
+        // PaymentMethod::visibleToBranch, which the invoice screen reads, so the filter does not
+        // diverge from its source.
         $paymentMethods = PaymentMethod::query()
             ->where('is_active', true)
             ->visibleToBranch($isSuperAdmin ? null : $branchId)
@@ -260,10 +272,11 @@ class InvoiceController extends Controller
             ->get(['id', 'name'])
             ->map(fn (PaymentMethod $m) => ['id' => $m->id, 'name' => $m->name, 'branchIds' => $m->branchIds()]);
 
-        // الخدمة تُصفّى بمعرّف branch_service لا باسمها النصّي: الاسم لقطةٌ على
-        // السطر وقد يتكرّر بين الفروع والقوالب.
-        // تاسك 101: للسوبر أدمن صفٌّ لكل فرع بالاسم نفسه — فيُلحق به اسم الفرع،
-        // وإلا ظهر «طباعة جاهزة» مرّاتٍ بعدد الفروع بلا ما يميّزها في البحث.
+        // A service is filtered by its branch_service id, not its text name: the name is a snapshot
+        // on the line and may repeat across branches and templates. Task 101: a super admin gets a
+        // row per branch under the same name — so the branch name is appended, or the same service
+        // would show as many times as there are branches with nothing to tell them apart when
+        // searching.
         $services = DB::table('branch_services')
             ->join('service_templates', 'service_templates.id', '=', 'branch_services.service_template_id')
             ->leftJoin('branches', 'branches.id', '=', 'branch_services.branch_id')
@@ -273,10 +286,10 @@ class InvoiceController extends Controller
             ->get(['branch_services.id', 'branch_services.branch_id', 'service_templates.name', 'branches.name as branch_name'])
             ->map(fn ($s) => [
                 'id' => $s->id,
-                // يُضيِّق به الفلترُ قائمةَ الخدمات على الفرع المختار.
+                // The filter uses it to narrow the services list to the chosen branch.
                 'branchId' => $s->branch_id,
                 'name' => $isSuperAdmin && $s->branch_name ? "{$s->name} — {$s->branch_name}" : $s->name,
-                // بعد اختيار الفرع تُعرض بلا لاحقة، فالفرع معروف.
+                // Shown without the suffix once a branch is chosen, since the branch is known.
                 'serviceName' => $s->name,
             ]);
 
@@ -298,12 +311,14 @@ class InvoiceController extends Controller
             'user:id,name',
             'branch',
             'refunds' => fn ($q) => $q->with(['user:id,name', 'paymentMethod:id,name', 'media'])->latest(),
-            // بطاقة «الدفعات»: العربون وما تلاه، مع من سجّلها وبأي طريقة.
-            // media يُحمَّل مسبقاً لأن receiptUrl() يقرأه لكل دفعة على حدة.
+            // The "payments" card: the deposit and what followed, with who recorded them and by
+            // which method. media is preloaded because receiptUrl() reads it for each payment
+            // separately.
             'payments' => fn ($q) => $q->with(['recordedBy:id,name', 'media'])->oldest('paid_at'),
         ]);
 
-        // طريقة الفاتورة ودفعاتها ومرتجعاتها غالباً واحدة — استعلامٌ واحد لها جميعاً.
+        // The method of the invoice, its payments and its refunds is usually one and the same — a
+        // single query for all of them.
         $owners = collect([$invoice])->concat($invoice->refunds)->concat($invoice->payments);
         $methods = PaymentMethod::query()
             ->whereIn('id', $owners->pluck('payment_method_id')->filter()->unique())
@@ -311,8 +326,8 @@ class InvoiceController extends Controller
             ->keyBy('id');
         $owners->each(fn ($m) => $m->setRelation('paymentMethod', $methods->get($m->payment_method_id)));
 
-        // تاسك 190: «تسليم مبلغ التوصيل» من الفاتورة — كما في كشف التوصيل، الذي
-        // لا يعرض الملغاة والمرتجعة.
+        // Task 190: "hand over the delivery amount" from the invoice — as in the delivery log,
+        // which does not show cancelled and returned ones.
         $canSettleDeliveries = $invoice instanceof ServiceInvoice
             && ! in_array($invoice->status, [InvoiceStatusEnum::CANCELLED, InvoiceStatusEnum::RETURNED], true)
             && Gate::allows('settle', [DeliveryProvider::class, $invoice->branch_id]);
@@ -322,8 +337,8 @@ class InvoiceController extends Controller
         if ($invoice instanceof ServiceInvoice) {
             $invoice->load('invoiceAgents', 'lines.lineAgents', 'cancelledBy:id,name', 'deliveredBy:id,name', 'shipments.provider:id,name,phone', 'shipments.zone:id,name', 'pendingShipments.provider:id,name', 'pendingShipments.zone:id,name', 'pendingShipments.requestedBy:id,name');
 
-            // مناديب الفاتورة وأصحاب عمولة البنود غالباً الأشخاص أنفسهم — استعلامٌ
-            // واحد لهم جميعاً بدل اثنين يجلبان الصفّ نفسه.
+            // The invoice's agents and its line commission owners are usually the same people — one
+            // query for all of them instead of two fetching the same row.
             $agents = Agent::query()
                 ->whereIn('id', $invoice->invoiceAgents->pluck('agent_id')->merge($invoice->lines->flatMap->lineAgents->pluck('agent_id'))->unique())
                 ->get(['id', 'name'])
@@ -336,8 +351,9 @@ class InvoiceController extends Controller
                 $invoice->shipments->load('settlement.user:id,name');
             }
 
-            // تاسك 112: المصروفات المربوطة — لمن يدير المصروفات (لا المندوب).
-            // تاسك 254: والموظف صاحب الفاتورة يراها كلّها، قراءةً بلا مرفقات (السياسة لكل صفّ).
+            // Task 112: linked expenses — for whoever manages expenses (not the agent). Task 254:
+            // and the employee owning the invoice sees all of them, read-only and without
+            // attachments (policy per row).
             if (Gate::allows('viewAny', Expense::class) || Gate::allows('request', [Expense::class, $invoice])) {
                 $invoice->load(['expenses' => fn ($q) => $q->with(['category:id,name', 'media'])->oldest('date')]);
             }
@@ -345,21 +361,22 @@ class InvoiceController extends Controller
             $invoice->load('agent:id,name');
         }
 
-        // تاسك 100: المحادثة الداخلية — لفاتورة الخدمات ولمن يراها وحده.
+        // Task 100: the internal thread — for a service invoice and only for those who may see it.
         $hasThread = $invoice instanceof ServiceInvoice && Gate::allows('viewMessages', $invoice);
 
         return Inertia::render('invoices/show', [
             'invoice' => new InvoiceResource($invoice),
-            // خيارات طريقة الدفع لنافذة «تسجيل دفعة» — دفعة واحدة قد تُقبض بطريقة
-            // غير التي أُصدرت بها الفاتورة. requiresAttachment تُملي على النافذة
-            // إظهار حقل الإيصال وفرضه. داخل دالّة كي لا يُحسب مع كل استطلاع للخيط.
+            // Payment method options for the "record payment" dialog — a single payment may be
+            // received by a method other than the invoice's. requiresAttachment tells the dialog to
+            // show and require the receipt field. Inside a function so it is not computed with
+            // every thread poll.
             'paymentMethodOptions' => fn () => $invoice->branch
                 ? $invoice->branch->enabledPaymentMethods()
                     ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name, 'requiresAttachment' => (bool) $m->requires_attachment])
                     ->values()
                 : [],
-            // تاسك 99: تغيير الطريقة بعد الاعتماد يعيد كتابة نقد يومٍ مضى في
-            // تقرير المبيعات، فأثرُه يُعرض على الفاتورة لا في السجلّ وحده.
+            // Task 99: changing the method after approval rewrites a past day's cash in the sales
+            // report, so its trace is shown on the invoice, not only in the log.
             'paymentMethodHistory' => fn () => Activity::query()
                 ->forSubject($invoice)
                 ->where('description', ChangePaymentMethodAction::LOG_DESCRIPTION)
@@ -375,17 +392,19 @@ class InvoiceController extends Controller
                     'byName' => $a->causer?->name,
                     'at' => $a->created_at?->toIso8601String(),
                 ]),
-            // تاسك 219: من قائمة الملاحظات يتنقّل على خيوطها لا على الفواتير.
+            // Task 219: coming from the notes list, navigation follows its threads rather than the
+            // invoices.
             'neighbours' => fn () => $invoice instanceof ServiceInvoice && request('from') === 'messages'
                 ? InvoiceMessageController::neighbourIds(Auth::user(), $invoice->id)
                 : $this->neighbourIds(InvoiceTypeEnum::from($type), $invoice->id),
-            // تاسك 149: «تسجيل مصروف» من فاتورة الخدمات — فئات فرع الفاتورة، والفرع
-            // ثابتٌ عليها (السوبر أدمن يستلمه قائمةً من فرعٍ واحد).
-            // تاسك 157: والموظف صاحبها يفتح النافذة نفسها «طلباً» يقبله المحاسب.
+            // Task 149: "record expense" from a service invoice — the invoice branch's categories,
+            // with the branch fixed (a super admin receives it as a one-branch list). Task 157: and
+            // the employee owning it opens the same dialog as a "request" the accountant accepts.
             'expenseForm' => $invoice instanceof ServiceInvoice && (Gate::allows('create', Expense::class) || Gate::allows('request', [Expense::class, $invoice]))
                 ? fn () => [
                     'isRequest' => $isRequest = ! Gate::allows('create', Expense::class),
-                    // تاسك 259: الموظف لا يرى الفئات — يختارها المحاسب عند قبول طلبه.
+                    // Task 259: the employee does not see categories — the accountant picks one
+                    // when accepting the request.
                     'categories' => $isRequest ? [] : ExpenseCategory::activeOptionsFor($invoice->branch_id),
                     'bankAccounts' => BankAccount::optionsFor($invoice->branch_id),
                     'branches' => Auth::user()->roleName?->isSuperAdmin()
@@ -396,19 +415,21 @@ class InvoiceController extends Controller
             'settleForm' => $canSettleDeliveries
                 ? fn () => ['categories' => ExpenseCategory::activeOptionsFor($invoice->branch_id), 'bankAccounts' => BankAccount::optionsFor($invoice->branch_id)]
                 : null,
-            // توصيلٌ بعد اعتماد الفاتورة: سائقو الفرع وشرائحه ودفتر عناوين العميل.
+            // A delivery after the invoice was approved: the branch's drivers and zones and the
+            // customer's address book.
             'shipmentForm' => $invoice instanceof ServiceInvoice && Gate::allows('requestShipment', $invoice)
                 ? fn () => [
                     'providers' => DeliveryProvider::posOptions($invoice->branch_id),
                     'zones' => DeliveryZone::posOptions($invoice->branch_id),
-                    // عميل الفاتورة محمَّلٌ بأعمدةٍ مختارة أعلاه، فيُقرأ كاملاً مع دفتره.
+                    // The invoice's customer is loaded above with selected columns, so it is read
+                    // in full with its address book.
                     'customer' => Customer::with('addresses')->find($invoice->customer_id)?->toPosArray($invoice->branch_id, null, false),
                     'canEditFee' => ! Auth::user()->roleName->isEmployee(),
                 ]
                 : null,
             'hasThread' => $hasThread,
-            // مؤجَّلة: الصفحة لا تنتظرها، والاستطلاع يطلبها وحدها. وقراءتها تقدّم
-            // موضع قراءة الناظر.
+            // Deferred: the page does not wait for it, and polling requests it alone. Reading it
+            // advances the viewer's read position.
             'thread' => $hasThread
                 ? Inertia::defer(fn () => $threadBuilder->handle($invoice, Auth::user()), 'thread')
                 : null,
@@ -416,11 +437,12 @@ class InvoiceController extends Controller
     }
 
     /**
-     * تاسك 95 — تحرير الملاحظة الداخلية بعد إصدار الفاتورة.
+     * Task 95 — editing the internal note after the invoice is issued.
      *
-     * تعليمات التنفيذ تتغيّر بعد الاعتماد أحياناً، وهي ليست رقماً مالياً فلا
-     * تُغلق بإغلاق الفاتورة. يكتبها من يراها — المراجعون وصاحب الفاتورة — ولا
-     * تمسّ مبلغاً ولا حالة، ويُسجَّل كل تغيير في سجلّ النشاط.
+     * Execution instructions sometimes change after approval, and they are not a financial figure,
+     * so closing the invoice does not close them. Written by whoever sees them — the reviewers and
+     * the invoice owner — touching no amount or status, and every change is recorded in the
+     * activity log.
      */
     public function updateInternalNotes(string $type, int $id, Request $request): RedirectResponse
     {
@@ -450,8 +472,8 @@ class InvoiceController extends Controller
     }
 
     /**
-     * مرآةُ InvoiceResource::canEditInternalNotes — الصفّ يعرض الزرّ والخادم
-     * هو من يقرّر. الملغاة والمرتجعة أُغلقت قصّتها.
+     * A mirror of InvoiceResource::canEditInternalNotes — the row shows the button, but the server
+     * decides. The story of cancelled and returned ones is closed.
      */
     private function mayEditInternalNotes(ProductInvoice|ServiceInvoice $invoice, Request $request): bool
     {
@@ -477,7 +499,7 @@ class InvoiceController extends Controller
         $invoice = $this->resolveInvoice($type, $id);
         Gate::authorize('view', $invoice);
 
-        // الفواتير الملغاة لا تُطبع إطلاقاً
+        // Cancelled invoices are never printed
         abort_if($invoice->status === InvoiceStatusEnum::CANCELLED, 403, 'لا يمكن طباعة فاتورة ملغاة.');
 
         $invoice->load([
@@ -486,7 +508,7 @@ class InvoiceController extends Controller
             'user:id,name',
             'paymentMethod:id,name',
             'branch',
-            // العربون والمتبقي يُطبعان أسفل الإجمالي.
+            // The deposit and the remainder are printed below the total.
             'payments' => fn ($q) => $q->with('paymentMethod:id,name')->oldest('paid_at'),
         ]);
 
@@ -498,15 +520,15 @@ class InvoiceController extends Controller
 
         $format = $request->input('format') === 'thermal' ? 'thermal' : 'a4';
 
-        // الفاتورة التي لم يُقبض منها شيء تُطبع كعرض سعر: مستند غير ضريبي، فلا يُرسل
-        // معه أيٌّ من مقوّمات الفاتورة الضريبية — لا الرقم الضريبي للفرع ولا رمز
-        // الاستجابة الضريبي. العربون سداد، فالمدفوعة جزئياً تحملهما على كامل قيمتها.
+        // An invoice with nothing received prints as a quotation: a non-tax document, so none of a
+        // tax invoice's elements are sent with it — neither the branch's tax number nor the tax QR
+        // code. A deposit is a payment, so a partially paid one carries both for its full value.
         $isQuotation = ! $invoice->status->isTaxDocument();
 
-        // تاسك 94: أرقام التكلفة الداخلية (تكلفة الخامات، عمولة السطر، الشريحة)
-        // لا تُطبع للعميل بحال ولأي دور — ولا يكفي إخفاؤها في المكوّن، فحمولة
-        // Inertia تصل المتصفح كاملةً ويقرؤها من يفتح مصدر الصفحة. تُحجب على
-        // الخادم كما يُحجب الرقم الضريبي في عرض السعر.
+        // Task 94: internal cost figures (materials cost, line commission, tier) are never printed
+        // for the customer, whatever the role — and hiding them in the component is not enough,
+        // since the Inertia payload reaches the browser whole and anyone viewing the page source
+        // can read it. They are withheld on the server, as the tax number is on a quotation.
         $payload = (new InvoiceResource($invoice))->withoutInternalCosts()->toArray($request);
 
         if ($isQuotation) {
@@ -521,9 +543,9 @@ class InvoiceController extends Controller
     }
 
     /**
-     * تاسك 147 — الفاتورة السابقة/التالية من النوع نفسه، بنطاق قائمة الفواتير
-     * وفلاترها كما تركها المستخدم: استعلامُ القائمة نفسه (buildTypeQuery)
-     * بأعمدة المعرّف وحده، فلا يفترق التنقّل عن القائمة.
+     * Task 147 — the previous/next invoice of the same type, within the invoice list's scope and
+     * filters as the user left them: the list's own query (buildTypeQuery) with the id columns
+     * alone, so navigation never diverges from the list.
      *
      * @return array{prevId: ?int, nextId: ?int}
      */
@@ -545,8 +567,8 @@ class InvoiceController extends Controller
     }
 
     /**
-     * تاسك 150 — إشعار مرتجع. يُطبع لمن يطبع الفاتورة نفسها (سياسة عرضها ومجموعة
-     * مسارات الطباعة)، والضريبة مستخرجة من المبلغ بنسبة الفاتورة.
+     * Task 150 — a refund notice. Printed by whoever may print the invoice itself (its view policy
+     * and the print routes group), with VAT extracted from the amount at the invoice's rate.
      */
     public function printRefund(string $type, int $id, int $refund, Request $request, GenerateZatcaQrAction $qrAction): Response
     {
@@ -563,7 +585,7 @@ class InvoiceController extends Controller
 
         return Inertia::render('invoices/refund-print', [
             'format' => $request->input('format') === 'thermal' ? 'thermal' : 'a4',
-            // رمز ZATCA بمبلغ المرتجع وضريبته — إشعارٌ دائن على فاتورة ضريبية.
+            // A ZATCA code with the refund's amount and VAT — a credit note on a tax invoice.
             'zatcaQr' => $qrAction->forAmounts($invoice->branch, $refund->created_at, $amount, $vat),
             'notice' => [
                 'noticeNumber' => $refund->notice_number,
@@ -622,14 +644,15 @@ class InvoiceController extends Controller
     {
         $table = $type->table();
 
-        // Service invoices carry the actual service names on their lines; surface
-        // them (comma-joined, distinct) so the list can show "بحوث، تصميم…" instead
-        // of the generic type label. Product rows have no equivalent.
+        // Service invoices carry the actual service names on their lines; surface them
+        // (comma-joined, distinct) so the list can show "Research, Design…" instead of the generic
+        // type label. Product rows have no equivalent.
         $serviceNameSelect = $type === InvoiceTypeEnum::SERVICE
             ? DB::raw("(select group_concat(distinct service_name) from service_invoice_lines where service_invoice_lines.invoice_id = {$table}.id) as service_name")
             : DB::raw('null as service_name');
 
-        // تاسك 280: سطور المنتجات المبيعة كخدمة ⇐ 'all' (كلّها) أو 'some' (مختلطة)، وإلا null.
+        // Task 280: lines of products sold as a service ⇒ 'all' (every line) or 'some' (mixed),
+        // otherwise null.
         $lineMixSelect = $type === InvoiceTypeEnum::SERVICE
             ? DB::raw("(select case when min(bs.product_id is not null) = 1 then 'all' when max(bs.product_id is not null) = 1 then 'some' end from service_invoice_lines l left join branch_services bs on bs.id = l.branch_service_id where l.invoice_id = {$table}.id) as line_mix")
             : DB::raw('null as line_mix');
@@ -640,8 +663,8 @@ class InvoiceController extends Controller
             ? "{$table}.cancellation_reason"
             : DB::raw('null as cancellation_reason');
 
-        // موعد التسليم وختم التسليم الفعلي كلاهما خاص بفواتير الخدمات — فرع
-        // المنتجات من الاتحاد يحشوهما.
+        // The delivery date and the actual delivery stamp both belong to service invoices — the
+        // products branch of the union pads them.
         $deliverySelect = $type === InvoiceTypeEnum::SERVICE
             ? "{$table}.delivery_at"
             : DB::raw('null as delivery_at');
@@ -650,50 +673,52 @@ class InvoiceController extends Controller
             ? "{$table}.delivered_at"
             : DB::raw('null as delivered_at');
 
-        // ما حُصِّل من الفاتورة عبر جدول الدفعات (عربون + دفعات لاحقة). الفاتورة
-        // التي سُدِّدت عند البيع لا دفعات لها، فيُحسب عمود «المتبقي» في المورد من
-        // الحالة نفسها. اسم الصنف كاملاً — لا morph map في المشروع، ويُربط
-        // كمعامل لا كنص خام (الشرطة المائلة العكسية لا تُفلَت في SQLite).
+        // What was collected on the invoice through the payments table (deposit + later payments).
+        // An invoice paid at the sale has no payments, so the "remaining" column is computed in the
+        // resource from the status itself. The full class name — there is no morph map in the
+        // project — is bound as a parameter rather than raw text (SQLite does not escape the
+        // backslash).
         $paidSub = DB::table('invoice_payments')
             ->selectRaw('coalesce(sum(amount), 0)')
             ->where('invoice_payments.invoice_type', $type->modelClass())
             ->whereColumn('invoice_payments.invoice_id', "{$table}.id");
 
-        // ما استُرجع من الفاتورة. المرتجع الجزئي لا يغيّر الحالة — الفاتورة تبقى
-        // مدفوعة ومحتسبة في المبيعات — فهذا العمود هو ما يُظهر للمستخدم أنّ عليها
-        // مرتجعاً، ويقابله وسم «مرتجع جزئي» في القائمة. المرتجع الكامل يقلب الحالة
-        // إلى «مرتجع» فيغني عن الوسم.
+        // What was refunded on the invoice. A partial refund does not change the status — the
+        // invoice stays paid and counted in sales — so this column is what tells the user it has a
+        // refund, matched by the "partial refund" tag in the list. A full refund flips the status
+        // to "returned", making the tag unnecessary.
         $refunds = DB::table('refunds')
             ->where('refunds.invoice_type', $type->modelClass())
             ->whereColumn('refunds.invoice_id', "{$table}.id")
             ->whereNull('refunds.deleted_at');
         $refundedSub = (clone $refunds)->selectRaw('coalesce(sum(amount), 0)');
 
-        // إيصال التحويل يُرفق كوسائط على الفاتورة نفسها (HasReceiptMedia). عدُّه
-        // هنا يُغني صفَّ القائمة عن تحميل الوسائط لكل فاتورة، ويسمح لزرّ الاعتماد
-        // السريع بمعرفة الناقص قبل أن يُرسل طلباً يُرفض.
+        // The transfer receipt is attached as media on the invoice itself (HasReceiptMedia).
+        // Counting it here spares the list row from loading media per invoice, and lets the quick
+        // approve button know what is missing before sending a request that would be refused.
         $receiptSub = DB::table('media')
             ->selectRaw('count(*)')
             ->where('media.model_type', $type->modelClass())
             ->where('media.collection_name', 'receipt')
             ->whereColumn('media.model_id', "{$table}.id");
 
-        // تاسك 148: طلب استرجاعٍ ينتظر المراجعة — للخدمات وحدها، وفرع المنتجات يحشوه.
+        // Task 148: a return request awaiting review — services only, padded by the products
+        // branch.
         $pendingReturnSelect = $type === InvoiceTypeEnum::SERVICE
             ? DB::raw("(select count(*) from invoice_return_requests where invoice_return_requests.service_invoice_id = {$table}.id and invoice_return_requests.status = '".ReturnRequestStatusEnum::PENDING->value."') as pending_return_requests")
             : DB::raw('0 as pending_return_requests');
 
-        // تاسك 173: تكلفة الخامات = مجموع materials_total على سطور الخدمة، الرقم
-        // نفسه في سطر «الخامات» بصفحة الفاتورة. المنتجات لا خامات لها.
+        // Task 173: materials cost = the sum of materials_total over the service lines, the same
+        // figure as the "materials" row on the invoice page. Products have no materials.
         $materialsSelect = $type === InvoiceTypeEnum::SERVICE
             ? DB::raw("(select coalesce(sum(materials_total), 0) from service_invoice_lines where service_invoice_lines.invoice_id = {$table}.id) as materials_total")
             : DB::raw('0 as materials_total');
 
-        // الحقول المتعددة الاختيار تتحد داخل الحقل الواحد («أو») وتتراكب بين الحقول («و»).
+        // Multi-select fields unite within one field ("or") and stack between fields ("and").
         $deliveries = array_intersect($this->listParam($request, 'delivery'), ['today', 'overdue', 'delivered']);
         $statuses = $this->listParam($request, 'status');
         if (in_array(self::STATUS_UNSETTLED, $statuses, true)) {
-            // «غير مسددة (عليها متبقٍ)»: خيارٌ جامع لا حالةٌ في الـenum.
+            // "Unpaid (has a remainder)": a combined option, not a status in the enum.
             array_push($statuses, InvoiceStatusEnum::DUE->value, InvoiceStatusEnum::PARTIALLY_PAID->value);
         }
         $partialRefund = in_array(self::STATUS_PARTIAL_REFUND, $statuses, true);
@@ -707,8 +732,8 @@ class InvoiceController extends Controller
             ->leftJoin('customers', 'customers.id', '=', "{$table}.customer_id")
             ->leftJoin('users', 'users.id', '=', "{$table}.user_id")
             ->leftJoin('branches', 'branches.id', '=', "{$table}.branch_id")
-            // طريقة الدفع عمودٌ على كلا الجدولين، فالوصلة واحدة لفرعَي الاتحاد.
-            // تُعرض في القائمة (تاسك 88) ويُصفّى بها (تاسك 92).
+            // The payment method is a column on both tables, so the join is the same for both
+            // branches of the union. Shown in the list (Task 88) and filtered by (Task 92).
             ->leftJoin('payment_methods', 'payment_methods.id', '=', "{$table}.payment_method_id")
             ->whereNull("{$table}.deleted_at")
             ->when(! $isSuperAdmin, fn ($q) => $q->where("{$table}.branch_id", $branchId))
@@ -719,11 +744,13 @@ class InvoiceController extends Controller
                 ->when($partialRefund, fn ($p) => $p->orWhere(fn ($one) => $one
                     ->where("{$table}.status", '!=', InvoiceStatusEnum::RETURNED->value)
                     ->whereExists($refunds)))))
-            // منشئ الفاتورة — فلترٌ صريح بدل البحث النصّي في اسم الموظف.
+            // The invoice creator — an explicit filter instead of a text search on the employee's
+            // name.
             ->when($userIds, fn ($q) => $q->whereIn("{$table}.user_id", $userIds))
-            // تاسك 99: بقاعدة تقرير المبيعات — فاتورةٌ سُدّدت بدفعات تُطابَق بطريقة
-            // دفعاتها (وبطريقتها هي لدفعةٍ قديمة بلا طريقة)، وإلا بطريقتها. كانت
-            // تُطابَق بعمود الفاتورة وحده، ففاتورة العربون بلا طريقةٍ عليه تهرب.
+            // Task 99: by the sales report's rule — an invoice settled by payments is matched by
+            // its payments' methods (and by its own for an old payment without one), otherwise by
+            // its own. It used to be matched by the invoice column alone, so an invoice with a
+            // deposit and no method on it slipped through.
             ->when($methodIds, function ($q) use ($table, $type, $methodIds) {
                 $payments = fn ($sub) => $sub->from('invoice_payments')
                     ->where('invoice_payments.invoice_type', $type->modelClass())
@@ -734,9 +761,9 @@ class InvoiceController extends Controller
                     ->orWhereExists(fn ($sub) => $payments($sub)
                         ->whereIn(DB::raw("COALESCE(invoice_payments.payment_method_id, {$table}.payment_method_id)"), $methodIds)));
             })
-            // نوع الخدمة يخصّ فواتير الخدمات وحدها، فاختياره يُقصي فرع المنتجات
-            // من الاتحاد كاملاً — تماماً كما يفعل فلتر موعد التسليم أدناه.
-            // أكثر من خدمة: الفاتورة التي فيها أيٌّ منها.
+            // The service type belongs to service invoices only, so choosing one removes the
+            // products branch from the union entirely — just as the delivery date filter below
+            // does. More than one service: an invoice containing any of them.
             ->when($serviceIds, function ($q) use ($table, $type, $serviceIds) {
                 if ($type !== InvoiceTypeEnum::SERVICE) {
                     return $q->whereRaw('1 = 0');
@@ -746,22 +773,24 @@ class InvoiceController extends Controller
                     ->whereColumn('service_invoice_lines.invoice_id', "{$table}.id")
                     ->whereIn('service_invoice_lines.branch_service_id', $serviceIds));
             })
-            // تاسك 196: وجهة عدّاد «طلبات التوصيل» في القائمة الجانبية.
+            // Task 196: the destination of the "delivery requests" counter in the sidebar.
             ->when($request->boolean('pending_shipments'), fn ($q) => $type === InvoiceTypeEnum::SERVICE
                 ? $q->whereIn("{$table}.id", ServiceInvoice::query()->awaitingShipmentApproval()->select('id'))
                 : $q->whereRaw('1 = 0'))
-            // تاسك 207: الفواتير التي عليها ملاحظات داخلية — المحادثة للخدمات وحدها.
+            // Task 207: invoices with internal notes — the thread is for services only.
             ->when($request->input('messages') === 'any', fn ($q) => $type === InvoiceTypeEnum::SERVICE
                 ? $q->whereExists(fn ($sub) => $sub->from('invoice_messages')
                     ->whereColumn('invoice_messages.service_invoice_id', "{$table}.id")
                     ->whereNull('invoice_messages.deleted_at')
                     ->where(InvoiceMessage::visibleTo(Auth::user())))
                 : $q->whereRaw('1 = 0'))
-            // مدى على العمود نفسه لا whereDate: DATE(created_at) يُعطّل فهرس (branch_id, created_at).
+            // A range on the column itself, not whereDate: DATE(created_at) disables the
+            // (branch_id, created_at) index.
             ->when($request->filled('date_from'), fn ($q) => $q->where("{$table}.created_at", '>=', $request->input('date_from').' 00:00:00'))
             ->when($request->filled('date_to'), fn ($q) => $q->where("{$table}.created_at", '<=', $request->input('date_to').' 23:59:59'))
-            // تاسك 114: ساعاتٌ من كل يومٍ في المدى (18:00–22:00 مثلاً)، على وقت الإنشاء
-            // أي وقت حضور العميل. ونافذةٌ تعبر منتصف الليل (22:00–02:00) تصير «أو».
+            // Task 114: hours of every day in the range (18:00–22:00 for example), on creation
+            // time, i.e. when the customer came in. A window crossing midnight (22:00–02:00)
+            // becomes an "or".
             ->when($this->timeWindow($request), function ($q, array $window) use ($table) {
                 [$from, $to] = $window;
                 $col = "{$table}.created_at";
@@ -773,10 +802,11 @@ class InvoiceController extends Controller
                     default => $q->where(fn ($w) => $w->whereTime($col, '>=', $from)->orWhereTime($col, '<=', $to)),
                 };
             })
-            // «تسليم اليوم / متأخر / تم التسليم»: يخص فواتير الخدمات وحدها، فيُقصى
-            // فرع المنتجات من الاتحاد كاملاً بدل أن يُرجع صفوفاً بلا موعد. الملغاة
-            // والمرتجعة لا ينتظر أحد تسليمها، والمُسلَّمة تغادر «اليوم» و«المتأخر»
-            // إلى خانتها — تماماً كما تقرّر DeliveryStatusEnum::forInvoice.
+            // "Due today / overdue / delivered": for service invoices only, so the products branch
+            // is removed from the union entirely instead of returning rows without a date. Nobody
+            // is waiting for the delivery of cancelled and returned ones, and a delivered one
+            // leaves "today" and "overdue" for its own slot — exactly as
+            // DeliveryStatusEnum::forInvoice decides.
             ->when($deliveries, function ($q) use ($table, $type, $deliveries) {
                 if ($type !== InvoiceTypeEnum::SERVICE) {
                     return $q->whereRaw('1 = 0');
@@ -793,10 +823,11 @@ class InvoiceController extends Controller
                         }
                     });
             })
-            // البحث موجَّهٌ بشكل النصّ بدل «أو» على كل الأعمدة: رقم فاتورة بصيغته
-            // (INV-/SINV-) ← بادئته وحدها فيعمل الفهرس الفريد؛ أرقام ← رقم الفاتورة
-            // أو جوال العميل؛ حروف ← اسم الموظف أو العميل. والعميل (تاسك 171) يُحسم
-            // في جدول العملاء أولاً، وCustomer::matching يفرّق بين الاسم والجوال.
+            // The search is routed by the shape of the text instead of an "or" over all columns: an
+            // invoice number in its format (INV-/SINV-) → its prefix only, so the unique index
+            // works; digits → the invoice number or the customer's phone; letters → the employee's
+            // or customer's name. The customer (Task 171) is resolved in the customers table first,
+            // with Customer::matching telling name from phone.
             ->when($request->filled('search'), fn ($q) => $q->where(function ($q) use ($table, $request) {
                 $search = trim($request->input('search'));
 

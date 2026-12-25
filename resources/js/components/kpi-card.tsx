@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-/** بطاقة رقمٍ واحد بعنوانٍ وأيقونة — لوحة التحكم وشاشة المنتجات (تاسك 270). */
+/** A single-number card with a title and icon — the dashboard and the products screen (Task 270). */
 export function KpiCard({ icon, label, value, valueClass }: { icon: React.ReactNode; label: string; value: string; valueClass?: string }) {
     return (
         <Card>

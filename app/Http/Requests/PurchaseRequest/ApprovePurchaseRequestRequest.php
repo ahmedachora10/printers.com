@@ -8,12 +8,11 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
- * تاسك 68: approving now feeds the branch's stock, so the approver settles what
- * the requester could only propose — which inventory product each line really
- * is, how much of it is actually approved, and what it costs. All three are
- * required: a stock movement needs a product to be written against, its
- * quantity is what enters the stock, and its unit cost is what the immutable
- * ledger records.
+ * Task 68: approving now feeds the branch's stock, so the approver settles what the requester could
+ * only propose — which inventory product each line really is, how much of it is actually approved,
+ * and what it costs. All three are required: a stock movement needs a product to be written
+ * against, its quantity is what enters the stock, and its unit cost is what the immutable ledger
+ * records.
  */
 class ApprovePurchaseRequestRequest extends FormRequest
 {

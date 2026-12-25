@@ -60,7 +60,7 @@ describe('Shipping on the service POS screen', function () {
     });
 
     it('hands the POS the branch providers and zones', function () {
-        // مزوّدٌ وشريحةٌ من فرعٍ آخر لا يتسرّبان إلى المنتقي.
+        // A provider and a zone from another branch do not leak into the picker.
         DeliveryProvider::factory()->create();
         DeliveryZone::factory()->create();
 
@@ -93,7 +93,7 @@ describe('Shipping on the service POS screen', function () {
     it('orders areas before distance bands in the picker', function () {
         DeliveryZone::factory()->distance(0, 5)->create(['branch_id' => $this->branch->id]);
 
-        // الأحياء أولاً: الطريق الأغلب في نقطة البيع.
+        // Districts first: the most common route in the POS.
         $this->get(route('pos.service.create'))
             ->assertInertia(fn ($page) => $page
                 ->where('shippingZones.0.type', 'area')
@@ -138,7 +138,8 @@ describe('Shipping on the service POS screen', function () {
 
         $invoice = ServiceInvoice::firstOrFail();
 
-        // إعادة فتح الفاتورة لا تُسقط سائقاً ولا عنواناً، فحفظها ثانيةً لا يمحوهما.
+        // Reopening the invoice drops neither a driver nor an address, so saving it again does not
+        // erase them.
         $this->get(route('pos.service.edit', $invoice))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -150,7 +151,7 @@ describe('Shipping on the service POS screen', function () {
                 ->where('invoice.shipments.0.address', 'حي النرجس، مكتب 12'));
     });
 
-    // ── تاسك 170: عدّة طلبات توصيل ───────────────────────────────
+    // ── Task 170: several deliveries ───────────────────────────────
 
     it('sums several shipments into the invoice and keeps each on edit', function () {
         $other = DeliveryProvider::factory()->create(['branch_id' => $this->branch->id]);
@@ -170,12 +171,12 @@ describe('Shipping on the service POS screen', function () {
         $invoice = ServiceInvoice::firstOrFail();
         [$first, $second] = $invoice->shipments->all();
 
-        // 100 خدمات + 20 + 35 توصيل. والعمولة على الخدمات وحدها.
+        // 100 services + 20 + 35 delivery. And the commission is on the services alone.
         expect((float) $invoice->shipping_fee)->toEqual(55.00)
             ->and((float) $invoice->total_amount)->toEqual(155.00)
             ->and($invoice->shipments->pluck('address')->all())->toBe(['المكتب', 'المستودع']);
 
-        // التعديل يحدّث الطلب الأول في مكانه ويُسقط الثاني.
+        // The edit updates the first delivery in place and drops the second.
         $this->put(route('pos.service.update', $invoice), [
             'payment_method_id' => paymentMethodId($this->branch->id),
             'shipments' => [['id' => $first->id, 'provider_id' => $this->provider->id, 'zone_id' => $this->zone->id, 'address' => 'المكتب الجديد']],
