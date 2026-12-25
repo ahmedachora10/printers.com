@@ -90,7 +90,8 @@ export default function StockAdjustmentModal({ open, onOpenChange, product }: Pr
                         <Input
                             id="sm-qty"
                             type="number"
-                            min="1"
+                            min="0.01"
+                            step="0.01"
                             value={data.qty}
                             onChange={(e) => setData('qty', e.target.value)}
                             placeholder="0"
