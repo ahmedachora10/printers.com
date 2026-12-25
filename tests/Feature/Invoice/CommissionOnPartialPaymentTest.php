@@ -256,3 +256,34 @@ it('rebases commission written in full on partially paid invoices, unpaid commis
         ->and(CommissionLedger::count())->toBe(3)
         ->and(CommissionLedger::latest('id')->first()->earned_at->toDateTimeString())->toBe($lastPayment->toDateTimeString());
 });
+
+it('lists the owner commission as it follows every payment and refund (task 293)', function () {
+    $invoice = floorInvoice(10, 4);
+    $listed = fn (User $user) => $this->actingAs($user)->get(route('invoices.index'))->assertOk()->inertiaProps();
+    $seen = function () use ($listed) {
+        $props = $listed($this->branchAdmin);
+
+        return [(float) $props['items']['data'][0]['commission'], (float) $props['totals']['commission']];
+    };
+
+    expect($seen())->toBe([0.0, 0.0]);
+    floorPay($invoice, 50)->assertSessionHasNoErrors();
+    expect($seen())->toBe([5.0, 5.0]); // Half collected = half of the owner's 10, without the helper's 4
+    floorPay($invoice, 50)->assertSessionHasNoErrors();
+    expect($seen())->toBe([10.0, 10.0]);
+    floorRefund($invoice, 20);
+    expect($seen())->toBe([8.0, 8.0]);
+
+    // The employee sees it on their own invoices; the accountant and the auditor receive no figure.
+    expect((float) $listed($this->employee)['totals']['commission'])->toBe(8.0);
+
+    $auditor = User::factory()->create(['branch_id' => $this->branch->id]);
+    $auditor->addRole(Roles::AUDITOR->value);
+
+    foreach ([$this->accountant, $auditor] as $user) {
+        $props = $listed($user);
+        expect($props['items']['data'])->toHaveCount(1)
+            ->and($props['items']['data'][0])->not->toHaveKey('commission')
+            ->and($props['totals'])->not->toHaveKey('commission');
+    }
+});

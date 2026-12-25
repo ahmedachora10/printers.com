@@ -806,7 +806,7 @@ export default function ProductsIndex({
                 open={importOpen}
                 onOpenChange={setImportOpen}
                 title="استيراد المنتجات"
-                description="ملف Excel بأعمدة المنتج. المطابقة بـSKU داخل الفرع: الموجود يُحدّث والجديد يُضاف، ولا يُحذف شيء. وعمود «المخزون الحالي» يُسجَّل رصيداً افتتاحياً للمنتج الذي لا حركات مخزون له، وغيره يُعدَّل من جرد المخزون."
+                description="ملف Excel بأعمدة المنتج. المطابقة بـSKU داخل الفرع: الموجود يُحدّث والجديد يُضاف، ولا يُحذف شيء. ولتغيير الرموز (لمدير النظام): غيّر عمود SKU واترك الاسم كما هو، فيتغيّر الرمز في كل الفروع. وعمود «المخزون الحالي» يُسجَّل رصيداً افتتاحياً للمنتج الذي لا حركات مخزون له، وغيره يُعدَّل من جرد المخزون."
                 previewUrl={productRoutes.importPreview.url()}
                 commitUrl={productRoutes.import.url()}
                 templateUrl={productRoutes.importTemplate.url()}

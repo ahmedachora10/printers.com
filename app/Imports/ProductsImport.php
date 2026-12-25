@@ -20,7 +20,8 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
  * Task 72: one branch's products from the sheet ProductsExport writes.
  *
  * Add and update only, keyed on `(sku, branch_id)` — the same unique key as the table, so an
- * existing row is updated rather than duplicated, and a new one is created. No deletion: a product
+ * existing row is updated rather than duplicated, and a new one is created. A new SKU next to the
+ * name of an existing card changes that card's SKU (Task 295, super admin only). No deletion: a product
  * missing from the file still has stock movements and invoice lines.
  *
  * ⚠️ Three differences from the service catalogue import:
@@ -77,6 +78,9 @@ class ProductsImport implements ToCollection, WithHeadingRow
     /** @var array<string, int|null> */
     private array $unitCache = [];
 
+    /** @var array<int, int> card id => the row of this file that wrote it */
+    private array $writtenCards = [];
+
     /**
      * @param  bool  $canEditShared  only the super admin edits the shared data (the master card); anyone else updates their branch's row (price, cost, minimum, active state) and creates new ones.
      */
@@ -85,6 +89,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $this->report = (new ImportReport($dryRun))
             ->declareCounter('productsCreated', 'منتجات جديدة', 'success')
             ->declareCounter('productsUpdated', 'منتجات محدَّثة', 'info')
+            ->declareCounter('skuChanged', 'رموز محدَّثة', 'info')
             ->declareCounter('stockOpened', 'أرصدة افتتاحية', 'success')
             ->declareCounter('stockIgnored', 'كميات لم تُستورد', 'warning')
             ->declareCounter('skipped', 'صفوف متجاهَلة', 'warning');
@@ -128,22 +133,39 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $currentName = $existed ? $product->name : ProductMaster::query()->where('sku', strtoupper($sku))->value('name');
         $nameDiffers = $name !== null && ArabicName::normalize($currentName) !== ArabicName::normalize($name);
 
-        // Prevent duplication: a name that belongs to another card. Under a new SKU it is the same
-        // product twice; under a used SKU (Task 295) the row would overwrite a different product.
+        // A name that belongs to another card. Under a used SKU the row would overwrite a different
+        // product; under a new one it is the same product with a new SKU (Task 295), which the super
+        // admin's file writes on the card.
+        $recoded = null;
+
         if ($nameDiffers) {
-            $twin = ProductMaster::query()->where('name_key', ArabicName::normalize($name))->where('sku', '!=', strtoupper($sku))->value('sku');
+            $twins = ProductMaster::query()->where('name_key', ArabicName::normalize($name))->where('sku', '!=', strtoupper($sku))->get();
+            $twin = $twins->first();
 
             if ($twin !== null) {
-                $this->report->skip($number, $label, $currentName === null
-                    ? "الاسم موجود في البطاقات الرئيسية برمز {$twin} — استعمل رمزها"
-                    : "الرمز {$sku} يخص «{$currentName}»، والاسم موجود برمز {$twin} — صحّح الرمز");
+                $refusal = match (true) {
+                    $currentName !== null => "الرمز {$sku} يخص «{$currentName}»، والاسم موجود برمز {$twin->sku} — صحّح الرمز",
+                    ! $this->canEditShared => "الاسم موجود في البطاقات الرئيسية برمز {$twin->sku} — استعمل رمزها، وتغيير الرمز لمدير النظام",
+                    $twins->count() > 1 => 'الاسم مكرر في البطاقات الرئيسية ('.$twins->pluck('sku')->join('، ').') — غيّر الرمز من البطاقة نفسها',
+                    isset($this->writtenCards[$twin->id]) => "الاسم مكرر في الملف (الصف {$this->writtenCards[$twin->id]})",
+                    mb_strlen($sku) > 100 => 'الرمز أطول من 100 حرف',
+                    default => null,
+                };
 
-                return;
+                if ($refusal !== null) {
+                    $this->report->skip($number, $label, $refusal);
+
+                    return;
+                }
+
+                $recoded = $twin;
+                $product = Product::query()->where('product_master_id', $twin->id)->where('branch_id', $this->branchId)->first() ?? $product;
+                $existed = $product->exists;
             }
         }
 
         // Product::creating refuses a branch whose row was deleted, which would abort the whole file.
-        if (! $existed && Product::onlyTrashed()->where('sku', strtoupper($sku))->where('branch_id', $this->branchId)->exists()) {
+        if (! $existed && Product::onlyTrashed()->whereIn('sku', [strtoupper($sku), $recoded?->sku])->where('branch_id', $this->branchId)->exists()) {
             $this->report->skip($number, $label, 'المنتج محذوف من هذا الفرع — أعد ربطه من «البطاقات الرئيسية» أولاً');
 
             return;
@@ -217,6 +239,18 @@ class ProductsImport implements ToCollection, WithHeadingRow
             return;
         }
 
+        // Only after every check passed, so a skipped row leaves no changed SKU behind. The card
+        // writes it on the row of every branch, and a branch without a row finds the card by it.
+        if ($recoded !== null) {
+            $nameNote = "يتغيّر الرمز من {$recoded->sku} إلى ".strtoupper($sku).' في كل الفروع';
+            $recoded->update(['sku' => $sku]);
+            $this->report->count('skuChanged');
+
+            if ($existed) {
+                $product->refresh();
+            }
+        }
+
         $product->fill(array_filter([
             ...($editsShared ? ['name' => $name, 'category_id' => $categoryId, 'unit_id' => $unitId] : []),
             'cost_price' => $cost,
@@ -241,6 +275,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
         }
         $product->is_active = $this->bool($row, self::ACTIVE, $existed ? (bool) $product->is_active : true);
         $product->save();
+        $this->writtenCards[(int) $product->product_master_id] = $number;
 
         $this->report->count($existed ? 'productsUpdated' : 'productsCreated');
         $notes = array_filter([$nameNote, $this->openStock($product, $stock)]);

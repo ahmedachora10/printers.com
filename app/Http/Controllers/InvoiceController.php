@@ -24,6 +24,7 @@ use App\Models\PaymentMethod;
 use App\Models\ProductInvoice;
 use App\Models\ProductMaster;
 use App\Models\ServiceInvoice;
+use App\Models\ServiceInvoiceLine;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -82,7 +83,7 @@ class InvoiceController extends Controller
 
         if (empty($subQueries)) {
             $union = DB::table('product_invoices')->whereRaw('1 = 0')
-                ->selectRaw('null as id, null as invoice_number, null as total_amount, null as status, null as created_at, null as type, null as customer_id, null as customer_name, null as customer_phone, null as customer_tax_number, null as employee_name, null as service_name, null as line_mix, null as user_id, null as branch_name, null as cancellation_reason, null as delivery_at, null as delivered_at, null as payment_method_id, null as payment_method_name, null as payment_requires_attachment, null as paid_amount, null as refunded_amount, null as receipt_count, null as pending_return_requests, null as materials_total');
+                ->selectRaw('null as id, null as invoice_number, null as total_amount, null as status, null as created_at, null as type, null as customer_id, null as customer_name, null as customer_phone, null as customer_tax_number, null as employee_name, null as service_name, null as line_mix, null as user_id, null as branch_name, null as cancellation_reason, null as delivery_at, null as delivered_at, null as payment_method_id, null as payment_method_name, null as payment_requires_attachment, null as paid_amount, null as refunded_amount, null as receipt_count, null as pending_return_requests, null as materials_total, null as earned_commission');
         } else {
             $union = array_shift($subQueries);
             foreach ($subQueries as $sub) {
@@ -138,7 +139,7 @@ class InvoiceController extends Controller
             'filters' => $filters,
             // Task 173: totals.materials is for reviewers only, and its presence shows the
             // "materials cost" column.
-            'totals' => $this->listTotals($filtered, $this->listParam($request, 'status'), $user->roleName->seesInternalCosts()),
+            'totals' => $this->listTotals($filtered, $this->listParam($request, 'status'), $user->roleName->seesInternalCosts(), $user->roleName->seesListedCommission()),
         ]);
     }
 
@@ -146,12 +147,12 @@ class InvoiceController extends Controller
      * Task 169 — the totals row below the list: over everything matching the filter, not the
      * visible page. "Remaining" follows the same rule as InvoiceListResource::remainingAmount().
      * Cancelled and returned invoices are not summed in "total" unless they are among the chosen
-     * statuses, and "materials cost" (Task 173) follows the same rule.
+     * statuses, and "materials cost" (Task 173) and commission (Task 293) follow the same rule.
      *
      * @param  list<string>  $statuses
-     * @return array{total: float, remaining: float, materials?: float}
+     * @return array{total: float, remaining: float, materials?: float, commission?: float}
      */
-    private function listTotals(Builder $filtered, array $statuses, bool $withMaterials): array
+    private function listTotals(Builder $filtered, array $statuses, bool $withMaterials, bool $withCommission): array
     {
         $cancelled = InvoiceStatusEnum::CANCELLED->value;
         $returned = InvoiceStatusEnum::RETURNED->value;
@@ -167,14 +168,16 @@ class InvoiceController extends Controller
                 WHEN paid_amount > 0 THEN CASE WHEN total_amount > paid_amount THEN total_amount - paid_amount ELSE 0 END
                 WHEN status = ? THEN 0
                 ELSE total_amount END), 0) as remaining,
-             COALESCE(SUM(CASE WHEN status IN (?, ?) THEN 0 ELSE materials_total END), 0) as materials',
-            [...$skipped, $cancelled, $returned, $paid, ...$skipped],
+             COALESCE(SUM(CASE WHEN status IN (?, ?) THEN 0 ELSE materials_total END), 0) as materials,
+             COALESCE(SUM(CASE WHEN status IN (?, ?) THEN 0 ELSE earned_commission END), 0) as commission',
+            [...$skipped, $cancelled, $returned, $paid, ...$skipped, ...$skipped],
         )->first();
 
         return [
             'total' => round((float) $row->total, 2),
             'remaining' => round((float) $row->remaining, 2),
             ...($withMaterials ? ['materials' => round((float) $row->materials, 2)] : []),
+            ...($withCommission ? ['commission' => round((float) $row->commission, 2)] : []),
         ];
     }
 
@@ -716,6 +719,17 @@ class InvoiceController extends Controller
             ? DB::raw("(select coalesce(sum(materials_total), 0) from service_invoice_lines where service_invoice_lines.invoice_id = {$table}.id) as materials_total")
             : DB::raw('0 as materials_total');
 
+        // Task 293: the invoice owner's commission as earned so far — the ledger rows of its lines,
+        // which follow every payment and refund (Task 191), not the full employee_commission.
+        // Helpers' rows carry another type. Left out for whoever may not see it.
+        $commissionSub = $type === InvoiceTypeEnum::SERVICE && Auth::user()->roleName->seesListedCommission()
+            ? DB::table('commission_ledger')
+                ->join('service_invoice_lines', 'service_invoice_lines.id', '=', 'commission_ledger.invoice_line_id')
+                ->selectRaw('coalesce(sum(commission_ledger.amount), 0)')
+                ->where('commission_ledger.invoice_line_type', ServiceInvoiceLine::class)
+                ->whereColumn('service_invoice_lines.invoice_id', "{$table}.id")
+            : DB::query()->selectRaw('0');
+
         // Multi-select fields unite within one field ("or") and stack between fields ("and").
         $deliveries = array_intersect($this->listParam($request, 'delivery'), ['today', 'overdue', 'delivered']);
         $statuses = $this->listParam($request, 'status');
@@ -869,6 +883,7 @@ class InvoiceController extends Controller
             ->selectSub($refundedSub, 'refunded_amount')
             ->selectSub($receiptSub, 'receipt_count')
             ->addSelect($pendingReturnSelect)
-            ->addSelect($materialsSelect);
+            ->addSelect($materialsSelect)
+            ->selectSub($commissionSub, 'earned_commission');
     }
 }

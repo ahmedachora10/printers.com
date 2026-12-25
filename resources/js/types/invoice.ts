@@ -340,6 +340,8 @@ export interface InvoiceListItem {
     refundedAmount: number;
     /** Task 173: the total materials cost — for reviewers alone, null for product invoices */
     materialsTotal?: number | null;
+    /** Task 293: the owner's commission on what was collected so far — absent for whoever may not see it */
+    commission?: number | null;
     hasPendingReturnRequest: boolean;
     status: InvoiceStatus;
     statusLabel: string;

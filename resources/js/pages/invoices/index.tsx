@@ -79,13 +79,15 @@ interface Props {
     filters: InvoiceFilters;
     /** Task 169: the total of everything matching the filters, not of the visible page alone. */
     /** Task 173: materials is for reviewers alone, and its presence shows the materials cost column. */
-    totals: { total: number; remaining: number; materials?: number };
+    totals: { total: number; remaining: number; materials?: number; commission?: number };
 }
 
 export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, branches, statusOptions, filterOptions, filters, totals }: Props) {
     // Task 125: the auditor views and does not print.
     const canPrint = usePage<SharedData>().props.auth.role !== 'auditor';
     const showsMaterials = totals.materials !== undefined;
+    // Task 293: like materials — its presence in the totals shows the column.
+    const showsCommission = totals.commission !== undefined;
     // Filtering follows the report pages: the selects live in a modal, the date
     // range stays visible above the table, and applied values show as removable
     // chips. 'all' is the cleared value for the single selects and '' for the
@@ -500,6 +502,23 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                       },
                   ]
                 : []),
+            ...(showsCommission
+                ? [
+                      {
+                          key: 'commission',
+                          header: 'عمولة الموظف',
+                          className: 'whitespace-nowrap',
+                          cell: (item: InvoiceListItem) =>
+                              item.commission == null ? (
+                                  <span className="text-muted-foreground">—</span>
+                              ) : (
+                                  <span className="tabular-nums" dir="ltr" title="المستحق بقدر المبلغ المحصّل">
+                                      {formatCurrency(item.commission)}
+                                  </span>
+                              ),
+                      },
+                  ]
+                : []),
             {
                 key: 'paymentMethodName',
                 header: 'طريقة الدفع',
@@ -681,7 +700,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 },
             },
         ],
-        [isSuperAdmin, canPrint, showsMaterials],
+        [isSuperAdmin, canPrint, showsMaterials, showsCommission],
     );
 
     return (
@@ -805,6 +824,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                                     {col.key === 'invoiceNumber' && 'الإجمالي'}
                                     {col.key === 'totalAmount' && <span dir="ltr">{formatCurrency(totals.total)}</span>}
                                     {col.key === 'materialsTotal' && <span dir="ltr">{formatCurrency(totals.materials ?? 0)}</span>}
+                                    {col.key === 'commission' && <span dir="ltr">{formatCurrency(totals.commission ?? 0)}</span>}
                                     {col.key === 'remainingAmount' && (
                                         <span className="text-amber-700 dark:text-amber-400" dir="ltr">
                                             {formatCurrency(totals.remaining)}

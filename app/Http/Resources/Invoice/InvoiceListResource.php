@@ -39,6 +39,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * @property int|string|null $pending_return_requests
  * @property int|null $unread_messages
  * @property string|null $materials_total
+ * @property string|null $earned_commission
  */
 class InvoiceListResource extends JsonResource
 {
@@ -114,6 +115,11 @@ class InvoiceListResource extends JsonResource
             'materialsTotal' => $this->when(
                 (bool) $user?->roleName?->seesInternalCosts(),
                 fn () => $type === InvoiceTypeEnum::SERVICE ? round((float) $this->materials_total, 2) : null,
+            ),
+            // Task 293: the commission earned by what was collected so far; null for product invoices.
+            'commission' => $this->when(
+                (bool) $user?->roleName?->seesListedCommission(),
+                fn () => $type === InvoiceTypeEnum::SERVICE ? round((float) $this->earned_commission, 2) : null,
             ),
             // Task 148: the "return request — under review" badge in the list.
             'hasPendingReturnRequest' => (int) $this->pending_return_requests > 0,
