@@ -27,11 +27,11 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     onDone: () => void;
     categories: Option[];
-    /** للسوبر أدمن وحده — يفتح الفئة والربط بفروع (حقول البطاقة المشتركة). */
+    /** For the super admin alone — opens the category and branch linking (the card's shared fields). */
     branches: Option[] | null;
 }
 
-/** تاسك 273: التعديل الجماعي — معاينة التغييرات صفّاً صفّاً، ثم الاعتماد. */
+/** Task 273: bulk editing — preview the changes row by row, then approve. */
 export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, branches }: Props) {
     const form = useForm({
         action: 'price',
@@ -51,7 +51,7 @@ export default function BulkEditDialog({ ids, onOpenChange, onDone, categories, 
             setRows((await postJson<{ rows: PreviewRow[] }>(productRoutes.bulk.url(), { ...form.data, ids, preview: true })).rows);
         } catch (e) {
             if (!(e instanceof UploadError)) throw e;
-            // 422: أول رسالة لكل حقل؛ وغيرها (403…) تحت «الإجراء».
+            // 422: the first message for each field; anything else (403…) under the action field.
             const errors = Object.keys(e.errors).length
                 ? Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, v[0]]))
                 : { action: e.message };

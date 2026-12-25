@@ -23,7 +23,8 @@ class InvoiceReturnRequestResource extends JsonResource
             'invoiceId' => $this->service_invoice_id,
             'invoiceNumber' => $this->invoice?->invoice_number,
             'branchId' => $this->branch_id,
-            // ما سيُردّ للعميل لو اعتُمد الآن؛ وبعد الإتمام مبلغ مرتجعه.
+            // What would be refunded to the customer if approved now; after completion, its
+            // refund's amount.
             'amount' => $isPending
                 ? app(ReturnServiceInvoiceAction::class)->refundableCollected($this->invoice)
                 : (float) ($this->refund?->amount ?? 0),

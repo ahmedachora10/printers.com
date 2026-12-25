@@ -5,20 +5,20 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 47 — التوسعة: شجرة دليل كاملة لكل فرع.
+ * Task 47 — the extension: a complete catalogue tree per branch.
  *
- * الخطوة الأولى ملّكت السعر وحده لفرعه (`catalog_prices.branch_id`). وهذه تُكمل
- * الاستقلال إلى أعلى الشجرة: الفئة والخدمة الفرعية صار لكل منهما مالك.
- * `branch_id = NULL` صفٌّ عام يراه كل الفروع — وهو حال كل الصفوف القائمة فلم
- * تتأثر بيانة — و`branch_id` مملوءاً صفٌّ أنشأه مدير فرع فلا يظهر إلا في فرعه
- * وعند السوبر أدمن.
+ * The first step gave only the price to its branch (`catalog_prices.branch_id`). This one extends
+ * the independence up the tree: the category and the subcategory each now have an owner. `branch_id
+ * = NULL` is a general row every branch sees — as all existing rows are, so no data was affected —
+ * and a filled `branch_id` is a row a branch manager created, so it appears only in their branch
+ * and to the super admin.
  *
- * الشجرة **تجميعية لا مُلغِية**: الفرع يرى العام + ما أضافه هو، ولا يُخفي صفّاً
- * عاماً. الإلغاء الوحيد في الدليل هو إلغاء **السعر** بالاسم داخل الخدمة
- * الفرعية، وهو المكان الذي يهمّ فيه المال فعلاً.
+ * The tree is **additive, not overriding**: a branch sees the general rows + what it added, and
+ * hides no general row. The only override in the catalogue is overriding a **price** by name within
+ * a subcategory, which is where the money actually matters.
  *
- * لا فهرس تفرّد على الأسماء هنا: الجدولان لم يحملا واحداً أصلاً، وقد تكون في
- * الإنتاج أسماء مكرّرة قائمة — فالتفرّد داخل النطاق محروس في Form Requests.
+ * No unique index on names here: neither table ever carried one, and production may hold existing
+ * duplicate names — so uniqueness within a scope is guarded in the Form Requests.
  */
 return new class extends Migration
 {

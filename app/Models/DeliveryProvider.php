@@ -12,11 +12,11 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
- * تاسك 93 — سائقٌ أو شركة توصيل يملكها فرع.
+ * Task 93 — a driver or delivery company owned by a branch.
  *
- * لا مستحقّات ولا تسوية في هذه المرحلة: تُسجَّل قيمة التوصيل على الفاتورة
- * وتُنسب إلى المزوّد، ويبقى كشف المستحقّات تاسكاً مستقلاً — وإلا صار هذا
- * نظام مناديب ثانياً كاملاً (M26) داخل بندٍ واحد.
+ * No dues and no settlement at this stage: the delivery value is recorded on the invoice and
+ * attributed to the provider, and the dues statement stays a separate task — otherwise this becomes
+ * a whole second agent system (M26) inside a single item.
  */
 class DeliveryProvider extends Model
 {
@@ -47,7 +47,7 @@ class DeliveryProvider extends Model
     }
 
     /**
-     * مزوّدو التوصيل النشطون في الفرع (تاسك 93).
+     * The branch's active delivery providers (Task 93).
      *
      * @return Collection<int, array<string, mixed>>
      */

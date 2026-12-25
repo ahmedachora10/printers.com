@@ -204,7 +204,7 @@ describe('Sales Report', function () {
             ->assertInertia(fn ($page) => $page->where('totals.total', 900));
     });
 
-    // تاسك 124 — فرعان من ثلاثة.
+    // Task 124 — two branches of three.
     it('lets a super-admin pick several branches at once', function () {
         $third = Branch::factory()->create();
         paidProductInvoice($this->branch, $this->branchAdmin, ['total_amount' => 115]);
@@ -283,11 +283,11 @@ describe('Sales Report', function () {
                 ->where('byDay.2.total', 0));
     });
 
-    // ── المرتجعات ──────────────────────────────────────────────────
+    // ── Refunds ──────────────────────────────────────────────────
     //
-    // المرتجع حدثُ تحصيلٍ سالب: يُطرح من الإيراد ويُعرض مجموعُه مستقلاً. أما
-    // الفاتورة المرتجعة بالكامل فحالتها `returned` تُخرجها من التقرير أصلاً،
-    // فلا يُطرح مرتجعها فوق ذلك.
+    // A refund is a negative collection event: it is subtracted from revenue and its sum is shown
+    // separately. As for a fully returned invoice, its `returned` status takes it out of the report
+    // altogether, so its refund is not subtracted on top of that.
 
     it('subtracts a partial refund from realized revenue', function () {
         $invoice = paidProductInvoice($this->branch, $this->branchAdmin); // total 115
@@ -309,13 +309,13 @@ describe('Sales Report', function () {
     });
 
     it('prorates a partial refund across subtotal and VAT', function () {
-        $invoice = paidProductInvoice($this->branch, $this->branchAdmin); // 100 + 15 ضريبة = 115
+        $invoice = paidProductInvoice($this->branch, $this->branchAdmin); // 100 + 15 VAT = 115
 
         $this->actingAs($this->branchAdmin)->post(route('refunds.store'), [
             'source_type' => 'product',
             'invoice_id' => $invoice->id,
             'payment_method_id' => $invoice->payment_method_id ?? paymentMethodId($invoice->branch_id),
-            'amount' => 57.5, // نصف الفاتورة
+            'amount' => 57.5, // Half the invoice
             'reason' => 'نصف المبلغ',
         ])->assertRedirect();
 
@@ -351,8 +351,8 @@ describe('Sales Report', function () {
     });
 
     it('keeps a fully returned sale on its day and deducts the refund on the refund day', function () {
-        // تاسك 172: المرتجع الكامل كان يُسقط البيع من يومه بحالته `returned`
-        // ولا يخصم شيئاً يوم الإرجاع.
+        // Task 172: a full refund used to drop the sale from its day through its `returned` status
+        // and subtract nothing on the return day.
         $invoice = paidProductInvoice($this->branch, $this->branchAdmin, [
             'paid_at' => now()->subDays(5),
         ]);
@@ -396,8 +396,8 @@ describe('Sales Report', function () {
             'reason' => 'مرتجع اليوم على بيع قديم',
         ])->assertRedirect();
 
-        // نافذةٌ تضمّ المرتجع وحده: إيرادٌ سالب وعددُ فواتير صفر — الفاتورة لم
-        // تُبَع في هذه الفترة.
+        // A window holding the refund alone: negative revenue and an invoice count of zero — the
+        // invoice was not sold in this period.
         $this->actingAs($this->superAdmin)
             ->get(route('reports.sales', ['from' => now()->toDateString(), 'to' => now()->toDateString()]))
             ->assertInertia(fn ($page) => $page
@@ -405,7 +405,7 @@ describe('Sales Report', function () {
                 ->where('totals.refunds', 15)
                 ->where('totals.invoiceCount', 0));
 
-        // ونافذةٌ تضمّ البيع وحده: الإيراد كاملاً بلا خصم.
+        // And a window holding the sale alone: the full revenue without a deduction.
         $this->actingAs($this->superAdmin)
             ->get(route('reports.sales', [
                 'from' => now()->subDays(5)->toDateString(),
@@ -436,10 +436,10 @@ describe('Sales Report', function () {
                 ->where('byEmployee.0.total', 200));
     });
 
-    // ── EXPENSES & CASH REMAINING (تاسكا 87 و97) ───────────────────
+    // ── EXPENSES & CASH REMAINING (Tasks 87 and 97) ───────────────────
     //
-    // المصروفات تُدفع من الدرج: تُطرح من المحصَّل نقداً وحده، لا من الشبكة
-    // ولا التحويل.
+    // Expenses are paid from the drawer: they are subtracted from what was collected in cash alone,
+    // not from network or transfer.
 
     it('takes the expenses off the cash collected alone', function () {
         $cash = PaymentMethod::factory()->cash()->create(['name' => 'نقد ( كاش)']);
@@ -473,7 +473,7 @@ describe('Sales Report', function () {
             });
     });
 
-    // تاسك 234 — مصروف التحويل في صفّ طريقة الدفع المربوطة بحسابه البنكي.
+    // Task 234 — the transfer expense on the row of the payment method linked to its bank account.
     it('books transfer expenses on the row of the bank account payment method', function () {
         $ahli = PaymentMethod::factory()->create(['name' => 'الأهلي 303']);
         $rajhi = PaymentMethod::factory()->create(['name' => 'الراجحي 209']);
@@ -491,9 +491,9 @@ describe('Sales Report', function () {
             'date' => today()->toDateString(),
         ]);
         $expense($ahli->id, 100);
-        // طريقة بلا تحصيل في الفترة تأخذ صفاً صفرياً يحمل مصروفها.
+        // A method without collection in the period gets a zero row carrying its expense.
         $expense($rajhi->id, 60);
-        // حسابٌ غير مربوط: في الإجمالي وحده.
+        // An unlinked account: in the total alone.
         $expense(null, 40);
         $expense(null, 15, 'cash_drawer');
 
@@ -513,7 +513,7 @@ describe('Sales Report', function () {
             });
     });
 
-    // تاسك 110 — مثالا العميل حرفياً: النقدي وحده يُطرح من النقد.
+    // Task 110 — the client's two examples to the letter: cash alone is subtracted from cash.
     it('takes only cash-drawer expenses off the cash', function (string $source, int $cashExpenses, int $remaining) {
         $cash = PaymentMethod::factory()->cash()->create(['name' => 'نقد']);
         paidProductInvoice($this->branch, $this->branchAdmin, ['payment_method_id' => $cash->id, 'total_amount' => 100]);
@@ -540,7 +540,8 @@ describe('Sales Report', function () {
         'تحويل بنكي' => ['company_transfer', 0, 100],
     ]);
 
-    // تاسك 119 — مثال العميل: إجمالي 480، مصروف نقد 30، مصروف تحويل 20 ⇒ 450 و460.
+    // Task 119 — the client's example: total 480, cash expense 30, transfer expense 20 ⇒ 450 and
+    // 460.
     it('takes each expense source off the total separately', function () {
         $cash = PaymentMethod::factory()->cash()->create(['name' => 'نقد']);
         $card = PaymentMethod::factory()->create(['name' => 'شبكة']);
@@ -566,7 +567,7 @@ describe('Sales Report', function () {
                 ->where('totals.cashRemaining', 85)
                 ->where('totals.totalAfterCashExpenses', 450)
                 ->where('totals.totalAfterTransferExpenses', 460)
-                // تاسك 120 — الصافي: 480 − 50 = 430.
+                // Task 120 — the net: 480 − 50 = 430.
                 ->where('totals.net', 430)
                 ->where('byDay.0.net', 430));
     });
@@ -613,7 +614,8 @@ describe('Sales Report', function () {
             ->assertInertia(fn ($page) => $page->where('totals.cash', 100));
     });
 
-    // تاسك 131 — المرتجع يُطرح من طريقة ردّه يوم تنفيذه، لا من طريقة الفاتورة.
+    // Task 131 — the refund is subtracted from the method it was refunded with, on the day it was
+    // made, not from the invoice's method.
     it('books a bank refund of yesterday\'s cash sale on the bank row today', function () {
         $cash = PaymentMethod::factory()->cash()->create(['name' => 'نقد']);
         $bank = PaymentMethod::factory()->create(['name' => 'تحويل بنكي']);
@@ -650,7 +652,7 @@ describe('Sales Report', function () {
 
     it('keeps a refund of a deposit-paid invoice off the unspecified row', function () {
         $cash = PaymentMethod::factory()->cash()->create(['name' => 'نقد']);
-        $invoice = paidProductInvoice($this->branch, $this->branchAdmin); // رأسها بلا طريقة
+        $invoice = paidProductInvoice($this->branch, $this->branchAdmin); // Its header has no method
         InvoicePayment::create([
             'invoice_id' => $invoice->id,
             'invoice_type' => ProductInvoice::class,
@@ -678,7 +680,8 @@ describe('Sales Report', function () {
                 ->where('byPaymentMethod.0.refunds', 15));
     });
 
-    // تاسك 178 — الفواتير تحت كل طريقة: فاتورة أُنشئت أمس واعتُمدت اليوم تظهر في تقرير اليوم بتاريخَيها.
+    // Task 178 — the invoices under each method: an invoice created yesterday and approved today
+    // appears in today's report with both its dates.
     it('lists the collection events under each payment method', function () {
         $cash = PaymentMethod::factory()->cash()->create(['name' => 'نقد']);
         $bank = PaymentMethod::factory()->create(['name' => 'تحويل بنكي']);
@@ -709,7 +712,7 @@ describe('Sales Report', function () {
                         $cashRows = collect($groups[$cash->id]);
                         $lateRow = $cashRows->where('invoiceType', 'service')->firstWhere('invoiceId', $late->id);
 
-                        // مجموع صفوف الطريقة = رقمها في byPaymentMethod.
+                        // The sum of the method's rows = its figure in byPaymentMethod.
                         return $cashRows->sum('total') == 345
                             && str_starts_with($lateRow['invoiceCreatedAt'], now()->subDay()->toDateString())
                             && str_starts_with($lateRow['paidAt'], now()->toDateString());
@@ -775,8 +778,8 @@ describe('Sales Report', function () {
     });
 
     it('leaves incoming stock value out of the expenses column', function () {
-        // التقرير اليومي يجمع هذه تحت «المشتريات»؛ هنا «المصروفات» = جدول
-        // expenses وحده، وإلا عرض تقريران رقمين مختلفين لليوم نفسه.
+        // The daily report groups these under "purchases"; here "expenses" = the expenses table
+        // alone, or else two reports would show two different figures for the same day.
         $product = Product::factory()->create([
             'branch_id' => $this->branch->id,
             'category_id' => ProductCategory::factory(),

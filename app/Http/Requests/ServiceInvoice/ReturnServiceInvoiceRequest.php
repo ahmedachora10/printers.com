@@ -12,9 +12,9 @@ class ReturnServiceInvoiceRequest extends FormRequest
     }
 
     /**
-     * The reason is optional — the action falls back to a default one naming the
-     * invoice, so a return is never blocked on wording. تاسك 135: لا طريقة ردّ
-     * من الموظف — ما حُصِّل منه يمرّ بطلب، والمعتمد يختار الطريقة.
+     * The reason is optional — the action falls back to a default one naming the invoice, so a
+     * return is never blocked on wording. Task 135: no refund method from the employee — an invoice
+     * with collected money goes through a request, and the approver picks the method.
      *
      * @return array<string, mixed>
      */

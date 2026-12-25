@@ -20,7 +20,7 @@ class GenerateZatcaQrAction
         return $this->forAmounts($invoice->branch, $invoice->created_at, (float) $invoice->total_amount, (float) $invoice->vat_amount);
     }
 
-    /** تاسك 150 — المستند غير الفاتورة (إشعار المرتجع) بمبلغه وضريبته هو. */
+    /** Task 150 — a document other than the invoice (a refund notice) with its own amount and VAT. */
     public function forAmounts(?Branch $branch, ?CarbonInterface $at, float $total, float $vat): string
     {
         $fields = [

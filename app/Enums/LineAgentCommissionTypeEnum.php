@@ -7,8 +7,8 @@ enum LineAgentCommissionTypeEnum: string
     case Percentage = 'percentage';
     case Fixed = 'fixed';
     /**
-     * لكل وحدة قياس: مترٌ مربع للخدمة بالمربع، ومترٌ طولي للخدمة بالطولي
-     * (تاسك 80). القيمة المخزَّنة بقيت `per_sqm` فلا تُعاد كتابة ما بيع.
+     * Per unit of measure: a square meter for a square service, a linear meter for a linear one
+     * (Task 80). The stored value stays `per_sqm`, so what was sold is not rewritten.
      */
     case PerSqm = 'per_sqm';
 

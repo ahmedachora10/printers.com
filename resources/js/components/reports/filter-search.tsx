@@ -6,9 +6,9 @@ import { Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * صندوق البحث المرافق لشريط التواريخ: يطبّق نفسه بعد وقفةٍ قصيرة، بخلاف بقيّة
- * الفلاتر التي تنتظر زرّ «تطبيق» في النافذة. يحمل حالته بنفسه ويعيد مزامنتها مع
- * القيمة المطبَّقة، فـ«مسح الكل» يفرّغه بلا سطرٍ في الصفحة.
+ * The search box accompanying the date bar: it applies itself after a short pause, unlike the other
+ * filters, which wait for the apply button in the dialog. It holds its own state and resyncs it
+ * with the applied value, so "clear all" empties it without a line in the page.
  */
 export default function FilterSearch({ filters, value, placeholder }: { filters: UseReportFilters; value: string; placeholder: string }) {
     const [draft, setDraft] = useState(value);

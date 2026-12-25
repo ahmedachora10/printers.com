@@ -21,23 +21,28 @@ class ServiceTemplatePolicy
     }
 
     /**
-     * تاسك 45: مدير الفرع ينشئ خدماته بنفسه دون الرجوع للأدمن — والكونترولر هو
-     * من يُلزم القالب الجديد بفرعه، فلا يستطيع إنشاء خدمة عامة.
+     * Task 45: the branch manager creates their own services without going back to the admin — and
+     * it is the controller that ties the new template to their branch, so they cannot create a
+     * general service.
      */
     public function create(User $user): bool
     {
         return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin();
     }
 
-    /** مدير الفرع يعدّل ما أنشأه فرعه فقط؛ الخدمات العامة للسوبر أدمن وحده. */
+    /**
+     * The branch manager edits only what their branch created; general services are the super
+     * admin's alone.
+     */
     public function update(User $user, ServiceTemplate $serviceTemplate): bool
     {
         return $user->roleName->isSuperAdmin() || $this->ownsTemplate($user, $serviceTemplate);
     }
 
     /**
-     * تاسك 83: التكرار إنشاءٌ وتعديلٌ معاً — فمن يكرّر قالباً عامّاً ينشئ قالباً
-     * عامّاً، وهو ما يمنعه التاسك 45 عن مدير الفرع. فالشرط شرط التعديل نفسه.
+     * Task 83: duplicating is creating and editing at once — whoever duplicates a general template
+     * creates a general template, which is what Task 45 bars the branch manager from. So the
+     * condition is the edit condition itself.
      */
     public function duplicate(User $user, ServiceTemplate $serviceTemplate): bool
     {
@@ -49,7 +54,7 @@ class ServiceTemplatePolicy
         return $user->roleName->isSuperAdmin() || $this->ownsTemplate($user, $serviceTemplate);
     }
 
-    /** خدمة أنشأها مدير هذا الفرع بعينه — لا خدمة عامة ولا خدمة فرع آخر. */
+    /** A service created by this very branch's manager — not a general service nor another branch's. */
     private function ownsTemplate(User $user, ServiceTemplate $serviceTemplate): bool
     {
         return $user->roleName?->isBranchAdmin() === true

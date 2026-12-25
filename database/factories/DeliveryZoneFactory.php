@@ -29,7 +29,7 @@ class DeliveryZoneFactory extends Factory
         ];
     }
 
-    /** شريحة مسافة؛ `$to = null` تصنع الشريحة المفتوحة «أكثر من كذا». */
+    /** A distance zone; `$to = null` makes the open "more than X" zone. */
     public function distance(float $from, ?float $to = null): static
     {
         return $this->state(fn () => [

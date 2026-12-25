@@ -138,9 +138,9 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * تاسك 196 — عدّادات الطوابير المعلّقة على القائمة الجانبية، لمن يقرّر فيها
-     * وحده (مراجع الحسابات يطّلع ولا يقرّر، فلا يُلاحَق بعدّاد). كسولٌ ليُحدَّث
-     * مع استطلاع الجرس. المفاتيح هي `pending.key` على بنود القائمة.
+     * Task 196 — counters of the pending queues on the sidebar, only for those who decide on them
+     * (the auditor looks without deciding, so is not chased by a counter). Lazy, so it refreshes
+     * with the bell's polling. The keys are `pending.key` on the menu items.
      *
      * @return array<string, int>
      */
@@ -152,7 +152,7 @@ class HandleInertiaRequests extends Middleware
             return [];
         }
 
-        // تاسك 222: خيوط الملاحظات غير المقروءة — لكل من يرى قائمتها، الموظف ضمناً.
+        // Task 222: unread note threads — for everyone who sees their list, employees included.
         $notes = InvoiceMessageController::seesList($user) ? [
             'unreadMessages' => InvoiceMessage::query()->listedFor($user)->withReadPointer($user)
                 ->whereRaw(InvoiceMessage::UNREAD_SQL, [$user->id])
@@ -173,11 +173,11 @@ class HandleInertiaRequests extends Middleware
             'returnRequests' => $inBranch(InvoiceReturnRequest::query()->where('status', ReturnRequestStatusEnum::PENDING))->count(),
             'shipmentRequests' => $inBranch(ServiceInvoice::query()->awaitingShipmentApproval())->count(),
             'expenseRequests' => $inBranch(Expense::query()->whereNotNull('requested_by')->whereNull('accepted_at'))->count(),
-            // عروضٌ أُرسلت للعميل ولم يردّ بعد — متابعةٌ لا قرار.
+            // Quotations sent to the customer with no answer yet — a follow-up, not a decision.
             'quotationsPending' => $inBranch(Quotation::query()->where('status', QuotationStatusEnum::PENDING))->count(),
         ];
 
-        // طلبات الشراء يقرّر فيها المدير وحده (PurchaseRequestPolicy::decide).
+        // Purchase requests are decided by the manager alone (PurchaseRequestPolicy::decide).
         if ($isSuperAdmin || $user->roleName->isBranchAdmin()) {
             $counts['purchaseRequests'] = $inBranch(PurchaseRequest::query()->where('status', PurchaseRequestStatusEnum::PENDING))->count();
         }
@@ -253,13 +253,13 @@ class HandleInertiaRequests extends Middleware
                 'url' => route('invoices.index'),
                 'icon' => 'FileText',
                 'group' => 'sales',
-                // طلبات التوصيل لا شاشة لها — تُعتمد من صفحة الفاتورة.
+                // Delivery requests have no screen — they are approved from the invoice page.
                 'pending' => ['key' => 'shipmentRequests', 'url' => route('invoices.index', ['pending_shipments' => 1])],
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT, Roles::EMPLOYEE, Roles::AUDITOR],
             ],
             [
-                // ليست شاشة مستقلة: فلترٌ على قائمة الفواتير، والاعتماد والإلغاء
-                // من صفحة كل فاتورة.
+                // Not a screen of its own: a filter on the invoice list, with approval and
+                // cancellation on each invoice's page.
                 'title' => 'فواتير بانتظار الاعتماد',
                 'url' => route('invoices.index', ['type' => 'service', 'status' => 'due']),
                 'icon' => 'ClipboardCheck',
@@ -268,7 +268,7 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT, Roles::AUDITOR],
             ],
             [
-                // تاسك 209 — الملاحظات الداخلية وحدها، من كل الفواتير.
+                // Task 209 — internal notes alone, from all invoices.
                 'title' => 'الملاحظات الداخلية',
                 'url' => route('invoices.messages.index'),
                 'icon' => 'MessageSquare',
@@ -302,8 +302,9 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT, Roles::AUDITOR],
             ],
             // ---- Customers & Agents ----
-            // العملاء والمناديب خارج نطاق المحاسب (تاسك 40)، وصرف عمولاتهم من
-            // نصيبه (تاسك 41) — تبادلٌ مقصود لا سهو.
+            // Customers and agents are outside the accountant's scope (Task 40), while paying their
+            // commissions is the accountant's share (Task 41) — a deliberate exchange, not an
+            // oversight.
             [
                 'title' => 'العملاء',
                 'url' => route('customers.index'),
@@ -341,7 +342,7 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
             ],
             [
-                // أجوبة 10 ديسمبر: بطاقة المنتج المشتركة بين الفروع.
+                // Answers 10 December: the product card shared between branches.
                 'title' => 'البطاقات الرئيسية',
                 'url' => route('inventory.product-masters.index'),
                 'icon' => 'Boxes',
@@ -390,7 +391,7 @@ class HandleInertiaRequests extends Middleware
                 'url' => route('purchase-requests.index'),
                 'icon' => 'ShoppingBasket',
                 'group' => 'inventory',
-                // بلا فلتر حالة: الطلب المعتمَد يبقى ظاهراً بحالته الجديدة.
+                // No status filter: an approved request stays visible with its new status.
                 'pending' => ['key' => 'purchaseRequests'],
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT, Roles::EMPLOYEE],
             ],
@@ -414,13 +415,13 @@ class HandleInertiaRequests extends Middleware
                 'url' => route('expenses.index'),
                 'icon' => 'Receipt',
                 'group' => 'finance',
-                // range=all: الشاشة تفتح على اليوم، والطلب قد يكون من أمس.
-                // بلا فلتر اعتماد: المصروف المعتمَد يبقى ظاهراً بحالته الجديدة.
+                // range=all: the screen opens on today, and the request may be from yesterday. No
+                // approval filter: an approved expense stays visible with its new status.
                 'pending' => ['key' => 'expenseRequests', 'url' => route('expenses.index', ['range' => 'all'])],
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT],
             ],
             [
-                // تاسك 121 — بعد المصروفات بنصّ العميل.
+                // Task 121 — after expenses, in the client's words.
                 'title' => 'مطابقة الحسابات',
                 'url' => route('finance.reconciliation.index'),
                 'icon' => 'Scale',
@@ -442,7 +443,7 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
             ],
             [
-                // تاسك 93 — السائقون وشرائح أسعار التوصيل.
+                // Task 93 — drivers and delivery price zones.
                 'title' => 'التوصيل',
                 'url' => route('shipping.index'),
                 'icon' => 'Bike',
@@ -456,7 +457,7 @@ class HandleInertiaRequests extends Middleware
                 'group' => 'finance',
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
             ],
-            // وجه الموظف من البند نفسه — شاشةٌ للقراءة لا للإدارة.
+            // The employee's side of the same item — a screen for reading, not managing.
             [
                 'title' => 'حوافزي وحسوماتي',
                 'url' => route('my-incentives.index'),
@@ -501,7 +502,7 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT, Roles::AUDITOR],
             ],
             [
-                // تاسك 146 — مبالغ أجهزة الشبكة حسب الجهاز ونوع البطاقة.
+                // Task 146 — network device amounts by device and card type.
                 'title' => 'مبالغ الشبكة',
                 'url' => route('reports.network'),
                 'icon' => 'CreditCard',
@@ -516,9 +517,9 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::AUDITOR],
             ],
             [
-                // تاسك 93 — كشف توصيلات اليوم لكل سائق. في مجموعة التقارير
-                // لأنه قراءةٌ ومتابعة، لا شاشةَ إدارةٍ كإدارة السائقين.
-                // تاسك 127: والمحاسب معهم — يقرأ الكشف ولا يسوّي.
+                // Task 93 — today's delivery log for each driver. In the reports group because it
+                // is reading and follow-up, not a management screen like managing drivers. Task
+                // 127: the accountant is included — reads the log but does not settle.
                 'title' => 'كشف التوصيل',
                 'url' => route('shipping.deliveries'),
                 'icon' => 'Bike',
@@ -569,8 +570,8 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
             ],
             [
-                // تاسك 47: مدير الفرع يدخل الدليل ليسعّر فرعه — الشجرة عنده
-                // للقراءة والأسعار وحدها قابلة للتحرير.
+                // Task 47: a branch manager enters the catalogue to price their branch — the tree
+                // is read-only for them and only prices can be edited.
                 'title' => 'دليل الخدمات',
                 'url' => route('admin.catalogue.categories.index'),
                 'icon' => 'BookOpen',
@@ -578,7 +579,7 @@ class HandleInertiaRequests extends Middleware
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
             ],
             [
-                // تاسك 115: سجلّ حركة العمليات — من فعل ماذا ومتى.
+                // Task 115: the activity log — who did what and when.
                 'title' => 'سجل النشاط',
                 'url' => route('activity-log.index'),
                 'icon' => 'History',
@@ -601,8 +602,8 @@ class HandleInertiaRequests extends Middleware
             ],
         ];
 
-        // شاشة النشر ليست جزءاً من المنتج: تظهر حين تُرفع رايتها فقط، وإلا
-        // فمسارها 404 ولا معنى لبندٍ يقود إلى العدم.
+        // The deployment screen is not part of the product: it shows only when its flag is set;
+        // otherwise its route is a 404 and an item leading nowhere makes no sense.
         if (config('deploy.ui.enabled')) {
             $items[] = [
                 'title' => 'النشر',

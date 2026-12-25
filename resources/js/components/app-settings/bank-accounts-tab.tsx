@@ -17,11 +17,14 @@ export interface BankAccount {
     name: string;
     bankName: string | null;
     ibanLast4: string | null;
-    /** تاسك 234: طريقة الدفع التي يُنسب إليها مصروف هذا الحساب في تقرير المبيعات. */
+    /** Task 234: the payment method this account's expenses are attributed to in the sales report. */
     paymentMethodId: number | null;
 }
 
-/** طريقة دفع للربط: العامة (بلا فروع) أو طريقة تشمل فرع الحساب (تاسك 242). */
+/**
+ * A payment method to link: a general one (no branches) or one covering the account's branch (Task
+ * 242).
+ */
 type MethodOption = { id: number; name: string; branches?: { id: number }[] };
 
 interface Props {
@@ -32,7 +35,10 @@ interface Props {
     canManage: boolean;
 }
 
-/** تاسك 187 — حسابات الشركة البنكية لكل فرع؛ تُختار في مصروف «تحويل بنكي من حساب الشركة». */
+/**
+ * Task 187 — the company's bank accounts per branch; chosen on a "bank transfer from the company
+ * account" expense.
+ */
 export default function BankAccountsTab({ accounts, branches, paymentMethods, isSuperAdmin, canManage }: Props) {
     const [editing, setEditing] = useState<BankAccount | 'new' | null>(null);
 
@@ -137,7 +143,8 @@ function AccountDialog({
         iban_last4: account?.ibanLast4 ?? '',
         payment_method_id: account?.paymentMethodId ?? null,
     });
-    // غير المدير العام يرى طرق فرعه والعامة وحدها أصلاً (branch_id فارغ عنده).
+    // Anyone but the super admin already sees only their branch's methods and the general ones
+    // (their branch_id is empty).
     const methodOptions = paymentMethods.filter(
         (m) => !m.branches?.length || form.data.branch_id === null || m.branches.some((b) => b.id === form.data.branch_id),
     );

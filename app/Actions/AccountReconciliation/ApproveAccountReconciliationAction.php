@@ -7,8 +7,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 121 — الاعتماد يجمّد أرقام النظام على الصف: فاتورةٌ تُصحَّح بعده لا تغيّر
- * نتيجة يومٍ أُقفل. وإلغاؤه يعيدها null فتُحسب حيّةً من جديد.
+ * Task 121 — approval freezes the system figures on the row: an invoice corrected afterwards does
+ * not change the result of a closed day. Unapproving sets them back to null, so they are computed
+ * live again.
  */
 class ApproveAccountReconciliationAction
 {
@@ -43,8 +44,9 @@ class ApproveAccountReconciliationAction
     }
 
     /**
-     * تاسك 283 (جواب العميل 24/12) — مرتجعٌ عُدِّل في يومٍ معتمَد: الأرقام المجمَّدة تبقى،
-     * وتُوسم المطابقة متى خالفتها أرقام النظام ليراجعها المدير. وتصحيحٌ أعادها كما كانت يرفع الوسم.
+     * Task 283 (client answer 24/12) — a refund revised on an approved day: the frozen figures
+     * stay, and the reconciliation is flagged whenever the system figures differ from them so the
+     * manager reviews it. A correction that restores them lifts the flag.
      */
     public function flagIfChanged(int $branchId, string $date): void
     {

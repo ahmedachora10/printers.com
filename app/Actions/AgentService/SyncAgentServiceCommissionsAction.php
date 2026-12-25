@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\DB;
 class SyncAgentServiceCommissionsAction
 {
     /**
-     * تاسك 153 — يكتب (أو يمحو) عمولة مندوب على خدمة فرع. النوع null يحذف
-     * الصفّ فيعود الموظف يكتب العمولة يدوياً في نقطة البيع. كل صفّ يحمل
-     * المعرّفين، فيخدم نافذة الخدمة ونافذة المندوب معاً.
+     * Task 153 — writes (or clears) an agent's commission on a branch service. A null type deletes
+     * the row, so the employee goes back to typing the commission manually in the POS. Each row
+     * carries both ids, so it serves the service dialog and the agent dialog alike.
      *
      * @param  list<array{agent_id: int, branch_service_id: int, commission_type: ?string, commission_value: ?float}>  $rows
      */
@@ -20,7 +20,7 @@ class SyncAgentServiceCommissionsAction
             foreach ($rows as $row) {
                 $key = ['agent_id' => $row['agent_id'], 'branch_service_id' => $row['branch_service_id']];
 
-                // مفتاحٌ غائب كقيمةٍ فارغة: الطلب يقبل النوع nullable.
+                // A missing key counts as an empty value: the request accepts a nullable type.
                 if (($row['commission_type'] ?? null) === null) {
                     AgentService::query()->where($key)->delete();
 

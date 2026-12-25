@@ -25,8 +25,8 @@ class MergeCustomersRequest extends FormRequest
                 'integer',
                 Rule::exists('customers', 'id')->whereNull('deleted_at'),
                 Rule::notIn([$primary?->id]),
-                // مدير الفرع يدمج عميلاً من عملاء فرعه وحده؛ عميلٌ له حساباتٌ في
-                // فروعٍ أخرى ينقلها الدمج، فذلك للسوبر أدمن.
+                // A branch manager merges customers of their branch alone; a customer with accounts
+                // in other branches has them moved by the merge, so that is for the super admin.
                 function (string $attribute, mixed $value, \Closure $fail) use ($branchId) {
                     if ($branchId !== null && CustomerBranch::where('customer_id', $value)->pluck('branch_id')->unique()->values()->all() !== [$branchId]) {
                         $fail('هذا العميل مسجّل في فروعٍ أخرى — دمجه للإدارة.');

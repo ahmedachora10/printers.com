@@ -6,7 +6,7 @@ export interface TransferSurplus {
     qty: number;
 }
 
-/** تاسك 268: فائض البطاقة في فروع أخرى — يُقترح النقل الداخلي قبل الشراء. */
+/** Task 268: the card's surplus in other branches — an internal transfer is suggested before buying. */
 export default function TransferSurplusHint({ surplus, masterId }: { surplus?: TransferSurplus[]; masterId?: number | null }) {
     const { canRequestTransfer } = usePage<{ canRequestTransfer?: boolean }>().props;
 

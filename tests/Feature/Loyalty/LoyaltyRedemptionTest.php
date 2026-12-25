@@ -58,7 +58,7 @@ describe('Loyalty redemption & tier discount', function () {
         post(route('pos.product.store'), loyaltyPayload(['customer_id' => $customer->id]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // subtotal 30، خصم الذهبي 8% = 2.40، فالإجمالي 27.60 شامل الضريبة
+        // subtotal 30, gold discount 8% = 2.40, so the total is 27.60 including VAT
         expect((float) $invoice->tier_discount_pct)->toBe(8.00)
             ->and((float) $invoice->tier_discount_amount)->toBe(2.40)
             ->and((float) $invoice->total_amount)->toBe(27.60);
@@ -88,12 +88,12 @@ describe('Loyalty redemption & tier discount', function () {
         ]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // subtotal 30، استبدال 500/100 = 5، فالإجمالي 25 شامل الضريبة
+        // subtotal 30, redeeming 500/100 = 5, so the total is 25 including VAT
         expect((int) $invoice->points_redeemed)->toBe(500)
             ->and((float) $invoice->points_discount)->toBe(5.00)
             ->and((float) $invoice->total_amount)->toBe(25.00);
 
-        // 1000 − 500 redeemed = 500، ثم اكتساب FLOOR(25 ÷ 1.15) = 21 → 521
+        // 1000 − 500 redeemed = 500, then earning FLOOR(25 ÷ 1.15) = 21 → 521
         expect(account($customer)->points_balance)->toBe(521);
 
         $this->assertDatabaseHas('loyalty_transactions', [
@@ -128,7 +128,7 @@ describe('Loyalty redemption & tier discount', function () {
         ]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // 30 − 2.40 خصم فئة − 5 نقاط = 22.60 إجمالاً شاملاً للضريبة
+        // 30 − 2.40 tier discount − 5 points = 22.60 total including VAT
         expect((float) $invoice->tier_discount_amount)->toBe(2.40)
             ->and((float) $invoice->points_discount)->toBe(5.00)
             ->and((float) $invoice->total_amount)->toBe(22.60);
@@ -161,12 +161,12 @@ describe('Loyalty redemption & tier discount', function () {
     it('rejects a points discount that exceeds the invoice amount', function () {
         LoyaltyConfig::factory()->create([
             'branch_id' => $this->branch->id,
-            'redemption_rate' => 1, // 1 point = 1 ر.س
+            'redemption_rate' => 1, // 1 point = 1 SAR
             'min_redemption_points' => 1,
         ]);
         $customer = makeIndividual(['points_balance' => 100000]);
 
-        // 1000 points × (1 ر.س/point) = 1000 discount > 30 base → rejected
+        // 1000 points × (1 SAR/point) = 1000 discount > 30 base → rejected
         post(route('pos.product.store'), loyaltyPayload([
             'customer_id' => $customer->id,
             'redeem_points' => 1000,
@@ -204,7 +204,7 @@ describe('Loyalty redemption & tier discount', function () {
         ]));
 
         $invoice = ProductInvoice::firstOrFail();
-        // B2B: no tier discount; خصم المندوب 10% من 30 = 3، فالإجمالي 27 شامل الضريبة
+        // B2B: no tier discount; agent discount 10% of 30 = 3, so the total is 27 including VAT
         expect((float) $invoice->tier_discount_amount)->toBe(0.00)
             ->and((float) $invoice->agent_discount)->toBe(3.00)
             ->and((float) $invoice->total_amount)->toBe(27.00);

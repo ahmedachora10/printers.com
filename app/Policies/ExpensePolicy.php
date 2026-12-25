@@ -18,7 +18,10 @@ class ExpensePolicy
             || $user->roleName->isAccountant();
     }
 
-    /** تاسك 112: المرفق يُفتح بهذه الصلاحية، فلا يصل مستخدمُ فرعٍ آخر إلى مستند فرعٍ غيره. */
+    /**
+     * Task 112: the attachment is opened with this permission, so another branch's user cannot
+     * reach a document of a branch that is not theirs.
+     */
     public function view(User $user, Expense $expense): bool
     {
         return $this->viewAny($user)
@@ -26,8 +29,8 @@ class ExpensePolicy
     }
 
     /**
-     * تاسك 254: المرفق لمن يرى المصروف، وللموظف صاحب فاتورةٍ مربوطة به — قراءةً
-     * فقط، فلا يفتح له هذا شيئاً من مسارات التعديل.
+     * Task 254: the attachment is for whoever sees the expense, and for the employee owning an
+     * invoice linked to it — reading only, so this opens none of the edit routes to them.
      */
     public function viewAttachment(User $user, Expense $expense): bool
     {
@@ -43,12 +46,14 @@ class ExpensePolicy
     }
 
     /**
-     * تاسك 113 — المحاسب يعدّل ويحذف قبل الاعتماد وحده؛ مدير الفرع والسوبر أدمن
-     * دائماً (والتعديل مسجَّلٌ في activity_log). وكلاهما في فرع المصروف.
+     * Task 113 — the accountant edits and deletes before approval only; the branch manager and
+     * super admin always (and the edit is logged in activity_log). All of them within the expense's
+     * branch.
      */
     public function update(User $user, Expense $expense): bool
     {
-        // تاسك 198: مصروف تسوية التوصيل يعدّله مدير الفرع والسوبر أدمن وحدهما — المحاسب يعرض فقط.
+        // Task 198: a delivery settlement expense is edited by the branch manager and super admin
+        // alone — the accountant only views it.
         if ($expense->delivery_provider_id !== null) {
             return $this->approveAny($user) && $this->view($user, $expense);
         }
@@ -57,19 +62,22 @@ class ExpensePolicy
             && ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || ! $expense->isApproved());
     }
 
-    /** تسوية التوصيل لا تُحذف من هنا: تُلغى بسببٍ مسجَّل عبر shipping.settlements.destroy (تاسك 111). */
+    /**
+     * A delivery settlement is not deleted from here: it is cancelled with a recorded reason
+     * through shipping.settlements.destroy (Task 111).
+     */
     public function delete(User $user, Expense $expense): bool
     {
         return $expense->delivery_provider_id === null && $this->update($user, $expense);
     }
 
-    /** تاسك 113 — الاعتماد لمدير الفرع (فرعه) والسوبر أدمن. */
+    /** Task 113 — approval is for the branch manager (their branch) and the super admin. */
     public function approve(User $user, Expense $expense): bool
     {
         return $this->approveAny($user) && $this->view($user, $expense) && ! $expense->isApproved() && ! $expense->isPendingRequest();
     }
 
-    /** تاسك 157 — الموظف يطلب مصروفاً على فاتورته وحدها. */
+    /** Task 157 — the employee requests an expense on their own invoice alone. */
     public function request(User $user, ServiceInvoice $invoice): bool
     {
         return $user->roleName->isEmployee()
@@ -77,7 +85,10 @@ class ExpensePolicy
             && $invoice->branch_id === $user->branchId;
     }
 
-    /** تاسك 157 — قبول الطلب أو رفضه: محاسب الفرع ومديره والسوبر أدمن. */
+    /**
+     * Task 157 — accepting or rejecting the request: the branch's accountant and manager, and the
+     * super admin.
+     */
     public function accept(User $user, Expense $expense): bool
     {
         return $expense->isPendingRequest() && $this->view($user, $expense);

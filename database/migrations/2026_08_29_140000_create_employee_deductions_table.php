@@ -5,15 +5,15 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 74: حسم/خصم تُطبّقه الإدارة على موظف — قصورٌ في الأداء، أو خطأ في التنفيذ،
- * أو عدم التزام بالمهام، أو حالة أخرى — بسببه وقيمته معاً.
+ * Task 74: a deduction management applies to an employee — underperformance, a mistake in
+ * execution, not keeping to their duties, or another case — with both its reason and value.
  *
- * بندٌ مستقلّ لا يُعيد كتابة رقمٍ منشور: `commission_ledger` و`bonus_payments`
- * جدولان غير قابلين للتعديل، وحقن الحسم في أيّهما كان سيشوّه تقرير العمولات
- * والتسويات. فيُعرض الحسم بجانب المستحق ولا يمسّه.
+ * An independent item that rewrites no published figure: `commission_ledger` and `bonus_payments`
+ * are immutable tables, and injecting the deduction into either would have distorted the commission
+ * report and the settlements. So the deduction is shown next to what is due and does not touch it.
  *
- * ⚠️ IMMUTABLE after insert — كنظيره `bonus_payments`: لا تعديل ولا حذف، والإلغاء
- * يكون بقيدٍ معاكس.
+ * ⚠️ IMMUTABLE after insert — like its counterpart `bonus_payments`: no edit and no deletion, and
+ * cancelling is done with a reversing entry.
  */
 return new class extends Migration
 {
@@ -25,7 +25,8 @@ return new class extends Migration
             $table->foreignId('branch_id')->constrained('branches')->cascadeOnDelete();
             $table->decimal('amount', 12, 2);
             $table->string('reason', 50);
-            // نصّ إلزامي حين يكون السبب «أخرى» — العميل طلب السبب والقيمة معاً.
+            // Required text when the reason is "other" — the client asked for the reason and the
+            // value together.
             $table->string('reason_note', 255)->nullable();
             $table->foreignId('deducted_by')->constrained('users');
             $table->timestamp('deducted_at');

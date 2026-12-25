@@ -8,7 +8,10 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/** تاسك 153 — نوع وقيمة عمولة كل مندوب على خدمة فرع؛ النوع null = بلا إعداد. */
+/**
+ * Task 153 — the type and value of each agent's commission on a branch service; a null type = no
+ * setting.
+ */
 class UpdateAgentCommissionsRequest extends FormRequest
 {
     use ValidatesAgentCommissionTerms;
@@ -27,7 +30,7 @@ class UpdateAgentCommissionsRequest extends FormRequest
             'commissions' => ['present', 'array'],
             'commissions.*.agent_id' => [
                 'required',
-                // الربط بالفرع في agent_branch لا users.branch_id (تاسك 20-د).
+                // The branch link is in agent_branch, not users.branch_id (Task 20-d).
                 Rule::exists('agent_branch', 'agent_id')->where('branch_id', $branchId),
             ],
             'commissions.*.commission_type' => ['nullable', Rule::enum(LineAgentCommissionTypeEnum::class)],

@@ -5,7 +5,7 @@ namespace App\Http\Requests\StockTransfer;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/** اعتماد الاستلام بما وصل فعلاً — والنقص يحتاج سببه. */
+/** Approve receipt by what actually arrived — a shortage needs its reason. */
 class ReceiveStockTransferRequest extends FormRequest
 {
     public function authorize(): bool

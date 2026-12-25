@@ -17,16 +17,20 @@ class AnalyticsController extends Controller
 {
     private const TABLES = ['product_invoices', 'service_invoices'];
 
-    /** عدد الفواتير المحصَّلة: المرتجع حدثٌ سالب لا فاتورة، والدفعتان فاتورةٌ واحدة. */
+    /**
+     * Number of collected invoices: a refund is a negative event, not an invoice, and two payments
+     * are one invoice.
+     */
     private const COUNT_EXPR = 'COUNT(DISTINCT CASE WHEN events.realized > 0 THEN events.invoice_id END)';
 
     /** Beyond this span zero-filling would bloat the payload; only actual days are sent. */
     private const MAX_FILLED_DAYS = BuildReportDayRange::MAX_DAYS;
 
     /**
-     * تاسك 283 — رسوم الإيراد (اليومي، النوع، الموظفون، الفروع) من أحداث التحصيل كتقرير
-     * المبيعات: كل دفعة يوم قبضها، والمرتجع سالباً يوم تسجيله. و«أكثر الأوقات» و«أعلى
-     * الخدمات» يقيسان الطلب على الفواتير وسطورها، والمرتجع لا يُنسب إلى سطر، فلا يُطرح منهما.
+     * Task 283 — the revenue charts (daily, type, employees, branches) come from collection events
+     * like the sales report: each payment on the day it was received, and a refund negative on the
+     * day it was recorded. "Busiest times" and "top services" measure demand on invoices and their
+     * lines, and a refund is not attributed to a line, so it is not subtracted from them.
      */
     public function __construct(private readonly CollectionEvents $events) {}
 
@@ -101,8 +105,8 @@ class AnalyticsController extends Controller
             }
         }
 
-        // أجوبة العميل (السؤال 7): حصة المنتجات من فواتير الخدمات — بلا الشحن —
-        // تنتقل إلى خط المنتجات؛ مجموع الخطّين لا يتغيّر.
+        // Client answers (question 7): the products' share of service invoices — without shipping —
+        // moves to the products line; the sum of the two lines does not change.
         $moved = $this->events->handle('service_invoices', $scope)
             ->joinSub(ServiceInvoiceLine::productShares(), 'pf', 'pf.invoice_id', '=', 'events.invoice_id')
             ->groupBy(DB::raw('DATE(events.realized_at)'))
@@ -124,12 +128,13 @@ class AnalyticsController extends Controller
     }
 
     /**
-     * تاسك 114 — «أكثر الأوقات مبيعاً»: فواتير المدى بساعة إنشائها (0..23)، أي
-     * ساعة حضور العميل لا ساعة اعتماد المحاسب. كل الفواتير عدا الملغاة والمرتجعة
-     * — فاتورة الموظف تبقى «مستحقة» حتى تُعتمد، وهي طلبٌ حقيقي في تلك الساعة.
+     * Task 114 — "busiest sales times": the range's invoices by creation hour (0..23), i.e. the
+     * hour the customer came in, not the hour the accountant approved. All invoices except
+     * cancelled and returned — an employee's invoice stays "due" until approved, yet it is a real
+     * order in that hour.
      *
-     * الأوقات مخزَّنةٌ بتوقيت الرياض (APP_TIMEZONE منذ تاسك 33)، فالساعة تُقرأ
-     * كما هي. ما سبق ذلك مخزَّنٌ UTC ويظهر مبكِّراً ثلاث ساعات — تُرك عمداً.
+     * Times are stored in Riyadh time (APP_TIMEZONE since Task 33), so the hour is read as is.
+     * Anything before that is stored in UTC and shows three hours early — left as is on purpose.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array{hour: int, count: int, total: float}>
@@ -269,7 +274,7 @@ class AnalyticsController extends Controller
      */
     private function tierDistribution(array $scope): array
     {
-        // المستوى لكل فرع: يُعدّ على حسابات العملاء في الفروع.
+        // The tier is per branch: counted over the customers' branch accounts.
         $counts = DB::table('customer_branch')
             ->join('customers', 'customers.id', '=', 'customer_branch.customer_id')
             ->whereNull('customers.deleted_at')

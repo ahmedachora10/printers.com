@@ -9,8 +9,9 @@ use Illuminate\Validation\ValidationException;
 class DeleteServiceTemplateAction
 {
     /**
-     * روابط الفروع وما يتبعها (عمولات الموظفين والوكلاء، الخامات، المفضّلة) تُحذف
-     * بالـcascade في قاعدة البيانات؛ المانع الوحيد أن تكون إحدى خدمات الفروع على فاتورة.
+     * Branch links and what follows them (employee and agent commissions, materials, favourites)
+     * are deleted by database cascade; the only blocker is one of the branch services being on an
+     * invoice.
      */
     public function handle(ServiceTemplate $serviceTemplate): void
     {

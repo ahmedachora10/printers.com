@@ -44,14 +44,14 @@ interface PaginatedBranchService {
 interface Props {
     branchServices: PaginatedBranchService;
     serviceTemplates: ServiceTemplateOption[];
-    /** منتجات الفرع المتاحة لربطها كخامة مخزون بخدمة (تاسك 50) */
+    /** The branch's products available for linking to a service as a stock material (Task 50) */
     products: BranchProductOption[];
     userBranch: BranchOption | null;
     employees: BranchEmployee[];
     employeeCommissions: Record<number, EmployeeCommission[]>;
     agents: BranchAgent[];
     agentCommissions: Record<number, AgentCommission[]>;
-    /** «تحويل إلى منتجات»: فئة ووحدة المنتج الجديد */
+    /** "Convert to products": the new product's category and unit */
     productCategories: { id: number; name: string }[];
     productUnits: { id: number; name: string }[];
     filters: { search?: string; status?: string };
@@ -72,7 +72,8 @@ export default function BranchServicesIndex({
 }: Props) {
     const [selected, setSelected] = useState<BranchService[]>([]);
     const [convertOpen, setConvertOpen] = useState(false);
-    // صفحةٌ جديدة أو بحثٌ أو تحويلٌ تمّ: الجدول يُعاد بناؤه فيُفرَّغ التحديد.
+    // A new page, a search or a completed conversion: the table is rebuilt, so the selection is
+    // emptied.
     useEffect(() => setSelected([]), [branchServices]);
 
     const [formOpen, setFormOpen] = useState(false);
@@ -161,8 +162,8 @@ export default function BranchServicesIndex({
             {
                 key: 'isActive',
                 header: 'الحالة',
-                // تاسك 116: القالب قاطعٌ علويّ — خدمةٌ عطّلها مدير النظام لا تُباع
-                // في أي فرع مهما كانت حالة الصفّ، والشاشة تقول السبب.
+                // Task 116: the template is an upper breaker — a service the super admin disabled
+                // does not sell in any branch whatever the row's status, and the screen says why.
                 cell: (s) =>
                     !s.templateIsActive ? (
                         <Badge
@@ -393,7 +394,7 @@ export default function BranchServicesIndex({
                 current={employeesServiceId ? (employeeCommissions[employeesServiceId] ?? []) : []}
             />
 
-            {/* تاسك 153: عمولة كل مندوب على الخدمة */}
+            {/* Task 153: each agent's commission on the service */}
             <BranchServiceAgentsModal
                 key={agentsServiceId ?? 'agents'}
                 open={!!agentsServiceId}
@@ -405,7 +406,7 @@ export default function BranchServicesIndex({
                 current={agentsServiceId ? (agentCommissions[agentsServiceId] ?? []) : []}
             />
 
-            {/* خامات المخزون التي تستهلكها الخدمة (تاسك 50) */}
+            {/* The stock materials the service consumes (Task 50) */}
             <BranchServiceMaterialsModal
                 key={materialsServiceId ?? 'materials'}
                 open={!!materialsServiceId}

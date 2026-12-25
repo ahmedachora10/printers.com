@@ -2,9 +2,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import * as React from 'react';
 
 /**
- * بطاقة رقمٍ واحد أعلى التقرير: أيقونة وعنوان وقيمة، وتلميحٌ اختياري تحتها.
+ * A single-number card at the top of a report: an icon, a title and a value, with an optional hint
+ * below.
  *
- * كانت معرَّفة محلياً في كل صفحة تقرير بالنصّ نفسه؛ هذه نسختها الواحدة.
+ * It used to be defined locally in every report page with the same text; this is its single copy.
  */
 export function SummaryCard({
     icon,

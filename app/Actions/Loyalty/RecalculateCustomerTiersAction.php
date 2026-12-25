@@ -15,30 +15,31 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * إعادة بناء الإنفاق التراكمي وفئة الولاء لكل عميل من فواتيره — تصحيحٌ لمرّة
- * واحدة يُشغَّل بعد تغيير قاعدة الفئات.
+ * Rebuild every customer's cumulative spend and loyalty tier from their invoices — a one-off
+ * correction run after the tier rule changed.
  *
- * سببه أمران اجتمعا فأظهرا عملاء في فئةٍ لا يبلغها إنفاقهم:
+ * Two things combined to show customers in a tier their spend does not reach:
  *
- *  1. الإنفاق كان يُضاف صافياً من الضريبة ويُخصم عند إرجاع الفاتورة شاملاً لها،
- *     فكل مرتجعٍ يقتطع 15% زيادة؛
- *  2. الفئة كانت لا تنزل أبداً، فتبقى معلّقة فوق إنفاقٍ هبط دونها.
+ *  1. spend was added net of VAT but subtracted VAT-inclusive when an invoice was returned, so
+ *     every return took off an extra 15%;
+ *  2. a tier never went down, so it stayed hanging above spend that had dropped below it.
  *
- * وقد صار المقياسان اليوم واحداً — الإجمالي شامل الضريبة — والفئة تتبع الإنفاق
- * صعوداً وهبوطاً، فهذا الإجراء يعيد كتابة التاريخ على القاعدة الجديدة.
+ * Both measures are now the same — the VAT-inclusive total — and the tier follows spend up and
+ * down, so this action rewrites history under the new rule.
  *
- * ما يُحتسب هو ما كان المحرّك ليحتسبه لو عمل بالقاعدة الجديدة من البداية:
- * الفواتير **المدفوعة** وحدها (فالمرتجعة والملغاة تخرج بحالتها)، بلا مندوب على
- * الفاتورة، لعميلٍ **فرد** غير مرتبط بمندوب، في فرعٍ برنامجُ ولائه مفعَّل —
- * ناقصاً ما استُرجع من قيمتها.
+ * What counts is what the engine would have counted had it used the new rule from the start:
+ * **paid** invoices only (returned and cancelled ones drop out by status), with no agent on the
+ * invoice, for an **individual** customer not linked to an agent, in a branch whose loyalty program
+ * is active — minus whatever was refunded of their value.
  *
- * النقاط لا تُمَسّ: رصيدها دفترٌ ثابت لا يُعاد بناؤه، وهذا الإجراء للفئات وحدها.
+ * Points are not touched: their balance is an immutable ledger that is not rebuilt, and this action
+ * is about tiers only.
  */
 class RecalculateCustomerTiersAction
 {
     /**
-     * @param  int|null  $branchId  فرعٌ بعينه، أو كل الفروع حين يكون null
-     * @param  bool  $dryRun  يحسب ويُبلّغ بلا كتابة
+     * @param  int|null  $branchId  A specific branch, or all branches when null
+     * @param  bool  $dryRun  Computes and reports without writing
      * @return array{scanned: int, changed: int, promoted: int, demoted: int, spendCorrected: int, rows: Collection<int, array<string, mixed>>}
      */
     public function handle(?int $branchId = null, bool $dryRun = false, ?User $actor = null): array
@@ -72,11 +73,11 @@ class RecalculateCustomerTiersAction
     {
         $branchId = (int) $config->branch_id;
 
-        // مجاميع الفواتير والمرتجعات تُقرأ للفرع كلّه في أربعة استعلامات، لا
-        // استعلامَين لكل عميل.
+        // Invoice and refund totals are read for the whole branch in four queries, not two per
+        // customer.
         $spendByCustomer = $this->spendByCustomer($branchId);
 
-        // حسابات الفرع لعملائه الأفراد بلا مندوب.
+        // The branch accounts of its individual, agent-less customers.
         $accounts = CustomerBranch::query()
             ->with('customer:id,full_name')
             ->where('branch_id', $branchId)
@@ -125,8 +126,8 @@ class RecalculateCustomerTiersAction
 
             $locked->update(['cumulative_spend' => $spend, 'tier' => $tier]);
 
-            // كل تغيير فئةٍ أثرٌ يُراجَع، تماماً كالتعديل اليدوي — وبلا مسبِّبٍ
-            // حين يُشغَّل الأمر من المُجدوِل.
+            // Every tier change leaves a reviewable trace, just like a manual override — with no
+            // causer when the command runs from the scheduler.
             activity('customers')
                 ->performedOn($locked->customer)
                 ->causedBy($actor)
@@ -152,8 +153,8 @@ class RecalculateCustomerTiersAction
     }
 
     /**
-     * الإنفاق المستحقّ لكل عميل في الفرع: إجمالي فواتيره المدفوعة بلا مندوب،
-     * شاملةً الضريبة، ناقصاً ما استُرجع منها.
+     * The spend each customer in the branch is entitled to: the total of their paid agent-less
+     * invoices, VAT included, minus what was refunded from them.
      *
      * @return Collection<int, float>
      */
@@ -173,15 +174,15 @@ class RecalculateCustomerTiersAction
         $accumulate($this->refundTotals($branchId, ProductInvoice::class, 'product_invoices'), -1);
         $accumulate($this->refundTotals($branchId, ServiceInvoice::class, 'service_invoices'), -1);
 
-        // مرتجعٌ يتجاوز ما احتُسب لا يجعل الإنفاق سالباً.
+        // A refund exceeding what was counted does not make spend negative.
         return $spend->map(fn (float $value) => max(0.0, $value));
     }
 
     /**
-     * إجمالي الفواتير المدفوعة لكل عميل، شاملةً الضريبة.
+     * Total of paid invoices per customer, VAT included.
      *
-     * استبعاد فواتير المناديب يختلف بين النوعين: فاتورة المنتجات تحمل مندوبها في
-     * عمود، وفاتورة الخدمات على جدولٍ وسيط قد يحمل عدّة مناديب.
+     * Excluding agent invoices differs between the two types: a product invoice carries its agent
+     * in a column, a service invoice on a pivot table that may hold several.
      *
      * @param  class-string<ProductInvoice|ServiceInvoice>  $invoiceClass
      * @return Collection<int, float>
@@ -198,9 +199,9 @@ class RecalculateCustomerTiersAction
                 fn ($q) => $q->whereNull('agent_id'),
             )
             ->groupBy('customer_id')
-            // تاسك 93: رسم التوصيل خارج الإنفاق التراكمي، فيُطرح هنا بالمقياس
-            // نفسه الذي أُضيف به في `EarnLoyaltyPointsAction`. وفاتورة المنتجات
-            // بلا عمود شحن، فتُجمع كما كانت.
+            // Task 93: the delivery fee is outside cumulative spend, so it is subtracted here by
+            // the same measure it was added with in `EarnLoyaltyPointsAction`. Product invoices
+            // have no shipping column, so they are summed as before.
             ->selectRaw($invoiceClass === ServiceInvoice::class
                 ? 'customer_id, SUM(total_amount - COALESCE(shipping_fee, 0)) as total'
                 : 'customer_id, SUM(total_amount) as total')
@@ -208,9 +209,10 @@ class RecalculateCustomerTiersAction
     }
 
     /**
-     * ما استُرجع من فواتير الفرع المدفوعة، منسوباً إلى عملائها. المرتجع لا يغيّر
-     * حالة الفاتورة، فلا يُسقطها فلتر «المدفوعة» ولا بدّ من خصمه صراحةً — وبالشرط
-     * نفسه الذي جمعت به الفواتير، وإلا خُصم مرتجعُ فاتورةٍ لم تُحتسب أصلاً.
+     * What was refunded from the branch's paid invoices, attributed to their customers. A refund
+     * does not change the invoice status, so the "paid" filter does not drop it and it must be
+     * subtracted explicitly — under the same condition the invoices were summed with, or the refund
+     * of an invoice that was never counted would be subtracted.
      *
      * @param  class-string<ProductInvoice|ServiceInvoice>  $invoiceClass
      * @return Collection<int, float>
@@ -239,8 +241,8 @@ class RecalculateCustomerTiersAction
                 fn ($q) => $q->whereNull("{$table}.agent_id"),
             )
             ->groupBy("{$table}.customer_id")
-            // تاسك 93: ما رُدّ من الشحن لم يدخل الإنفاق أصلاً فلا يخرج منه —
-            // ويُقرأ من قرار المحاسب المكتوب على صفّ المرتجع لا نسبياً.
+            // Task 93: refunded shipping never entered spend, so it does not leave it — read from
+            // the accountant's decision written on the refund row, not proportionally.
             ->selectRaw($invoiceClass === ServiceInvoice::class
                 ? "{$table}.customer_id as customer_id, SUM(refunds.amount - COALESCE(refunds.shipping_refunded, 0)) as total"
                 : "{$table}.customer_id as customer_id, SUM(refunds.amount) as total")

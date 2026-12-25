@@ -5,11 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 45: مدير الفرع يضيف خدمة جديدة دون الرجوع للأدمن.
+ * Task 45: the branch manager adds a new service without going back to the admin.
  *
- * القالب صار له مالك: `branch_id = NULL` خدمة عامة يراها كل الفروع (وهو حال كل
- * الخدمات القائمة، فلا تتأثر البيانات)، و`branch_id` مملوءاً خدمةٌ أنشأها مدير
- * فرع فلا تظهر إلا في فرعه وعند السوبر أدمن.
+ * A template now has an owner: `branch_id = NULL` is a general service every branch sees (as all
+ * existing services are, so no data is affected), and a filled `branch_id` is a service a branch
+ * manager created, so it appears only in their branch and to the super admin.
  */
 return new class extends Migration
 {

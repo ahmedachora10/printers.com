@@ -99,8 +99,8 @@ export default function AgentsIndex({ items, agentTypes, discountModes, branches
             {
                 key: 'mode',
                 header: 'نمط العمولة',
-                // Terms are per branch, so show «متعدد» rather than one branch's
-                // mode standing in for all of them.
+                // Terms are per branch, so show "multiple" rather than one branch's mode standing
+                // in for all of them.
                 cell: (item) => {
                     const modes = new Set(item.branches?.map((b) => b.discountMode));
 

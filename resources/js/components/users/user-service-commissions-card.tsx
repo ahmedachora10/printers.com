@@ -29,14 +29,15 @@ function initialRates(services: UserServiceCommission[]): RateMap {
 
 export default function UserServiceCommissionsCard({ userId, canEdit, services, onSaved }: Props) {
     const [rates, setRates] = useState<RateMap>(() => initialRates(services));
-    // تاسك 84: التحديد الجماعي — حالةُ عرضٍ خالصة لا تُرسل إلى الخادم أصلاً.
+    // Task 84: bulk selection — pure view state that is never sent to the server.
     const [selected, setSelected] = useState<Set<number>>(() => new Set());
     const [bulkRate, setBulkRate] = useState<RateValue>(EMPTY);
     const [search, setSearch] = useState('');
     const { transform, put, processing } = useForm({});
 
-    // تاسك 188: التحديد والتطبيق الجماعي على الظاهر وحده — وإلا طُبِّق على ما لا يراه المستخدم.
-    // الحفظ يبقى يرسل كل الخدمات فلا يضيع ما خارج البحث.
+    // Task 188: bulk selection and apply are on the visible ones alone — otherwise it would apply
+    // to what the user does not see. Saving still sends all the services, so nothing outside the
+    // search is lost.
     const term = search.trim().toLowerCase();
     const visible = term ? services.filter((s) => s.serviceName.toLowerCase().includes(term)) : services;
     const selectedIds = visible.map((s) => s.branchServiceId).filter((id) => selected.has(id));
@@ -57,9 +58,9 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
     }
 
     /**
-     * يملأ الخانات ولا يحفظ: الحفظ يبقى بزرّ «حفظ العمولات» فيرى المستخدم ما
-     * سيُحفظ ويستثني ما شاء قبل الإرسال — وتطبيقٌ يحفظ مباشرة يجعل خطأً واحداً
-     * يمسّ ثلاث عشرة خدمة دفعةً واحدة.
+     * Fills the fields and does not save: saving stays with the save commissions button, so the
+     * user sees what will be saved and excludes what they like before sending — an apply that saves
+     * directly would make one mistake touch thirteen services at once.
      */
     function applyRate(ids: number[], rate: RateValue) {
         if (ids.length === 0) return;
@@ -69,8 +70,8 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
 
     function handleSave() {
         transform(() => ({
-            // الفراغ يعني null أي «لا صفّ» أي 0% (قاعدة M15)، ولا يُحوَّل إلى صفرٍ
-            // رقميّ: الفرق بينهما هو ما يميّز «لم يُحدَّد» عن «حُدِّد صفراً».
+            // Empty means null, i.e. "no row", i.e. 0% (the M15 rule), and is not turned into a
+            // numeric zero: the difference between them is what tells "not set" from "set to zero".
             commissions: services.map((s) => ({ branch_service_id: s.branchServiceId, ...ratePayload(rates[s.branchServiceId]) })),
         }));
 
@@ -160,7 +161,7 @@ export default function UserServiceCommissionsCard({ userId, canEdit, services, 
                                 .sort((a, b) => Number(a.isProduct) - Number(b.isProduct))
                                 .map((s, i, rows) => (
                                     <div key={s.branchServiceId}>
-                                        {/* أجوبة العميل (السؤال 5): المنتجات في قسمٍ وحدها بعد الخدمات. */}
+                                        {/* Client answers (question 5): products in a section of their own after services. */}
                                         {s.isProduct && !rows[i - 1]?.isProduct && (
                                             <p className="text-muted-foreground pt-2 pb-1 text-xs font-semibold">المنتجات</p>
                                         )}

@@ -7,22 +7,22 @@ use App\Models\DeliveryZone;
 use Illuminate\Validation\ValidationException;
 
 /**
- * تاسك 93 — حارس التداخل بين شرائح المسافة.
+ * Task 93 — guard against overlapping distance zones.
  *
- * شريحتان نشطتان متداخلتان في فرعٍ واحد (0–5 و3–8) تجعلان الاختيار التلقائي
- * بالمسافة غامضاً: المسافة 4 تقع في كلتيهما، فيتبع السعرُ ترتيبَ الصفوف لا
- * قاعدةً يفهمها أحد. يُرفض الحفظ عند التداخل بدل أن يُترك للمصادفة.
+ * Two active overlapping zones in one branch (0–5 and 3–8) make automatic selection by distance
+ * ambiguous: distance 4 falls in both, so the price follows row order rather than a rule anyone
+ * understands. Saving is refused on overlap instead of leaving it to chance.
  *
- * الأحياء لا تتداخل بطبيعتها — لا مدى لها تُقاس به — فتمرّ بلا فحص.
+ * Districts do not overlap by nature — they have no range to measure — so they pass unchecked.
  *
- * المدى نصف مفتوح (`from <= d < to`) كما في `DeliveryZone::coversDistance()`،
- * فشريحة 0–5 وشريحة 5–10 **لا** تتداخلان: الخامس يخصّ الثانية وحدها.
+ * The range is half-open (`from <= d < to`) as in `DeliveryZone::coversDistance()`, so zones 0–5
+ * and 5–10 do **not** overlap: five belongs to the second only.
  */
 trait GuardsZoneOverlap
 {
     /**
      * @param  array<string, mixed>  $data
-     * @param  DeliveryZone|null  $ignore  الصفّ المُعدَّل — لا يُقاس تداخله مع نفسه
+     * @param  DeliveryZone|null  $ignore  The row being edited — its overlap with itself is not measured
      */
     protected function assertNoOverlap(array $data, int $branchId, ?DeliveryZone $ignore = null): void
     {
@@ -34,7 +34,7 @@ trait GuardsZoneOverlap
             return;
         }
 
-        // الشريحة المعطّلة لا تدخل الاختيار التلقائي، فتداخلها لا يضرّ.
+        // A disabled zone takes no part in automatic selection, so its overlap is harmless.
         if (! ($data['is_active'] ?? true)) {
             return;
         }
@@ -55,8 +55,8 @@ trait GuardsZoneOverlap
             $otherFrom = (float) $zone->from_km;
             $otherTo = $zone->to_km !== null ? (float) $zone->to_km : null;
 
-            // مدَيان نصف مفتوحين يتداخلان متى بدأ كلٌّ منهما قبل نهاية الآخر.
-            // النهاية الفارغة = ما لا نهاية له.
+            // Two half-open ranges overlap when each starts before the other ends. An empty end =
+            // infinity.
             $startsBeforeOtherEnds = $otherTo === null || $from < $otherTo;
             $otherStartsBeforeEnds = $to === null || $otherFrom < $to;
 

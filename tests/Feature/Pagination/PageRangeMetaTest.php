@@ -13,9 +13,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 78: «عرض 11‑16 من أصل 16» في صفحةٍ تحمل صفّاً واحداً. الصفوف لم تضع —
- * الواجهة كانت تعيد حساب المدى بحجم صفحةٍ مفترض (10) بينما الكنترولرات تصفّح
- * بـ8 و12 و15 و20. فالمدى صار يصل من الخادم في كل ترويسة.
+ * Task 78: "showing 11‑16 of 16" on a page carrying a single row. The rows were not lost — the UI
+ * was recomputing the range with an assumed page size (10) while the controllers paginate by 8, 12,
+ * 15 and 20. So the range now arrives from the server in every meta.
  */
 describe('page range meta', function () {
     beforeEach(function () {
@@ -68,8 +68,8 @@ describe('page range meta', function () {
 
         $customer = Customer::factory()->create(['branch_id' => $branch->id]);
 
-        // سجلّ نقاط العميل يُصفّح بعشرة عبر pagedProp — ترويسةٌ يبنيها النظام
-        // بنفسه لا مُصفِّح Laravel، وكانت بلا مدى.
+        // The customer's points log is paginated by ten through pagedProp — a meta the system
+        // builds itself, not Laravel's paginator, and it had no range.
         LoyaltyTransaction::factory()->count(11)->create(['customer_id' => $customer->id]);
 
         $this->actingAs($branchAdmin)

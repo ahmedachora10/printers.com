@@ -60,12 +60,12 @@ function something()
 }
 
 /**
- * Set the terms an agent (مندوب) works on inside one branch.
+ * Set the terms an agent works on inside one branch.
  *
- * An agent may be linked to several branches on different terms, so the rate and
- * mode live on the `agent_branch` link — `agent_profiles` only holds the defaults
- * an operator sees pre-filled. Every calculator reads the link, so this is what a
- * test must set to control an invoice's agent discount or rebate.
+ * An agent may be linked to several branches on different terms, so the rate and mode live on the
+ * `agent_branch` link — `agent_profiles` only holds the defaults an operator sees pre-filled. Every
+ * calculator reads the link, so this is what a test must set to control an invoice's agent discount
+ * or rebate.
  *
  * @param  array<string, mixed>  $terms  discount_mode / discount_type / rate
  */
@@ -76,7 +76,8 @@ function setAgentBranchTerms(User $agent, int $branchId, array $terms): void
             'discount_mode' => $terms['discount_mode'] ?? $agent->agentProfile->discount_mode->value,
             'discount_type' => $terms['discount_type'] ?? $agent->agentProfile->discount_type->value,
             'rate' => $terms['rate'] ?? $agent->agentProfile->rate,
-            // تاسك 69: خصم خامات السطر من قاعدة عمولة النسبة. الافتراض false.
+            // Task 69: subtracting the line's materials from the percentage commission's base. The
+            // default is false.
             'deduct_materials' => $terms['deduct_materials'] ?? false,
         ],
     ]);
@@ -85,11 +86,12 @@ function setAgentBranchTerms(User $agent, int $branchId, array $terms): void
 }
 
 /**
- * The id of a payment method the branch may use, creating a shared global one
- * the first time it is asked for.
+ * The id of a payment method the branch may use, creating a shared global one the first time it is
+ * asked for.
  *
- * طريقة الدفع صارت إلزامية على كل فاتورة عند الإنشاء والتعديل، فكل حمولة نقطة
- * بيع تحتاج معرِّف طريقة. وأغلب الاختبارات لا تعنيها الطريقة نفسها، فتكتفي بهذه:
+ * The payment method became mandatory on every invoice when creating and editing, so every POS
+ * payload needs a method id. Most tests are not concerned with the method itself, so this is enough
+ * for them:
  *
  *     'payment_method_id' => paymentMethodId(),
  */
@@ -106,14 +108,15 @@ function paymentMethodId(?int $branchId = null): int
 /**
  * Give a service invoice a usable payment method, then return it.
  *
- * تاسك 59: لم يعد يُعتمد اعتماد فاتورة بلا طريقة دفع. الاختبارات التي تعنيها
- * العمولة أو النقاط أو المرتجع لا تعنيها طريقة الدفع، فتلفّ الفاتورة بهذه
- * الدالة قبل مسار الاعتماد بدل تكرار إنشاء الطريقة في كل ملف:
+ * Task 59: an invoice without a payment method can no longer be approved. Tests concerned with
+ * commission, points or refunds are not concerned with the payment method, so they wrap the invoice
+ * in this function before the approval route instead of repeating the method's creation in every
+ * file:
  *
  *     ->patch(route('invoices.service.pay', payable($invoice)))
  *
- * تُختار أول طريقة يراها فرع الفاتورة (عامة أو خاصة به)، وتُنشأ طريقة عامة إن
- * لم توجد أي طريقة بعد.
+ * The first method the invoice's branch sees is picked (general or its own), and a general method
+ * is created if there is none yet.
  */
 function payable(ServiceInvoice $invoice): ServiceInvoice
 {
@@ -132,10 +135,11 @@ function payable(ServiceInvoice $invoice): ServiceInvoice
 }
 
 /**
- * تاسك 135 — استرجاع الموظف لفاتورته. ما حُصِّل منه مالٌ يرفع طلباً فقط، فتُكمل
- * هذه الدالة دورته: يعتمده مدير الفرع (مالك الفرع) بطريقة ردٍّ من طرق فرعها.
- * تُرجع استجابة الاعتماد — أو استجابة الموظف متى لم يُرفع طلب — ويعود
- * الموظف هو المستخدم الفاعل بعدها.
+ * Task 135 — the employee returning their invoice. When money was collected on it they only raise a
+ * request, so this function completes its cycle: the branch manager (the branch owner) approves it
+ * with a refund method from the branch's methods. It returns the approval response — or the
+ * employee's response when no request was raised — and the employee is the acting user again
+ * afterwards.
  */
 function returnServiceInvoice(ServiceInvoice $invoice, array $data = []): TestResponse
 {
@@ -157,9 +161,9 @@ function returnServiceInvoice(ServiceInvoice $invoice, array $data = []): TestRe
 }
 
 /**
- * تاسك 217 — فاتورةٌ أنشأها الاختبار مباشرةً (بلا الإجراءات) يُكتب دفتر مندوبها
- * كما تكتبه الإجراءات، بتاريخ سدادها. وختم «صُرف» القديم الذي يضعه الاختبار على
- * صفّ المندوب أو الفاتورة ينتقل إلى قيوده — وهو ما يقرؤه الكود الآن.
+ * Task 217 — an invoice the test created directly (without the actions) has its agent ledger
+ * written as the actions write it, on its settlement date. The old "paid out" stamp the test puts
+ * on the agent's row or the invoice moves to its entries — which is what the code reads now.
  */
 function syncAgentLedger(ProductInvoice|ServiceInvoice $invoice): void
 {
@@ -175,15 +179,15 @@ function syncAgentLedger(ProductInvoice|ServiceInvoice $invoice): void
 }
 
 /**
- * حساب العميل في فرعه — نقاطه ومستواه وإنفاقه وائتمانه ومندوبه (customer_branch)،
- * مقروءاً من قاعدة البيانات. بلا فرع: حسابه الوحيد.
+ * The customer's account in their branch — their points, tier, spend, credit and agent
+ * (customer_branch), read from the database. Without a branch: their only account.
  */
 function account(Customer $customer, ?int $branchId = null): CustomerBranch
 {
     return $customer->accounts()->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->sole();
 }
 
-/** تاسك 253: id سبب الحسم باسمه — الهجرة تبذر الأربعة الأصلية. */
+/** Task 253: the id of the deduction reason by its name — the migration seeds the original four. */
 function deductionReasonId(string $name): int
 {
     return (int) DeductionReason::where('name', $name)->value('id');

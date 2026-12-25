@@ -5,9 +5,10 @@ namespace App\Actions\DeliveryZone;
 use App\Enums\DeliveryZoneTypeEnum;
 
 /**
- * صفّ الحيّ لا يقيس مسافةً، فحدّاه يُفرغان هنا مرّةً واحدة قبل الحفظ — ولا
- * يُترك ذلك للواجهة: مستخدمٌ يبدّل النوع من «مسافة» إلى «حي» بعد أن كتب الحدود
- * كان سيخزّن صفّ حيٍّ يحمل مدىً لا معنى له، ثم يقرؤه `coversDistance()` يوماً ما.
+ * A district row measures no distance, so its bounds are cleared here once before saving — and not
+ * left to the UI: a user switching the type from "distance" to "district" after typing the bounds
+ * would have stored a district row with a meaningless range, which `coversDistance()` would read
+ * some day.
  */
 trait NormalizesZoneRange
 {
@@ -28,8 +29,8 @@ trait NormalizesZoneRange
             return $data;
         }
 
-        // السلسلة الفارغة من نموذجٍ لم يُملأ حقلُه ليست صفراً — الشريحة المفتوحة
-        // نهايتها `null`، والفرق بينهما هو الفرق بين «حتى صفر» و«بلا نهاية».
+        // An empty string from a field left blank is not zero — an open-ended zone has a `null`
+        // end, and that is the difference between "up to zero" and "no end".
         $data['to_km'] = isset($data['to_km']) && $data['to_km'] !== '' ? $data['to_km'] : null;
 
         return $data;

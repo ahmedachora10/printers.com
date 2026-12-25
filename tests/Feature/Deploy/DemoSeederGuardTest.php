@@ -9,13 +9,15 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * faker حزمةُ تطوير، ودالّة fake() لا تُعرَّف إلا إن وُجد ‎\Faker\Factory‎ عند
- * الإقلاع. فزارعُ المصانع على خادمٍ ثُبّت بـ ‎--no-dev‎ يقع في «Call to
- * undefined function fake()» بعد الهجرات — وهو ما وقع في نشرة 2 سبتمبر 2026.
+ * faker is a development package, and the fake() function is defined only if \Faker\Factory is
+ * found at boot. So a factory-based seeder on a server installed with --no-dev hits "Call to
+ * undefined function fake()" after the migrations — which is what happened in the 2 September 2026
+ * release.
  *
- * والعلاج تثبيتُ حزم التطوير قبل الزرع؛ فالمنع لم يعد لغياب faker، بل لتعذّر
- * جلبها. ولا سبيل إلى نزع faker من جهاز التطوير، فتُحاكى غيبتها؛ وحضور
- * composer يُثبَّت بدل أن يُترك لصدفة الجهاز.
+ * The remedy is installing the development packages before seeding; so the block is no longer for
+ * faker's absence but for being unable to fetch it. There is no way to remove faker from the
+ * development machine, so its absence is simulated; and composer's presence is pinned rather than
+ * left to the machine's luck.
  */
 afterEach(function () {
     DeploySeeders::assumeFakerAvailable(null);
@@ -42,7 +44,8 @@ it('يُعلّم زارع المصانع غير قابلٍ للتشغيل حين
 
     expect($seeders['UserSeeder']['runnable'])->toBeFalse()
         ->and($seeders['DatabaseSeeder']['runnable'])->toBeFalse()
-        // المرجعيّ لا يمسّ مصنعاً، فلا شأن له بحزم التطوير.
+        // The reference seeder touches no factory, so the development packages are no concern of
+        // it.
         ->and($seeders['RolesAndPermissionsSeeder']['runnable'])->toBeTrue()
         ->and($seeders['CitySeeder']['runnable'])->toBeTrue();
 });
@@ -56,7 +59,7 @@ it('يُبقيه متاحاً حين تغيب faker ويحضر composer ليجل
     expect($seeders['UserSeeder']['runnable'])->toBeTrue()
         ->and(DeploySeeders::blocked(['UserSeeder']))->toBe([])
         ->and(DeploySeeders::needsDevInstall(['UserSeeder']))->toBeTrue()
-        // المرجعيّ لا يستدعي تثبيتاً.
+        // The reference seeder does not call for an install.
         ->and(DeploySeeders::needsDevInstall(['CitySeeder']))->toBeFalse();
 });
 
@@ -157,8 +160,8 @@ it('يردّ الخطأ JSON لا صفحةً كاملة، مهما كانت تر
     DeploySeeders::assumeFakerAvailable(false);
     ComposerBinary::assume(null);
 
-    // الشاشة تطلب النصّ لأن النشر الناجح يُدفَق نصّاً؛ فلا يجوز أن يتحوّل
-    // خطأ التحقّق إلى إعادة توجيهٍ تُدفع إلى صندوق المخرجات صفحةً كاملة.
+    // The screen requests text because a successful deployment is streamed as text; so a validation
+    // error must not turn into a redirect that pushes a whole page into the output box.
     $response = $this->actingAs($admin)->post(
         route('deployment.run'),
         [

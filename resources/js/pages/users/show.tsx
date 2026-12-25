@@ -76,7 +76,7 @@ interface Props {
     commissionHistory: UserCommissionLedgerItem[];
     invoiceHistory: UserInvoiceHistoryItem[];
     serviceCommissions: UserServiceCommission[];
-    /** تاسك 257 — سجلّ الراتب، الأحدث أولاً. */
+    /** Task 257 — the salary record, newest first. */
     salaryHistory: { id: number; month: string; salary: number }[];
     roles: RoleOption[];
     branches: BranchOption[];
@@ -207,7 +207,7 @@ export default function UserShow({
                                         </p>
                                     </div>
                                 </div>
-                                {/* تاسك 257: كل راتبٍ وشهرُ سريانه — راتب كل شهرٍ مضى يبقى كما كان. */}
+                                {/* Task 257: each salary and its effective month — every past month's salary stays as it was. */}
                                 {salaryHistory.length > 0 && (
                                     <div className="mt-4">
                                         <p className="text-muted-foreground mb-2 text-sm">سجلّ الراتب</p>

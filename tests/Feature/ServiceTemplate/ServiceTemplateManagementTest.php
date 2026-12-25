@@ -76,9 +76,9 @@ describe('ServiceTemplate Management', function () {
         ])->assertSessionHasErrors(['name']);
     });
 
-    // تاسك 45 قلب هذه القاعدة: مدير الفرع صار ينشئ خدماته بنفسه — لكن لفرعه
-    // وحده، فمن لا فرع يملكه لا ينشئ شيئاً (وإلا خرجت خدمة عامة بالخطأ).
-    // الحالة الموجبة في BranchOwnedServiceTemplateTest.
+    // Task 45 reversed this rule: the branch manager now creates their services themselves — but
+    // for their branch alone, so whoever owns no branch creates nothing (otherwise a general
+    // service would come out by mistake). The positive case is in BranchOwnedServiceTemplateTest.
     it('prevents a branch-admin with no owned branch from creating service templates', function () {
         $branchAdmin = User::factory()->create();
         $branchAdmin->addRole('branch-admin');

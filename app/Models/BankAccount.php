@@ -7,7 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 
-/** تاسك 187 — حساب بنكي للشركة في فرع؛ يُختار في مصروف «تحويل بنكي من حساب الشركة». */
+/**
+ * Task 187 — a company bank account in a branch; chosen on a "bank transfer from the company
+ * account" expense.
+ */
 class BankAccount extends Model
 {
     use SoftDeletes;
@@ -20,7 +23,7 @@ class BankAccount extends Model
         return $this->belongsTo(Branch::class);
     }
 
-    /** «الراجحي — الرئيسي ••1234» كما يظهر في القوائم والتقارير. */
+    /** "Al Rajhi — Main ••1234" as shown in lists and reports. */
     public function label(): string
     {
         return implode(' ', array_filter([
@@ -30,8 +33,8 @@ class BankAccount extends Model
     }
 
     /**
-     * خيارات المنتقي: حسابات الفرع، أو كل الفروع للسوبر أدمن (null) مع اسم الفرع —
-     * والواجهة تصفّيها بفرع المصروف كما تصفّي الفئات.
+     * Picker options: the branch's accounts, or all branches for the super admin (null) with the
+     * branch name — and the UI filters them by the expense's branch as it filters categories.
      *
      * @return Collection<int, array{id: int, name: string, branchId: int}>
      */

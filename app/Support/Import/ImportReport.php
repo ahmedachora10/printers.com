@@ -26,8 +26,8 @@ class ImportReport implements Arrayable
     public function __construct(public readonly bool $dryRun = false) {}
 
     /**
-     * Declare a counter up front so it shows as zero rather than vanishing —
-     * "0 فئة جديدة" is information; a missing tile is a question.
+     * Declare a counter up front so it shows as zero rather than vanishing — "0 new categories" is
+     * information; a missing tile is a question.
      */
     public function declareCounter(string $key, string $label, string $tone = 'info'): self
     {

@@ -13,15 +13,17 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
- * تاسك 74: حسمٌ مطبَّق على موظف بسببه وقيمته.
+ * Task 74: a deduction applied to an employee, with its reason and value.
  *
- * تاسك 126: يُعدَّل بعد الإدراج — قيمةً وسبباً وتاريخاً، وكلُّ تغييرٍ مكتوبٌ في
- * سجلّ النشاط فيبقى ما رآه الموظف في إشعاره مقروءاً. والموظف المحسوم عليه لا
- * يُغيَّر: نقلُ الحسم من ذمّةٍ إلى أخرى حذفٌ وتسجيلٌ جديد.
+ * Task 126: it is editable after being entered — value, reason and date — and every change is
+ * written in the activity log, so what the employee saw in their notification stays readable. The
+ * deducted employee cannot be changed: moving a deduction from one person to another is a deletion
+ * and a new entry.
  *
- * ويُحذف كذلك: الحسم بندٌ مستقلّ لا تُبنى عليه فاتورةٌ ولا صفُّ عمولة، فإلغاؤه
- * بقيدٍ معاكس كان يُضاعف السطور في كشفٍ يقرؤه الموظف نفسه. والحذف `SoftDeletes`،
- * فيختفي من كل عرضٍ ومجموع ويبقى أثره للمراجعة.
+ * It can be deleted too: a deduction is an independent item with no invoice or commission row built
+ * on it, so cancelling it with a reversing entry used to double the lines in a statement the
+ * employee themselves reads. The deletion is `SoftDeletes`, so it disappears from every view and
+ * total while its trace remains for review.
  */
 class EmployeeDeduction extends Model
 {
@@ -42,7 +44,7 @@ class EmployeeDeduction extends Model
         'notes',
     ];
 
-    /** السبب يُقرأ مع كل حسم (التسمية والإشعار والتقرير). */
+    /** The reason is read with every deduction (label, notification and report). */
     protected $with = ['reason'];
 
     protected $casts = [
@@ -50,15 +52,16 @@ class EmployeeDeduction extends Model
         'deducted_at' => 'datetime',
     ];
 
-    /** تاسك 126: القديم والجديد للحقول المتغيّرة وحدها — سجلّ تعديلات الحسم. */
+    /** Task 126: old and new for the changed fields alone — the deduction's edit log. */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()->logFillable()->logOnlyDirty()->dontSubmitEmptyLogs()->useLogName('incentives');
     }
 
     /**
-     * الخصومات الواقعة داخل مدى تاريخين — نظير `IncentivePlan::inPeriodRange`،
-     * إلا أن للحسم تاريخاً فعلياً فيُقارَن به مباشرة.
+     * The deductions falling within a date range — the counterpart of
+     * `IncentivePlan::inPeriodRange`, except that a deduction has an actual date, so it is compared
+     * directly.
      *
      * @param  Builder<self>  $query
      */
@@ -81,7 +84,7 @@ class EmployeeDeduction extends Model
         return $this->belongsTo(Branch::class);
     }
 
-    /** تاسك 253. @return BelongsTo<DeductionReason, $this> */
+    /** Task 253. @return BelongsTo<DeductionReason, $this> */
     public function reason(): BelongsTo
     {
         return $this->belongsTo(DeductionReason::class, 'deduction_reason_id');
@@ -93,7 +96,7 @@ class EmployeeDeduction extends Model
         return $this->belongsTo(User::class, 'deducted_by');
     }
 
-    /** السبب كما يُقرأ: اسمه وشرحه (الحسومات القديمة قد تخلو من الشرح). */
+    /** The reason as read: its name and explanation (old deductions may lack an explanation). */
     public function reasonLabel(): string
     {
         return $this->reason_note

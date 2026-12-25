@@ -17,9 +17,9 @@ use Illuminate\Testing\TestResponse;
 uses(RefreshDatabase::class);
 
 /**
- * موعد تسليم العمل (delivery_at) على فاتورة الخدمة: يُحفظ ويُسترجع، ويُرفض
- * الموعد الماضي، ويظهر في المورد وفي قائمة الفواتير وفلترها، ويُذكَّر به صاحب
- * الفاتورة قبل الموعد بيوم.
+ * The work delivery date (delivery_at) on a service invoice: it is saved and retrieved, a past date
+ * is rejected, it appears in the resource and in the invoice list and its filters, and the invoice
+ * owner is reminded of it a day before it is due.
  */
 function deliveryBranchService(int $branchId): BranchService
 {
@@ -40,7 +40,7 @@ function deliveryBranchService(int $branchId): BranchService
         ->firstOrFail();
 }
 
-/** فاتورة خدمة جاهزة بموعد تسليم — لا يوجد factory لـ ServiceInvoice. */
+/** A ready service invoice with a delivery date — there is no factory for ServiceInvoice. */
 function deliveryInvoice(int $branchId, int $userId, mixed $deliveryAt, InvoiceStatusEnum $status = InvoiceStatusEnum::DUE): ServiceInvoice
 {
     return ServiceInvoice::create([
@@ -57,7 +57,7 @@ function deliveryInvoice(int $branchId, int $userId, mixed $deliveryAt, InvoiceS
     ]);
 }
 
-/** معرّفات الفواتير التي أعادتها قائمة الفواتير لهذا الطلب. */
+/** The ids of the invoices the invoice list returned for this request. */
 function deliveryListIds(TestResponse $response): array
 {
     $ids = [];
@@ -87,7 +87,7 @@ describe('Service invoice delivery date', function () {
     });
 
     it('saves the delivery date and time on a service invoice', function () {
-        // بعد غد الساعة 14:30 — موعد صالح في المستقبل.
+        // The day after tomorrow at 14:30 — a valid date in the future.
         $deliveryAt = now()->addDays(2)->setTime(14, 30);
 
         $this->actingAs($this->employee)
@@ -101,7 +101,7 @@ describe('Service invoice delivery date', function () {
 
         $invoice = ServiceInvoice::firstOrFail();
 
-        // يُخزَّن بدقّة الدقيقة، بالثواني مصفّرة.
+        // Stored to the minute, with the seconds zeroed.
         expect($invoice->delivery_at->format('Y-m-d H:i:s'))->toBe($deliveryAt->format('Y-m-d H:i').':00');
     });
 
@@ -222,7 +222,7 @@ describe('Service invoice delivery date', function () {
                 ->where('invoice.deliveryAt', $invoice->delivery_at->toIso8601String())
                 ->where('invoice.deliveryStatus', 'upcoming'));
 
-        // ورقة الطباعة تحمل الموعد كذلك.
+        // The print sheet carries the date as well.
         $this->actingAs($this->employee)
             ->get(route('invoices.print', ['type' => 'service', 'id' => $invoice->id]))
             ->assertOk()
@@ -269,10 +269,10 @@ describe('Service invoice delivery date', function () {
         $overdue = deliveryInvoice($this->branch->id, $this->employee->id, now()->subDay()->setTime(10, 0));
         $dueToday = deliveryInvoice($this->branch->id, $this->employee->id, now()->setTime(20, 0));
 
-        // موعدها بعيد — لا يلتقطها أيّ من الفلترين.
+        // Its date is far off — neither filter picks it up.
         deliveryInvoice($this->branch->id, $this->employee->id, now()->addDays(4)->setTime(10, 0));
 
-        // ملغاة ومتأخرة — لا ينتظر أحد تسليمها.
+        // Cancelled and overdue — nobody is waiting for its delivery.
         deliveryInvoice(
             $this->branch->id,
             $this->employee->id,
@@ -293,7 +293,7 @@ describe('Service invoice delivery date', function () {
 
         $tomorrow = deliveryInvoice($this->branch->id, $this->employee->id, now()->addDay()->setTime(10, 0));
 
-        // بعد غد — خارج نطاق التذكير.
+        // The day after tomorrow — outside the reminder's range.
         deliveryInvoice($this->branch->id, $this->employee->id, now()->addDays(2)->setTime(10, 0));
 
         $this->artisan(NotifyUpcomingDeliveriesCommand::class)->assertSuccessful();

@@ -8,7 +8,10 @@ import { type FormEvent } from 'react';
 
 interface Props {
     appName: string;
-    /** لا مفتاحَ مضبوطٌ على الخادم — فلا سبيل إلى الفتح، ويُقال ذلك بدل تركه يُجرِّب. */
+    /**
+     * No key is configured on the server — so there is no way to unlock, and that is said instead
+     * of leaving them to keep trying.
+     */
     configured: boolean;
 }
 

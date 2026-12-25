@@ -35,7 +35,8 @@ class CreateUserAction
             // Password is hashed via the model's 'hashed' cast.
             $user = User::create($data);
 
-            // تاسك 257: راتب الموظف الجديد يسري من شهر تعيينه، وإلا من هذا الشهر.
+            // Task 257: a new employee's salary takes effect from their hiring month, otherwise
+            // from this month.
             if ((float) $salary > 0) {
                 $user->setSalary($salary, $user->joined_date ?? CarbonImmutable::now());
             }

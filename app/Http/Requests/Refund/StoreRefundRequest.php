@@ -23,14 +23,16 @@ class StoreRefundRequest extends FormRequest
             'invoice_id' => ['required', 'integer'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'reason' => ['required', 'string', 'max:1000'],
-            // فواتير المنتجات تعيد بضاعتها، وفواتير الخدمات تعيد خاماتها.
+            // Product invoices return their goods, and service invoices their materials.
             'reverse_stock' => ['nullable', 'boolean'],
-            // تاسك 93: هل تُردّ قيمة التوصيل للعميل؟ قرارُ المحاسب لكل حالة،
-            // ويُكتب على صفّ المرتجع بدل أن يُستنتج من المبلغ.
+            // Task 93: is the delivery value refunded to the customer? The accountant decides case
+            // by case, and it is written on the refund row instead of being inferred from the
+            // amount.
             'refund_shipping' => ['nullable', 'boolean'],
-            // تاسك 131: بأيّ طريقة رُدّ المبلغ — منها يُطرح في تقرير المبيعات.
+            // Task 131: the method the amount was refunded by — which is where it is subtracted in
+            // the sales report.
             'payment_method_id' => ['required', 'integer', Rule::in($this->enabledPaymentMethodIds())],
-            // تاسك 213: إيصال التحويل متى اشترطته طريقة الردّ.
+            // Task 213: the transfer receipt when the refund method requires it.
             ...ServiceInvoice::receiptRules(PaymentMethod::requiresReceipt($this->input('payment_method_id'))),
         ];
     }
@@ -46,7 +48,8 @@ class StoreRefundRequest extends FormRequest
     }
 
     /**
-     * طرق فرع الفاتورة المفعّلة — نفس قاعدة الدفعات (StoreInvoicePaymentRequest).
+     * The invoice branch's enabled methods — the same rule as payments
+     * (StoreInvoicePaymentRequest).
      *
      * @return array<int, int>
      */

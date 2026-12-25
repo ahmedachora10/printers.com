@@ -2,7 +2,7 @@
 export interface CatalogCategory {
     id: number;
     nameAr: string;
-    /** null = general row every branch inherits (تاسك 47). */
+    /** null = general row every branch inherits (Task 47). */
     branchId: number | null;
     branchName?: string | null;
     sortOrder: number;
@@ -17,7 +17,7 @@ export interface CatalogSubcategory {
     id: number;
     nameAr: string;
     categoryId: number;
-    /** null = general row every branch inherits (تاسك 47). */
+    /** null = general row every branch inherits (Task 47). */
     branchId: number | null;
     branchName?: string | null;
     sortOrder: number;
@@ -31,7 +31,7 @@ export interface CatalogSubcategory {
 export interface CatalogPrice {
     id: number;
     subcategoryId: number;
-    /** null = general price shared by every branch (تاسك 47). */
+    /** null = general price shared by every branch (Task 47). */
     branchId: number | null;
     branchName?: string | null;
     name: string;
@@ -57,7 +57,7 @@ export interface PublicPrice {
     minPrice: number;
     maxPrice: number;
     basePrice: number;
-    /** true when this branch overrides the general price (تاسك 47). */
+    /** true when this branch overrides the general price (Task 47). */
     isBranchPrice: boolean;
 }
 

@@ -5,8 +5,9 @@ namespace App\Http\Requests\InvoicePayment;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * خصمٌ إضافي بلا دفعة. السالب تصحيحٌ لخصمٍ سابق؛ الحدود الفعلية (تحت الإجمالي،
- * فوق المحصَّل) تتحقق منها ApplyInvoiceDiscountAction على صفٍّ مقفول.
+ * An extra discount without a payment. A negative one corrects an earlier discount; the real limits
+ * (below the total, above the collected amount) are checked by ApplyInvoiceDiscountAction on a
+ * locked row.
  */
 class StoreInvoiceDiscountRequest extends FormRequest
 {

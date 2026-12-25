@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 111 — تسوية أجر السائق مصروفٌ مربوطٌ بالطلب (service_invoice_id) وبسائقه.
-     * وجود delivery_provider_id هو ما يجعل المصروف «تسوية توصيل»: لا جدول ثانٍ
-     * يحمل المبلغ والمصدر ومَن ومتى مرّةً أخرى.
+     * Task 111 — settling the driver's wage is an expense linked to the order (service_invoice_id)
+     * and its driver. The presence of delivery_provider_id is what makes an expense a "delivery
+     * settlement": no second table to carry the amount, the source, who and when all over again.
      */
     public function up(): void
     {

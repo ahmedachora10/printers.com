@@ -21,10 +21,11 @@ use Illuminate\Support\Facades\Storage;
 uses(RefreshDatabase::class);
 
 /**
- * طريقة الدفع إلزامية على من يُغلق الفاتورة بنفسه — المحاسب ومدير الفرع — في
- * الإنشاء والتعديل معاً، واختيارية على الموظف: فاتورته تُحفظ معلّقة والمحاسب هو
- * من يحدّد كيف حُصِّلت عند الاعتماد. والاعتماد نفسه لا يمرّ بلا طريقة، فلا تُغلق
- * فاتورةٌ مدفوعةٌ بلا واحدة. وأياً كان الدور، لا تُقبل إلا طريقةٌ يراها الفرع.
+ * The payment method is mandatory for whoever closes the invoice themselves — the accountant and
+ * the branch manager — in both creating and editing, and optional for the employee: their invoice
+ * is saved pending and the accountant is who sets how it was collected on approval. Approval itself
+ * does not pass without a method, so no paid invoice closes without one. Whatever the role, only a
+ * method the branch sees is accepted.
  */
 describe('Payment method: optional for the employee, required of whoever settles', function () {
     beforeEach(function () {
@@ -72,13 +73,14 @@ describe('Payment method: optional for the employee, required of whoever settles
             'commission_override_pct' => 10,
         ]);
 
-        // فاتورة خدمة معلّقة كما يرسلها الموظف — طريقة الدفع تُمرَّر أو تُترك.
+        // A pending service invoice as the employee sends it — the payment method is passed or left
+        // out.
         $this->serviceLines = [
             ['branch_service_id' => $this->service->id, 'qty' => 1, 'unit_price' => 10, 'discount_pct' => 0],
         ];
     });
 
-    // ── فاتورة المنتجات: المحاسب، فالقاعدة لم تتغيّر ────────────────
+    // ── The product invoice: the accountant, so the rule did not change ────────────────
 
     it('refuses a product invoice with no payment method', function () {
         $this->actingAs($this->accountant)
@@ -107,7 +109,7 @@ describe('Payment method: optional for the employee, required of whoever settles
         $this->assertDatabaseCount('product_invoices', 0);
     });
 
-    // ── إنشاء فاتورة خدمة ──────────────────────────────────────────
+    // ── Creating a service invoice ──────────────────────────────────────────
 
     it('lets an employee raise a due invoice with no payment method', function () {
         $this->actingAs($this->employee)
@@ -123,8 +125,8 @@ describe('Payment method: optional for the employee, required of whoever settles
     });
 
     it('still binds the employee to a method his own branch can see', function () {
-        // الإعفاء من الإلزام لا يعني قبول أي معرِّف: طريقة فرعٍ آخر مرفوضة عليه
-        // كما ترفض على المحاسب.
+        // Being exempt from the requirement does not mean any id is accepted: another branch's
+        // method is refused for them as it is for the accountant.
         $foreign = PaymentMethod::factory()->forBranches(Branch::factory()->create()->id)->create(['name' => 'طريقة فرع آخر']);
 
         $this->actingAs($this->employee)
@@ -138,7 +140,8 @@ describe('Payment method: optional for the employee, required of whoever settles
     });
 
     it('still demands one from a branch admin raising a due invoice', function () {
-        // مدير الفرع يستطيع إغلاق الفاتورة بنفسه، فلا يُعفى ولو حفظها معلّقة.
+        // The branch manager can close the invoice themselves, so they are not exempt even if they
+        // save it pending.
         $this->actingAs($this->branchAdmin)
             ->post(route('pos.service.store'), [
                 'status' => 'due',
@@ -148,7 +151,7 @@ describe('Payment method: optional for the employee, required of whoever settles
         expect(ServiceInvoice::count())->toBe(0);
     });
 
-    // ── تعديل فاتورة خدمة معلّقة ───────────────────────────────────
+    // ── Editing a pending service invoice ───────────────────────────────────
 
     it('lets the owning employee re-edit his invoice without one', function () {
         $invoice = employeeDueInvoice();
@@ -165,9 +168,9 @@ describe('Payment method: optional for the employee, required of whoever settles
     });
 
     it('refuses a reviewer edit that leaves the method unset', function () {
-        // القاعدة تتبع من يعدّل الآن: مدير الفرع يراجع تمهيداً للاعتماد، فيُلزم بها
-        // ولو كانت الفاتورة قد حُفظت بلا طريقة. (المحاسب لا يفتح هذه الشاشة أصلاً —
-        // AccountantInvoiceScopeTest.)
+        // The rule follows whoever is editing now: the branch manager reviews in preparation for
+        // approval, so it is required of them even if the invoice was saved without a method. (The
+        // accountant does not open this screen at all — AccountantInvoiceScopeTest.)
         $invoice = employeeDueInvoice();
 
         $this->actingAs($this->branchAdmin)
@@ -189,7 +192,8 @@ describe('Payment method: optional for the employee, required of whoever settles
 
         $card->update(['is_active' => false]);
 
-        // التعديل لا يتعثّر بطريقةٍ عُطّلت بعد إصدار الفاتورة — تبقى مقبولةً لها وحدها.
+        // The edit does not stumble on a method disabled after the invoice was issued — it stays
+        // accepted for that invoice alone.
         $this->actingAs($this->branchAdmin)
             ->put(route('pos.service.update', $invoice), [
                 'payment_method_id' => $card->id,
@@ -202,14 +206,14 @@ describe('Payment method: optional for the employee, required of whoever settles
             ->and($invoice->lines()->first()->qty)->toBe(2);
     });
 
-    // ── تاسك 249: الطريقة محفوظة من العربون ───────────────────────
+    // ── Task 249: the method is kept from the deposit ───────────────────────
 
     it('opens the edit screen on the deposit method when the invoice carries none', function () {
         $card = PaymentMethod::factory()->create(['name' => 'بطاقة']);
         $invoice = employeeDueInvoice();
         $invoice->payments()->create(['branch_id' => $this->branch->id, 'payment_method_id' => $card->id, 'amount' => 5, 'paid_at' => now(), 'recorded_by' => $this->employee->id]);
 
-        // عُطّلت بعد العربون: تبقى زرّاً في الشاشة ومقبولةً عند الحفظ.
+        // Disabled after the deposit: it stays a button on the screen and accepted on save.
         $card->update(['is_active' => false]);
 
         $this->actingAs($this->branchAdmin)
@@ -246,10 +250,11 @@ describe('Payment method: optional for the employee, required of whoever settles
             ])->assertRedirect()->assertSessionHasNoErrors();
     });
 
-    // ── الشبكة الأمانية: الاعتماد ──────────────────────────────────
+    // ── The safety net: approval ──────────────────────────────────
 
     it('holds the accountant at approval until he names the method', function () {
-        // هذا ما يجعل إعفاء الموظف آمناً: الفاتورة لا تُغلق مدفوعةً بلا طريقة.
+        // This is what makes exempting the employee safe: the invoice does not close as paid
+        // without a method.
         $invoice = employeeDueInvoice();
 
         $this->actingAs($this->accountant)
@@ -272,7 +277,10 @@ describe('Payment method: optional for the employee, required of whoever settles
     });
 });
 
-/** فاتورة خدمة معلّقة ينشئها الموظف من نقطة البيع — بلا طريقة دفع ما لم تُمرَّر. */
+/**
+ * A pending service invoice the employee creates from the POS — without a payment method unless one
+ * is passed.
+ */
 function employeeDueInvoice(array $overrides = []): ServiceInvoice
 {
     test()->actingAs(test()->employee)

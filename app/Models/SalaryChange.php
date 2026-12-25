@@ -5,13 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * تاسك 257: راتب الموظف من شهر سريانه حتى التغيير التالي. صفٌّ واحد لكل شهر:
- * تغييرٌ ثانٍ في الشهر نفسه تصحيحٌ يستبدله.
+ * Task 257: the employee's salary from its effective month until the next change. One row per
+ * month: a second change in the same month is a correction that replaces it.
  *
  * @property int $user_id
  * @property string $salary
- * @property string $effective_from Y-m-d، أول الشهر — نصٌّ لا تاريخ مُحوَّل، فيبقى
- *                                  مطابقاً لـ UNIQUE على SQLite كما على MySQL.
+ * @property string $effective_from Y-m-d, the first of the month — a string rather than a cast date, so it keeps matching the UNIQUE on SQLite as on MySQL.
  */
 class SalaryChange extends Model
 {

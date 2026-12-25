@@ -6,7 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/** متغيّرات البطاقة (لون × مقاس) — لكلٍّ رمزه، يُولَّد من رمز الأب إن تُرك. */
+/** Card variants (colour × size) — each with its own SKU, generated from the parent's if left blank. */
 class StoreProductVariantsRequest extends FormRequest
 {
     public function authorize(): bool

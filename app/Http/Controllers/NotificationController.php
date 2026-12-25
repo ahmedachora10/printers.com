@@ -25,7 +25,8 @@ class NotificationController extends Controller
                     'current_page' => $notifications->currentPage(),
                     'last_page' => $notifications->lastPage(),
                     'total' => $notifications->total(),
-                    // تاسك 78: مدى الصفحة من المُرقِّم نفسه، لا محسوباً في الواجهة.
+                    // Task 78: the page range comes from the paginator itself, not computed in the
+                    // UI.
                     'from' => $notifications->firstItem(),
                     'to' => $notifications->lastItem(),
                 ],

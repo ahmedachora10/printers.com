@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-/** حالات عرض السعر — «بانتظار الاعتماد» و«معتمد» قرار العميل، يسجّله الموظف. */
+/**
+ * Quotation statuses — "awaiting approval" and "approved" are the customer's decision, recorded by
+ * the employee.
+ */
 enum QuotationStatusEnum: string
 {
     case NEW = 'new';

@@ -9,8 +9,9 @@ use Illuminate\Validation\Rule;
 class StoreBranchRequest extends FormRequest
 {
     /**
-     * تاسك 228 — يشاركها UpdateBranchRequest. المسار للسوبر أدمن وحده (role:super-admin)؛
-     * مدير الفرع يعدّل فرعه من UpdateBranchProfileRequest الذي لا يحمل هذه الحقول.
+     * Task 228 — shared with UpdateBranchRequest. The route is for the super admin only
+     * (role:super-admin); a branch manager edits their branch through UpdateBranchProfileRequest,
+     * which does not carry these fields.
      */
     public const SUBSCRIPTION_RULES = [
         'subscription_starts_at' => ['nullable', 'date', 'required_with:subscription_ends_at'],

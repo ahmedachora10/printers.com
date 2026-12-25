@@ -6,8 +6,8 @@ use App\Models\ServiceInvoiceShipment;
 use Illuminate\Notifications\Notification;
 
 /**
- * توصيلٌ طُلب بعد اعتماد الفاتورة: عند طلبه لمحاسب الفرع ومديره، وعند البتّ فيه
- * لمن طلبه (اعتُمد / رُفض بسببه).
+ * A delivery requested after the invoice was approved: when requested, to the branch's accountant
+ * and manager, and when decided, to whoever requested it (approved / rejected with its reason).
  */
 class ShipmentRequestNotification extends Notification
 {

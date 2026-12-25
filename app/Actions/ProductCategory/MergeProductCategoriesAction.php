@@ -8,9 +8,10 @@ use App\Models\ProductMaster;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 262(ب) — «دمج الفئات»: منتجات المكرّرات وبطاقاتها تنتقل إلى الرئيسية ثم تُحذف المكرّرات،
- * بلا مسّ للمخزون والحركات. نطاق الرئيسية يتّسع ليشمل فروع المكرّرات (وعامةٌ بينها تجعلها عامة)،
- * فلا يخرج منتجٌ عن نطاق فئته.
+ * Task 262(b) — "merge categories": the duplicates' products and cards move to the primary one,
+ * then the duplicates are deleted, without touching stock or movements. The primary's scope widens
+ * to include the duplicates' branches (and a general one among them makes it general), so no
+ * product falls outside its category's scope.
  */
 class MergeProductCategoriesAction
 {
@@ -20,7 +21,7 @@ class MergeProductCategoriesAction
         DB::transaction(function () use ($target, $sourceIds) {
             $sources = ProductCategory::with('branches:id')->findMany($sourceIds);
 
-            // قبل الحذف: products.category_id بـ cascadeOnDelete.
+            // Before deleting: products.category_id is cascadeOnDelete.
             Product::withTrashed()->whereIn('category_id', $sourceIds)->update(['category_id' => $target->id]);
             ProductMaster::withTrashed()->whereIn('category_id', $sourceIds)->update(['category_id' => $target->id]);
 

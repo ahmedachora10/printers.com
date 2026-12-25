@@ -5,7 +5,7 @@ namespace App\Actions\NetworkDevice;
 use App\Models\NetworkDevice;
 use Illuminate\Support\Facades\DB;
 
-/** تاسك 146 — حفظ جهاز شبكة. جهازٌ افتراضي واحد لكل فرع: تعيينه يُلغي افتراضية غيره. */
+/** Task 146 — save a network device. One default device per branch: setting it unsets the others. */
 class SaveNetworkDeviceAction
 {
     /**

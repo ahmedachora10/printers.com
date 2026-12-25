@@ -27,7 +27,7 @@ const STATUS_COLORS: Record<ReturnRequestStatus, string> = {
 
 interface Props {
     items: PaginatedReturnRequest;
-    /** طرق الردّ لكل فرعٍ في الصفحة، بمفتاح رقم الفرع */
+    /** The refund methods for each branch on the page, keyed by branch id */
     paymentMethods: Record<number, { id: number; name: string; requiresAttachment: boolean }[]>;
     statuses: { value: ReturnRequestStatus; label: string }[];
     filters: { status: string };

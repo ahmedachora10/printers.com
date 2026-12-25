@@ -51,7 +51,7 @@ interface Props {
 
 type ActiveAction = { type: 'attach'; branchId: number } | { type: 'edit'; serviceId: number } | null;
 
-/** مجموعات الحقول في التطبيق الجماعي — مرآة BulkUpsertBranchServicesAction::GROUPS. */
+/** The field groups in bulk apply — a mirror of BulkUpsertBranchServicesAction::GROUPS. */
 const FIELD_GROUPS = {
     base_commission_pct: { label: 'نسبة العمولة', columns: ['base_commission_pct'] },
     max_discount_pct: { label: 'الخصم الأقصى', columns: ['max_discount_pct'] },
@@ -79,7 +79,8 @@ export default function BranchServiceManageModal({
     // The branch service whose per-employee rates are being edited.
     const [employeesService, setEmployeesService] = useState<BranchService | null>(null);
 
-    // «تحويل إلى منتج»: خيارات فرع الخدمة تُطلب عند الضغط (Inertia::optional).
+    // "Convert to product": the options of the service's branch are requested on press
+    // (Inertia::optional).
     const [convertService, setConvertService] = useState<BranchService | null>(null);
     const { convertOptions } = usePage<{
         convertOptions?: { products: BranchProductOption[]; productCategories: BranchOption[]; productUnits: BranchOption[] };
@@ -90,12 +91,12 @@ export default function BranchServiceManageModal({
             data: { convert_branch: service.branchId },
             onSuccess: () => setConvertService(service),
         });
-    // تاسك 153: والخدمة التي تُعدَّل عمولات مناديبها.
+    // Task 153: and the service whose agent commissions are being edited.
     const [agentsService, setAgentsService] = useState<BranchService | null>(null);
-    // تاسك 79: الرابط الذي نُسخت منه شروط الربط الجاري — 0 يعني «بلا نسخ».
+    // Task 79: the link the current link's terms were copied from — 0 means "no copy".
     const [copySourceId, setCopySourceId] = useState(0);
 
-    // التحديد الجماعي: معرّفات الفروع، والحقول المختارة للتطبيق عليها.
+    // Bulk selection: the branch ids, and the fields chosen to apply to them.
     const [selected, setSelected] = useState<number[]>([]);
     const [bulkOpen, setBulkOpen] = useState(false);
     const [groups, setGroups] = useState<FieldGroup[]>([]);
@@ -169,21 +170,27 @@ export default function BranchServiceManageModal({
         bulkForm.clearErrors();
     }
 
-    /** `into` بعد نسخ أعمدة المجموعات `of` من `from`. */
+    /** `into` after copying the columns of the groups `of` from `from`. */
     function copyCols(into: BranchServiceUpdateData, from: BranchServiceUpdateData, of: FieldGroup[]) {
         const next = { ...into };
         of.forEach((g) => FIELD_GROUPS[g].columns.forEach((c: string) => (next[c] = from[c])));
         return next;
     }
 
-    /** مصدر القيم تغيّر: الحقول غير المختارة تُعاد منه، والمختارة تبقى على ما كتبه المستخدم. */
+    /**
+     * The source of the values changed: fields not chosen are restored from it, and chosen ones
+     * stay as the user typed them.
+     */
     function applyBulkSource(serviceId: number) {
         setCopySourceId(serviceId);
         const terms = termsFrom(attachedServices.find((bs) => bs.id === serviceId));
         bulkForm.setData((current) => copyCols(terms, current, groups));
     }
 
-    /** إخفاء حقل يعيده إلى قيمة المصدر — فلا يتسرّب تعديلٌ مخفيّ إلى الفروع الجديدة. */
+    /**
+     * Hiding a field returns it to the source's value — so no hidden edit leaks into the new
+     * branches.
+     */
     function toggleGroup(group: FieldGroup) {
         if (!groups.includes(group)) {
             setGroups([...groups, group]);
@@ -218,10 +225,11 @@ export default function BranchServiceManageModal({
     }
 
     /**
-     * تاسك 79: شروط رابطٍ قائم كقيمٍ أوّلية لربطٍ جديد — ثلاث عشرة خانة كان
-     * المستخدم يعيد كتابتها لكل فرع. عمولات الموظفين تُستثنى عمداً: هي مربوطة
-     * بموظفي فرعٍ بعينه فلا معنى لنقلها، وتُدار من زرّ «العمولات» وحده.
-     * و`is_active` تبدأ true دائماً مهما كانت حال المصدر.
+     * Task 79: an existing link's terms as initial values for a new one — thirteen fields the user
+     * used to retype for every branch. Employee commissions are deliberately excluded: they are
+     * tied to a specific branch's employees, so moving them is meaningless, and they are managed
+     * from the commissions button alone. And `is_active` always starts true whatever the source's
+     * state.
      */
     function termsFrom(source: BranchService | undefined): BranchServiceUpdateData {
         return {
@@ -241,7 +249,8 @@ export default function BranchServiceManageModal({
     }
 
     function startAttach(branchId: number) {
-        // آخر فرعٍ رُبط هو المصدر الافتراضي — وهو المرجَّح أن يكون أحدث الشروط.
+        // The last branch linked is the default source — it is the most likely to have the latest
+        // terms.
         const source = attachedServices[attachedServices.length - 1];
 
         closeBulk();
@@ -254,7 +263,7 @@ export default function BranchServiceManageModal({
         });
     }
 
-    /** تبديل الفرع المنسوخ منه، فتُعاد تعبئة الخانات من شروطه. */
+    /** Switching the branch copied from, so the fields are refilled from its terms. */
     function applyCopySource(serviceId: number) {
         setCopySourceId(serviceId);
         attachForm.setData((current) => ({
@@ -323,7 +332,7 @@ export default function BranchServiceManageModal({
                     <DialogTitle>إدارة فروع القالب: {template?.name}</DialogTitle>
                 </DialogHeader>
 
-                {/* شريط التحديد الجماعي */}
+                {/* The bulk selection bar */}
                 {branches.length > 0 && (
                     <div className="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-xs">
                         <span className="text-muted-foreground">تحديد:</span>
@@ -366,8 +375,8 @@ export default function BranchServiceManageModal({
                 <div className="flex-1 space-y-2 overflow-y-auto py-2 pe-1">
                     {branches.length === 0 && <p className="text-muted-foreground py-8 text-center text-sm">لا توجد فروع نشطة.</p>}
 
-                    {/* لوحة التطبيق الجماعي: الحقول المختارة وحدها تُكتب على الفروع المربوطة،
-                        والفروع الجديدة تأخذ بقية الحقول من «نسخ القيم من». */}
+                    {/* The bulk apply panel: only the chosen fields are written on the linked
+                        branches, and new branches take the other fields from "copy values from". */}
                     {bulkOpen && (
                         <form onSubmit={handleBulkSubmit} className="border-primary/40 bg-card space-y-3 rounded-lg border-2 p-3">
                             <div className="flex items-center justify-between gap-2">
@@ -574,8 +583,9 @@ export default function BranchServiceManageModal({
                                 {/* Inline attach form */}
                                 {isAttaching && (
                                     <form onSubmit={handleAttachSubmit} className="mt-3 space-y-3 border-t pt-3">
-                                        {/* تاسك 79: نسخ شروط فرعٍ مربوط بدل كتابة ثلاث عشرة خانة لكل فرع.
-                                            الفروع غير المربوطة لا تظهر في القائمة — لا شروط لها تُنسخ. */}
+                                        {/* Task 79: copying a linked branch's terms instead of
+                                            typing thirteen fields for each branch. Unlinked branches
+                                            do not appear in the list — they have no terms to copy. */}
                                         {attachedServices.length > 0 && (
                                             <div className="bg-muted/40 space-y-1 rounded-md border p-2">
                                                 <Label className="flex items-center gap-1.5 text-xs">
@@ -681,7 +691,7 @@ interface FieldsProps {
     };
     errors: Partial<Record<string, string>>;
     setData: (key: string, value: number | boolean | string | string[] | PriceTier[] | null) => void;
-    /** التطبيق الجماعي يعرض المجموعات المختارة وحدها؛ بدونه تظهر كلها. */
+    /** Bulk apply shows only the chosen groups; without it they all show. */
     show?: (group: FieldGroup) => boolean;
 }
 
@@ -740,7 +750,7 @@ function BranchServiceFields({ data, errors, setData, show = () => true }: Field
                             >
                                 <option value="unit">بالوحدة</option>
                                 <option value="sqm">بالمتر المربع</option>
-                                {/* تاسك 80: بُعدٌ واحد — نقطة البيع تطلب الطول وحده. */}
+                                {/* Task 80: a single dimension — the POS asks for the length alone. */}
                                 <option value="linear">بالمتر الطولي</option>
                             </select>
                             <InputError message={errors.pricing_type} />
@@ -788,7 +798,7 @@ function BranchServiceFields({ data, errors, setData, show = () => true }: Field
 
             {show('price_bounds') && (
                 <>
-                    {/* سقف سعر البيع — يمنع الموظف من تجاوزه، وفارغه يترك السعر مفتوحاً */}
+                    {/* The selling price cap — keeps the employee from exceeding it, and empty leaves the price open */}
                     <div className="space-y-1">
                         <Label className="text-xs">
                             {data.pricing_type === 'unit' ? 'أعلى سعر للبيع (ر.س)' : `أعلى سعر ${meterLabel(data.pricing_type)} (ر.س)`} — شامل الضريبة
@@ -808,7 +818,7 @@ function BranchServiceFields({ data, errors, setData, show = () => true }: Field
                         <InputError message={errors.max_selling_price} />
                     </div>
 
-                    {/* أرضية سعر البيع (تاسك 64) — مرآة السقف أعلاه */}
+                    {/* The selling price floor (Task 64) — the mirror of the cap above */}
                     <div className="space-y-1">
                         <Label className="text-xs">
                             {data.pricing_type === 'unit' ? 'أقل سعر للبيع (ر.س)' : `أقل سعر ${meterLabel(data.pricing_type)} (ر.س)`} — شامل الضريبة
@@ -830,7 +840,7 @@ function BranchServiceFields({ data, errors, setData, show = () => true }: Field
                 </>
             )}
 
-            {/* تاسك 241: شرائح السعر حسب الكمية — بوحدة تسعير الخدمة. */}
+            {/* Task 241: price tiers by quantity — in the service's pricing unit. */}
             {show('price_tiers') && (
                 <PriceTiersField
                     value={data.price_tiers ?? []}
@@ -851,11 +861,12 @@ function BranchServiceFields({ data, errors, setData, show = () => true }: Field
                 />
             )}
 
-            {/* الخامات: تكلفة افتراضية تُعبّئ خانة السطر في نقطة البيع وتُخصم
-                من أساس عمولة الموظف وحده — لا تظهر للعميل ولا تدخل الإجمالي. */}
+            {/* Materials: a default cost that fills the line's field in the POS and is deducted from
+                the employee's commission base alone — it is not shown to the customer and does not
+                enter the total. */}
             {show('materials') && data.has_materials && (
                 <div className="space-y-1">
-                    {/* وحدة المبلغ تتبع نوع التسعير (تاسك 63). */}
+                    {/* The amount's unit follows the pricing type (Task 63). */}
                     <Label className="text-xs">
                         {data.pricing_type === 'unit' ? 'تكلفة الخامات للوحدة (ر.س)' : `تكلفة الخامات ${meterLabel(data.pricing_type)} (ر.س)`} — بلا
                         ضريبة
@@ -870,7 +881,7 @@ function BranchServiceFields({ data, errors, setData, show = () => true }: Field
                         dir="ltr"
                     />
                     <InputError message={errors.materials_cost} />
-                    {/* تاسك 77: الصفر معناه «تُحدَّد وقت البيع» لا «بلا خامات». */}
+                    {/* Task 77: zero means "set at sale time", not "no materials". */}
                     <p className="text-muted-foreground text-xs">اتركها صفراً ليُدخلها الموظف مع كل فاتورة.</p>
                 </div>
             )}

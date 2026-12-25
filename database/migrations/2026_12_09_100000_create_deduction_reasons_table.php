@@ -6,12 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 253: أسباب الحسم قائمةٌ تُضاف إليها بدل enum مغلق (تاسك 74).
- * تُبذر الأربعة القديمة، وتنتقل الحسومات إليها بالـid ثم يُحذف عمود `reason`.
+ * Task 253: deduction reasons are a list that can be added to instead of a closed enum (Task 74).
+ * The four old ones are seeded, the deductions move to them by id, and then the `reason` column is
+ * dropped.
  */
 return new class extends Migration
 {
-    /** القيم القديمة ⇒ أسماؤها — كما كانت في DeductionReasonEnum. */
+    /** The old values ⇒ their names — as they were in DeductionReasonEnum. */
     private const LEGACY = [
         'performance' => 'قصور في الأداء',
         'execution_error' => 'أخطاء في تنفيذ العمل',

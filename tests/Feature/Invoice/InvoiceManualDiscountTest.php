@@ -18,8 +18,9 @@ use Illuminate\Testing\TestResponse;
 uses(RefreshDatabase::class);
 
 /**
- * خصمٌ إضافي على فاتورة لم يكتمل سدادها. مثال العميل حرفياً: فاتورة 200 (شاملة
- * الضريبة)، عربون 100، ثم اتُّفق على 180 فدفع 80 — فتُغلق مدفوعة على 180.
+ * An extra discount on an invoice whose settlement is not complete. The client's example to the
+ * letter: an invoice of 200 (including VAT), a deposit of 100, then 180 was agreed on and 80 was
+ * paid — so it closes as paid at 180.
  */
 function discountDueInvoice(array $extra = []): ServiceInvoice
 {
@@ -89,11 +90,11 @@ it('closes the client example: 200, deposit 100, then 80 paid with a 20 discount
         ->and((float) $invoice->total_amount)->toBe(180.0)
         ->and((float) $invoice->vat_amount)->toBe(23.48) // 180 − round(180 / 1.15)
         ->and($invoice->paidAmount())->toBe(180.0)
-        // العمولة على الصافي الجديد 156.52 لا على 173.91.
+        // The commission is on the new net 156.52, not on 173.91.
         ->and((float) $invoice->employee_commission)->toBe(15.65)
         ->and((float) $invoice->lines()->first()->commission_amount)->toBe(15.65)
-        // تاسك 182: العربون بلغ الحدّ فكُتبت 17.39، والخصم عكسها وأعاد كتابتها 15.65،
-        // والسداد لم يكتب شيئاً فوقها.
+        // Task 182: the deposit reached the limit so 17.39 was written, the discount reversed it
+        // and rewrote it as 15.65, and the settlement wrote nothing on top of it.
         ->and(round((float) CommissionLedger::sum('amount'), 2))->toBe(15.65)
         ->and(CommissionLedger::count())->toBe(3);
 });
@@ -110,9 +111,10 @@ it('closes the invoice from the discount button when what was collected already 
     expect($invoice->status)->toBe(InvoiceStatusEnum::PAID)
         ->and((float) $invoice->total_amount)->toBe(180.0)
         ->and($invoice->payments()->count())->toBe(2)
-        // المال وصل مع آخر دفعة، لا لحظة الخصم.
+        // The money arrived with the last payment, not at the moment of the discount.
         ->and($invoice->paid_at->toDateString())->toBe(now()->subDay()->toDateString())
-        // تاسك 191: كل دفعة كتبت نصيبها بتاريخها، والخصم لم يغيّر المجموع (المحصَّل = الإجمالي الجديد).
+        // Task 191: every payment wrote its share on its own date, and the discount did not change
+        // the sum (collected = the new total).
         ->and(round((float) CommissionLedger::sum('amount'), 2))->toBe(15.65)
         ->and(CommissionLedger::orderBy('id')->pluck('earned_at')->map->toDateString()->unique()->values()->all())
         ->toBe([now()->subDays(2)->toDateString(), now()->subDay()->toDateString()]);
@@ -130,7 +132,8 @@ it('accepts a percentage-sized discount and a negative correction, staying open'
         ->and((float) $invoice->manual_discount)->toBe(20.0)
         ->and((float) $invoice->total_amount)->toBe(180.0)
         ->and($invoice->remainingAmount())->toBe(80.0)
-        // تاسك 191: العمولة تتبع كل خصمٍ وتصحيحه — نسبة المحصَّل من 15.65: 100 ÷ 180.
+        // Task 191: the commission follows every discount and its correction — the collected
+        // proportion of 15.65: 100 ÷ 180.
         ->and(round((float) CommissionLedger::sum('amount'), 2))->toBe(8.69);
 });
 
@@ -139,7 +142,7 @@ it('refuses a discount that would drop the total below what was collected', func
     discountPay($invoice, ['amount' => 150]);
 
     discountOnly($invoice, 60)->assertSessionHasErrors('discount');
-    discountOnly($invoice, -5)->assertSessionHasErrors('discount'); // لا خصم قائم يُصحَّح
+    discountOnly($invoice, -5)->assertSessionHasErrors('discount'); // No existing discount to correct
 
     expect((float) $invoice->refresh()->total_amount)->toBe(200.0)
         ->and((float) $invoice->manual_discount)->toBe(0.0);
@@ -169,7 +172,7 @@ it('stops the employee under the service minimum selling price, but not the acco
     $invoice = discountDueInvoice();
 
     $this->actingAs($this->employee);
-    discountOnly($invoice, 10)->assertSessionHasNoErrors(); // 190 — على الحد
+    discountOnly($invoice, 10)->assertSessionHasNoErrors(); // 190 — at the limit
     discountOnly($invoice, 10)->assertSessionHasErrors('lines'); // 180 < 190
     expect((float) $invoice->refresh()->total_amount)->toBe(190.0);
 

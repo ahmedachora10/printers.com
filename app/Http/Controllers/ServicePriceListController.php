@@ -11,14 +11,13 @@ use Inertia\Response;
 class ServicePriceListController extends Controller
 {
     /**
-     * Read-only, in-app price list for staff. Same active catalogue tree the
-     * public page (M19) renders — only the presentation differs, so the query
-     * is shared through GetActiveCatalogueTreeAction rather than duplicated.
+     * Read-only, in-app price list for staff. Same active catalogue tree the public page (M19)
+     * renders — only the presentation differs, so the query is shared through
+     * GetActiveCatalogueTreeAction rather than duplicated.
      *
-     * Staff always read their own branch's prices (تاسك 47): the branch is
-     * taken from the user, never from the request. The super admin belongs to
-     * no branch, so they alone get a picker — and see the general list until
-     * they pick.
+     * Staff always read their own branch's prices (Task 47): the branch is taken from the user,
+     * never from the request. The super admin belongs to no branch, so they alone get a picker —
+     * and see the general list until they pick.
      */
     public function index(Request $request, GetActiveCatalogueTreeAction $tree): Response
     {

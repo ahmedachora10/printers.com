@@ -31,7 +31,7 @@ class UpdateUserAction
             $data['branch_id'] = $actor->branchId;
         }
 
-        // تاسك 257: الراتب سجلٌّ بشهر سريان — لا عمود يُستبدل.
+        // Task 257: salary is a record with an effective month — not a column to overwrite.
         $salary = Arr::pull($data, 'salary');
         $salaryFrom = Arr::pull($data, 'salary_from');
 

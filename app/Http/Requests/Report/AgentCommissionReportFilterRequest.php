@@ -19,9 +19,10 @@ class AgentCommissionReportFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            // تاسك 233: «3,7» — ResolveReportScope يحلّلها ويثبّت غير السوبر أدمن على فرعه.
+            // Task 233: "3,7" — ResolveReportScope parses it and pins anyone but a super admin to
+            // their branch.
             'branch' => ['nullable', 'string'],
-            // تاسك 246: قائمتان «3,7» — IdList يحلّلهما.
+            // Task 246: two "3,7" lists — IdList parses them.
             'agent' => ['nullable', 'string'],
             'user' => ['nullable', 'string'],
         ];

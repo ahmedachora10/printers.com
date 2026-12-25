@@ -13,7 +13,7 @@ import { Bike, CheckCircle2, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-/** ما تحتاجه نافذة الطلب — `shipmentForm` في InvoiceController::show. */
+/** What the request dialog needs — `shipmentForm` in InvoiceController::show. */
 export interface ShipmentRequestForm {
     providers: PosShippingProvider[];
     zones: PosShippingZone[];
@@ -22,8 +22,9 @@ export interface ShipmentRequestForm {
 }
 
 /**
- * توصيلٌ بعد اعتماد الفاتورة («كنت سآخذها، أرسلوها»): نافذة الطلب بحقول نقطة
- * البيع نفسها. يذهب الطلب للمحاسب، ولا يمسّ الفاتورة حتى يعتمده.
+ * Delivery after the invoice is approved ("I was going to pick it up, send it"): the request dialog
+ * with the POS's own fields. The request goes to the accountant, and does not touch the invoice
+ * until they approve it.
  */
 export function ShipmentRequestDialog({ open, onOpenChange, invoiceId, form }: { open: boolean; onOpenChange: (open: boolean) => void; invoiceId: number; form: ShipmentRequestForm }) {
     const [draft, setDraft] = useState<ShipmentDraft>(() => newShipment(form.customer));
@@ -83,7 +84,7 @@ export function ShipmentRequestDialog({ open, onOpenChange, invoiceId, form }: {
 
 type PendingShipment = Invoice['pendingShipments'][number];
 
-/** الطلبات المنتظرة على الفاتورة، وللمحاسب اعتمادها أو رفضها بسبب. */
+/** The requests pending on the invoice, which the accountant may approve or reject with a reason. */
 export function PendingShipments({ invoice }: { invoice: Invoice }) {
     const [decision, setDecision] = useState<{ shipment: PendingShipment; mode: 'approve' | 'reject' } | null>(null);
     const [reason, setReason] = useState('');

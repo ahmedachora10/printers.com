@@ -34,8 +34,9 @@ class ProductCategoryController extends Controller
 
         $isSuper = $request->user()->roleName->isSuperAdmin();
 
-        // تاسك 237: كل فرع يرى العامة النشطة + ما يشمله (ومعطّلات فرعه — تاسك 240).
-        // السوبر أدمن يرى الكل ويضيّق بالفرع («global» = العامة وحدها).
+        // Task 237: each branch sees the active general ones + those covering it (and its own
+        // disabled ones — Task 240). The super admin sees all and narrows by branch ("global" = the
+        // general ones only).
         $items = ProductCategory::query()
             ->with(['branches:id,name', 'stoppedBranches:id'])
             ->when(! $isSuper, fn ($q) => $q->managedListFor((int) $request->user()->branchId))
@@ -83,7 +84,7 @@ class ProductCategoryController extends Controller
         return back(fallback: route('product-categories.index'))->with('success', 'تم حذف فئة المنتج بنجاح');
     }
 
-    /** تاسك 262(ب): دمج المكرّرات في فئةٍ رئيسية. */
+    /** Task 262(b): merge duplicates into a primary category. */
     public function merge(MergeProductCategoriesRequest $request, MergeProductCategoriesAction $action): RedirectResponse
     {
         Gate::authorize('merge', ProductCategory::class);
@@ -103,8 +104,8 @@ class ProductCategoryController extends Controller
     }
 
     /**
-     * تاسك 72: فئات المنتجات كورقة Excel — ما يراه المستخدم: كل الفئات للسوبر أدمن،
-     * والعامة + فئات فرعه لمدير الفرع (تاسك 237).
+     * Task 72: product categories as an Excel sheet — what the user sees: all categories for the
+     * super admin, general + their branch's for a branch manager (Task 237).
      */
     public function export(Request $request): BinaryFileResponse
     {
@@ -116,7 +117,10 @@ class ProductCategoryController extends Controller
         );
     }
 
-    /** ما الذي سيفعله استيراد هذه الورقة — يُقرأ ويُعرض ثم يُلغى قبل أن يُكتب. */
+    /**
+     * What importing this sheet would do — read, shown, then rolled back before anything is
+     * written.
+     */
     public function importPreview(Request $request): JsonResponse
     {
         Gate::authorize('create', ProductCategory::class);
@@ -124,7 +128,7 @@ class ProductCategoryController extends Controller
         return $this->previewImport($request, fn (bool $dryRun) => new ProductCategoriesImport($dryRun, $this->branchScope($request)));
     }
 
-    /** استيراد ورقة الفئات: إضافة وتحديث بمطابقة الاسم، بلا حذف. */
+    /** Import the categories sheet: add and update by matching name, no deletion. */
     public function import(Request $request): JsonResponse
     {
         Gate::authorize('create', ProductCategory::class);
@@ -132,7 +136,7 @@ class ProductCategoryController extends Controller
         return $this->commitImport($request, fn (bool $dryRun) => new ProductCategoriesImport($dryRun, $this->branchScope($request)));
     }
 
-    /** ورقة فارغة بعناوين هذا الاستيراد وصفٌّ مثال. */
+    /** An empty sheet with this import's headings and an example row. */
     public function importTemplate(): BinaryFileResponse
     {
         Gate::authorize('create', ProductCategory::class);
@@ -145,7 +149,10 @@ class ProductCategoryController extends Controller
         );
     }
 
-    /** فرع مدير الفرع، أو null للسوبر أدمن (كل الفئات، والجديدة عامة). */
+    /**
+     * The branch manager's branch, or null for the super admin (all categories, and new ones are
+     * general).
+     */
     private function branchScope(Request $request): ?int
     {
         return $request->user()->roleName->isSuperAdmin() ? null : $request->user()->branchId;

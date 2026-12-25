@@ -27,12 +27,12 @@ function formatSize(bytes: number): string {
 }
 
 /**
- * تاسك 86: مرفقات ملفّ الموظف داخل نافذة التعديل. القائمة تُجلب من مسارها
- * الخاص وتُحدَّث بعد كل رفعٍ أو حذف — لا من حمولة الصفحة: نافذة قائمة
- * المستخدمين تُبنى من نسخةٍ محفوظة في حالة الشاشة، فتبقى قديمةً بعد الرفع.
+ * Task 86: the employee file's attachments inside the edit dialog. The list is fetched from its own
+ * route and refreshed after every upload or deletion — not from the page payload: the user list's
+ * dialog is built from a copy kept in the screen's state, so it would stay stale after an upload.
  *
- * والرفع بمسارٍ مستقلّ لا بنموذج المستخدم: النموذج يرسل PUT وملفٌّ يحتاج
- * multipart، فلا يُقلب النموذج كلّه لأجل قسمٍ واحد.
+ * Uploading goes through a separate route, not the user form: the form sends a PUT and a file needs
+ * multipart, so the whole form is not turned around for one section.
  */
 export default function UserAttachmentsSection({ userId, canManage }: Props) {
     const [items, setItems] = useState<UserAttachment[] | null>(null);
@@ -111,7 +111,7 @@ export default function UserAttachmentsSection({ userId, canManage }: Props) {
                                 </div>
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
-                                {/* رابطٌ عاديّ لا زرّ Inertia: الملف يُبثّ من الخادم ولا يُعاد رسم صفحة. */}
+                                {/* An ordinary link, not an Inertia button: the file is streamed from the server and no page is re-rendered. */}
                                 <Button asChild size="icon" variant="ghost" className="size-8" title="تنزيل">
                                     <a href={file.downloadUrl} target="_blank" rel="noopener noreferrer">
                                         <Download className="size-4" />

@@ -16,7 +16,8 @@ class ApproveInvoiceReturnRequestRequest extends FormRequest
     }
 
     /**
-     * طريقة الردّ إلزامية متى بقي ما يُردّ (قاعدة تاسك 131)، ومن طرق فرع الفاتورة.
+     * The refund method is mandatory while something is left to refund (the Task 131 rule), and
+     * must be one of the invoice branch's.
      *
      * @return array<string, mixed>
      */
@@ -29,9 +30,9 @@ class ApproveInvoiceReturnRequestRequest extends FormRequest
             'payment_method_id' => $refundable > 0
                 ? ['required', 'integer', Rule::in($invoice->branch?->enabledPaymentMethods()->pluck('id')->all() ?? [])]
                 : ['nullable'],
-            // مبلغٌ أقلّ مما حُصِّل = مرتجع جزئي؛ الفارغ = الاسترجاع الكامل.
+            // An amount below what was collected = a partial refund; empty = the full return.
             'amount' => $refundable > 0 ? ['nullable', 'numeric', 'gt:0', "max:{$refundable}"] : ['prohibited'],
-            // تاسك 213: إيصال التحويل متى اشترطته طريقة الردّ.
+            // Task 213: the transfer receipt when the refund method requires it.
             ...ServiceInvoice::receiptRules(PaymentMethod::requiresReceipt($this->input('payment_method_id'))),
         ];
     }

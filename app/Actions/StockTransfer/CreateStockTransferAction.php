@@ -7,7 +7,7 @@ use App\Models\Product;
 use App\Models\StockTransfer;
 use Illuminate\Support\Facades\DB;
 
-/** الخطوة 1 — الفرع المستلم يطلب أصنافاً وكمياتٍ من فرعٍ آخر. */
+/** Step 1 — the receiving branch requests items and quantities from another branch. */
 class CreateStockTransferAction
 {
     /** @param  array{from_branch_id: int, to_branch_id: int, notes?: string|null, lines: list<array{product_id: int, qty: float}>}  $data */

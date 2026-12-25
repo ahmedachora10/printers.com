@@ -6,14 +6,15 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 /**
- * تاسك 95 — الملاحظة الداخلية على شاشة الفاتورة.
+ * Task 95 — the internal note on the invoice screen.
  *
- * تُميَّز بصرياً عن كتلة «ملاحظات الفاتورة» (InvoiceNotes) عمداً: قفلٌ ووسمٌ
- * صريح «لا تظهر للعميل»، فالخلط بين الاثنتين يعني كتابة تعليمةٍ داخلية في
- * ورقةٍ تصل العميل. والخادم يحذفها من حمولة الطباعة، فلا شيء هنا يحرسها.
+ * Deliberately distinguished visually from the invoice notes block (InvoiceNotes): a lock and an
+ * explicit label saying it is not shown to the customer, since confusing the two means writing an
+ * internal instruction on a sheet that reaches the customer. The server removes it from the print
+ * payload, so nothing here guards it.
  *
- * وتبقى قابلة للتعديل بعد الاعتماد — تعليمات تنفيذٍ لا رقمٌ مالي — ويُسجَّل
- * كل تغيير في سجلّ النشاط.
+ * It stays editable after approval — execution instructions, not a financial figure — and every
+ * change is recorded in the activity log.
  */
 export default function InternalNotesCard({
     type,
@@ -30,7 +31,7 @@ export default function InternalNotesCard({
     const [draft, setDraft] = useState(notes ?? '');
     const [saving, setSaving] = useState(false);
 
-    // لا شيء يُكتب ولا شيء يُعرض: الكتلة تختفي كلياً.
+    // Nothing to write and nothing to show: the block disappears entirely.
     if (!canEdit && (!notes || notes.trim() === '')) return null;
 
     function save() {

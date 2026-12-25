@@ -45,14 +45,17 @@ interface BranchConfigRow extends LoyaltyConfigSummary {
 }
 
 interface Props {
-    /** null حين ينظر السوبر أدمن إلى الشبكة كلها — لا إعدادات واحدة عندها */
+    /**
+     * null when the super admin looks at the whole network — there is no single set of settings
+     * then
+     */
     config: LoyaltyConfigSummary | null;
     outstandingPoints: number;
     customerCount: number;
     tierDistribution: TierRow[];
     transactions: Paginated<LoyaltyTxRow>;
     branchConfigs: { data: BranchConfigRow[]; meta: Paginated<BranchConfigRow>['meta'] | null };
-    /** إجماليات الشبكة لبطاقة الحالة — مستقلة عن صفحة الجدول المعروضة */
+    /** The network's totals for the status card — independent of the table page shown */
     branchSummary: { total: number; active: number } | null;
     branches: { id: number; name: string }[];
     isSuperAdmin: boolean;
@@ -138,8 +141,8 @@ export default function LoyaltyIndex({
     isSuperAdmin,
     filters,
 }: Props) {
-    // تبديل الفرع يبدأ من الصفحة الأولى في الجدولين — رقمُ صفحةٍ من فرعٍ آخر
-    // لا معنى له هنا.
+    // Switching the branch starts from the first page in both tables — a page number from another
+    // branch means nothing here.
     function selectBranch(value: string) {
         router.get(
             loyaltyRoute.index().url,
@@ -148,8 +151,9 @@ export default function LoyaltyIndex({
         );
     }
 
-    // كل جدول يحمل اسم صفحته الخاص، والمعاملات تُبنى كاملةً في كل تنقّل: فلتر
-    // الفرع وصفحة الجدول الآخر يبقيان كما هما بدل أن يسقطا من الرابط.
+    // Each table carries its own page name, and the parameters are built in full on every
+    // navigation: the branch filter and the other table's page stay as they are instead of dropping
+    // from the link.
     function goToPage(key: 'page' | 'branchPage', page: number) {
         const params: Record<string, string> = {};
 
@@ -277,7 +281,7 @@ export default function LoyaltyIndex({
                     </CardContent>
                 </Card>
 
-                {/* إعدادات الفروع — للسوبر أدمن حين ينظر إلى الشبكة كلها */}
+                {/* The branches' settings — for the super admin when looking at the whole network */}
                 {branchConfigs.meta && (
                     <Card>
                         <CardHeader className="pb-3">

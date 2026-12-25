@@ -50,7 +50,7 @@ class ExpenseController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        // تاسك 157: طلبات الموظفين تُعرض في القائمة لكنها خارج المجموع حتى تُقبل.
+        // Task 157: employee requests are listed but stay out of the total until accepted.
         $periodTotal = (float) (clone $base)->where(Expense::counted())->sum('total');
         $pending = (clone $base)->whereNull('approved_at')->where(Expense::counted());
 
@@ -59,20 +59,23 @@ class ExpenseController extends Controller
         return Inertia::render('expenses/index', [
             'items' => ExpenseResource::collection($items),
             'periodTotal' => $periodTotal,
-            // تاسك 113: لنافذة تأكيد «اعتماد جميع المصروفات».
+            // Task 113: for the "approve all expenses" confirmation dialog.
             'pendingSummary' => ['count' => (clone $pending)->count(), 'total' => (float) $pending->sum('total')],
             'canApproveAll' => Gate::allows('approveAny', Expense::class),
-            // تاسك 161: زرّ «تنزيل المرفقات» يظهر حين يوجد ما يُنزَّل تحت الفلاتر.
+            // Task 161: the "download attachments" button shows when there is something to download
+            // under the filters.
             'attachmentsCount' => (clone $base)->whereHas('media', fn ($q) => $q->where('collection_name', Expense::ATTACHMENT))->count(),
-            // تاسك 123: خيارات فلتر المصدر من الـenum نفسه، فلا تُكتب مرتين.
+            // Task 123: the source filter options come from the enum itself, so they are not
+            // written twice.
             'sources' => array_map(
                 fn (ExpenseSourceEnum $c) => ['value' => $c->value, 'label' => $c->label()],
                 ExpenseSourceEnum::cases(),
             ),
             'categories' => $categories,
-            // تاسك 187: حسابات الفرع البنكية — لفلتر القائمة ولنافذة المصروف.
+            // Task 187: the branch's bank accounts — for the list filter and the expense dialog.
             'bankAccounts' => BankAccount::optionsFor($branchId),
-            // تاسك 198: سائقو الفروع النشطون — لتغيير سائق مصروف التسوية، ولا يعدّله إلا المعتمِد.
+            // Task 198: the branches' active drivers — to change the driver of a settlement
+            // expense, editable by the approver only.
             'deliveryProviders' => Gate::allows('approveAny', Expense::class)
                 ? DeliveryProvider::query()->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
                     ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'branch_id'])
@@ -87,8 +90,8 @@ class ExpenseController extends Controller
                 'approval' => $request->input('approval'),
                 'paid_from' => $request->input('paid_from'),
                 'bank_account_id' => $request->input('bank_account_id'),
-                // المدى المطبَّق فعلاً لا المُرسَل — فيُضيء زرّ «اليوم» حين
-                // تُفتح الشاشة بلا مدى.
+                // The range actually applied, not the one sent — so the "today" button lights up
+                // when the screen opens without a range.
                 'from' => $from,
                 'to' => $to,
                 'range' => $from === null && $to === null ? 'all' : null,
@@ -98,8 +101,8 @@ class ExpenseController extends Controller
     }
 
     /**
-     * فلاتر الشاشة كلّها في استعلامٍ واحد — يقرؤه الجدول و«اعتماد جميع المصروفات»
-     * (تاسك 113)، فلا يعتمد الزرّ غير ما يراه المستخدم.
+     * All the screen's filters in one query — read by the table and by "approve all expenses" (Task
+     * 113), so the button approves nothing but what the user sees.
      *
      * @return Builder<Expense>
      */
@@ -117,10 +120,10 @@ class ExpenseController extends Controller
             ->when($request->filled('expense_category_id'), fn ($q) => $q->where('expense_category_id', (int) $request->input('expense_category_id')))
             ->when($request->input('approval') === 'approved', fn ($q) => $q->whereNotNull('approved_at'))
             ->when($request->input('approval') === 'pending', fn ($q) => $q->whereNull('approved_at'))
-            // تاسك 157: طلبات الموظفين بانتظار قبول المحاسب.
+            // Task 157: employee requests awaiting the accountant's acceptance.
             ->when($request->input('approval') === 'requested', fn ($q) => $q->whereNotNull('requested_by')->whereNull('accepted_at'))
-            // تاسك 123 — مصدر المصروف (تاسك 110). يمرّ عبر هذه المشتركة، فزرّ
-            // «اعتماد الكل» يحترمه تلقائياً: المعروض هو المعتمَد.
+            // Task 123 — the expense source (Task 110). It goes through this shared query, so the
+            // "approve all" button respects it automatically: what is shown is what is approved.
             ->when(
                 ExpenseSourceEnum::tryFrom((string) $request->input('paid_from')),
                 fn ($q, ExpenseSourceEnum $source) => $q->where('paid_from', $source->value),
@@ -130,7 +133,7 @@ class ExpenseController extends Controller
             ->when($to, fn ($q) => $q->whereDate('date', '<=', $to));
     }
 
-    /** تاسك 113 — اعتماد مصروفٍ واحد. */
+    /** Task 113 — approve a single expense. */
     public function approve(Expense $expense, ApproveExpensesAction $action): RedirectResponse
     {
         Gate::authorize('approve', $expense);
@@ -149,7 +152,10 @@ class ExpenseController extends Controller
         return back()->with('success', 'تم إلغاء اعتماد المصروف');
     }
 
-    /** تاسك 113 — اعتماد كل غير المعتمد تحت الفلاتر الحالية (لا معرّفات الصفحة المعروضة). */
+    /**
+     * Task 113 — approve everything unapproved under the current filters (not the ids of the
+     * displayed page).
+     */
     public function approveAll(Request $request, ApproveExpensesAction $action): RedirectResponse
     {
         Gate::authorize('approveAny', Expense::class);
@@ -159,7 +165,7 @@ class ExpenseController extends Controller
         return back()->with('success', "تم اعتماد {$count} مصروف");
     }
 
-    /** تاسك 161 — مرفقات القائمة المصفّاة (نفس filteredQuery) في ملف ZIP واحد. */
+    /** Task 161 — the filtered list's attachments (the same filteredQuery) in one ZIP file. */
     public function attachments(Request $request): BinaryFileResponse|RedirectResponse
     {
         Gate::authorize('viewAny', Expense::class);
@@ -173,7 +179,7 @@ class ExpenseController extends Controller
             return back()->with('error', 'لا توجد مرفقات في هذه التصفية');
         }
 
-        // تاسك 187: كل مرفقات المصروف؛ الثاني فما بعده يُرقَّم (…-12-2).
+        // Task 187: all of the expense's attachments; the second onwards are numbered (…-12-2).
         $files = $expenses->flatMap(fn (Expense $e) => $e->attachments()->values()->map(fn ($media, $i) => [$media, implode('-', array_filter([
             $e->date->format('Y-m-d'),
             $e->supplier_name ?: ($e->category?->name ?? 'مصروف'),
@@ -185,13 +191,14 @@ class ExpenseController extends Controller
     }
 
     /**
-     * تاسك 104 — الشاشة تفتح على مصروفات اليوم. `range=all` («كل الفترات»)
-     * يرفع المدى، وإلا فكل طرفٍ غائب = اليوم — كتقرير المبيعات (ResolveReportScope).
-     * والطرف الغائب ليس نادراً: شريط التاريخ يُسقط ما ساوى اليوم، فـ«آخر 7 أيام»
-     * تصل `from` وحدها.
+     * Task 104 — the screen opens on today's expenses. `range=all` ("all periods") lifts the range;
+     * otherwise any missing side = today — like the sales report (ResolveReportScope). A missing
+     * side is not rare: the date bar drops whatever equals today, so "last 7 days" arrives as
+     * `from` alone.
      *
-     * «الكل» قيمةٌ صريحة لا فراغ: الفراغ صار يعني «اليوم»، ولو بقي يعني «الكل»
-     * لأعاد زرُّ «كل الفترات» المستخدمَ إلى اليوم. ومدىً صريح يغلبها.
+     * "All" is an explicit value, not an empty one: empty now means "today", and had it kept
+     * meaning "all", the "all periods" button would have sent the user back to today. An explicit
+     * range overrides it.
      *
      * @return array{0: ?string, 1: ?string}
      */
@@ -208,12 +215,15 @@ class ExpenseController extends Controller
         return [$request->input('from') ?: $today, $request->input('to') ?: $today];
     }
 
-    /** تاسك 112 — مرفق المصروف من القرص الخاص، مفوَّضاً بصلاحية العرض (فرع المصروف). */
+    /**
+     * Task 112 — an expense attachment from private storage, authorized by the view permission (the
+     * expense's branch).
+     */
     public function attachment(Expense $expense, int $media, Request $request): FileResponse
     {
         Gate::authorize('viewAttachment', $expense);
 
-        // من مرفقات هذا المصروف وحده — لا ملفّ نموذجٍ آخر بمعرّفه.
+        // From this expense's own attachments only — not another model's file by its id.
         $media = $expense->attachments()->firstWhere('id', $media);
         abort_if($media === null, 404);
 
@@ -221,8 +231,9 @@ class ExpenseController extends Controller
     }
 
     /**
-     * تاسك 112 — بحث «ربط بفاتورة/طلب»: فواتير خدمات فرع المصروف برقمها أو
-     * اسم عميلها. السوبر أدمن يمرّر فرع النافذة، وغيره مقيَّدٌ بفرعه.
+     * Task 112 — the "link to an invoice/order" search: service invoices of the expense's branch by
+     * number or customer name. The super admin passes the dialog's branch; everyone else is limited
+     * to their own.
      */
     public function invoiceOptions(Request $request): JsonResponse
     {
@@ -260,10 +271,14 @@ class ExpenseController extends Controller
         return back(fallback: route('expenses.index'))->with('success', 'تم تسجيل المصروف بنجاح');
     }
 
-    /** تاسك 157 — الموظف يطلب مصروفاً على فاتورته؛ لا يُحسب حتى يقبله المحاسب. */
+    /**
+     * Task 157 — an employee requests an expense on their invoice; it does not count until the
+     * accountant accepts it.
+     */
     public function request(StoreExpenseRequest $request, CreateExpenseAction $action): RedirectResponse
     {
-        // الطلب على فاتورة الموظف وحدها، فلا يُقبل غير الرابط الأول.
+        // A request is on the employee's own invoice only, so nothing beyond the first link is
+        // accepted.
         $invoice = ServiceInvoice::findOrFail($request->validated('invoices.0.id'));
         Gate::authorize('request', [Expense::class, $invoice]);
 
@@ -277,12 +292,16 @@ class ExpenseController extends Controller
         return back()->with('success', 'تم إرسال طلب المصروف إلى المحاسب');
     }
 
-    /** تاسك 157 — قبول الطلب: يصير مصروفاً عادياً يُحسب ويمرّ بالاعتماد كالمعتاد. */
+    /**
+     * Task 157 — accepting a request: it becomes an ordinary expense that counts and goes through
+     * approval as usual.
+     */
     public function accept(Request $request, Expense $expense): RedirectResponse
     {
         Gate::authorize('accept', $expense);
 
-        // تاسك 259: الطلب يصل بلا فئة، فلا يُقبل — ولا يُعتمد بعده — قبل أن تُختار.
+        // Task 259: a request arrives without a category, so it is not accepted — nor approved
+        // afterwards — until one is chosen.
         $data = $request->validate(
             ['expense_category_id' => $expense->expense_category_id === null ? StoreExpenseRequest::categoryRule($expense->branch_id) : ['exclude']],
             ['expense_category_id.required' => 'اختر فئة المصروف قبل قبول الطلب.'],
@@ -294,7 +313,10 @@ class ExpenseController extends Controller
         return back()->with('success', 'تم قبول طلب المصروف');
     }
 
-    /** تاسك 157 — الرفض = حذفٌ ناعم، والسبب يصل الموظف في الإشعار. */
+    /**
+     * Task 157 — a rejection = a soft delete, and the reason reaches the employee in the
+     * notification.
+     */
     public function reject(Request $request, Expense $expense, DeleteExpenseAction $action): RedirectResponse
     {
         Gate::authorize('accept', $expense);

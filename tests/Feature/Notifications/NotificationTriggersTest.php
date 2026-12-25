@@ -167,8 +167,9 @@ describe('Notification triggers', function () {
             'paid_at' => now(),
         ]);
 
-        // مدير الفرع هو من يسجّل المرتجع على فاتورة معتمدة — المحاسب مُنع من ذلك
-        // في تاسك 42. المقصود هنا هو الإشعار لا الصلاحية.
+        // The branch manager is the one recording a refund on an approved invoice — the accountant
+        // was barred from it in Task 42. What is meant here is the notification, not the
+        // permission.
         $this->actingAs($this->admin)
             ->post(route('refunds.store'), [
                 'source_type' => 'product',

@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 150 — رقم «إشعار المرتجع» المطبوع: CN-{الفرع}-{التسلسل} بنمط أرقام
- * الفواتير. المرتجعات السابقة تُرقَّم هنا بترتيب إنشائها داخل كل فرع.
+ * Task 150 — the printed "refund note" number: CN-{branch}-{sequence} in the style of invoice
+ * numbers. Earlier refunds are numbered here in their creation order within each branch.
  */
 return new class extends Migration
 {

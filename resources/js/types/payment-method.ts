@@ -1,16 +1,19 @@
 import { type BranchScoped } from '@/components/branch-scope-field';
 
-/** تاسك 59/242: branches فارغة = طريقة عامة يرثها كل فرع. */
+/** Task 59/242: empty branches = a general method every branch inherits. */
 export interface PaymentMethod extends BranchScoped {
     id: number;
     name: string;
     isActive: boolean;
     requiresAttachment: boolean;
-    /** طريقة نقدية — تقرير المبيعات يطرح المصروفات من هذه الطرق وحدها (تاسك 97) */
+    /** A cash method — the sales report subtracts expenses from these methods alone (Task 97) */
     isCash: boolean;
-    /** طريقة شبكة — موازنتها تُدخَل يدوياً لكل جهاز في مطابقة الحسابات (تاسك 121) */
+    /**
+     * A network method — its balancing is entered by hand for each device in the account
+     * reconciliation (Task 121)
+     */
     isNetwork: boolean;
-    /** هل يملك المستخدم الحالي تحريرها — يقرّره الخادم لا الدور في الواجهة. */
+    /** May the current user edit it — decided by the server, not by the role in the UI. */
     canEdit: boolean;
 }
 
@@ -21,7 +24,7 @@ export interface AppSettingsGeneralData {
 
 export interface AppSettingsInventoryData {
     minStockAlertThreshold: string | null;
-    /** تاسك 266: نسبة التنبيه العامة (الأصفر فوق الحدّ الأدنى) */
+    /** Task 266: the general alert percentage (yellow above the minimum) */
     stockWarningPct: string | null;
 }
 
@@ -30,7 +33,7 @@ export interface AppSettingsLoyaltyData {
     earningRate: number;
     redemptionRate: number;
     minRedemptionPoints: number;
-    /** null = النقاط لا تنتهي صلاحيتها */
+    /** null = points do not expire */
     expiryMonths: number | null;
     bronzeThreshold: number;
     silverThreshold: number;

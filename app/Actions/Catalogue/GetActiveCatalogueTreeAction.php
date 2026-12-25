@@ -9,24 +9,20 @@ use Illuminate\Support\Collection;
 class GetActiveCatalogueTreeAction
 {
     /**
-     * The active category → subcategory → price tree, ordered and already
-     * shaped for the front-end. Shared by the public catalogue (M19) and the
-     * in-app service price list so both always read the same rows — the
-     * catalogue query lives here and nowhere else.
+     * The active category → subcategory → price tree, ordered and already shaped for the front-end.
+     * Shared by the public catalogue (M19) and the in-app service price list so both always read
+     * the same rows — the catalogue query lives here and nowhere else.
      *
-     * Every level is branch-aware (تاسك 47). Passing a branch loads that
-     * branch's rows alongside the general ones; passing null yields the
-     * general catalogue alone.
+     * Every level is branch-aware (Task 47). Passing a branch loads that branch's rows alongside
+     * the general ones; passing null yields the general catalogue alone.
      *
-     * The tree is **additive**: a branch sees the general categories and
-     * subcategories plus the ones it created, and never hides an inherited
-     * row. Prices are the one level that **overrides** — a branch price wins
-     * over the general one carrying the same name, so a branch overrides only
-     * what it actually re-priced.
+     * The tree is **additive**: a branch sees the general categories and subcategories plus the
+     * ones it created, and never hides an inherited row. Prices are the one level that
+     * **overrides** — a branch price wins over the general one carrying the same name, so a branch
+     * overrides only what it actually re-priced.
      *
-     * Media is eager loaded alongside the relations: `getFirstMediaUrl()`
-     * lazy-loads the `media` relation otherwise, which is an N+1 per category
-     * and per subcategory.
+     * Media is eager loaded alongside the relations: `getFirstMediaUrl()` lazy-loads the `media`
+     * relation otherwise, which is an N+1 per category and per subcategory.
      *
      * @return Collection<int, array<string, mixed>>
      */

@@ -5,14 +5,15 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 59 — «إذا ممكن التحكم في إضافة وحذف طرق الدفع».
+ * Task 59 — "if possible, control over adding and deleting payment methods".
  *
- * طرق الدفع كانت عامة تماماً منذ هجرة 2026_05_21_130001 التي أسقطت `branch_id`،
- * فالإضافة والحذف كانا للسوبر أدمن وحده: لو مُنحا لمدير الفرع لحذف طريقةً
- * يستعملها فرع آخر. يعود العمود هنا **قابلاً للـNULL** على قاعدة التاسك 47 نفسها:
- * NULL = صفّ عام يراه كل فرع، وقيمة = صفّ يملكه فرعه وحده.
+ * Payment methods have been entirely general since migration 2026_05_21_130001 dropped `branch_id`,
+ * so adding and deleting were the super admin's alone: had they been granted to the branch manager,
+ * they could have deleted a method another branch uses. The column comes back here **nullable**, on
+ * Task 47's own rule: NULL = a general row every branch sees, and a value = a row owned by its
+ * branch alone.
  *
- * كل الصفوف القائمة تبقى NULL فلا تتأثر بيانة ولا فاتورة.
+ * All existing rows stay NULL, so no data and no invoice is affected.
  */
 return new class extends Migration
 {
@@ -23,10 +24,11 @@ return new class extends Migration
         });
 
         Schema::table('payment_methods', function (Blueprint $table) {
-            // التفرّد ينتقل من الاسم وحده إلى (الاسم، الفرع) كما فعل التاسك 47
-            // بأسعار الدليل: فرعان قد يسمّيان طريقتيهما «شبكة»، ولا يجوز للفرع
-            // الواحد أن يكرّر اسماً. وتكرار الاسم العام في فرعٍ يمنعه الـForm
-            // Request لا القيد — القيد لا يرى الصفّ العام NULL.
+            // Uniqueness moves from the name alone to (name, branch), as Task 47 did with the
+            // catalogue prices: two branches may both name their method "network", and a single
+            // branch may not repeat a name. Repeating a general name within a branch is prevented
+            // by the Form Request, not the constraint — the constraint does not see the general
+            // NULL row.
             $table->dropUnique(['name']);
             $table->unique(['name', 'branch_id']);
         });

@@ -31,14 +31,14 @@ class PaymentMethodFactory extends Factory
     }
 
     /**
-     * A cash method — the sales report takes expenses off these alone (تاسك 97).
+     * A cash method — the sales report takes expenses off these alone (Task 97).
      */
     public function cash(): static
     {
         return $this->state(fn () => ['is_cash' => true]);
     }
 
-    /** A network (card-terminal) method — reconciled per device (تاسك 121). */
+    /** A network (card-terminal) method — reconciled per device (Task 121). */
     public function network(): static
     {
         return $this->state(fn () => ['is_network' => true]);

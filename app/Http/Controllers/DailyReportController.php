@@ -24,39 +24,36 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Daily employee/branch report: one row per calendar day with product and
- * service sales **including VAT** (تاسك 58), realized employee commission,
- * purchases (expenses + received stock), VAT, and the remaining cash amount.
- * VAT is the tax inside «المحصَّل», not inside «الإجمالي» (تاسك 139).
+ * Daily employee/branch report: one row per calendar day with product and service sales **including
+ * VAT** (Task 58), realized employee commission, purchases (expenses + received stock), VAT, and
+ * the remaining cash amount. VAT is the tax inside "collected", not inside "total" (Task 139).
  *
- * تاسك 181: «المحصَّل» كاملٌ لا تُطرح منه المرتجعات، و«المبلغ المتبقي» =
- * المحصَّل − المرتجعات − المشتريات، و«بعد خصم العمولة» = المتبقي − عمولة
- * الموظفين. الضريبة لا تُطرح — بينما تقرير المبيعات ولوحة التحكم يبقيان على
- * الصافي قبل الضريبة (تاسك 37).
+ * Task 181: "collected" is whole with refunds not subtracted, "remaining amount" = collected −
+ * refunds − purchases, and "after commission" = remaining − employee commission. VAT is not
+ * subtracted — while the sales report and dashboard stay on the pre-VAT net (Task 37).
  *
- * المبيعات لا تُحتسب إلا بعد اعتماد المحاسب: تدخل التقرير الفواتير المعتمَدة
- * وحدها (مدفوعة أو مدفوعة جزئياً)، مؤرَّخةً **بيوم اعتمادها** لا بيوم إنشائها.
- * الفاتورة التي يحرّرها الموظف تبقى خارج التقرير حتى يعتمدها المحاسب، ثم تظهر في
- * يوم الاعتماد — فلا يتغيّر تقرير يومٍ مضى بعد طباعته. ويوم الاعتماد هو يوم أول
- * دفعة إن وُجدت دفعات (فالعربون اعتمادٌ بذاته، والفاتورة تدخل بكامل قيمتها لا
- * بقيمة عربونها)، وإلا فهو paid_at.
+ * Sales count only after the accountant approves: the report includes approved invoices alone (paid
+ * or partially paid), dated **on their approval day**, not their creation day. An invoice raised by
+ * an employee stays out of the report until the accountant approves it, then appears on the
+ * approval day — so a past day's report does not change after it was printed. The approval day is
+ * the first payment's day if there are payments (a deposit is an approval in itself, and the
+ * invoice enters at its full value, not the deposit's), otherwise paid_at.
  *
- * Commission comes from the realized commission_ledger dated by earned_at, and
- * purchases combine expenses and purchase-order receipts. When at least one
- * employee is selected the purchases/remaining columns are hidden, since those
- * are a branch-level figure not attributable to individual salespeople.
+ * Commission comes from the realized commission_ledger dated by earned_at, and purchases combine
+ * expenses and purchase-order receipts. When at least one employee is selected the
+ * purchases/remaining columns are hidden, since those are a branch-level figure not attributable to
+ * individual salespeople.
  *
- * Beside those accrual figures sits «المحصَّل»: the money that actually came in
- * that day, read from invoice_payments (عربون + دفعات لاحقة) and dated by each
- * payment. It is deliberately not the same number as «الإجمالي» — a day may
- * approve an invoice on its عربون alone while «الإجمالي» takes its whole value,
- * and may collect later instalments of invoices approved on earlier days. An
- * invoice settled outright at the till carries no payment rows, so its whole
- * total is counted on its paid_at day.
+ * Beside those accrual figures sits "collected": the money that actually came in that day, read
+ * from invoice_payments (deposit + later payments) and dated by each payment. It is deliberately
+ * not the same number as "total" — a day may approve an invoice on its deposit alone while "total"
+ * takes its whole value, and may collect later instalments of invoices approved on earlier days. An
+ * invoice settled outright at the till carries no payment rows, so its whole total is counted on
+ * its paid_at day.
  *
- * Several employees may be selected at once. With two or more the report turns
- * "detailed": one row per (day × employee) followed by a per-day total row. With
- * none or exactly one it keeps the plain one-row-per-day shape.
+ * Several employees may be selected at once. With two or more the report turns "detailed": one row
+ * per (day × employee) followed by a per-day total row. With none or exactly one it keeps the plain
+ * one-row-per-day shape.
  */
 class DailyReportController extends Controller
 {
@@ -147,8 +144,8 @@ class DailyReportController extends Controller
                 'isTotal' => false,
                 'products' => 0.0,
                 'services' => 0.0,
-                // تاسك 93: الشحن خارج «الخدمات» وداخلٌ في «الإجمالي» — فما بيع
-                // يبقى بيعاً، وما دفعه العميل يبقى مطابقاً للمحصَّل.
+                // Task 93: shipping is outside "services" and inside "total" — so what was sold
+                // stays a sale, and what the customer paid keeps matching the collected amount.
                 'shipping' => 0.0,
                 'total' => 0.0,
                 'collected' => 0.0,
@@ -180,8 +177,8 @@ class DailyReportController extends Controller
                 $ensure($day, $employeeId);
                 $buckets[$day][$employeeId][$key] += (float) $row->gross;
                 $buckets[$day][$employeeId]['shipping'] += (float) $row->shipping;
-                // الإجمالي يجمع البيع والشحن معاً: هو ما على الفاتورة، ويقابل
-                // عمود «المحصَّل» فلا ينكسر التطابق بينهما.
+                // The total adds sales and shipping together: it is what is on the invoice, and it
+                // faces the "collected" column so the match between them holds.
                 $buckets[$day][$employeeId]['total'] += (float) $row->gross + (float) $row->shipping;
             }
         }
@@ -194,13 +191,14 @@ class DailyReportController extends Controller
             $buckets[$day][$employeeId]['vat'] += (float) $row->vat;
         }
 
-        // المرتجعات تُعرض في عمودها وتُخصم من المتبقي يوم الإرجاع (تاسك 172، 181).
+        // Refunds are shown in their column and subtracted from the remainder on the return day
+        // (Tasks 172, 181).
         foreach ($this->refundsDaily($scope, $employeeIds, $detailed) as $row) {
             $day = (string) $row->day;
             $employeeId = $detailed ? (int) $row->user_id : 0;
             $ensure($day, $employeeId);
             $buckets[$day][$employeeId]['refunds'] += (float) $row->refunded;
-            // الضريبة تتبع المحصَّل: ما يُطرح منه تُطرح ضريبته.
+            // VAT follows collection: whatever is subtracted from it has its VAT subtracted too.
             $buckets[$day][$employeeId]['vat'] -= (float) $row->refunded_vat;
         }
 
@@ -228,7 +226,7 @@ class DailyReportController extends Controller
 
             foreach ($dayRows as $row) {
                 $row['vat'] = round($row['vat'], 2);
-                // تاسك 181 — انظر docblock الكلاس.
+                // Task 181 — see the class docblock.
                 $row['remaining'] = $showPurchases
                     ? $row['collected'] - $row['refunds'] - $row['purchases']
                     : 0.0;
@@ -293,10 +291,11 @@ class DailyReportController extends Controller
     {
         $table = (new $model)->getTable();
 
-        // يوم الاعتماد = يوم أول دفعة قُبضت على الفاتورة، وإلا paid_at للفاتورة
-        // التي اعتمدها المحاسب دفعةً واحدة بلا صفوف دفعات. اختيار **أول** دفعة لا
-        // آخرها هو ما يثبّت الصف: فاتورة العربون تُقيَّد يوم عربونها ولا تقفز إلى
-        // يوم آخر حين يكتمل سدادها فيتغيّر paid_at.
+        // Approval day = the day of the first payment received on the invoice, otherwise paid_at
+        // for one the accountant approved in one go without payment rows. Picking the **first**
+        // payment rather than the last is what fixes the row in place: an invoice with a deposit is
+        // recorded on its deposit day and does not jump to another when its settlement completes
+        // and paid_at changes.
         $approvedAt = 'COALESCE(fp.first_paid_at, '.$table.'.paid_at)';
 
         $firstPayment = DB::table('invoice_payments')
@@ -304,14 +303,14 @@ class DailyReportController extends Controller
             ->groupBy('invoice_id')
             ->select('invoice_id', DB::raw('MIN(paid_at) as first_paid_at'));
 
-        // **شامل الضريبة** (تاسك 58، ملاحظات 02/03/1448): العميل يقرأ «إجمالي
-        // المبيعات» على أنه ما على الفاتورة لا صافيها، فكان الرقم يظهر 100 بينما
-        // «المحصَّل» 115 لنفس اليوم. الاسم `gross` صريح حتى لا يُقرأ صافياً.
-        // الضريبة تبقى في عمودها للعرض، ولم يتغيّر تقرير المبيعات ولا لوحة
-        // التحكم — هما صافيان بقرار التاسك 37، وخلط الاثنين يعطي رقمين باسم واحد.
-        // تاسك 93: رسم التوصيل يُطرح من مبيعات الخدمات ويُعرض عموداً مستقلاً —
-        // مالُ الشحن أجرةُ سائقٍ لا بيعُ المركز، وتركُه داخل `gross` يضخّم
-        // مبيعات اليوم بما لم يبعه أحد. وفاتورة المنتجات بلا عمود شحن فتقرأ صفراً.
+        // **VAT included** (Task 58, notes 02/03/1448): the client reads "total sales" as what is
+        // on the invoice, not its net, so the figure showed 100 while "collected" was 115 on the
+        // same day. The name `gross` is explicit so it is not read as net. VAT stays in its display
+        // column, and neither the sales report nor the dashboard changed — both are net by the Task
+        // 37 decision, and mixing the two gives two figures under one name. Task 93: the delivery
+        // fee is subtracted from service sales and shown in its own column — shipping money is a
+        // driver's wage, not the center's sale, and leaving it inside `gross` inflates the day's
+        // sales with what nobody sold. Product invoices have no shipping column, so they read zero.
         $shipping = $table === 'service_invoices' ? $table.'.shipping_fee' : '0';
 
         $columns = [
@@ -326,14 +325,14 @@ class DailyReportController extends Controller
 
         return DB::table($table)
             ->leftJoinSub($firstPayment, 'fp', 'fp.invoice_id', '=', $table.'.id')
-            // الآجلة لم يعتمدها المحاسب بعد، والملغاة والمرتجعة خارج المبيعات أصلاً.
-            // تاسك 172: المرتجعة بالكامل تبقى بيعاً يوم اعتمادها، ومرتجعها يُخصم يوم
-            // الإرجاع (refundsDaily). والمرتجعة وهي آجلة لا يوم اعتماد لها فيُسقطها
-            // الحارس أدناه.
+            // The accountant has not approved a due one yet, and cancelled and returned ones are
+            // outside sales anyway. Task 172: a fully returned one remains a sale on its approval
+            // day, and its refund is subtracted on the return day (refundsDaily). One returned
+            // while due has no approval day, so the guard below drops it.
             ->whereIn($table.'.status', [...InvoiceStatusEnum::approved(), InvoiceStatusEnum::RETURNED->value])
             ->whereNull($table.'.deleted_at')
-            // حارس ضد صفٍّ معتمَد بلا تاريخ اعتماد إطلاقاً (بيانات قديمة): DATE(NULL)
-            // كان سيفتح يوماً فارغاً في التقرير.
+            // A guard against an approved row with no approval date at all (old data): DATE(NULL)
+            // would have opened an empty day in the report.
             ->whereRaw($approvedAt.' is not null')
             ->when($scope['branchIds'], fn ($q) => $q->whereIn($table.'.branch_id', $scope['branchIds']))
             ->when($employeeIds !== [], fn ($q) => $q->whereIn($table.'.user_id', $employeeIds))
@@ -345,9 +344,9 @@ class DailyReportController extends Controller
     }
 
     /**
-     * ما حُصِّل فعلاً كل يوم: دفعات الفاتورة (عربون + دفعات لاحقة) مؤرَّخةً بيوم
-     * قبضها، تُضاف إليها الفواتير التي سُدِّدت عند البيع بلا صفوف دفعات فتُقيَّد
-     * بكامل إجمالها في يوم سدادها. تُنسب الدفعة لمنشئ فاتورتها في الوضع المفصّل.
+     * What was actually collected each day: the invoice's payments (deposit + later ones) dated on
+     * the day received, plus invoices paid at the sale without payment rows, recorded at their full
+     * total on their paid day. In detailed mode a payment is attributed to its invoice's creator.
      *
      * @param  array<string, mixed>  $scope
      * @param  array<int, int>  $employeeIds
@@ -363,7 +362,8 @@ class DailyReportController extends Controller
             $columns = [
                 DB::raw('DATE(p.paid_at) as day'),
                 DB::raw('COALESCE(SUM(p.amount), 0) as collected'),
-                // تاسك 139: ضريبة الدفعة بنسبة فاتورتها (لا 15% ثابتة — الفرع قد يغيّرها).
+                // Task 139: a payment's VAT at its invoice's rate (not a fixed 15% — a branch may
+                // change it).
                 DB::raw('COALESCE(SUM(p.amount * i.vat_amount * 1.0 / NULLIF(i.total_amount, 0)), 0) as vat'),
             ];
 
@@ -413,16 +413,17 @@ class DailyReportController extends Controller
     }
 
     /**
-     * ما رُدَّ فعلاً للعملاء كل يوم، مؤرَّخاً بيوم تسجيل المرتجع. يشمل المرتجع
-     * الجزئي والكامل، ويُنسب لمنشئ الفاتورة في الوضع المفصّل لا لمن سجّل المرتجع
-     * — الأثر على مبيعات ذلك الموظف لا على من نفّذ الردّ.
+     * What was actually refunded to customers each day, dated on the day the refund was recorded.
+     * Includes partial and full refunds, attributed in detailed mode to the invoice creator rather
+     * than whoever recorded the refund — it affects that employee's sales, not whoever carried out
+     * the refund.
      *
-     * جدول refunds كان خارج هذا التقرير كلياً، فكان المحصَّل مضخّماً بقيمة كل
-     * مرتجع جزئي.
+     * The refunds table used to be left out of this report entirely, inflating collections by the
+     * value of every partial refund.
      *
-     * تاسك 172: كل مرتجع يُخصم كاملاً يوم الإرجاع، جزئياً كان أو كاملاً — فبيعُ
-     * الفاتورة المرتجعة بالكامل بقي في يوم اعتمادها (invoiceDaily/collectedDaily)
-     * بدل أن يختفي منه.
+     * Task 172: every refund is subtracted in full on the return day, partial or full — so the sale
+     * of a fully returned invoice stays on its approval day (invoiceDaily/collectedDaily) instead
+     * of disappearing from it.
      *
      * @param  array<string, mixed>  $scope
      * @param  array<int, int>  $employeeIds
@@ -465,12 +466,12 @@ class DailyReportController extends Controller
     }
 
     /**
-     * Realized commission (commission_ledger) grouped by earned_at day (and by
-     * employee in detailed mode).
+     * Realized commission (commission_ledger) grouped by earned_at day (and by employee in detailed
+     * mode).
      *
-     * تُسقَط منه صفوف الفواتير المرتجعة غير المدفوعة، تماماً كما يفعل تقرير
-     * العمولات (تاسك 10)، عبر ExcludeReturnedCommission المشترك — وإلا أعطى
-     * التقريران رقمين مختلفين لليوم نفسه.
+     * The unpaid rows of returned invoices are dropped, just as the commission report does (Task
+     * 10), through the shared ExcludeReturnedCommission — otherwise the two reports would give
+     * different figures for the same day.
      *
      * @param  array<string, mixed>  $scope
      * @param  array<int, int>  $employeeIds
@@ -515,8 +516,9 @@ class DailyReportController extends Controller
 
         $expenses = DB::table('expenses')
             ->whereNull('deleted_at')
-            // تاسك 123: المعتمد وغيره معاً — الاعتماد قفلُ تعديلٍ لا قيدُ حساب.
-            // تاسك 157: أما طلب الموظف فلا يُحسب قبل قبول المحاسب.
+            // Task 123: approved and unapproved together — approval locks editing, it does not
+            // decide what counts. Task 157: an employee request, however, is not counted before the
+            // accountant accepts it.
             ->where(Expense::counted())
             ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->when($scope['from'], fn ($q) => $q->where('date', '>=', $scope['from']))

@@ -5,8 +5,9 @@ import { Link } from '@inertiajs/react';
 import { ShieldAlert } from 'lucide-react';
 
 /**
- * تاسك 115: أجزاء الصفّ المشتركة بين شاشتَي سجلّ النشاط — الجدول العامّ والخطّ
- * الزمنيّ لمستخدمٍ واحد. الجملة تُبنى على الخادم (ActivityResource)، وهنا شكلُها.
+ * Task 115: the row parts shared between the two activity log screens — the general table and a
+ * single user's timeline. The sentence is built on the server (ActivityResource), and here is its
+ * shape.
  */
 
 const AVATAR_TONES = [
@@ -18,7 +19,7 @@ const AVATAR_TONES = [
     'bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300',
 ];
 
-/** لونٌ ثابتٌ لكل اسم — مجموع أحرفه، فلا يقفز اللون بين الصفحات. */
+/** A fixed color per name — the sum of its letters, so the color does not jump between pages. */
 function tone(name: string): string {
     let sum = 0;
     for (let i = 0; i < name.length; i++) sum += name.charCodeAt(i);
@@ -33,7 +34,10 @@ export function ActorAvatar({ name, className }: { name: string; className?: str
     );
 }
 
-/** «فلان عدّل فاتورة خدمة [SINV-RYD-12]» — الفاعل اختياريّ في شاشة مستخدمٍ واحد. */
+/**
+ * "Someone edited a service invoice [SINV-RYD-12]" — the actor is optional on a single user's
+ * screen.
+ */
 export function ActivitySentence({ entry, showCauser = true }: { entry: ActivityEntry; showCauser?: boolean }) {
     return (
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
@@ -56,7 +60,10 @@ export function ActivitySentence({ entry, showCauser = true }: { entry: Activity
     );
 }
 
-/** النصّ الطويل (ملاحظة، سبب إلغاء) يُقتطع في سطرين وكاملُه في tooltip المتصفّح. */
+/**
+ * Long text (a note, a cancellation reason) is cut to two lines, with all of it in the browser
+ * tooltip.
+ */
 function Value({ text, className }: { text: string; className?: string }) {
     return (
         <span className={cn('line-clamp-2 align-bottom', className)} title={text.length > 60 ? text : undefined}>
@@ -66,8 +73,8 @@ function Value({ text, className }: { text: string; className?: string }) {
 }
 
 /**
- * صندوق الفروق: الحقل، قيمته القديمة ⇐ الجديدة، ثم التفاصيل التي لا مقابل
- * قديم لها. الحسّاس بإطارٍ كهرماني — المال والحالة والصلاحية تُقرأ أولاً.
+ * The differences box: the field, its old value ⇐ the new one, then the details that have no old
+ * counterpart. Sensitive ones get an amber border — money, status and permission are read first.
  */
 export function ActivityChanges({
     changes,
@@ -110,7 +117,7 @@ export function ActivityChanges({
     );
 }
 
-/** شارة «حسّاس» على صفّ يمسّ المال أو الحالة أو الصلاحية. */
+/** The "sensitive" badge on a row touching money, status or permission. */
 export function SensitiveBadge({ sensitive }: { sensitive: boolean }) {
     if (!sensitive) return null;
 
@@ -125,7 +132,7 @@ export function SensitiveBadge({ sensitive }: { sensitive: boolean }) {
     );
 }
 
-/** شارة القسم — المبيعات، المصروفات، الأمان… */
+/** The section badge — sales, expenses, security… */
 export function LogBadge({ label }: { label: string | null }) {
     if (!label) return null;
 

@@ -3,12 +3,15 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type BankAccountOption } from '@/types/expense';
 
-/** تاسك 187: الحساب يبقى للتحويل وحده — اختيار النقدي يمسحه. */
+/** Task 187: the account stays for transfers alone — choosing cash clears it. */
 export function keepAccount(paidFrom: string, accountId: string): string {
     return paidFrom === 'company_transfer' ? accountId : '';
 }
 
-/** تاسك 187 — الحساب الذي خرج منه التحويل؛ في نافذة المصروف وفي «تسليم مبلغ التوصيل». */
+/**
+ * Task 187 — the account the transfer left from; in the expense dialog and in the delivery amount
+ * handover.
+ */
 export default function BankAccountField({
     accounts,
     value,

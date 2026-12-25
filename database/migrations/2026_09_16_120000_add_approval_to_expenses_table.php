@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /** تاسك 113 — اعتماد المصروف. الحالة مشتقّة: approved_at غير فارغ = معتمد. */
+    /** Task 113 — expense approval. The status is derived: a non-empty approved_at = approved. */
     public function up(): void
     {
         Schema::table('expenses', function (Blueprint $table) {

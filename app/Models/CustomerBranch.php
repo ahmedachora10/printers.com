@@ -9,9 +9,9 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
- * حساب العميل في فرعٍ واحد. العميل نفسه (هويته) واحدٌ لكل الفروع، وما يخصّ كل
- * فرع هنا: نقاطه ومستواه وإنفاقه وحد ائتمانه ومندوبه وملاحظاته ونشاطه. لا يرى
- * فرعٌ حساب فرعٍ آخر.
+ * The customer's account in one branch. The customer themselves (their identity) is one for all
+ * branches, and what is specific to each branch is here: their points, tier, spend, credit limit,
+ * agent, notes and active state. No branch sees another branch's account.
  */
 class CustomerBranch extends Pivot
 {
@@ -48,7 +48,10 @@ class CustomerBranch extends Pivot
             ->useLogName('customers');
     }
 
-    /** حساب العميل في الفرع مقفلاً للكتابة — كل حركة نقاطٍ تمرّ منه. */
+    /**
+     * The customer's account in the branch, locked for writing — every points movement goes through
+     * it.
+     */
     public static function lockFor(int $customerId, int $branchId): ?self
     {
         return self::query()
@@ -59,7 +62,7 @@ class CustomerBranch extends Pivot
     }
 
     /**
-     * حركة ولاءٍ على هذا الحساب، برصيده بعد تحديثه.
+     * A loyalty movement on this account, with its balance after updating.
      *
      * @param  array<string, mixed>  $attributes
      */

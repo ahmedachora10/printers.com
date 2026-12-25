@@ -17,10 +17,13 @@ import { useState } from 'react';
 
 interface PanelProps {
     master: ProductMaster;
-    /** مدير النظام: الفروع ليختار منها. null لمدير الفرع — يُربط فرعه وحده. */
+    /**
+     * The super admin: the branches to choose from. null for a branch manager — only their own
+     * branch is linked.
+     */
     branches: { id: number; name: string }[] | null;
     onLinked?: () => void;
-    /** صفّ المنتج المفتوح في «تعديل منتج» — يُعدَّل من نموذجه، لا من هنا. */
+    /** The product row open in the edit product dialog — edited from its form, not from here. */
     lockedProductId?: number;
 }
 
@@ -40,9 +43,9 @@ export default function MasterBranchesModal({ master, branches, onClose }: Pick<
 }
 
 /**
- * فروع البطاقة: صفّ كل فرعٍ مربوط يُعدَّل سعره وتكلفته وحدّه وتفعيله أو يُلغى ربطه
- * (تاسك 260)، وربط فروعٍ جديدة — بأسعار فرعٍ مربوط إن شاء. نافذة البطاقات ونافذة
- * «تعديل منتج» (تاسك 261) تعرضانه معاً.
+ * The card's branches: each linked branch's row has its price, cost, minimum and active state
+ * edited or is unlinked (Task 260), and new branches are linked — with a linked branch's prices if
+ * wanted. The cards dialog and the edit product dialog (Task 261) both show it.
  */
 export function MasterBranchesPanel({ master, branches, onLinked, lockedProductId }: PanelProps) {
     const unlinked = branches?.filter((b) => !master.branches.some((row) => row.branchId === b.id)) ?? [];
@@ -65,7 +68,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
     const [editingId, setEditingId] = useState<number | null>(null);
     const [unlinkingId, setUnlinkingId] = useState<number | null>(null);
     const unlinkError = usePage().props.errors.product;
-    // تاسك 266: نسبة التنبيه — ترسلها شاشتا المنتجات والبطاقات.
+    // Task 266: the alert percentage — sent by the products and cards screens.
     const { stockWarningPct } = usePage<{ stockWarningPct: number }>().props;
     const stockCell = (row: ProductMasterBranchRow) => (
         <span className={cn('font-semibold', stockTone(row.currentStock, row.minStockLevel, stockWarningPct))}>{formatQty(row.currentStock)}</span>
@@ -167,7 +170,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                                         <span dir="ltr" className="tabular-nums">
                                             {formatCurrency(row.sellingPrice)}
                                         </span>
-                                        {/* تاسك 274: مقارنة الفروع — الصافي قبل الضريبة وهامش الربح عليه. */}
+                                        {/* Task 274: comparing branches — the net before VAT and the profit margin on it. */}
                                         <span className="text-muted-foreground block text-xs">
                                             قبل الضريبة {formatCurrency(row.netPrice)} · هامش {row.margin === null ? '—' : `${row.margin}%`}
                                         </span>
@@ -212,7 +215,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                             ),
                         )}
                     </tbody>
-                    {/* تاسك 264: رصيد الشركة كلها — مجموع أرصدة الفروع المعروضة. */}
+                    {/* Task 264: the whole company's balance — the sum of the displayed branches' balances. */}
                     {master.branches.length > 1 && (
                         <tfoot className="border-t font-medium">
                             <tr>
@@ -296,7 +299,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                             ربط
                         </Button>
                     </div>
-                    {/* «موجودٌ في هذا الفرع» يأتي على مفتاح name من Product::creating. */}
+                    {/* "Already exists in this branch" comes under the name key from Product::creating. */}
                     <InputError message={(form.errors as Record<string, string>).name} />
                 </form>
             )}

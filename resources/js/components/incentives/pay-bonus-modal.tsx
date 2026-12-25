@@ -17,7 +17,7 @@ interface Props {
 
 export default function PayBonusModal({ open, onOpenChange, plan }: Props) {
     const { data, setData, post, processing, errors, reset } = useForm({ paid_at: todayIso(), notes: '' });
-    // تاسك 230: المصروفة دائماً أعلى شريحة مبلوغة.
+    // Task 230: the one paid is always the highest reached tier.
     const tier = plan?.reachedTier ?? 1;
     const paidTier = plan?.tiers[tier - 1];
 
@@ -52,8 +52,8 @@ export default function PayBonusModal({ open, onOpenChange, plan }: Props) {
                                 {plan?.periodLabel}
                             </span>
                         </div>
-                        {/* الهدف بجانب المحقّق: النسبة تُقاس على الهدف (تاسك 73)، فيرى الصارف من أين جاء الرقم. */}
-                        {/* ذات الشرائح: عتبة الشريحة المصروفة هي ما تُقاس عليه النسبة (تاسك 105). */}
+                        {/* The target next to the achieved amount: the percentage is measured on the target (Task 73), so the payer sees where the number came from. */}
+                        {/* One with tiers: the paid tier's threshold is what the percentage is measured on (Task 105). */}
                         <div className="flex justify-between">
                             <span className="text-muted-foreground">
                                 {plan && plan.tiers.length > 1 ? `الشريحة ${tier} من ${plan.tiers.length}` : 'الهدف'}
@@ -64,7 +64,7 @@ export default function PayBonusModal({ open, onOpenChange, plan }: Props) {
                             <span className="text-muted-foreground">المبيعات المحققة</span>
                             <span className="tabular-nums">{formatCurrency(plan?.achievedAmount ?? 0)}</span>
                         </div>
-                        {/* تاسك 230: مكافأة الشريحة ناقص ما صُرف قبلها من شرائح أدنى. */}
+                        {/* Task 230: the tier's bonus minus what was paid before it for lower tiers. */}
                         {!!plan?.paidAmount && (
                             <>
                                 <div className="flex justify-between">
@@ -105,7 +105,7 @@ export default function PayBonusModal({ open, onOpenChange, plan }: Props) {
                         )}
                     </div>
 
-                    {/* تاسك 252: تاريخ الصرف — اليوم افتراضاً، ولا يسبق شهر الخطة. */}
+                    {/* Task 252: the payment date — today by default, and not before the plan's month. */}
                     <div className="space-y-1">
                         <Label htmlFor="bonus-paid-at">تاريخ الصرف</Label>
                         <Input

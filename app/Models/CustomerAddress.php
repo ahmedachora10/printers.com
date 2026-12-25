@@ -10,10 +10,11 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
- * تاسك 93 — عنوانٌ في دفتر عناوين العميل، يحمل شريحة توصيله.
+ * Task 93 — an address in the customer's address book, carrying its delivery zone.
  *
- * حملُ `delivery_zone_id` هنا هو جوهر «ربط العنوان بمسافة التوصيل»: اختيار
- * العنوان في نقطة البيع يملأ السعر وحده، فلا يقدّر الكاشير مسافةً بالحدس.
+ * Holding `delivery_zone_id` here is the essence of "linking the address to the delivery distance":
+ * choosing the address in the POS fills the price by itself, so the cashier does not guess a
+ * distance.
  */
 class CustomerAddress extends Model
 {
@@ -43,7 +44,7 @@ class CustomerAddress extends Model
         return $this->belongsTo(DeliveryZone::class);
     }
 
-    /** ما يُعرض في المنتقي: «المكتب — طريق الملك فهد». */
+    /** What the picker shows: "Office — King Fahd Road". */
     public function displayLabel(): string
     {
         return $this->label ? "{$this->label} — {$this->address}" : (string) $this->address;

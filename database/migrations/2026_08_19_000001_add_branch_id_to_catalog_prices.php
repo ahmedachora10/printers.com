@@ -5,17 +5,17 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 47 (وهو التاسك 30 نفسه): دليل الأسعار ببيانات مستقلة لكل فرع.
+ * Task 47 (the same as Task 30): a price list with independent data per branch.
  *
- * الشجرة (الفئات والفئات الفرعية) تبقى عامة — فرعٌ لا يخترع فئاته — والسعر وحده
- * صار مملوكاً: `branch_id = NULL` سعر عام يراه كل فرع (وهو حال كل الصفوف
- * القائمة فلا تتأثر البيانات)، و`branch_id` مملوءاً سعرُ فرعٍ بعينه يعلو العام
- * حين يتشاركان الاسم داخل الفئة الفرعية نفسها.
+ * The tree (categories and subcategories) stays general — a branch does not invent its categories —
+ * and only the price became owned: `branch_id = NULL` is a general price every branch sees (as all
+ * existing rows are, so no data is affected), and a filled `branch_id` is a specific branch's price
+ * that overrides the general one when they share a name within the same subcategory.
  *
- * التفرّد انتقل من (subcategory_id, name) إلى (subcategory_id, branch_id, name)
- * حتى يتعايش سعر الفرع مع العام. تنبيه: MySQL وSQLite يعتبران NULL قيماً
- * متمايزة، فهذا الفهرس لا يمنع تكرار سعرَين عامَّين بالاسم نفسه — التفرّد على
- * الأسعار العامة محروس في Form Request بقاعدة whereNull('branch_id').
+ * Uniqueness moved from (subcategory_id, name) to (subcategory_id, branch_id, name) so that a
+ * branch's price coexists with the general one. Note: MySQL and SQLite treat NULLs as distinct
+ * values, so this index does not prevent two general prices with the same name — uniqueness among
+ * general prices is guarded in the Form Request with a whereNull('branch_id') rule.
  */
 return new class extends Migration
 {

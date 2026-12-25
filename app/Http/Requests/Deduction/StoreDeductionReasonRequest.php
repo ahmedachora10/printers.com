@@ -4,7 +4,7 @@ namespace App\Http\Requests\Deduction;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** تاسك 253: سبب حسم جديد — اسمٌ فقط. */
+/** Task 253: a new deduction reason — a name only. */
 class StoreDeductionReasonRequest extends FormRequest
 {
     public function authorize(): bool

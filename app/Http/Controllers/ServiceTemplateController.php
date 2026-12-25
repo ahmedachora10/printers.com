@@ -28,7 +28,8 @@ class ServiceTemplateController extends Controller
         Gate::authorize('viewAny', ServiceTemplate::class);
 
         $templates = ServiceTemplate::query()
-            // قالب المنتج المربوط يُدار من شاشة المنتجات — لا يظهر هنا.
+            // A linked product's template is managed from the products screen — it does not show
+            // here.
             ->whereNotExists(fn ($q) => $q->from('branch_services')
                 ->whereColumn('branch_services.service_template_id', 'service_templates.id')
                 ->whereNotNull('branch_services.product_id'))
@@ -56,7 +57,8 @@ class ServiceTemplateController extends Controller
             'templates' => ServiceTemplateResource::collection($templates),
             'branches' => $branches,
             ...$editors->handle($branches->pluck('id'), $serviceIds),
-            // «تحويل إلى منتج» لفرعٍ من فروع القالب — يُطلب عند فتح النافذة.
+            // "Convert to product" for one of the template's branches — requested when the dialog
+            // opens.
             'convertOptions' => Inertia::optional(fn () => ConvertServicesToProductsAction::options($request->integer('convert_branch'))),
             'filters' => [
                 'search' => $request->input('search'),
@@ -66,9 +68,9 @@ class ServiceTemplateController extends Controller
     }
 
     /**
-     * تاسك 45: يصلها السوبر أدمن ومدير الفرع معاً. ما ينشئه السوبر أدمن خدمة
-     * عامة (`branch_id = null`)، وما ينشئه مدير الفرع مملوكٌ لفرعه لا يراه غيره
-     * — والفرع يُقرأ من المستخدم لا من الطلب.
+     * Task 45: reached by the super admin and branch managers alike. What the super admin creates
+     * is a general service (`branch_id = null`), and what a branch manager creates belongs to their
+     * branch, invisible to others — the branch is read from the user, not the request.
      */
     public function store(StoreServiceTemplateRequest $request, CreateServiceTemplateAction $action): RedirectResponse
     {
@@ -77,7 +79,7 @@ class ServiceTemplateController extends Controller
         $user = $request->user();
         $isBranchAdmin = $user->roleName?->isBranchAdmin() === true;
 
-        // مدير فرع بلا فرع مملوك لا ينشئ خدمة عامة بالخطأ.
+        // A branch manager who owns no branch does not create a general service by mistake.
         abort_if($isBranchAdmin && $user->branchId === null, 403, 'No owned branch found.');
 
         $action->handle([
@@ -98,14 +100,14 @@ class ServiceTemplateController extends Controller
     }
 
     /**
-     * تاسك 82: ترتيب العرض اليدوي. يصل ترتيب الصفحة الظاهرة وحدها، والفعل
-     * يضعها في مواضعها من التسلسل العامّ — فالترتيب عامّ لا داخل الصفحة.
+     * Task 82: manual display order. Only the visible page's order arrives, and the action places
+     * it in its positions of the overall sequence — so the order is global, not within the page.
      */
     public function reorder(ReorderServiceTemplatesRequest $request, ReorderServiceTemplatesAction $action): RedirectResponse
     {
         $ids = array_map('intval', $request->validated('ids'));
 
-        // كلّ صفٍّ يُعاد ترتيبه صفٌّ يُعدَّل: تُفحص السياسة على كلٍّ منها.
+        // Every reordered row is an edited row: the policy is checked on each.
         foreach (ServiceTemplate::query()->whereKey($ids)->get() as $template) {
             Gate::authorize('update', $template);
         }
@@ -116,8 +118,8 @@ class ServiceTemplateController extends Controller
     }
 
     /**
-     * تاسك 83: نسخةٌ من القالب بفروعه وشروطها. تُنشأ غير نشطة والواجهة تفتح
-     * تعديلها فوراً، فيسمّيها المستخدم قبل أن تصل نقطة البيع.
+     * Task 83: a copy of the template with its branches and terms. Created inactive, and the UI
+     * opens its editor immediately so the user names it before it reaches the POS.
      */
     public function duplicate(ServiceTemplate $serviceTemplate, DuplicateServiceTemplateAction $action): RedirectResponse
     {

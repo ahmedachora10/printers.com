@@ -19,9 +19,10 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * تاسك 146 — تقرير مبالغ الشبكة: صفوف موازنات الأجهزة في مطابقة الحسابات،
- * مؤرَّخةً بيوم المطابقة، مصفّاة بالجهاز ونوع البطاقة. المعتمد وغيره معاً (كتقرير
- * المصروفات)، وعمود الحالة يميّزهما. صفوف ما قبل التاسك (بلا جهاز) خارجه.
+ * Task 146 — network amounts report: the device balance rows of account reconciliations, dated by
+ * the reconciliation day, filtered by device and card type. Approved and unapproved together (like
+ * the expenses report), told apart by the status column. Rows from before the task (no device) are
+ * excluded.
  */
 class NetworkReportController extends Controller
 {
@@ -63,7 +64,7 @@ class NetworkReportController extends Controller
     }
 
     /**
-     * تاسك 246: الفرع والجهاز ونوع البطاقة قوائم («3,7»)، فارغة = الكل.
+     * Task 246: branch, device and card type are lists ("3,7"), empty = all.
      *
      * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, from: Carbon, to: Carbon, deviceIds: list<int>, cardTypeIds: list<int>}
      */
@@ -84,7 +85,8 @@ class NetworkReportController extends Controller
     }
 
     /**
-     * صفٌّ لكل (مطابقة × جهاز × نوع بطاقة)، الأحدث أولاً. يغذّي الجدول والتصدير معاً.
+     * One row per (reconciliation × device × card type), newest first. Feeds both the table and the
+     * export.
      *
      * @param  array<string, mixed>  $scope
      * @return Collection<int, array<string, mixed>>
@@ -96,7 +98,7 @@ class NetworkReportController extends Controller
             ->join('network_devices as n', 'n.id', '=', 'd.network_device_id')
             ->join('card_types as c', 'c.id', '=', 'd.card_type_id')
             ->join('branches as b', 'b.id', '=', 'r.branch_id')
-            // DB::table يتخطّى الحذف الناعم — المطابقة المحذوفة تُستبعد صراحةً.
+            // DB::table bypasses soft deletes — a deleted reconciliation is excluded explicitly.
             ->whereNull('r.deleted_at')
             ->when($scope['branchIds'], fn (Builder $q) => $q->whereIn('r.branch_id', $scope['branchIds']))
             ->when($scope['deviceIds'], fn (Builder $q) => $q->whereIn('d.network_device_id', $scope['deviceIds']))

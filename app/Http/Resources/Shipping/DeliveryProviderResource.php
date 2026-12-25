@@ -26,8 +26,8 @@ class DeliveryProviderResource extends JsonResource
             'isActive' => $this->is_active,
             'branchId' => $this->branch_id,
             'branchName' => $this->whenLoaded('branch', fn () => $this->branch?->name),
-            // الواجهة تُخفي أزرار ما لا يملكه المستخدم — والسياسة هي الفيصل
-            // لا الدور، فلا يُكرَّر شرطُ الملكية في الواجهة.
+            // The UI hides the buttons the user is not entitled to — the policy decides, not the
+            // role, so the ownership condition is not repeated in the UI.
             'canEdit' => $request->user()?->can('update', $this->resource) ?? false,
         ];
     }

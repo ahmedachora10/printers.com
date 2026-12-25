@@ -12,14 +12,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * المحاسب يعتمد توصيلاً طُلب بعد اعتماد الفاتورة: يُضاف رسمه إلى الفاتورة متبقّياً
- * عليها، ويُحصَّل بعدها من «تسجيل دفعة» — فوراً في الفرع أو حين يعود به السائق.
+ * The accountant approves a delivery requested after the invoice was approved: its fee is added to
+ * the invoice as an outstanding amount, collected later through "record payment" — immediately at
+ * the branch or when the driver brings it back.
  *
- * الرسم يدخل الإجمالي والضريبة وحدهما، بنسبة ضريبة الفاتورة: هو خارج كل أساس
- * عمولة ونقطة وريبيت (تاسك 93)، فلا يُعاد حساب شيءٍ مما كتبه الاعتماد.
+ * The fee enters the total and VAT only, at the invoice's VAT rate: it is outside every commission,
+ * points and rebate base (Task 93), so nothing approval wrote is recomputed.
  *
- * والمدفوعة تبقى «مدفوعة»: إرجاعها «مدفوعة جزئياً» يجعل دفعتها الأخيرة تعيد
- * اعتمادها فتُكتب العمولة مرتين. متبقّيها يُقرأ من صفوف الدفعات (owesAfterApproval).
+ * A paid invoice stays "paid": turning it back to "partially paid" would make its last payment
+ * approve it again and write the commission twice. Its remainder is read from the payment rows
+ * (owesAfterApproval).
  */
 class ApproveShipmentAction
 {
@@ -53,7 +55,8 @@ class ApproveShipmentAction
                     'vat_amount' => round($total - $net, 2),
                 ]);
 
-                // المحقَّق يقرأ total_amount، والتوصيل داخلٌ فيه منذ نقطة البيع.
+                // The achieved amount reads total_amount, and delivery has been part of it since
+                // the POS.
                 $this->recalculateIncentive->refreshForInvoice($invoice);
             }
 
@@ -62,9 +65,10 @@ class ApproveShipmentAction
     }
 
     /**
-     * المسدَّدة عند البيع بلا صفوف دفعات محصَّلُها إجماليُّها ضمناً (paidAmount)،
-     * فلو ارتفع الإجمالي لصار الرسم محصَّلاً. يُكتب ما حُصِّل صفّاً بيوم سدادها
-     * وطريقته وإيصاله — فلا يتحرّك ريالٌ في أي تقرير — ثم يبقى الرسم متبقّياً.
+     * An invoice paid at the sale without payment rows has its total as its implicit collected
+     * amount (paidAmount), so raising the total would make the fee count as collected. What was
+     * collected is written as a row with its paid day, method and receipt — so not a riyal moves in
+     * any report — and the fee then remains outstanding.
      */
     private function recordWhatWasCollected(ServiceInvoice $invoice, User $actor): void
     {

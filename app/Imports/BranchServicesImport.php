@@ -11,18 +11,19 @@ use Maatwebsite\Excel\Concerns\SkipsUnknownSheets;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
- * خدمات فرعٍ واحد من الورقتين اللتين يكتبهما BranchServicesExport.
+ * One branch's services from the two sheets BranchServicesExport writes.
  *
- * إضافة وتحديث فقط — لا حذف: خدمةٌ اختفت من الملف تبقى مرتبطة بالفرع، فلها سطور
- * فواتير وعمولات مصروفة. ومن أراد فكّها فكّها من الشاشة.
+ * Add and update only — no deletion: a service missing from the file stays attached to the branch,
+ * since it has invoice lines and paid commissions. Whoever wants it detached does so from the
+ * screen.
  *
- * الورقتان تتشاركان تقريراً واحداً كي يرى المستخدم حصيلة الملف كلّه في نافذةٍ
- * واحدة؛ والترتيب مقصود: ورقة الخدمات أولاً كي تجد ورقةُ العمولات الخدمةَ التي
- * أنشأها الملف نفسه قبل سطرٍ واحد.
+ * The two sheets share one report so the user sees the whole file's outcome in one dialog; and the
+ * order is deliberate: services first, so the commissions sheet finds the service the same file
+ * created a moment earlier.
  *
- * الأرقام مفاتيح لا أسماء: الورقتان تُطابَقان بالفهرس لا باسم الورقة، فمستخدمٌ
- * أعاد تسمية أوراقه لا يفقد استيراده. وSkipsUnknownSheets تجعل ملفاً بورقةٍ
- * واحدة (ورقة الخدمات وحدها) يمرّ بدل أن يُرفض.
+ * The keys are numbers, not names: sheets are matched by index rather than sheet name, so a user
+ * who renamed their sheets does not lose the import. SkipsUnknownSheets lets a file with a single
+ * sheet (services alone) pass instead of being refused.
  */
 class BranchServicesImport implements SkipsUnknownSheets, WithMultipleSheets
 {
@@ -43,7 +44,8 @@ class BranchServicesImport implements SkipsUnknownSheets, WithMultipleSheets
     /** @return array<int, object> */
     public function sheets(): array
     {
-        // ملفٌّ صُدِّر من فرعٍ آخر يبني خدمات هذا الفرع، أما عمولات أشخاصه فلا تنتقل.
+        // A file exported from another branch builds this branch's services, but its people's
+        // commissions do not move.
         $branchName = (string) Branch::query()->whereKey($this->branchId)->value('name');
 
         return [
@@ -53,6 +55,6 @@ class BranchServicesImport implements SkipsUnknownSheets, WithMultipleSheets
         ];
     }
 
-    /** ورقةٌ لم يحملها الملف: لا شيء يُستورد منها، ولا خطأ يُرفع بسببها. */
+    /** A sheet the file does not carry: nothing is imported from it, and no error is raised over it. */
     public function onUnknownSheet($sheetName): void {}
 }

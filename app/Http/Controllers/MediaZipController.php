@@ -6,7 +6,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** ZIP بنته BuildMediaZipJob — مجلده تحت معرّف صاحبه، فلا يصل إليه غيره. */
+/**
+ * The ZIP built by BuildMediaZipJob — its folder is under its owner's id, so nobody else reaches
+ * it.
+ */
 class MediaZipController extends Controller
 {
     public function show(Request $request, string $uuid): StreamedResponse

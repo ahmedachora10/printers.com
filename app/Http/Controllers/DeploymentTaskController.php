@@ -20,11 +20,11 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * الأوامر المفردة: تشغيل خطوةٍ واحدة دون النشر كلّه — هجرةٌ وحدها، أو زارعٌ
- * بعينه، أو مسح ذاكرةٍ مؤقتة بعد تعديلٍ يدوي.
+ * Single commands: running one step without the whole deployment — a migration alone, a particular
+ * seeder, or clearing a cache after a manual change.
  *
- * الإذن هو إذن شاشة النشر نفسه، والقفل هو قفلها نفسه: أمرٌ هنا لا يبدأ ونشرةٌ
- * تعمل، ولا نشرةَ تبدأ وأمرٌ هنا يعمل.
+ * The permission is the deployment screen's own, and so is the lock: a command here does not start
+ * while a deployment is running, nor a deployment while a command here is.
  */
 class DeploymentTaskController extends Controller
 {
@@ -33,7 +33,7 @@ class DeploymentTaskController extends Controller
         if (! DeployAccess::granted($request)) {
             return Inertia::render('deployment/unlock', [
                 'appName' => (string) config('app.name'),
-                // كالشاشة الأخرى: لا يُكشف للمجهول أنّ الخادم بلا مفتاح.
+                // Like the other screen: an anonymous visitor is not told the server has no token.
                 'configured' => DeployAccess::revealsConfiguration($request)
                     ? DeployAccess::configured()
                     : true,
@@ -111,7 +111,7 @@ class DeploymentTaskController extends Controller
             'migrate' => ['--force' => true],
             'down' => ['--retry' => 60],
             'queue:retry' => ['id' => ['all']],
-            // مهمّتان لأمرٍ واحد: المراجعة عرضٌ، والتصحيح وحده يكتب.
+            // Two tasks for one command: the review only displays, and the correction alone writes.
             'commissions:redate-refunds' => $data['task'] === 'redate-refund-commissions-apply' ? ['--apply' => true] : [],
             default => [],
         };
@@ -138,9 +138,9 @@ class DeploymentTaskController extends Controller
      */
     private function seed(array $names, OutputInterface $output): int
     {
-        // زارعُ المصانع يحتاج faker، وهي حزمة تطوير. والتثبيت لا ينفع هذه
-        // العملية — fake() تُعرَّف عند الإقلاع — فيُشغَّل الزارع بعده في
-        // عمليةٍ جديدة تقرأ vendor كما صار.
+        // A factory seeder needs faker, a dev package. Installing it does not help this process —
+        // fake() is defined at boot — so the seeder runs afterwards in a new process that reads
+        // vendor as it now stands.
         $fresh = false;
 
         if (DeploySeeders::needsDevInstall($names)) {
@@ -172,8 +172,8 @@ class DeploymentTaskController extends Controller
     }
 
     /**
-     * بناءُ الذاكرة المؤقتة يكتب bootstrap/cache على القرص، وقد يبقى الخادم
-     * يخدم النسخة المُصرَّفة من الملف القديم — فلا يُرى الجديدُ حتى تُبطَل.
+     * Building the cache writes bootstrap/cache to disk, and the server may keep serving the
+     * compiled version of the old file — so the new one is not seen until it is invalidated.
      */
     private function optimize(string $command, OutputInterface $output): int
     {

@@ -5,11 +5,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * دفعات الفاتورة: العربون وما يليه من دفعات على فاتورة واحدة (منتجات أو خدمات).
+ * Invoice payments: the deposit and the payments after it on a single invoice (products or
+ * services).
  *
- * الجدول للإضافة فقط — على نمط commission_ledger: لا UPDATE ولا DELETE بعد الإدراج.
- * تصحيح دفعة خاطئة يكون بإدراج دفعة سالبة مقابلة، فيبقى أثر التحصيل كاملاً وقابلاً
- * للمراجعة. لذلك لا يحمل الجدول deleted_at، والمبلغ يقبل الإشارة السالبة.
+ * The table is insert-only — along the lines of commission_ledger: no UPDATE and no DELETE after
+ * insertion. A wrong payment is corrected by inserting an opposite negative payment, so the
+ * collection trail stays complete and auditable. That is why the table has no deleted_at, and the
+ * amount accepts a negative sign.
  */
 return new class extends Migration
 {
@@ -17,10 +19,12 @@ return new class extends Migration
     {
         Schema::create('invoice_payments', function (Blueprint $table) {
             $table->id();
-            // فاتورة منتجات أو خدمات — يُخزَّن اسم الصنف كاملاً (لا morph map في المشروع).
+            // A product or service invoice — the full class name is stored (there is no morph map
+            // in the project).
             $table->morphs('invoice');
             $table->foreignId('branch_id')->constrained()->cascadeOnDelete();
-            // طريقة دفع كل دفعة على حدة: قد يُدفع العربون نقداً والباقي تحويلاً.
+            // The payment method of each payment separately: the deposit may be paid in cash and
+            // the rest by transfer.
             $table->foreignId('payment_method_id')->nullable()->constrained()->nullOnDelete();
             $table->decimal('amount', 12, 2);
             $table->timestamp('paid_at');
@@ -28,7 +32,8 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->timestamps();
 
-            // تقرير المبيعات والتقرير اليومي يقرآن الإيراد المحقق بالفرع وتاريخ التحصيل.
+            // The sales report and the daily report read realized revenue by branch and collection
+            // date.
             $table->index(['branch_id', 'paid_at']);
         });
     }

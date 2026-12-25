@@ -7,8 +7,8 @@ use App\Models\ServiceInvoice;
 use Illuminate\Notifications\Notification;
 
 /**
- * تاسك 160 — مرتجعٌ أنزل محقَّق خطةٍ صُرفت مكافأتها تحت الهدف. تنبيهٌ للمدير
- * فقط؛ قرار الحسم على الموظف له.
+ * Task 160 — a refund brought the achieved amount of a plan whose bonus was paid below the target.
+ * An alert to the manager only; the decision to deduct from the employee is theirs.
  */
 class IncentiveShortfallNotification extends Notification
 {

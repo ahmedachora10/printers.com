@@ -8,8 +8,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * تعديل مرتجع (PATCH: المبلغ والطريقة) أو التراجع عنه (DELETE) — والسبب إلزاميّ
- * في الحالتين، فهو ما يُقرأ في سجلّ العمليات.
+ * Editing a refund (PATCH: amount and method) or undoing it (DELETE) — the reason is mandatory in
+ * both cases, since it is what gets read in the activity log.
  */
 class ReviseRefundRequest extends FormRequest
 {
@@ -35,7 +35,8 @@ class ReviseRefundRequest extends FormRequest
             ...$reason,
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_method_id' => ['required', 'integer', Rule::in($refund->branch?->enabledPaymentMethods()->pluck('id')->all() ?? [])],
-            // تاسك 213: طريقةٌ تشترط إيصالاً لم يحمله المرتجع بعد ⇒ الإيصال إلزامي.
+            // Task 213: a method requiring a receipt the refund does not carry yet ⇒ the receipt is
+            // mandatory.
             ...Refund::receiptRules(PaymentMethod::requiresReceipt($methodId) && $refund->receipt() === null),
         ];
     }

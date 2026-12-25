@@ -12,8 +12,9 @@ class UpdateDeliveryZoneAction
     /** @param array<string, mixed> $data */
     public function handle(DeliveryZone $zone, array $data): DeliveryZone
     {
-        // التبديل السريع للحالة يمرّ بهذا المسار بحقلٍ واحد، فيُكمَّل من الصفّ
-        // القائم قبل الفحص وإلا قُرئ النوع فارغاً وأُفرغت الحدود بلا سبب.
+        // The quick status toggle goes through this path with a single field, so it is completed
+        // from the existing row before the check; otherwise the type would read as empty and the
+        // bounds would be cleared for no reason.
         $data = $this->normalizeRange([
             'type' => $data['type'] ?? $zone->type,
             'from_km' => array_key_exists('from_km', $data) ? $data['from_km'] : $zone->from_km,

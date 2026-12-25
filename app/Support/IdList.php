@@ -3,8 +3,8 @@
 namespace App\Support;
 
 /**
- * تاسك 246: قيمة فلتر متعدد الاختيار — «3,7» من الواجهة، أو مصفوفة، أو معرّف
- * واحد (الروابط المحفوظة) — إلى قائمة معرّفات. فارغة = الكل؛ وما ليس رقماً يُسقَط.
+ * Task 246: a multi-select filter's value — "3,7" from the UI, an array, or a single id (saved
+ * links) — into a list of ids. Empty = all; and whatever is not a number is dropped.
  */
 class IdList
 {

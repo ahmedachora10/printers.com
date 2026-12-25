@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * تاسك 146 — أنواع البطاقات (تبويب أجهزة الشبكة في الإعدادات). تاسك 243: مدير الفرع
- * يدير أنواع فرعه، والسوبر أدمن الكل. الحذف ناعم: صفوف المطابقة تبقى تشير إليه.
+ * Task 146 — card types (the network devices tab in settings). Task 243: a branch manager manages
+ * their branch's types, the super admin all. Deletion is soft: reconciliation rows keep pointing at
+ * them.
  */
 class CardTypeController extends Controller
 {

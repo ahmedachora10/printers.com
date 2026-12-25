@@ -5,11 +5,11 @@ namespace App\Actions\AccountReconciliation;
 use App\Http\Controllers\SalesReportController;
 
 /**
- * تاسك 121 — أرقام النظام الحيّة لمطابقة يومٍ وفرع.
+ * Task 121 — live system figures for reconciling one day and branch.
  *
- * صافي المبلغ = «الإجمالي بعد خصم مصروف النقد» (تاسك 119). التلقائي = كل طريقةٍ
- * غير الشبكة (النقد منها) ناقص مصروفات النقد — فيؤول الفرق إلى
- * «الأجهزة المُدخلة − محصَّل الشبكة في النظام».
+ * Net amount = "total after deducting cash expenses" (Task 119). The automatic part = every
+ * non-network method (cash included) minus cash expenses, so the difference comes down to "devices
+ * entered − network collections in the system".
  */
 class BuildReconciliationFiguresAction
 {

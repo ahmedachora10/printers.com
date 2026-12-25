@@ -160,7 +160,7 @@ return [
         'attribute-name' => [
             'rule-name' => 'custom-message',
         ],
-        // تاسك 205 — المساعدون في فاتورة الخدمة (إنشاءً وتعديلاً).
+        // Task 205 — the helpers on a service invoice (creating and editing).
         'helpers.*.user_id' => [
             'required' => 'اختر الموظف المساعد.',
             'exists' => 'اختر الموظف المساعد.',
@@ -172,7 +172,7 @@ return [
         'helpers.*.share_value' => [
             'gt' => 'حصة المساعد يجب أن تكون أكبر من صفر.',
         ],
-        // إيصالات التحويل (تاسك 229) — رسائل كل طلبٍ يقبل `receipts`.
+        // Transfer receipts (Task 229) — the messages of every request that accepts `receipts`.
         'receipts' => [
             'required' => 'يجب إرفاق إيصال التحويل للطريقة المحددة.',
             'max' => 'لا يُرفق أكثر من 5 إيصالات.',

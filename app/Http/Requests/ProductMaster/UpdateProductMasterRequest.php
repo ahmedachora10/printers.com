@@ -7,7 +7,7 @@ use App\Http\Requests\Product\StoreProductRequest;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** البيانات الأساسية المشتركة بين الفروع — مدير النظام وحده (ProductMasterPolicy::update). */
+/** The basic data shared between branches — super admin only (ProductMasterPolicy::update). */
 class UpdateProductMasterRequest extends FormRequest
 {
     public function authorize(): bool
@@ -21,7 +21,7 @@ class UpdateProductMasterRequest extends FormRequest
         $master = $this->route('productMaster');
 
         return [
-            // اسم المتغيّر يُشتقّ من أبيه ولونه ومقاسه، فلا يُرسل.
+            // A variant's name is derived from its parent, colour and size, so it is not sent.
             'name' => [Rule::requiredIf($master->variant_of_id === null), 'string', 'max:255', StoreProductRequest::uniqueMasterName($master->id)],
             'sku' => ['required', 'string', 'max:100', Rule::unique('product_masters', 'sku')->ignore($master->id)->withoutTrashed()],
             'barcode' => ['nullable', 'string', 'max:100', Rule::unique('product_masters', 'barcode')->ignore($master->id)->withoutTrashed()],

@@ -28,7 +28,7 @@ class StoreStockMovementRequest extends FormRequest
                 StockMovementTypeEnum::ADJUSTMENT_OUT,
                 StockMovementTypeEnum::DAMAGE_OUT,
             ])],
-            // عشرية منذ تاسك 51: رصيدٌ افتتاحي أو تسوية بالمتر المربع.
+            // Decimal since Task 51: an opening balance or adjustment in square meters.
             'qty' => ['required', 'numeric', 'min:0.01'],
             'unit_cost' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:500'],

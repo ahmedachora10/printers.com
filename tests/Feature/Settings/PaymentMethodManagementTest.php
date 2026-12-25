@@ -99,7 +99,7 @@ describe('PaymentMethod Management', function () {
 
     // ── AUTHORIZATION ──────────────────────────────────────────────
 
-    // ── تاسك 59: مدير الفرع يملك طرق فرعه وحدها ────────────────────
+    // ── Task 59: the branch manager owns their branch's methods alone ────────────────────
 
     it('lets a branch-admin add a payment method pinned to their own branch', function () {
         $this->actingAs($this->branchAdmin);
@@ -111,7 +111,8 @@ describe('PaymentMethod Management', function () {
     });
 
     it('ignores a branch_id sent by a branch-admin and pins their own', function () {
-        // القيد على الخادم: لا يُلتفّ عليه بطلب مباشر يحمل فرعاً آخر.
+        // The constraint is on the server: it is not bypassed by a direct request carrying another
+        // branch.
         $otherBranch = Branch::factory()->create();
         $this->actingAs($this->branchAdmin);
 
@@ -121,7 +122,7 @@ describe('PaymentMethod Management', function () {
         expect(PaymentMethod::firstWhere('name', 'شبكة مدى')->branchIds())->toBe([$this->branch->id]);
     });
 
-    // ── تاسك 242: طرق دفع لفرعٍ أو عدّة فروع ──────────────────────
+    // ── Task 242: payment methods for one branch or several ──────────────────────
 
     it('lets the super-admin scope a method to two branches, hidden from a third', function () {
         $second = Branch::factory()->create();
@@ -136,7 +137,7 @@ describe('PaymentMethod Management', function () {
             ->and($second->enabledPaymentMethods()->pluck('id'))->toContain($method->id)
             ->and($third->enabledPaymentMethods()->pluck('id'))->not->toContain($method->id);
 
-        // مدير أحد الفرعين لا يملك طريقةً مشتركة.
+        // The manager of one of the two branches does not own a shared method.
         $this->actingAs($this->branchAdmin)->put(route('payment-methods.update', $method), ['name' => 'x'])->assertForbidden();
     });
 
@@ -165,7 +166,8 @@ describe('PaymentMethod Management', function () {
     });
 
     it('prevents a branch-admin from touching a global payment method', function () {
-        // الصفّ العام يظهر في كل الفروع، فتعديله يغيّر منتقي الدفع عندها جميعاً.
+        // The general row appears in all branches, so editing it changes the payment picker in all
+        // of them.
         $pm = PaymentMethod::factory()->create();
         $this->actingAs($this->branchAdmin);
 

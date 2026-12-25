@@ -7,7 +7,10 @@ use App\Rules\VisibleToBranch;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** تاسك 146 — إضافة/تعديل جهاز شبكة. غير المدير العام مثبَّتٌ على فرعه مهما أرسل. */
+/**
+ * Task 146 — add/edit a network device. Anyone but the super admin is pinned to their branch
+ * whatever they send.
+ */
 class SaveNetworkDeviceRequest extends FormRequest
 {
     protected function prepareForValidation(): void
@@ -26,7 +29,7 @@ class SaveNetworkDeviceRequest extends FormRequest
 
         return [
             'branch_id' => ['required', 'integer', 'exists:branches,id'],
-            // طريقة «شبكة» يراها فرع الجهاز (عامة أو ملكه).
+            // A network method the device's branch can see (general or its own).
             'payment_method_id' => ['required', 'integer', Rule::exists('payment_methods', 'id')->where('is_network', true),
                 new VisibleToBranch(PaymentMethod::class, $branchId)],
             'name' => ['required', 'string', 'max:100'],

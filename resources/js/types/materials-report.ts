@@ -1,4 +1,4 @@
-/** تقرير استهلاك الخامات — الكميات صافية (الصرف ناقص الإرجاع). */
+/** The materials consumption report — quantities are net (outgoing minus returned). */
 
 export interface MaterialsReportTotals {
     netQty: number;
@@ -16,9 +16,12 @@ export interface MaterialsReportProductRow {
 }
 
 export interface MaterialsReportServiceRow {
-    /** مفتاح العرض: خدمةٌ بعينها، أو صفُّ البيع المباشر المجمَّع */
+    /** The display key: a specific service, or the grouped direct sale row */
     sourceKey: string;
-    /** null للبيع المباشر ولحركاتٍ كُتبت قبل نسبة الحركة إلى سطر الخدمة */
+    /**
+     * null for a direct sale and for movements written before movements were attributed to the
+     * service line
+     */
     branchServiceId: number | null;
     name: string;
     netQty: number;
@@ -39,10 +42,10 @@ export interface MaterialsReportRow {
     directionLabel: string;
     productName: string;
     unitName: string | null;
-    /** موجبة دائماً — الاتجاه في العمود المجاور */
+    /** Always positive — the direction is in the adjacent column */
     qty: number;
     unitCost: number;
-    /** موقَّعة: موجبة للصرف وسالبة للإرجاع، فيقرأ مجموع العمود الصافي */
+    /** Signed: positive for outgoing and negative for returned, so the column's sum reads as the net */
     cost: number;
     serviceName: string | null;
     invoiceId: number | null;

@@ -55,11 +55,10 @@ describe('Internal purchase requests', function () {
     };
 
     /**
-     * تاسك 68: approval settles each line — its inventory product, the approved
-     * quantity and its unit cost — because it writes a stock movement per line.
-     * Unless a test says otherwise, every line keeps the product, quantity and
-     * estimate it was raised with, and a free-text line falls back to the
-     * branch's default product.
+     * Task 68: approval settles each line — its inventory product, the approved quantity and its
+     * unit cost — because it writes a stock movement per line. Unless a test says otherwise, every
+     * line keeps the product, quantity and estimate it was raised with, and a free-text line falls
+     * back to the branch's default product.
      */
     $approvalPayload = function (PurchaseRequest $request, array $overrides = []): array {
         return ['lines' => $request->lines->map(fn ($line) => [
@@ -90,7 +89,8 @@ describe('Internal purchase requests', function () {
         expect($request->estimatedTotal())->toBe(60.0);
 
         Notification::assertSentTo($this->admin, PurchaseRequestSubmittedNotification::class);
-        // تاسك 108: المحاسب يُنبَّه بطلب موظف فرعه ويستطيع فتحه.
+        // Task 108: the accountant is alerted to a request by their branch's employee and can open
+        // it.
         Notification::assertSentTo($this->accountant, PurchaseRequestSubmittedNotification::class);
         expect($this->admin->can('view', $request))->toBeTrue();
         expect($this->accountant->can('view', $request))->toBeTrue();
@@ -129,7 +129,7 @@ describe('Internal purchase requests', function () {
                 ->where('items.data.1.id', $newRejected->id));
     });
 
-    // ── تاسك 103: فلاتر القائمة ───────────────────────────────────
+    // ── Task 103: the list filters ───────────────────────────────────
 
     it('filters by requester, branch, status and date for a super-admin', function () use ($submit) {
         $this->actingAs($this->employee);
@@ -165,7 +165,7 @@ describe('Internal purchase requests', function () {
         $this->get(route('purchase-requests.index', ['branch_id' => $otherBranch->id]))
             ->assertInertia(fn ($page) => $page->has('items.data', 1)->where('items.data.0.id', $foreign->id));
 
-        // بلا فلاتر: الأربعة كلها، ومنها القديم وطلب المحاسب.
+        // Without filters: all four, including the old one and the accountant's request.
         $this->get(route('purchase-requests.index'))
             ->assertInertia(fn ($page) => $page->has('items.data', 4));
     });
@@ -282,7 +282,8 @@ describe('Internal purchase requests', function () {
         expect((float) $movements->firstWhere('product_id', $this->product->id)->unit_cost)->toBe(14.5);
         expect((float) $movements->firstWhere('product_id', $sqmProduct->id)->unit_cost)->toBe(30.0);
 
-        // تاسك 89: القرار يُكتب في أعمدته، وما كتبه الموظف يبقى كما كتبه.
+        // Task 89: the decision is written in its own columns, and what the employee wrote stays as
+        // they wrote it.
         $freeLine->refresh();
         expect($freeLine->approved_product_id)->toBe($sqmProduct->id);
         expect($freeLine->approved_is_sqm)->toBeTrue();
@@ -304,8 +305,8 @@ describe('Internal purchase requests', function () {
             ]))
             ->assertRedirect();
 
-        // تاسك 89: الحركة تحمل الكمية المعتمدة، والسطر يحتفظ بالاثنتين —
-        // ما طُلب في qty وما اعتُمد في approved_qty.
+        // Task 89: the movement carries the approved quantity, and the line keeps both — what was
+        // requested in qty and what was approved in approved_qty.
         $line->refresh();
         expect((float) $line->approved_qty)->toBe(4.0);
         expect((float) $line->qty)->toBe(10.0);
@@ -418,8 +419,8 @@ describe('Internal purchase requests', function () {
 
         $supplier = Supplier::factory()->create(['branch_id' => $this->branch->id]);
 
-        // Approved before تاسك 68: no seal, no movements, its free-text line
-        // never linked. Only such a request still converts.
+        // Approved before Task 68: no seal, no movements, its free-text line never linked. Only
+        // such a request still converts.
         $request->update([
             'status' => PurchaseRequestStatusEnum::APPROVED,
             'decided_by' => $this->admin->id,
@@ -454,7 +455,7 @@ describe('Internal purchase requests', function () {
         $this->actingAs($this->accountant);
         $request = $submit([['item_name' => 'حبر خاص', 'qty' => 1]]);
 
-        // Approved before تاسك 68 — approved, unlinked and unfed.
+        // Approved before Task 68 — approved, unlinked and unfed.
         $request->update(['status' => PurchaseRequestStatusEnum::APPROVED, 'decided_by' => $this->admin->id, 'decided_at' => now()]);
 
         $this->actingAs($this->admin)
@@ -517,8 +518,8 @@ describe('Internal purchase requests', function () {
         expect($customLine->is_sqm)->toBeTrue();
         expect($request->estimatedTotal())->toBe(162.0);
 
-        // A purchase order has accepted decimals since تاسك 51, so conversion
-        // passes the quantity straight through.
+        // A purchase order has accepted decimals since Task 51, so conversion passes the quantity
+        // straight through.
         $this->actingAs($this->admin)
             ->patch(route('purchase-requests.approve', $request), $approvalPayload($request))
             ->assertRedirect();
@@ -561,8 +562,8 @@ describe('Internal purchase requests', function () {
     });
 
     /**
-     * تاسك 89 — الاعتماد كان يمحو ما طلبه الموظف: الاسم والكمية والتكلفة
-     * والوحدة كلها تُستبدل بما قرّره المعتمِد، بلا نسخة في أي جدول ولا سجلّ.
+     * Task 89 — approval used to erase what the employee requested: the name, quantity, cost and
+     * unit were all replaced by what the approver decided, without a copy in any table or log.
      */
     it('keeps what the employee asked for beside what the approver settled on', function () use ($submit, $approvalPayload) {
         $other = Product::factory()->create([
@@ -586,18 +587,18 @@ describe('Internal purchase requests', function () {
 
         $line->refresh();
 
-        // ما طُلب — كما كُتب حرفياً.
+        // What was requested — exactly as written.
         expect($line->item_name)->toBe('ورق مقوّى')
             ->and((float) $line->qty)->toBe(5.0)
             ->and((float) $line->estimated_unit_cost)->toBe(3.0)
             ->and($line->product_id)->toBeNull();
 
-        // وما اعتُمد — في أعمدته وحدها.
+        // And what was approved — in its own columns alone.
         expect($line->approved_product_id)->toBe($other->id)
             ->and((float) $line->approved_qty)->toBe(2.0)
             ->and((float) $line->approved_unit_cost)->toBe(7.0);
 
-        // والحركة بالقيم المعتمدة.
+        // And the movement with the approved values.
         $movement = StockMovement::where('reference_type', PurchaseRequest::class)
             ->where('reference_id', $request->id)
             ->sole();
@@ -606,7 +607,7 @@ describe('Internal purchase requests', function () {
             ->and((float) $movement->unit_cost)->toBe(7.0)
             ->and($movement->product_id)->toBe($other->id);
 
-        // والإجمالي التقديري يقرأ القرار لا الطلب: 2 × 7 لا 5 × 3.
+        // And the estimated total reads the decision, not the request: 2 × 7, not 5 × 3.
         expect($request->refresh()->load('lines')->estimatedTotal())->toBe(14.0);
     });
 
@@ -631,7 +632,7 @@ describe('Internal purchase requests', function () {
                 ->where('items.data.0.lines.0.approvedUnitCost', 11)
                 ->where('items.data.0.lines.0.approvedProductName', $this->product->name)
                 ->where('items.data.0.lines.0.wasSettled', true)
-                // الرقم «الفعلي» يبقى ما يُبنى عليه العرض والإجماليات.
+                // The "actual" figure stays what the display and totals are built on.
                 ->where('items.data.0.lines.0.qty', 3)
                 ->has('items.data.0.stockMovements', 1)
                 ->where('items.data.0.stockMovements.0.qty', 3));

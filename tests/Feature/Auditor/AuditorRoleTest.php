@@ -12,8 +12,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /*
- * تاسك 125 — «مراجع الحسابات»: مراجعٌ أو أكثر لكل فرع، يطّلع على المبيعات
- * والتقارير في فرعه ولا يطبع ولا يصدّر ولا يعتمد ولا يُنشئ.
+ * Task 125 — the "auditor": one or more per branch, viewing the sales and reports in their branch
+ * and neither printing, exporting, approving nor creating.
  */
 
 function auditorInvoice(Branch $branch, User $user, InvoiceStatusEnum $status = InvoiceStatusEnum::DUE): ServiceInvoice
@@ -108,12 +108,13 @@ describe('what the auditor may see', function () {
         $titles = collect($groups)->flatMap(fn ($group) => collect($group['items'])->pluck('title'))->all();
 
         expect($titles)->toEqualCanonicalizing([
-            // عروض الأسعار فُصلت عن طابور الاعتماد، والطابور صار فلتراً على قائمة الفواتير.
+            // Quotations were separated from the approval queue, and the queue became a filter on
+            // the invoice list.
             'الفواتير', 'فواتير بانتظار الاعتماد', 'عروض الأسعار', 'قائمة الأسعار', 'المرتجعات',
             'تقرير المبيعات', 'تقرير العمولات', 'عمولات المناديب', 'تقرير المصروفات',
             'استهلاك الخامات', 'الحوافز والخصومات', 'كشف التوصيل', 'التقرير اليومي',
             'التحليلات المتقدمة',
-            // تاسك 146 — تقرير قراءة كبقية التقارير.
+            // Task 146 — a read-only report like the others.
             'مبالغ الشبكة',
         ]);
     });

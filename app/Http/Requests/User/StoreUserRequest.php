@@ -31,7 +31,8 @@ class StoreUserRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:20'],
             'password' => ['required', 'confirmed', Password::defaults()],
             'role' => ['required', Rule::in($this->assignableRoles())],
-            // مندوبٌ فوق دوره: يظهر في قوائم المناديب وتُضبط شروطه من صفحة المناديب.
+            // An agent on top of their role: appears in agent lists, with terms set from the agents
+            // page.
             'is_agent' => ['sometimes', 'boolean'],
             'branch_id' => [Rule::requiredIf(fn () => $this->input('role') === Roles::AUDITOR->value && $this->user()->roleName->isSuperAdmin()), 'nullable', 'integer', 'exists:branches,id', new SingleBranchManager($this->input('role'))],
             'salary' => ['nullable', 'numeric', 'min:0'],

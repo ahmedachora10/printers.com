@@ -83,8 +83,8 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
         $line = $invoice->lines->firstOrFail();
         $pivot = $invoice->invoiceAgents()->firstOrFail();
 
-        // Line subtotal 30, net of VAT 26.09 → 10% = 2.61. السعر شامل الضريبة
-        // فالإجمالي يبقى 30، والصف المحوري بلا خصم ولا ريبيت على مستوى الفاتورة.
+        // Line subtotal 30, net of VAT 26.09 → 10% = 2.61. The price includes VAT so the total
+        // stays 30, and the pivot row has neither discount nor rebate at the invoice level.
         expect((float) $line->lineAgents->first()->commission_amount)->toBe(2.61)
             ->and($line->lineAgents->first()->agent_id)->toBe($this->agent->id)
             ->and($line->lineAgents->first()->commission_type->value)->toBe('percentage')
@@ -101,7 +101,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
             'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'fixed', 'commission_value' => 7]],
         ]));
 
-        // 7 ر.س × 3 قطع = 21.00
+        // 7 SAR × 3 pieces = 21.00
         $invoice = ServiceInvoice::firstOrFail();
         expect((float) $invoice->lines->first()->lineAgents->first()->commission_amount)->toBe(21.00)
             ->and((float) $invoice->invoiceAgents()->first()->line_commission_amount)->toBe(21.00);
@@ -128,7 +128,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
             ]],
         ]);
 
-        // 2 قطع × 0.7 م² × 5 = 7.00
+        // 2 pieces × 0.7 m² × 5 = 7.00
         $invoice = ServiceInvoice::firstOrFail();
         expect((float) $invoice->lines->first()->lineAgents->first()->commission_amount)->toBe(7.00)
             ->and((float) $invoice->invoiceAgents()->first()->line_commission_amount)->toBe(7.00);
@@ -158,9 +158,8 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
     });
 
     it('takes the materials cost off the base when the branch terms say so', function () {
-        // Same line, same rate — but this branch deducts materials from the
-        // owner's base the way تاسك 7 already does to the employee's:
-        // (86.96 − 10) × 10% = 7.70.
+        // Same line, same rate — but this branch deducts materials from the owner's base the way
+        // Task 7 already does to the employee's: (86.96 − 10) × 10% = 7.70.
         setAgentBranchTerms($this->agent, $this->branch->id, [
             'discount_mode' => 'rebate',
             'rate' => 10,
@@ -219,9 +218,9 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
 
         $service = commissionService(['has_materials' => true, 'materials_cost' => 200]);
 
-        // Raised by the branch admin: تاسك 65 bars an employee from selling
-        // below the materials cost at all, so only a manager can produce a
-        // line where the materials outrun the line's own net.
+        // Raised by the branch admin: Task 65 bars an employee from selling below the materials
+        // cost at all, so only a manager can produce a line where the materials outrun the line's
+        // own net.
         $this->actingAs($this->branchAdmin)->post(route('pos.service.store'), [
             'payment_method_id' => paymentMethodId(),
             'status' => 'due',
@@ -395,7 +394,8 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
             ->and($invoice->lines()->has('lineAgents')->count())->toBe(0);
     });
 
-    // تاسك 251 — مثال العميل: أساس العمولة 100، الأول 10% والثاني 5 ثابتة ⇒ 10 + 5.
+    // Task 251 — the client's example: commission base 100, the first 10% and the second a fixed 5
+    // ⇒ 10 + 5.
     it('gives each of several line agents their own commission on the same line base', function () {
         $second = Agent::factory()->create(['branch_id' => $this->branch->id]);
         setAgentBranchTerms($second, $this->branch->id, ['discount_mode' => 'rebate', 'rate' => 0]);
@@ -411,13 +411,15 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
         $amounts = $invoice->lines->firstOrFail()->lineAgents->mapWithKeys(fn ($a) => [$a->agent_id => (float) $a->commission_amount]);
         $pivot = $invoice->invoiceAgents->mapWithKeys(fn ($a) => [$a->agent_id => (float) $a->line_commission_amount]);
 
-        // 115 شاملة ⇒ 100 قبل الضريبة. والعميل يدفع 115 كما هي، وعمولة الموظف 10% من 100.
+        // 115 inclusive ⇒ 100 before VAT. The customer pays 115 as is, and the employee's
+        // commission is 10% of 100.
         expect($amounts->all())->toBe([$this->agent->id => 10.0, $second->id => 5.0])
             ->and($pivot->all())->toBe([$this->agent->id => 10.0, $second->id => 5.0])
             ->and((float) $invoice->total_amount)->toBe(115.00)
             ->and((float) $invoice->lines->first()->commission_amount)->toBe(10.00);
 
-        // التعديل يحذف الثاني ⇒ صفّه يختفي من السطر ومن تجميع الفاتورة.
+        // The edit removes the second ⇒ their row disappears from the line and from the invoice's
+        // aggregation.
         $this->actingAs($this->branchAdmin)->put(route('pos.service.update', $invoice), [
             'payment_method_id' => paymentMethodId(),
             'lines' => lineWithAgent([
@@ -430,7 +432,8 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
             ->and($invoice->invoiceAgents->pluck('agent_id')->all())->toBe([$this->agent->id]);
     });
 
-    // تاسك 258: نقطة البيع ترسل FormData فتصل المعرّفات نصوصاً — كان map('intval') يقلب الثاني صفراً.
+    // Task 258: the POS sends FormData, so ids arrive as strings — map('intval') used to turn the
+    // second one into zero.
     it('accepts several line agents sent as strings, as the POS form data sends them', function () {
         $second = Agent::factory()->create(['branch_id' => $this->branch->id]);
         setAgentBranchTerms($second, $this->branch->id, ['discount_mode' => 'rebate', 'rate' => 0]);
@@ -497,7 +500,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
             ->assertInertia(fn ($page) => $page->where('invoice.agentIds', [$invoiceLevel->id]));
     });
 
-    // تاسك 153: عمولة المندوب المحدَّدة لكل خدمة.
+    // Task 153: the agent's commission set per service.
     it('forces the admin-set agent commission on an employee, ignoring what was sent', function () {
         AgentService::create([
             'agent_id' => $this->agent->id,
@@ -510,7 +513,7 @@ describe('Per-line agent commission (صاحب العمولة)', function () {
             'agents' => [['agent_id' => $this->agent->id, 'commission_type' => 'percentage', 'commission_value' => 90]],
         ]))->assertRedirect();
 
-        // 2 ر.س × 3 قطع = 6 — لا 90% التي أرسلها الموظف.
+        // 2 SAR × 3 pieces = 6 — not the 90% the employee sent.
         $line = ServiceInvoice::firstOrFail()->lines->firstOrFail();
         expect($line->lineAgents->first()->commission_type->value)->toBe('fixed')
             ->and((float) $line->lineAgents->first()->commission_value)->toBe(2.00)

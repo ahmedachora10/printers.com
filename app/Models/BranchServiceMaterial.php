@@ -6,9 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * خامة واحدة من خامات خدمة الفرع: منتجٌ من المخزون تستهلكه الخدمة، وكميةُ
- * استهلاكه لكل وحدة محاسَب عليها في السطر (قطعة لخدمةٍ بالقطعة، متر مربع لخدمةٍ
- * مسعّرة بالمتر). اعتمادُ فاتورة الخدمة يخصمها من المخزون واسترجاعُها يعيدها.
+ * One of a branch service's materials: a stock product the service consumes, and the quantity
+ * consumed per billed unit on the line (a piece for a service sold by the piece, a square meter for
+ * one priced by the meter). Approving the service invoice deducts it from stock and returning the
+ * invoice restores it.
  *
  * @property float $qty_per_unit
  * @property float $waste_pct
@@ -28,10 +29,10 @@ class BranchServiceMaterial extends Model
     ];
 
     /**
-     * الكمية التي تُسحب فعلاً من المخزون مقابل وحدةٍ محاسَبٍ عليها من الخدمة:
-     * الكمية المعرَّفة مضروبةً في كمية السطر، زائد الهالك. هذه هي الصيغة الوحيدة
-     * في النظام — يقرؤها الخصمُ عند الاعتماد وفحصُ الكفاية ونقطةُ البيع معاً، فلا
-     * تتباعد المعاينة عمّا يقع في المخزون.
+     * The quantity actually drawn from stock against the service's billed units: the defined
+     * quantity multiplied by the line quantity, plus waste. This is the only formula in the system
+     * — read by the deduction at approval, the sufficiency check and the POS alike, so the preview
+     * does not drift from what happens in stock.
      */
     public function consumptionFor(float $billableQty): float
     {

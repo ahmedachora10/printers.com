@@ -20,7 +20,8 @@ class EmployeeDeductionFactory extends Factory
             'user_id' => User::factory(),
             'branch_id' => Branch::factory(),
             'amount' => fake()->randomFloat(2, 25, 500),
-            // الأسباب تبذرها الهجرة؛ «حالات أخرى» (تطلب شرحاً) لا تُختار عشوائياً.
+            // The reasons are seeded by the migration; "other cases" (which requires an
+            // explanation) is not picked at random.
             'deduction_reason_id' => fn () => DeductionReason::inRandomOrder()->value('id'),
             'reason_note' => 'تأخر في التسليم',
             'deducted_by' => User::factory(),

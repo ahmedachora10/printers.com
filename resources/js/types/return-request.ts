@@ -1,12 +1,12 @@
 export type ReturnRequestStatus = 'pending' | 'completed' | 'rejected';
 
-/** تاسك 135 — طلب استرجاع فاتورة خدمة يرفعه الموظف. */
+/** Task 135 — a service invoice return request raised by the employee. */
 export interface ReturnRequestItem {
     id: number;
     invoiceId: number;
     invoiceNumber: string | null;
     branchId: number;
-    /** ما سيُردّ لو اعتُمد الآن، أو مبلغ المرتجع بعد الإتمام */
+    /** What would be refunded if approved now, or the refund's amount after completion */
     amount: number;
     paymentMethodName: string | null;
     reason: string | null;

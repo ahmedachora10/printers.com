@@ -6,7 +6,7 @@ use App\Support\PriceTiers;
 use Illuminate\Validation\Validator;
 
 /**
- * تاسك 241 — شرائح التسعير في طلبات الخدمة والمنتج: قاعدةٌ واحدة لا نسختان.
+ * Task 241 — price tiers in the service and product requests: one rule, not two copies.
  */
 trait ValidatesPriceTiers
 {
@@ -30,8 +30,9 @@ trait ValidatesPriceTiers
     }
 
     /**
-     * «إلى» لا تتكرّر والفارغة للأخيرة وحدها، وسعر كل شريحة داخل حدّيها — حدّاها إن
-     * كُتبا، وإلا حدّا الخدمة ($min/$max)؛ وإلا صارت الشريحة غير قابلة للبيع بسعرها.
+     * "To" does not repeat and only the last may be empty, and each tier's price is within its
+     * limits — its own if set, otherwise the service's ($min/$max); or the tier could not be sold
+     * at its own price.
      */
     protected function priceTierCheck(Validator $validator, ?float $min = null, ?float $max = null): void
     {
@@ -41,7 +42,8 @@ trait ValidatesPriceTiers
             return;
         }
 
-        // مرتّبة بـ«إلى» والفارغة آخراً (normalize)، فيكفي ألّا تتكرّر وألّا تكون فارغتان.
+        // Sorted by "to" with the empty one last (normalize), so it is enough that none repeats and
+        // no two are empty.
         $tos = array_column($tiers, 'to');
         $finite = array_filter($tos, fn ($to) => $to !== null);
 

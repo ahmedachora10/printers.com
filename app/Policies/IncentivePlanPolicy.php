@@ -16,7 +16,7 @@ class IncentivePlanPolicy
         return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin();
     }
 
-    /** تاسك 125 — تقرير الحوافز والخصومات: الإدارة، ومراجع الحسابات يطّلع. */
+    /** Task 125 — the incentives and deductions report: management, and the auditor may view it. */
     public function viewReport(User $user): bool
     {
         return $this->viewAny($user) || $user->roleName->isAuditor();
@@ -29,7 +29,8 @@ class IncentivePlanPolicy
 
     public function update(User $user, IncentivePlan $plan): bool
     {
-        // A paid plan is settled and immutable. تاسك 214: وكذا متى صُرفت منها شريحة.
+        // A paid plan is settled and immutable. Task 214: and so it is once any of its tiers has
+        // been paid.
         return $plan->status !== IncentivePlanStatusEnum::Paid && $plan->bonusPayments()->doesntExist() && $this->withinScope($user, $plan);
     }
 

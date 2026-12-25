@@ -5,19 +5,20 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 93 — «إنشاء شرائح متعددة لأسعار التوصيل حسب المسافة أو المنطقة».
+ * Task 93 — "creating several delivery price zones by distance or area".
  *
- * نوعان في جدولٍ واحد بعمود `type` (انظر `DeliveryZoneTypeEnum`):
+ * Two kinds in one table with a `type` column (see `DeliveryZoneTypeEnum`):
  *
- *  - حيّ:   name='حي النرجس'، from_km=null، to_km=null، price=25
- *  - مسافة: name='من 0 إلى 5 كم'، from_km=0، to_km=5، price=20
- *  - مفتوحة: name='أكثر من 20 كم'، from_km=20، to_km=null، price=60
+ *  - District: name='Al Narjis district', from_km=null, to_km=null, price=25
+ *  - Distance: name='From 0 to 5 km', from_km=0, to_km=5, price=20
+ *  - Open:     name='More than 20 km', from_km=20, to_km=null, price=60
  *
- * `from_km`/`to_km` قابلان للإفراغ لأن صفّ الحيّ لا يقيس مسافةً أصلاً، ولأن
- * الشريحة الأخيرة مفتوحة بطبيعتها. والتحقّق يُلزم `from_km` لصفوف المسافة
- * ويُفرغهما لصفوف الأحياء، فلا يخزَّن صفٌّ نصفَ معرَّف.
+ * `from_km`/`to_km` are nullable because a district row measures no distance at all, and because
+ * the last zone is open by nature. Validation requires `from_km` for distance rows and empties both
+ * for district rows, so no half-defined row is stored.
  *
- * `branch_id` إلزاميّ: لكل فرع شرائحه وأسعاره بنصّ قرار العميل.
+ * `branch_id` is mandatory: each branch has its own zones and prices, by the client's explicit
+ * decision.
  */
 return new class extends Migration
 {
@@ -37,7 +38,7 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->unique(['name', 'branch_id']);
-            // منتقي نقطة البيع يقرأ بهذا الترتيب: شرائح الفرع النشطة مرتّبةً.
+            // The POS picker reads in this order: the branch's active zones, sorted.
             $table->index(['branch_id', 'is_active', 'sort_order']);
         });
     }

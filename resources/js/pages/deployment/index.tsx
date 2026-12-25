@@ -18,7 +18,7 @@ interface Seeder {
     name: string;
     label: string;
     demo: boolean;
-    /** زارعُ مصانعَ على خادمٍ بلا حزم تطوير: لا fake() هناك أصلاً. */
+    /** A factory seeder on a server without dev packages: there is no fake() there at all. */
     runnable: boolean;
 }
 
@@ -33,7 +33,10 @@ interface Props {
         phpBinarySource: string;
         phpBinaryOk: boolean;
         phpBinaryNote: string | null;
-        /** faker حزمة تطوير: بدونها لا يعمل زارعُ المصانع ما لم يُثبّتها composer. */
+        /**
+         * faker is a dev package: without it a factory seeder does not work unless composer
+         * installs it.
+         */
         fakerInstalled: boolean;
         composerAvailable: boolean;
         database: string;
@@ -55,12 +58,15 @@ interface Props {
         user: string | null;
         at: string | null;
     }[];
-    /** حاملُ المفتاح قد يكون زائراً بلا حساب، فلا قائمة جانبية تُعرض له. */
+    /** A key holder may be a visitor without an account, so no sidebar is shown to them. */
     standalone: boolean;
     unlockedByToken: boolean;
 }
 
-/** الخطوات كما يراها المُشغِّل. الترتيب هو ترتيب التنفيذ نفسه، فتُقرأ كخطة. */
+/**
+ * The steps as the operator sees them. The order is the execution order itself, so they read as a
+ * plan.
+ */
 const STEPS: { key: string; title: string; hint: string }[] = [
     { key: 'maintenance', title: 'إغلاق الموقع أثناء النشر', hint: 'يُفتح تلقائياً بعد الانتهاء ولو تعثّرت خطوة' },
     { key: 'pull', title: 'سحب الكود من المستودع', hint: 'git pull --ff-only على الفرع المختار' },
@@ -149,7 +155,7 @@ export default function DeploymentIndex({ environment, seeders, preferences, his
                     </CardContent>
 
                     <CardContent className="pt-0">
-                        {/* المُفسِّر الذي تُشغَّل به العمليات الفرعية — على cPanel قد يخالف الذي يخدم الصفحة. */}
+                        {/* The interpreter subprocesses are run with — on cPanel it may differ from the one serving the page. */}
                         <div
                             className={
                                 environment.phpBinaryOk
@@ -241,7 +247,7 @@ export default function DeploymentIndex({ environment, seeders, preferences, his
                                 </p>
                             )}
 
-                            {/* faker غائبة لكنها قابلة للجلب: يُقال ما سيجري قبل أن يجري. */}
+                            {/* faker is absent but can be fetched: what will happen is said before it happens. */}
                             {demoSelected.length > 0 && !environment.fakerInstalled && environment.composerAvailable && (
                                 <p className="text-muted-foreground text-xs">
                                     ستُثبَّت حزم التطوير أولاً (<code dir="ltr">composer install</code> بدون <code dir="ltr">--no-dev</code>) لأن
@@ -299,7 +305,7 @@ export default function DeploymentIndex({ environment, seeders, preferences, his
                             <CardTitle className="text-sm">المخرجات</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            {/* مخرجات الطرفية تُصفّ بالنقاط من اليسار، فتُقرأ ltr وإن كانت عربية. */}
+                            {/* Terminal output is lined up with dots from the left, so it is read ltr even when it is Arabic. */}
                             <pre
                                 ref={consoleRef}
                                 dir="ltr"
@@ -390,9 +396,9 @@ export default function DeploymentIndex({ environment, seeders, preferences, his
 }
 
 /**
- * السوبر أدمن يرى الشاشة داخل التطبيق كأي صفحة، وحاملُ المفتاح يراها وحدها:
- * القالب المعتاد يبني قائمةً من مستخدمٍ قد لا يوجد، ولا حاجة به إلى خارطة
- * تطبيقٍ لم يدخله.
+ * The super admin sees the screen inside the application like any page, and a key holder sees it
+ * alone: the usual layout builds a menu from a user that may not exist, and they have no need for
+ * the map of an application they have not signed in to.
  */
 function Shell({ standalone, children }: { standalone: boolean; children: ReactNode }) {
     if (standalone) {

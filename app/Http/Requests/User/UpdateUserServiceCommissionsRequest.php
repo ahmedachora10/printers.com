@@ -24,7 +24,7 @@ class UpdateUserServiceCommissionsRequest extends FormRequest
                 Rule::exists('branch_services', 'id')->where('branch_id', $branchId),
             ],
             'commissions.*.commission_pct' => ['nullable', 'numeric', 'between:0,100'],
-            // مبلغٌ ثابت لكل وحدة يحلّ محلّ النسبة (أجوبة العميل — السؤال 5).
+            // A fixed amount per unit replaces the percentage (client answers — question 5).
             'commissions.*.commission_amount' => ['nullable', 'numeric', 'min:0', 'max:99999'],
         ];
     }

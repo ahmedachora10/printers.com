@@ -18,7 +18,7 @@ class CustomersExport implements FromCollection, ShouldAutoSize, WithHeadings, W
     public function __construct(
         private readonly ?int $branchId = null,
         private readonly bool $includeBranch = false,
-        /** @var array<string, mixed> فلاتر الشاشة — Customer::scopeFilteredBy() */
+        /** @var array<string, mixed> Screen filters — Customer::scopeFilteredBy() */
         private readonly array $filters = [],
     ) {}
 

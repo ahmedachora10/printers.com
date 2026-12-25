@@ -3,20 +3,21 @@
 namespace App\Support;
 
 /**
- * تاسك 241 — شرائح التسعير حسب الكمية، على الخدمة وعلى المنتج.
+ * Task 241 — pricing tiers by quantity, on a service and on a product.
  *
- * الشريحة {to, price, min_price, max_price}: «إلى» الحدّ الأعلى (الأخيرة قد تكون null =
- * «أكثر من»)، و«من» لا تُخزَّن — الشريحة تبدأ مباشرة بعد «إلى» السابقة (جواب العميل:
- * 10.5 م بين «≤10» و«≤20» في الثانية). سعر الشريحة المبلوغة يسري على **كامل** كمية
- * السطر، وكل سطر يُحسب وحده؛ والكمية للمقيس مساحته أو طوله الإجمالي.
+ * A tier is {to, price, min_price, max_price}: "to" is the upper bound (the last may be null =
+ * "more than"), and "from" is not stored — a tier starts right after the previous "to" (client
+ * answer: 10.5 m between "≤10" and "≤20" is in the second). The reached tier's price applies to the
+ * line's **whole** quantity, and each line is computed on its own; the quantity for a measured one
+ * is its total area or length.
  *
- * نظيرها الوحيد في الواجهة tierFor() في resources/js/lib/invoice.ts.
+ * Its only counterpart in the UI is tierFor() in resources/js/lib/invoice.ts.
  */
 final class PriceTiers
 {
     /**
-     * الشريحة التي تقع فيها الكمية: أول شريحة الكميةُ ≤ «إلى» فيها، وما فوق آخرها
-     * يأخذ آخرها. null بلا شرائح.
+     * The tier the quantity falls in: the first tier whose "to" is ≥ the quantity, and anything
+     * above the last takes the last. null without tiers.
      *
      * @param  list<array{to: ?float, price: float, min_price: ?float, max_price: ?float}>|null  $tiers
      * @return array{to: ?float, price: float, min_price: ?float, max_price: ?float}|null
@@ -37,8 +38,9 @@ final class PriceTiers
     }
 
     /**
-     * ما يصل من النموذج: صفوف فارغة تُسقط، والأرقام تُقرأ أرقاماً، والترتيب بـ«إلى»
-     * (بلا «إلى» آخراً). يُخزَّن هكذا فيقرؤه tierFor() بلا تحويل.
+     * What arrives from the form: empty rows are dropped, numbers are read as numbers, and the
+     * order is by "to" (one without "to" last). It is stored this way so tierFor() reads it without
+     * conversion.
      *
      * @return list<array{to: ?float, price: mixed, min_price: ?float, max_price: ?float}>|null
      */

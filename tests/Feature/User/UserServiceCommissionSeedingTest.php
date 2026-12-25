@@ -14,8 +14,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 85: ربط خدمة جديدة بفرعٍ يكتب لكل موظف نشط فيه صفَّ عمولة بقيمة عمولته
- * الأساسية — بلا نقض قاعدة M15 («لا صفَّ = صفر بالمئة»)، فالصفّ يُكتب فعلاً.
+ * Task 85: linking a new service to a branch writes, for every active employee in it, a commission
+ * row with their base commission — without breaking the M15 rule ("no row = zero percent"), as the
+ * row is actually written.
  */
 describe('seeding user service commissions on attach', function () {
     beforeEach(function () {
@@ -144,7 +145,7 @@ describe('seeding user service commissions on attach', function () {
 
     it('seeds rates through the branch-services screen too', function () {
         $employee = ($this->employee)($this->branch, 18);
-        // تاسك 236: مدير الفرع يربط خدمات فرعه وحدها.
+        // Task 236: the branch manager attaches their branch's services alone.
         $this->template->update(['branch_id' => $this->branch->id]);
 
         $this->actingAs($this->branchAdmin)

@@ -5,9 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * انتهاء صلاحية النقاط بخمول العميل: عدد الأشهر التي إن مرّت بلا أي شراء صُفِّر
- * رصيد نقاطه. NULL = لا انتهاء صلاحية، وهو الوضع الذي كان عليه النظام، فلا
- * تتبدّل أرصدةُ أحدٍ لمجرّد ترقية النسخة.
+ * Points expiring through customer inactivity: the number of months which, passing without any
+ * purchase, zero their points balance. NULL = no expiry, which is how the system was, so no one's
+ * balance changes merely by upgrading.
  */
 return new class extends Migration
 {

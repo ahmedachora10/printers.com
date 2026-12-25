@@ -22,7 +22,7 @@ const STATUS_VARIANT: Record<string, 'secondary' | 'default' | 'outline' | 'dest
 interface Props {
     plans: PaginatedIncentivePlan;
     deductions: PaginatedEmployeeDeduction;
-    /** خطة الشهر الجاري إن وُجدت — تُعرض مفصَّلةً أعلى الصفحة. */
+    /** The current month's plan if any — shown in detail at the top of the page. */
     currentPlan: IncentivePlan | null;
     totals: {
         bonusPaid: number;

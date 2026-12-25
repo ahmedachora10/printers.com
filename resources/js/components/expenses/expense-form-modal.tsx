@@ -24,7 +24,7 @@ import InputError from '../input-error';
 interface Category {
     id: number;
     name: string;
-    /** تاسك 238: فروع الفئة — فارغة = عامة. */
+    /** Task 238: the category's branches — empty = general. */
     branchIds: number[];
 }
 
@@ -38,18 +38,21 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     expense?: Expense;
     categories: Category[];
-    /** تاسك 187: حسابات الشركة البنكية — تظهر تحت «تحويل بنكي». */
+    /** Task 187: the company's bank accounts — shown under "bank transfer". */
     bankAccounts: BankAccountOption[];
-    /** تاسك 198: سائقو الفروع — لتغيير سائق مصروف التسوية. */
+    /** Task 198: the branches' drivers — to change a settlement expense's driver. */
     deliveryProviders?: { id: number; name: string; branchId: number }[];
     branches?: Branch[] | null;
-    /** تاسك 149: قيمٌ مسبقة لمصروفٍ جديد يُسجَّل من صفحة الفاتورة. */
+    /** Task 149: preset values for a new expense recorded from the invoice page. */
     defaults?: { unit_price: string; invoice: LinkedInvoice };
-    /** تاسك 157: الموظف يرسل طلباً يقبله المحاسب، والفاتورة ثابتة. */
+    /** Task 157: the employee sends a request the accountant accepts, and the invoice is fixed. */
     isRequest?: boolean;
 }
 
-/** تاسك 187: فاتورةٌ مربوطة وحصّتها — المبلغ يُكتب حين تُربط أكثر من فاتورة. */
+/**
+ * Task 187: a linked invoice and its share — the amount is typed when more than one invoice is
+ * linked.
+ */
 type LinkedInvoice = {
     id: string;
     label: string;
@@ -86,13 +89,16 @@ function linkedOf(expense: Expense): LinkedInvoice[] {
 
 export default function ExpenseFormModal({ open, onOpenChange, expense, categories, bankAccounts, deliveryProviders = [], branches, defaults, isRequest = false }: Props) {
     const isEdit = !!expense;
-    // تاسك 186: من لا يملك التعديل (المحاسب بعد الاعتماد، تسوية التوصيل…) يرى التفاصيل للقراءة فقط.
+    // Task 186: whoever may not edit (the accountant after approval, a delivery settlement…) sees
+    // the details read-only.
     const readOnly = isEdit && !expense.canUpdate;
     const isSuperAdmin = Array.isArray(branches);
-    // تاسك 198: تسوية التوصيل — السائق مكان المورّد، وربط الفاتورة ثابت كطلب الموظف.
+    // Task 198: a delivery settlement — the driver in place of the supplier, and the invoice link
+    // is fixed like an employee's request.
     const isSettlement = expense?.deliveryProviderId != null;
     const lockedLinks = isRequest || isSettlement;
-    // تاسك 135: التاريخ القديم لمدير الفرع ومدير النظام فقط (والتاريخ الحالي للمصروف يبقى).
+    // Task 135: an old date is for the branch manager and super admin only (and the expense's
+    // current date stays).
     const { role } = usePage<SharedData>().props.auth;
     const canBackdate = role === 'super-admin' || role === 'branch-admin';
 
@@ -101,7 +107,7 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
         expense_category_id: expense?.expenseCategoryId?.toString() ?? '',
         qty:                 expense?.qty?.toString() ?? '1',
         unit_price:          expense?.unitPrice?.toString() ?? defaults?.unit_price ?? '',
-        // تاسك 110: بلا اختيار مسبق — المستخدم يحدّد المصدر صراحةً.
+        // Task 110: nothing preselected — the user sets the source explicitly.
         paid_from:           expense?.paidFrom ?? '',
         bank_account_id:     expense?.bankAccountId?.toString() ?? '',
         supplier_name:       expense?.supplierName ?? '',
@@ -109,7 +115,7 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
         receipt_reference:   expense?.receiptReference ?? '',
         comment:             expense?.comment ?? '',
         date:                expense?.date ?? todayIso(),
-        // تاسك 112/187
+        // Task 112/187
         invoices:            expense ? linkedOf(expense) : defaults ? [defaults.invoice] : [],
         attachments:         [] as File[],
         remove_attachment_ids: [] as number[],
@@ -138,11 +144,13 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
         }
     }, [expense, open]);
 
-    // السوبر أدمن يستلم فئات كل الفروع؛ يُعرض منها العام وما يخصّ الفرع المختار.
+    // The super admin receives every branch's categories; the general ones and those of the chosen
+    // branch are shown.
     const branchCategories = isSuperAdmin ? categories.filter((c) => c.branchIds.length === 0 || c.branchIds.includes(Number(data.branch_id))) : categories;
     const branchAccounts = isSuperAdmin ? bankAccounts.filter((a) => a.branchId.toString() === data.branch_id) : bankAccounts;
 
-    // فواتير خدمات فرع المصروف — السوبر أدمن يمرّر الفرع المختار في النافذة.
+    // The service invoices of the expense's branch — the super admin passes the branch chosen in
+    // the dialog.
     const fetchInvoices = useCallback(
         async (q: string): Promise<AsyncOption[]> => {
             const params = new URLSearchParams({ q, branch_id: data.branch_id });
@@ -158,7 +166,8 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
 
     const totalValue = parseFloat(data.qty || '0') * parseFloat(data.unit_price || '0') || 0;
     const total = money(totalValue);
-    // تاسك 187: أكثر من فاتورة ⇒ حصّةٌ لكلٍّ منها، ومجموعها = الإجمالي (يتحقّق منه الخادم).
+    // Task 187: more than one invoice ⇒ a share for each, and their sum = the total (checked by the
+    // server).
     const splits = data.invoices.length > 1;
     const distributed = data.invoices.reduce((sum, i) => sum + (parseFloat(i.amount) || 0), 0);
     const keptAttachments = expense?.attachments.filter((a) => !data.remove_attachment_ids.includes(a.id)) ?? [];
@@ -174,11 +183,11 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
-        // الوسم للعرض وحده؛ الخادم يقرأ المعرّف والحصّة.
+        // The label is for display alone; the server reads the id and the share.
         const payload = (d: typeof data) => ({ ...d, invoices: d.invoices.map(({ id, amount }) => ({ id, amount })) });
 
         if (isEdit) {
-            // الملفّ multipart، وPHP لا يقرأ ملفات PUT — فـPOST بـ_method.
+            // The file is multipart, and PHP does not read files from PUT — so a POST with _method.
             transform((d) => ({ ...payload(d), _method: 'put' }));
             post(update.url(expense), {
                 preserveScroll: true,
@@ -227,11 +236,11 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                     )}
 
                     <div className="grid grid-cols-2 gap-4">
-                        {/* تاسك 259: طلب الموظف بلا فئة — يختارها المحاسب عند القبول. */}
+                        {/* Task 259: an employee request has no category — the accountant picks it on acceptance. */}
                         {!isRequest && (
                         <div className="space-y-1">
                             <Label htmlFor="exp-category">الفئة</Label>
-                            {/* تاسك 247: قائمة الفئات طويلة — يُبحث فيها بالكتابة. */}
+                            {/* Task 247: the category list is long — it is searched by typing. */}
                             <Combobox
                                 id="exp-category"
                                 inline
@@ -322,7 +331,7 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                         <InputError message={errors.paid_from} />
                     </div>
 
-                    {/* تاسك 187: الحساب الذي خرج منه التحويل — إلزاميّ للتحويل. */}
+                    {/* Task 187: the account the transfer left from — required for a transfer. */}
                     {data.paid_from === 'company_transfer' && (
                         <BankAccountField accounts={branchAccounts} value={data.bank_account_id} onChange={(v) => setData('bank_account_id', v)} error={errors.bank_account_id} />
                     )}
@@ -373,7 +382,7 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                         </div>
                     </div>
 
-                    {/* تاسك 187: فاتورة أو أكثر؛ طلب الموظف ثابتٌ على فاتورته. */}
+                    {/* Task 187: one invoice or more; an employee's request is fixed to their invoice. */}
                     <div className="space-y-2">
                         <Label>ربط بفاتورة/طلب</Label>
                         {data.invoices.map((invoice, index) => (
@@ -428,7 +437,7 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                         <InputError message={errors.invoices ?? Object.entries(errors).find(([k]) => k.startsWith('invoices.'))?.[1]} />
                     </div>
 
-                    {/* تاسك 187: عدّة مرفقات — القائم يُحذف بعلامة، والجديد يُعاين ويُزال قبل الحفظ. */}
+                    {/* Task 187: several attachments — an existing one is deleted by marking it, and a new one is previewed and removed before saving. */}
                     <div className="space-y-2">
                         <Label htmlFor="exp-attachments">المرفقات</Label>
                         {keptAttachments.map((a) => (
@@ -496,7 +505,7 @@ export default function ExpenseFormModal({ open, onOpenChange, expense, categori
                         <InputError message={errors.comment} />
                     </div>
                     </fieldset>
-                    {/* تاسك 113: تعديلات ما بعد الاعتماد — القديم ⇒ الجديد، من ومتى. */}
+                    {/* Task 113: post-approval edits — old ⇒ new, by whom and when. */}
                     {expense && expense.history.length > 0 && (
                         <div className="space-y-2 border-t pt-3">
                             <p className="text-sm font-semibold">سجلّ التعديلات بعد الاعتماد</p>

@@ -20,9 +20,9 @@ class RunTaskRequest extends FormRequest
     }
 
     /**
-     * الردّ يُدفَق نصّاً، فترويسة Accept تبدأ بـ text/plain ولا يعدّها لارافل
-     * طلبَ JSON. والأخطاء تعود JSON دائماً كي لا تُدفع صفحةٌ كاملة إلى
-     * صندوق المخرجات.
+     * The response streams text, so the Accept header starts with text/plain and Laravel does not
+     * consider it a JSON request. Errors always come back as JSON so a whole page is not pushed
+     * into the output box.
      */
     protected function failedValidation(ValidatorContract $validator): void
     {
@@ -45,7 +45,7 @@ class RunTaskRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // المفتاح وحده يُقبل؛ الأمر نفسه مكتوبٌ في DeployTasks لا هنا.
+            // Only the key is accepted; the command itself is written in DeployTasks, not here.
             'task' => ['required', 'string', Rule::in(DeployTasks::keys())],
             'branch' => ['nullable', 'integer', 'exists:branches,id'],
             'seeders' => ['array'],
@@ -82,9 +82,9 @@ class RunTaskRequest extends FormRequest
                     return;
                 }
 
-                // القيود نفسها التي تحرس النشر: ما يتعذّر لا يمرّ، وما يخلق
-                // بياناتٍ وهمية لا يمرّ بلا تأكيدٍ صريح — الشاشة وحدها لا
-                // تكفي حارساً.
+                // The same constraints that guard deployment: what is impossible does not pass, and
+                // what creates fake data does not pass without explicit confirmation — the screen
+                // alone is not a sufficient guard.
                 if (($blocked = DeploySeeders::blocked($seeders, ComposerBinary::available())) !== []) {
                     $validator->errors()->add(
                         'seeders',

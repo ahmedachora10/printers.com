@@ -6,19 +6,17 @@ use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Imports\HeadingRowFormatter;
 
 /**
- * Reads a cell by its **human** heading, whatever the heading formatter did
- * to it.
+ * Reads a cell by its **human** heading, whatever the heading formatter did to it.
  *
- * `WithHeadingRow` does not key rows by the heading you see in the sheet: it
- * slugs it, and Str::slug transliterates Arabic to latin — «الفئة» arrives as
- * `alfy`, «اسم البند» as `asm_albnd`. Looking those keys up by the Arabic text
- * silently found nothing, so every row of an exported catalogue was skipped
- * and the import reported success having written not one row.
+ * `WithHeadingRow` does not key rows by the heading you see in the sheet: it slugs it, and
+ * Str::slug transliterates Arabic to latin — the category heading arrives as `alfy`, the item name
+ * heading as `asm_albnd`. Looking those keys up by the Arabic text silently found nothing, so every
+ * row of an exported catalogue was skipped and the import reported success having written not one
+ * row.
  *
- * Formatting the accepted labels through the very same formatter is what keeps
- * an export and its re-import from drifting apart again: change a heading in
- * the export and the lookup follows it, because both start from the same
- * string.
+ * Formatting the accepted labels through the very same formatter is what keeps an export and its
+ * re-import from drifting apart again: change a heading in the export and the lookup follows it,
+ * because both start from the same string.
  */
 trait ReadsArabicHeadings
 {

@@ -16,8 +16,9 @@ class PaymentMethod extends Model
     use HasFactory, SoftDeletes;
 
     /**
-     * تاسك 59/242: فرعٌ أو عدّة فروع، وبلا فروع = عامة يراها كل فرع. طريقة فرعٍ آخر لا
-     * تظهر ولا تُختار — وإلا تسرّبت أسماء فروع بعضها إلى بعض في منتقي نقطة البيع.
+     * Task 59/242: one branch or several, and no branches = general, seen by every branch. Another
+     * branch's method is neither shown nor selectable — otherwise branch names would leak to one
+     * another in the POS picker.
      */
     use ScopedToBranches;
 
@@ -53,7 +54,8 @@ class PaymentMethod extends Model
     }
 
     /**
-     * الفروع التي استعملت الطريقة: فواتيرها ودفعاتها ومرتجعاتها — فلا تُحصر خارجها.
+     * The branches that used the method: their invoices, payments and refunds — so it cannot be
+     * restricted to exclude them.
      *
      * @return list<int>
      */
@@ -65,7 +67,7 @@ class PaymentMethod extends Model
         return $ids->unique()->map(fn ($id) => (int) $id)->values()->all();
     }
 
-    /** هل تشترط الطريقة المختارة إيصالاً مرفقاً (تحويل بنكي…)؟ */
+    /** Does the chosen method require an attached receipt (bank transfer…)? */
     public static function requiresReceipt(mixed $id): bool
     {
         return $id !== null && (bool) self::find($id)?->requires_attachment;

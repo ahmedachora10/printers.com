@@ -27,7 +27,8 @@ import { useMemo, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'طلبات الشراء', href: purchaseRequests.index().url }];
 
-// تاسك 103 — على نمط شاشة الفواتير: القوائم في نافذة، والمدى والبحث ظاهران.
+// Task 103 — in the style of the invoices screen: the lists are in a dialog, and the range and
+// search are visible.
 const DEFAULTS: FilterValues = { search: '', status: 'all', requested_by: 'all', branch_id: 'all', date_from: '', date_to: '' };
 const MODAL_KEYS = ['status', 'requested_by', 'branch_id'];
 
@@ -42,7 +43,7 @@ interface Props {
     suppliers: PrSupplierOption[];
     branches: PrBranchOption[];
     statuses: StatusOption[];
-    /** مقدّمو الطلبات المرئية — فارغة للموظف والمحاسب. */
+    /** The requesters of the visible requests — empty for the employee and the accountant. */
     requesters: { id: number; name: string }[];
     filters: Partial<Record<'search' | 'status' | 'requested_by' | 'branch_id' | 'date_from' | 'date_to', string | null>>;
 }
@@ -63,7 +64,7 @@ export default function PurchaseRequestsIndex({ items, products, suppliers, bran
                 header: 'مقدّم الطلب',
                 cell: (item) => item.requestedByName ?? '—',
             },
-            // مدير الفرع كان يرى اسم فرعه وحده في كل صفّ (تاسك 102).
+            // The branch manager used to see only their own branch's name on every row (Task 102).
             ...(branches.length > 0
                 ? [{ key: 'branchName', header: 'الفرع', cell: (item: PurchaseRequest) => item.branchName ?? '—' }]
                 : []),

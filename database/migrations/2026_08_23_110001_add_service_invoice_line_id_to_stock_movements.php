@@ -5,12 +5,14 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * نسبةُ حركة المخزون إلى سطر الخدمة الذي استهلكها. مرجع الحركة يبقى الفاتورة كما
- * هو — عليه يقوم الخصم والإرجاع — وهذا العمود إضافةٌ للتقرير وحده: فاتورةٌ فيها
- * خدمتان تشتركان في المنتج نفسه لا يمكن نسبُ استهلاكها لخدمةٍ بعينها بدونه.
+ * Attributes the stock movement to the service line that consumed it. The movement's reference
+ * stays the invoice as it is — deduction and return rest on it — and this column is an addition for
+ * the report alone: an invoice with two services sharing the same product cannot have its
+ * consumption attributed to a specific service without it.
  *
- * إضافةُ عمودٍ لا تمسّ صفاً قائماً، فقاعدةُ «جدول إدراج فقط» سليمة؛ وحركاتُ ما
- * قبل الهجرة تبقى فارغةَ العمود وتُعرض في التقرير غير منسوبةٍ لخدمة.
+ * Adding a column touches no existing row, so the "insert-only table" rule holds; movements from
+ * before the migration keep the column empty and are shown in the report as not attributed to a
+ * service.
  */
 return new class extends Migration
 {

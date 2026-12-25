@@ -1,4 +1,4 @@
-/** تاسك 93 — أنواع شاشة التوصيل: المزوّدون والشرائح. */
+/** Task 93 — the delivery screen's types: providers and zones. */
 
 import type { EnumOption } from '.';
 
@@ -23,13 +23,13 @@ export interface DeliveryZone {
     id: number;
     name: string;
     type: EnumOption<DeliveryZoneType>;
-    /** الحدّان بالكيلومتر — كلاهما null في صفّ الحي. */
+    /** The two bounds in kilometers — both null on a district row. */
     fromKm: number | null;
-    /** null في الشريحة المفتوحة «أكثر من كذا». */
+    /** null on the open "more than X" zone. */
     toKm: number | null;
-    /** «0 – 5 كم» أو «أكثر من 20 كم» — يُشتقّ في الخادم، وnull لصفّ الحي. */
+    /** "0 – 5 km" or "more than 20 km" — derived on the server, and null for a district row. */
     rangeLabel: string | null;
-    /** شاملٌ لضريبة القيمة المضافة كسائر أسعار النظام (تاسك 37). */
+    /** Includes VAT like every price in the system (Task 37). */
     price: number;
     sortOrder: number;
     isActive: boolean;

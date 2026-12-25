@@ -4,25 +4,25 @@ export type PurchaseRequestStatus = 'pending' | 'approved' | 'rejected' | 'conve
 
 export interface PurchaseRequestLine {
     id: number;
-    /** الفعلي: المنتج المعتمد إن وُجد، وإلا ما اقترحه مقدّم الطلب */
+    /** The effective one: the approved product if any, otherwise what the requester proposed */
     productId: number | null;
     itemName: string;
     sku?: string | null;
     qty: number;
-    /** تاسك 67: pinned when the request was raised — pieces or square metres. */
+    /** Task 67: pinned when the request was raised — pieces or square metres. */
     isSqm: boolean;
     estimatedUnitCost: number | null;
     estimatedSubtotal: number;
     notes: string | null;
 
-    /** تاسك 89 — ما طلبه الموظف، لا يُمسّ عند الاعتماد */
+    /** Task 89 — what the employee requested, untouched at approval */
     requestedItemName: string;
     requestedQty: number;
     requestedIsSqm: boolean;
     requestedUnitCost: number | null;
     requestedSku?: string | null;
 
-    /** تاسك 89 — ما استقرّ عليه المعتمِد (null قبل القرار) */
+    /** Task 89 — what the approver settled on (null before the decision) */
     approvedProductId: number | null;
     approvedProductName?: string | null;
     approvedSku?: string | null;
@@ -32,7 +32,7 @@ export interface PurchaseRequestLine {
     wasSettled: boolean;
 }
 
-/** حركة مخزون وُلدت من اعتماد الطلب (تاسك 68). */
+/** A stock movement born from approving the request (Task 68). */
 export interface PurchaseRequestMovement {
     id: number;
     productName: string | null;
@@ -51,7 +51,7 @@ export interface PurchaseRequest {
     notes: string | null;
     decidedByName?: string | null;
     decidedAt: string | null;
-    /** Set when approval fed the stock — such a request never converts (تاسك 68). */
+    /** Set when approval fed the stock — such a request never converts (Task 68). */
     stockFedAt: string | null;
     decisionReason: string | null;
     purchaseOrderId: number | null;

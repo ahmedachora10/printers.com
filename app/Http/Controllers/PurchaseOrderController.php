@@ -148,7 +148,7 @@ class PurchaseOrderController extends Controller
             'id' => $product->id,
             'name' => $product->name,
             'sku' => $product->sku,
-            // تكلفة وحدة الشراء (الكرتون) — الأمر يُكتب بها.
+            // The cost of the purchase unit (the carton) — the order is written in it.
             'costPrice' => round((float) $product->cost_price * $product->purchaseFactor(), 2),
             'purchaseUnitName' => $product->purchaseFactor() !== 1.0 ? $product->purchaseUnit?->name : null,
             'purchaseFactor' => $product->purchaseFactor(),

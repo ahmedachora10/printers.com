@@ -86,7 +86,7 @@ export default function PlanFormModal({ open, onOpenChange, plan, employees, bon
             data.tiers.map((tier, i) => (i === index ? { ...tier, [key]: value } : tier)),
         );
 
-    // أخطاء الشرائح تأتي بمفاتيح tiers.0.threshold… — تُجمع تحت القائمة.
+    // Tier errors come under keys like tiers.0.threshold… — gathered below the list.
     const tierErrors = Object.entries(errors as Record<string, string>)
         .filter(([key]) => key.startsWith('tiers'))
         .map(([, message]) => message);
@@ -167,7 +167,7 @@ export default function PlanFormModal({ open, onOpenChange, plan, employees, bon
                         <InputError message={errors.bonus_type} />
                     </div>
 
-                    {/* تاسك 105: شرائح — أعلى شريحة يبلغها الموظف هي وحدها ما يُصرف. */}
+                    {/* Task 105: tiers — the highest tier the employee reaches is the only one paid. */}
                     <div className="space-y-2">
                         <div className="grid grid-cols-[1fr_1fr_2.25rem] gap-2 text-sm font-medium">
                             <span>عند تحقيق (ر.س)</span>

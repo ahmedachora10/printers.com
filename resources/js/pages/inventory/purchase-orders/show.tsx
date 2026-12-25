@@ -44,7 +44,7 @@ export default function PurchaseOrderShow({ purchaseOrder: po }: Props) {
                 cell: (line) => (
                     <span>
                         {line.orderedQty} {line.unitName}
-                        {/* وحدة شراء بمعامل: الاستلام يدخل المخزون مضروباً فيه. */}
+                        {/* A purchase unit with a factor: receiving enters stock multiplied by it. */}
                         {line.unitFactor !== 1 && <span className="text-muted-foreground text-xs"> (× {line.unitFactor})</span>}
                     </span>
                 ),

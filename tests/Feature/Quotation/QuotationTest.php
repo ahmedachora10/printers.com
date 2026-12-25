@@ -119,7 +119,7 @@ it('keeps quotations by type to the roles of that point of sale', function () {
 it('records the customer reply, with an optional rejection reason', function () {
     $quotation = createServiceQuotation();
 
-    // الموافقة تأتي ردّاً على عرضٍ أُرسل — لا قبل الإرسال.
+    // Approval comes in response to a quotation that was sent — not before sending.
     $this->post(route('quotations.accept', $quotation))->assertSessionHasErrors('status');
 
     $this->post(route('quotations.send', $quotation))->assertSessionHasNoErrors();
@@ -129,7 +129,8 @@ it('records the customer reply, with an optional rejection reason', function () 
     expect($quotation->fresh()->status)->toBe(QuotationStatusEnum::REJECTED)
         ->and($quotation->fresh()->rejection_reason)->toBeNull();
 
-    // تعديل المرفوض يعيده جديداً ليُرسل من جديد — والموظف لا يعدّله، الإدارة تفعل.
+    // Editing a rejected one turns it new again to be sent anew — and the employee does not edit
+    // it, management does.
     $this->put(route('quotations.update', $quotation), quoteServiceLines(4))->assertForbidden();
     $this->actingAs($this->branchAdmin)->put(route('quotations.update', $quotation), quoteServiceLines(4))->assertRedirect();
 
@@ -137,8 +138,8 @@ it('records the customer reply, with an optional rejection reason', function () 
         ->and((float) $quotation->fresh()->total_amount)->toBe(40.00);
 });
 
-// تاسك 122: ورقة الفاتورة نفسها — A4 افتراضاً أو حرارية — وعليها بيانات الشركة كاملةً
-// بالرقم الضريبي، لكن بلا رمز ZATCA: العرض ليس فاتورة ضريبية.
+// Task 122: the invoice's own sheet — A4 by default, or thermal — with the company's full data
+// including the tax number, but without the ZATCA code: a quotation is not a tax invoice.
 it('prints a quotation on the invoice sheet, A4 or thermal, with the company data and no ZATCA QR', function () {
     $this->branch->update(['tax_number' => '300000000000003', 'commercial_reg_no' => '4650000000']);
     $quotation = createServiceQuotation();
@@ -210,7 +211,7 @@ it('converts an approved quotation into a due invoice exactly once', function ()
     $quotation = createServiceQuotation();
     $payload = [...quoteServiceLines(), 'customer_id' => $quotation->customer_id, 'status' => 'due', 'quotation_id' => $quotation->id];
 
-    // لم يوافق العميل بعد.
+    // The customer has not agreed yet.
     $this->post(route('pos.service.store'), $payload)->assertForbidden();
 
     $this->post(route('quotations.send', $quotation));

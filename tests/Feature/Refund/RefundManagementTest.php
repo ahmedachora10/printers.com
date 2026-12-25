@@ -150,13 +150,13 @@ describe('Refunds', function () {
             ])->assertForbidden();
     });
 
-    // ── المحاسب والمرتجع بعد الاعتماد (تاسك 42) ────────────────────
+    // ── The accountant and refunds after approval (Task 42) ────────────────────
 
     it('forbids the accountant from refunding an approved invoice', function () {
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);
 
-        // refundableProductInvoice تُنشئ فاتورة معتمدة (paid).
+        // refundableProductInvoice creates an approved (paid) invoice.
         [$invoice] = refundableProductInvoice($this->branch, $this->admin);
 
         $this->actingAs($accountant)
@@ -208,7 +208,7 @@ describe('Refunds', function () {
             ->assertInertia(fn ($page) => $page->where('invoice.canRefund', false));
         $this->actingAs($accountant)->post(route('refunds.store'), $payload)->assertForbidden();
 
-        // مدير الفرع يبقى له الزرّ.
+        // The branch manager keeps the button.
         $this->actingAs($this->admin)->post(route('refunds.store'), $payload)->assertRedirect();
         expect(Refund::where('invoice_id', $invoice->id)->count())->toBe(1);
     });
@@ -245,7 +245,7 @@ describe('Refunds', function () {
     });
 
     it('keeps the refunds screen open to the accountant', function () {
-        // المنع على إنشاء المرتجع لفاتورة معتمدة، لا على الشاشة والتقارير.
+        // The block is on creating a refund for an approved invoice, not on the screen and reports.
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);
 
@@ -486,12 +486,12 @@ describe('Refunds', function () {
                 ->where('invoice.canRefund', false));
     });
 
-    // ── تاسك 22: المرتجع وحالة الفاتورة ────────────────────────────
+    // ── Task 22: the refund and the invoice status ────────────────────────────
     //
-    // «مرتجع» حالةٌ تُبطل أثر الفاتورة كلَّه: تُسقطها من الإيراد، وتُسقط عمولتها
-    // المستحقة، وتُلغي المطالبة بباقيها. فلا تُكتب إلا حين يُستنفد كلُّ ما حُصِّل
-    // من الفاتورة. المرتجع الجزئي يترك الفاتورة قائمةً محتسبة، ويُطرح صفُّ
-    // مرتجعه وحده في التقارير.
+    // "Returned" is a status that voids the invoice's whole effect: it drops it from revenue, drops
+    // its due commission, and cancels the claim to its remainder. So it is written only when
+    // everything collected on the invoice is used up. A partial refund leaves the invoice standing
+    // and counted, and only its refund row is subtracted in the reports.
 
     it('marks the invoice returned once the refund exhausts what was collected', function () {
         [$invoice] = refundableProductInvoice($this->branch, $this->admin, qty: 5, unitPrice: 20); // total 115
@@ -560,7 +560,7 @@ describe('Refunds', function () {
         expect(Refund::count())->toBe(0);
     });
 
-    // ── الثغرة: لا يُردُّ مالٌ لم يُقبض ──────────────────────────────
+    // ── The loophole: money not received is not refunded ──────────────────────────────
 
     it('refuses to refund an invoice that collected nothing', function () {
         $invoice = refundableServiceInvoice($this->branch, $this->employee);
@@ -587,7 +587,7 @@ describe('Refunds', function () {
             'recorded_by' => $this->admin->id,
         ]);
 
-        // فوق العربون مرفوض وإن كان دون الإجمالي.
+        // Above the deposit is refused, even if below the total.
         $this->post(route('refunds.store'), [
             'source_type' => 'service',
             'invoice_id' => $invoice->id,
@@ -598,7 +598,7 @@ describe('Refunds', function () {
 
         expect(Refund::count())->toBe(0);
 
-        // وردُّ العربون كاملاً يُنهي الفاتورة: لا مطالبة بباقيها.
+        // And refunding the full deposit ends the invoice: no claim to its remainder.
         $this->post(route('refunds.store'), [
             'source_type' => 'service',
             'invoice_id' => $invoice->id,
@@ -611,7 +611,7 @@ describe('Refunds', function () {
             ->and($invoice->refresh()->status)->toBe(InvoiceStatusEnum::RETURNED);
     });
 
-    // ── الكوبون ────────────────────────────────────────────────────
+    // ── The coupon ────────────────────────────────────────────────────
 
     it('releases the coupon capacity on a full refund', function () {
         $coupon = Coupon::factory()->create(['branch_id' => $this->branch->id, 'used_count' => 3]);
@@ -640,7 +640,7 @@ describe('Refunds', function () {
     });
 
     it('releases the coupon exactly once when the employee returns a paid invoice', function () {
-        // مسارا الاسترجاع صارا يتشاركان تحرير الكوبون، فلا يُخصم مرتين.
+        // The two return paths now share releasing the coupon, so it is not deducted twice.
         $coupon = Coupon::factory()->create(['branch_id' => $this->branch->id, 'used_count' => 3]);
         $invoice = refundableServiceInvoice($this->branch, $this->employee);
         $invoice->update(['coupon_id' => $coupon->id]);
@@ -651,7 +651,7 @@ describe('Refunds', function () {
             ->and($invoice->refresh()->status)->toBe(InvoiceStatusEnum::RETURNED);
     });
 
-    // ── الواجهة: المرتجع الجزئي لا يمرّ صامتاً ──────────────────────
+    // ── The UI: a partial refund does not pass silently ──────────────────────
 
     it('surfaces the refunded amount on the invoice list', function () {
         [$invoice] = refundableProductInvoice($this->branch, $this->admin, qty: 5, unitPrice: 20); // total 115

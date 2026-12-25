@@ -6,8 +6,9 @@ use App\Models\CardType;
 use App\Models\User;
 
 /**
- * تاسك 243 — قاعدة فئات المصروفات: مدير الفرع يضيف أنواع فرعه ويعدّل ما نطاقه فرعه
- * وحده؛ العامة والمشتركة بين فروع للسوبر أدمن.
+ * Task 243 — the expense categories rule: the branch manager adds their branch's types and edits
+ * those scoped to their branch alone; general ones and those shared between branches are the super
+ * admin's.
  */
 class CardTypePolicy
 {

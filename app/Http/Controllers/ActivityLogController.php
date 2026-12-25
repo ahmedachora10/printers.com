@@ -16,12 +16,12 @@ use Inertia\Response;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * تاسك 115: سجلّ حركة العمليات. شاشتان على مصدرٍ واحد (`activity_log`):
- * جدولٌ عامّ لكل الفاعلين، وخطٌّ زمنيّ لمستخدمٍ واحد.
+ * Task 115: the activity log. Two screens over one source (`activity_log`): a general table for all
+ * actors, and a timeline for a single user.
  *
- * لا يُكتب هنا شيء — الكتابة قائمةٌ أصلاً عبر `LogsActivity` على النماذج
- * و`activity()` في المسارات اليدوية. النطاق بالفاعل لا بالفرع: الجدول بلا
- * `branch_id`، فمديرُ الفرع يقرأ ما فعله مستخدمو فرعه.
+ * Nothing is written here — writing already happens through `LogsActivity` on the models and
+ * `activity()` in the manual paths. Scope is by actor, not branch: the table has no `branch_id`, so
+ * a branch manager reads what their branch's users did.
  */
 class ActivityLogController extends Controller
 {
@@ -29,7 +29,7 @@ class ActivityLogController extends Controller
 
     private const PER_PAGE = 30;
 
-    /** المدى الافتراضي: آخر 30 يوماً — السجلّ يُقرأ للمتابعة لا ليومٍ بعينه. */
+    /** Default range: the last 30 days — the log is read for follow-up, not for one particular day. */
     private const DEFAULT_DAYS = 30;
 
     public function index(Request $request): Response
@@ -70,9 +70,9 @@ class ActivityLogController extends Controller
     }
 
     /**
-     * ما تشترك فيه الشاشتان: الصفحة بصيغتها المعروضة وحالةُ التصفية. المعرّفات
-     * داخل `properties` تُترجَم إلى أسماء باستعلامٍ واحد لكل نوعٍ حاضرٍ في
-     * الصفحة — لا لكل صفّ.
+     * What the two screens share: the page in display form and the filter state. Ids inside
+     * `properties` are translated to names with one query per type present on the page — not per
+     * row.
      *
      * @param  Builder<Activity>  $query
      * @return array<string, mixed>
@@ -95,9 +95,9 @@ class ActivityLogController extends Controller
     }
 
     /**
-     * أسماء المعرّفات الواردة في صفحةٍ واحدة، مجموعةً حسب الحقل:
-     * `['payment_method_id' => [2 => 'كاش'], …]`. المحذوف يُقرأ أيضاً — سجلٌّ
-     * يشير إلى طريقة دفعٍ أُلغيت لا يجوز أن يفقد اسمها.
+     * Names of the ids found on one page, grouped by field: `['payment_method_id' => [2 => 'Cash'],
+     * …]`. Deleted ones are read too — a log referring to a removed payment method must not lose
+     * its name.
      *
      * @param  Collection<int, Activity>  $activities
      * @return array<string, array<int, string>>
@@ -112,8 +112,8 @@ class ActivityLogController extends Controller
             $this->collectIds($properties instanceof Collection ? $properties->all() : (array) $properties, $ids);
         }
 
-        // حقولٌ كثيرة تشير إلى المصدر نفسه (`user_id` و`approved_by` و`delivered_by`…
-        // كلّها مستخدمون)، فالاستعلام لكل مصدرٍ لا لكل حقل، وإلا قُرئ الجدول مرّتين.
+        // Many fields point at the same source (`user_id`, `approved_by`, `delivered_by`… are all
+        // users), so the query is per source, not per field, or the table would be read twice.
         $groups = [];
 
         foreach (array_keys($ids) as $field) {
@@ -145,9 +145,9 @@ class ActivityLogController extends Controller
     }
 
     /**
-     * يلتقط المعرّفات من `properties` مهما تعشّقت: `attributes` و`old` معاً وما
-     * على السطح. جمعٌ لا دمج — القديم والجديد معرّفان مختلفان، وطيُّهما في
-     * خريطةٍ واحدة كان يُسقط أحدهما فيبقى رقماً بلا اسم.
+     * Collects ids from `properties` however nested: `attributes` and `old` together with whatever
+     * is on the surface. Collected rather than merged — old and new are two different ids, and
+     * folding them into one map used to drop one, leaving a number without a name.
      *
      * @param  array<array-key, mixed>  $properties
      * @param  array<string, list<int>>  $ids
@@ -168,8 +168,9 @@ class ActivityLogController extends Controller
     }
 
     /**
-     * السجلّ ضمن صلاحية القارئ ومدى التصفية. مديرُ الفرع محصورٌ بفاعلي فرعه،
-     * ونفسِه — فصفُّه هو قد لا يحمل `branch_id` أصلاً (يُقرأ من `branches.owner_id`).
+     * The log within the reader's authority and the filter range. A branch manager is limited to
+     * their branch's actors and themselves — their own row may not carry a `branch_id` at all (it
+     * is read from `branches.owner_id`).
      *
      * @return Builder<Activity>
      */
@@ -190,13 +191,14 @@ class ActivityLogController extends Controller
 
         $filters = $this->filters($request);
 
-        // مدى على العمود نفسه لا whereDate: DATE(created_at) يُعطّل فهرس created_at.
+        // A range on the column itself, not whereDate: DATE(created_at) disables the created_at
+        // index.
         $query->where('created_at', '>=', $filters['from'])
             ->where('created_at', '<=', $filters['to'].' 23:59:59');
 
         if ($filters['log'] !== 'all') {
-            // اسمان مختلفان قد يحملان العنوان نفسه (`customer` و`customers`)،
-            // فالتصفية بالعنوان لا بالاسم وإلا اختفى نصفُ القسم.
+            // Two different names may carry the same label (`customer` and `customers`), so filter
+            // by label rather than name, or half the section would disappear.
             $label = ActivityResource::LOG_LABELS[$filters['log']] ?? null;
 
             $query->whereIn('log_name', $label
@@ -233,7 +235,7 @@ class ActivityLogController extends Controller
     }
 
     /**
-     * الأقسام الموجودة فعلاً في الجدول — `log_name` مفهرس، فالاستعلام رخيص.
+     * The sections actually present in the table — `log_name` is indexed, so the query is cheap.
      *
      * @return list<array{value: string, label: string}>
      */

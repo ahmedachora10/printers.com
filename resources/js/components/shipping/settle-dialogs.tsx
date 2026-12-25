@@ -10,7 +10,10 @@ import { type DeliveryLogRow } from '@/types/delivery-log';
 import { type BankAccountOption } from '@/types/expense';
 import { useForm, usePage } from '@inertiajs/react';
 
-/** تاسك 111 — تسوية أجر السائق لطلب توصيل وإلغاؤها؛ من كشف التوصيل ومن الفاتورة (تاسك 190). */
+/**
+ * Task 111 — settling a delivery's driver wage and cancelling it; from the delivery statement and
+ * from the invoice (Task 190).
+ */
 export type SettleTarget = Pick<DeliveryLogRow, 'id' | 'invoiceNumber' | 'shippingFee' | 'providerName' | 'settlement'>;
 
 const SOURCES = [
@@ -26,7 +29,7 @@ export function SettleDeliveryDialog({
 }: {
     row: SettleTarget;
     categories: { id: number; name: string }[];
-    /** تاسك 187: حسابات فرع الطلب — للتحويل. */
+    /** Task 187: the accounts of the request's branch — for a transfer. */
     bankAccounts: BankAccountOption[];
     onClose: () => void;
 }) {
@@ -37,7 +40,7 @@ export function SettleDeliveryDialog({
         expense_category_id: '',
     });
 
-    // المحاسب يسلّم أجر الطلب كما هو — والخادم يفرضه أيضاً.
+    // The accountant hands over the delivery's wage as is — and the server enforces it too.
     const amountLocked = usePage<SharedData>().props.auth.role === 'accountant';
 
     function submit(e: React.FormEvent) {
@@ -119,7 +122,10 @@ export function SettleDeliveryDialog({
     );
 }
 
-/** تاسك 198: تُفتح أيضاً من /expenses — لا تحتاج إلا رقم الفاتورة ومعرّف مصروف التسوية. */
+/**
+ * Task 198: also opened from /expenses — it needs only the invoice number and the settlement
+ * expense's id.
+ */
 export function CancelSettlementDialog({ row, onClose }: { row: { invoiceNumber: string; settlement: { expenseId: number } | null }; onClose: () => void }) {
     const form = useForm({ reason: '' });
 

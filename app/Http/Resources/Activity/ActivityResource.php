@@ -36,19 +36,19 @@ use Illuminate\Support\Collection;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * تاسك 115: صفٌّ واحد من `activity_log` بصيغةٍ مقروءة — الفاعل، والجملة العربية،
- * والسجلّ المتأثّر برابطه إن وُجد، والحقول التي تغيّرت (قديم ⇐ جديد).
+ * Task 115: a single `activity_log` row in readable form — the actor, the Arabic sentence, the
+ * affected record with its link if any, and the fields that changed (old ⇐ new).
  *
- * الجملة تُشتقّ ولا تُكتب: الاعتماد والإلغاء والإرجاع كلّها `updated` على النموذج،
- * فيقرؤها العارض من انتقال `status` بدل إضافة كتابةٍ ثانية إلى مسار الحفظ — وبهذا
- * تُقرأ السجلّات القديمة كما تُقرأ الجديدة.
+ * The sentence is derived, not written: approval, cancellation and return are all `updated` on the
+ * model, so the presenter reads them from the `status` transition instead of adding a second write
+ * to the save path — which also makes old logs read like new ones.
  */
 class ActivityResource extends JsonResource
 {
     /** @var Activity */
     public $resource;
 
-    /** أقسام السجلّ كما تظهر للمستخدم. */
+    /** The log's sections as shown to the user. */
     public const LOG_LABELS = [
         'sales' => 'المبيعات',
         'invoices' => 'الفواتير',
@@ -65,7 +65,7 @@ class ActivityResource extends JsonResource
         'deploy' => 'النشر',
     ];
 
-    /** أوصافٌ كُتبت بالإنجليزية في مسارها الأصلي. */
+    /** Descriptions written in English at their origin. */
     private const DESCRIPTIONS = [
         'created' => 'أنشأ',
         'updated' => 'عدّل',
@@ -83,7 +83,7 @@ class ActivityResource extends JsonResource
         'refund undone' => 'تراجع عن مرتجع على',
     ];
 
-    /** نوع السجلّ المتأثّر بالعربية. */
+    /** The affected record's type in Arabic. */
     private const SUBJECT_TYPES = [
         ServiceInvoice::class => 'فاتورة خدمة',
         ProductInvoice::class => 'فاتورة منتجات',
@@ -106,8 +106,8 @@ class ActivityResource extends JsonResource
     ];
 
     /**
-     * أسماء الحقول عربياً. خريطةٌ واحدة لكل النماذج: الأعمدة المشتركة
-     * (`status`, `total_amount`, `notes`…) تحمل المعنى نفسه أينما وردت.
+     * Field names in Arabic. One map for all models: shared columns (`status`, `total_amount`,
+     * `notes`…) mean the same wherever they appear.
      */
     private const FIELD_LABELS = [
         'invoice_number' => 'رقم الفاتورة',
@@ -199,12 +199,12 @@ class ActivityResource extends JsonResource
         'notice_number' => 'رقم إشعار المرتجع',
     ];
 
-    /** ضوضاءٌ لا تُعرض ضمن الفروق. */
+    /** Noise not shown among the differences. */
     private const HIDDEN_FIELDS = ['updated_at', 'created_at', 'deleted_at', 'password', 'remember_token'];
 
     /**
-     * السجلّ اليدويّ يكتب `old`/`new` مسطَّحين بلا اسمِ حقل — الوصفُ هو ما يسمّي
-     * ما تغيّر: `الوصف => [الحقل، عنوانه]`.
+     * A manual log writes `old`/`new` flat without a field name — the description is what names
+     * what changed: `description => [field, its label]`.
      */
     private const PAIR_FIELDS = [
         'payment method changed' => ['payment_method_id', 'طريقة الدفع'],
@@ -212,8 +212,8 @@ class ActivityResource extends JsonResource
     ];
 
     /**
-     * ما يستوجب تمييز الصفّ: المال، والحالة، وطريقة الدفع، ورصيد العميل، وما
-     * يُحذف. لا تُخفى بقيّة الصفوف — إنما تُقرأ هذه أولاً عند المراجعة.
+     * What calls for highlighting the row: money, status, payment method, customer balance, and
+     * deletions. The other rows are not hidden — these are just read first in a review.
      */
     private const SENSITIVE_FIELDS = [
         'payment_method_id', 'status', 'total_amount', 'subtotal',
@@ -223,7 +223,7 @@ class ActivityResource extends JsonResource
         'salary', 'base_commission_pct', 'approved_at', 'vat_amount', 'shipping_fee',
     ];
 
-    /** أسماءٌ للمعرّفات، مجموعةً على مستوى الصفحة: ['payment_method_id' => [2 => 'كاش']]. */
+    /** Names for ids, gathered per page: ['payment_method_id' => [2 => 'Cash']]. */
     private array $names = [];
 
     /** @param  array<string, array<int, string>>  $names */
@@ -235,8 +235,8 @@ class ActivityResource extends JsonResource
     }
 
     /**
-     * `properties` عمودٌ مصبوبٌ Collection في Spatie لا مصفوفة — يُقرأ مصفوفةً
-     * مرّةً واحدة هنا، وإلا سقط كلُّ فحص `is_array` عليه صامتاً.
+     * `properties` is cast to a Collection in Spatie, not an array — it is read as an array once
+     * here, or every `is_array` check on it would fail silently.
      *
      * @return array<string, mixed>
      */
@@ -274,8 +274,8 @@ class ActivityResource extends JsonResource
     }
 
     /**
-     * الحقول التي يقرأ العارض معرّفاتها كأسماء، ومصدرُ كل اسم. تُجمع في
-     * المتحكّم مرّةً لكل صفحة (استعلامٌ واحد لكل نوعٍ حاضر) لا لكل صفّ.
+     * Fields whose ids the presenter reads as names, and each name's source. Gathered in the
+     * controller once per page (one query per type present), not per row.
      *
      * @var array<string, array{class-string<Model>, string}>
      */
@@ -301,16 +301,17 @@ class ActivityResource extends JsonResource
     ];
 
     /**
-     * الجملة: انتقالُ حالة الفاتورة أولاً (اعتماد/إلغاء/إرجاع)، ثم الوصف المترجَم،
-     * ثم الوصف كما كُتب — فالسجلّات اليدوية عربيةٌ أصلاً في معظمها.
+     * The sentence: the invoice status transition first (approval/cancellation/return), then the
+     * translated description, then the description as written — manual logs are mostly Arabic
+     * already.
      */
     private function action(): string
     {
         $properties = $this->properties();
         $to = $properties['attributes']['status'] ?? null;
 
-        // فروق النموذج وحدها: السجلّ اليدويّ يسمّي فعله بوصفه (تعديل مرتجع يعيد
-        // الفاتورة «مدفوعة» ليس اعتماداً).
+        // Model differences alone: a manual log names its act by its description (a refund revision
+        // that puts the invoice back to "paid" is not an approval).
         if ($this->isInvoice() && $this->resource->description === 'updated' && $to !== ($properties['old']['status'] ?? null)) {
             $verb = match (InvoiceStatusEnum::tryFrom((string) $to)) {
                 InvoiceStatusEnum::PAID => 'اعتمد',
@@ -334,8 +335,8 @@ class ActivityResource extends JsonResource
     }
 
     /**
-     * اسم السجلّ المتأثّر كما يعرفه المستخدم. السجلّ المحذوف نهائياً لا يُحمّل،
-     * فيبقى نوعه ومعرّفه وحدهما.
+     * The affected record's name as the user knows it. A permanently deleted record is not loaded,
+     * leaving just its type and id.
      */
     private function subjectLabel(): ?string
     {
@@ -354,7 +355,7 @@ class ActivityResource extends JsonResource
         return '#'.$subject->getKey();
     }
 
-    /** رابط السجلّ المتأثّر — للأنواع التي لها شاشة عرضٍ وحدها. */
+    /** The affected record's link — only for types that have a view screen. */
     private function subjectUrl(): ?string
     {
         $id = $this->resource->subject_id;
@@ -376,15 +377,15 @@ class ActivityResource extends JsonResource
     }
 
     /**
-     * ما تغيّر، بأشكال `properties` الثلاثة التي يكتبها النظام:
+     * What changed, in the three `properties` shapes the system writes:
      *
-     * 1. النموذج: `old` و`attributes` مصفوفتان. والنماذج هنا تسجّل `fillable`
-     *    كاملاً لا المتّسخ وحده، فالمقارنة بينهما هي ما يفرز التغيير من الثبات.
-     * 2. السجلّ اليدويّ المسطَّح: `old` و`new` قيمتان مفردتان (طريقة الدفع،
-     *    الملاحظات الداخلية) — يسمّيهما الوصف.
-     * 3. أزواج `from_x`/`to_x` (ترقية فئة الولاء اليدوية).
+     * 1. The model: `old` and `attributes` are arrays. Models here log the whole `fillable`, not
+     *    only what is dirty, so comparing the two is what separates change from sameness.
+     * 2. The flat manual log: `old` and `new` are single values (payment method, internal notes) —
+     *    named by the description.
+     * 3. `from_x`/`to_x` pairs (a manual loyalty tier override).
      *
-     * والإنشاء لا فروق له — كل الحقول جديدة.
+     * A creation has no differences — every field is new.
      *
      * @return list<array{field: string, label: string, old: string, new: string}>
      */
@@ -398,14 +399,15 @@ class ActivityResource extends JsonResource
             return [];
         }
 
-        // (2) قيمتان مفردتان: الوصف هو اسم الحقل.
+        // (2) Two single values: the description is the field name.
         if (! is_array($new) && (isset($properties['new']) || isset($properties['old'])) && ! is_array($old)) {
             [$field, $label] = self::PAIR_FIELDS[$this->resource->description] ?? ['value', 'القيمة'];
 
             return [[
                 'field' => $field,
                 'label' => $label,
-                // القيمة هنا اسمٌ مكتوبٌ أصلاً لا معرّف، فلا تمرّ على خريطة الأسماء.
+                // The value here is already a written name rather than an id, so it does not go
+                // through the names map.
                 'old' => $this->display('', $old),
                 'new' => $this->display('', $properties['new'] ?? null),
             ]];
@@ -428,7 +430,7 @@ class ActivityResource extends JsonResource
             ];
         }
 
-        // (1) فروق النموذج.
+        // (1) Model differences.
         foreach (is_array($new) ? $new : [] as $field => $value) {
             if (in_array($field, self::HIDDEN_FIELDS, true)) {
                 continue;
@@ -452,9 +454,9 @@ class ActivityResource extends JsonResource
     }
 
     /**
-     * بقيّة ما في `properties` مما لا مقابلَ قديماً له — مبلغُ الحسم المحذوف،
-     * وعددُ المصروفات المعتمَدة، وسببُ الإجراء. يُعرض سطوراً تحت الفروق بدل
-     * أن يضيع، فصفٌّ بلا تفاصيل هو ما شكا منه العميل.
+     * Whatever else is in `properties` with no old counterpart — the deleted deduction's amount,
+     * the number of approved expenses, the reason for the action. Shown as lines below the
+     * differences instead of being lost: a row without details is what the client complained about.
      *
      * @return list<array{label: string, value: string}>
      */
@@ -471,8 +473,9 @@ class ActivityResource extends JsonResource
         foreach ($properties as $key => $value) {
             $key = (string) $key;
 
-            // ما استهلكته الفروق أصلاً، وما لا معنى له للقارئ. ومعرّف المنتج يتكرّر
-            // حين يُكتب اسمه معه (تحويل الخدمة إلى منتج).
+            // What the differences already consumed, and what means nothing to the reader. The
+            // product id repeats when its name is written with it (converting a service to a
+            // product).
             if (in_array($key, ['attributes', 'old', 'new', 'payment_id', 'impersonator_id'], true)
                 || ($key === 'product_id' && isset($properties['product']))
                 || str_starts_with($key, 'from_')
@@ -494,7 +497,8 @@ class ActivityResource extends JsonResource
      */
     private function isSensitive(array $changes): bool
     {
-        // الدخول والخروج روتينٌ يوميّ؛ الحسّاس في سجلّ الأمان هو الانتحال.
+        // Signing in and out is daily routine; what is sensitive in the security log is
+        // impersonation.
         if ($this->resource->event === 'deleted'
             || ($this->resource->log_name === 'security' && ! in_array($this->resource->description, ['تسجيل الدخول', 'تسجيل الخروج'], true))) {
             return true;
@@ -509,7 +513,7 @@ class ActivityResource extends JsonResource
         return false;
     }
 
-    /** قيمةٌ معروضة: الحالة بوصفها، والمنطقي نعم/لا، والفارغ شَرطة. */
+    /** A displayed value: a status by its label, a boolean as yes/no, and an empty one as a dash. */
     private function display(string $field, mixed $value): string
     {
         if ($value === null || $value === '') {
@@ -534,16 +538,16 @@ class ActivityResource extends JsonResource
             return $value ? 'نشط' : 'غير نشط';
         }
 
-        // معرّفٌ باسمه: الأسماء مجموعةٌ لكل الصفحة، فلا استعلام هنا. والمحذوف
-        // نهائياً لا اسم له فيبقى رقمه.
+        // An id by its name: names are gathered for the whole page, so there is no query here. A
+        // permanently deleted one has no name and keeps its number.
         if (isset($this->names[$field]) && is_numeric($value)) {
             return $this->names[$field][(int) $value] ?? '#'.$value;
         }
 
-        // التواريخ تُخزَّن ISO؛ تُقرأ d/m/Y، والوقت معها إن كان طابعاً زمنياً.
+        // Dates are stored as ISO; they are read as d/m/Y, with the time if it is a timestamp.
         if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}([ T]|$)/', $value)) {
-            // الطوابع في `properties` مخزَّنة UTC خاماً، بخلاف `created_at`
-            // الذي يمرّ بتحويل النموذج — فتُوحَّد على توقيت العرض.
+            // Timestamps in `properties` are stored as raw UTC, unlike `created_at`, which goes
+            // through the model's conversion — so they are unified to the display timezone.
             $date = Carbon::parse($value)->timezone(config('app.timezone'));
 
             return $date->format($date->isStartOfDay() ? 'd/m/Y' : 'd/m/Y H:i');

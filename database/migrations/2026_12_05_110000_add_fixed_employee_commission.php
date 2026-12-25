@@ -5,15 +5,16 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * أجوبة العميل (السؤال 5): عمولة الموظف مبلغٌ ثابت للوحدة بدل النسبة — والسطر
- * يحفظ لقطته، فإعادة الحساب (خصمٌ إضافي، تعديل) تعرف أنه ثابت.
+ * Client answers (question 5): the employee's commission as a fixed amount per unit instead of a
+ * percentage — and the line keeps its snapshot, so a recalculation (an extra discount, an edit)
+ * knows it is fixed.
  */
 return new class extends Migration
 {
     public function up(): void
     {
         Schema::table('user_services', function (Blueprint $table) {
-            // null = نسبة (commission_override_pct)؛ قيمةٌ = مبلغٌ ثابت لكل وحدة.
+            // null = a percentage (commission_override_pct); a value = a fixed amount per unit.
             $table->decimal('commission_amount', 12, 2)->nullable()->after('commission_override_pct');
         });
 

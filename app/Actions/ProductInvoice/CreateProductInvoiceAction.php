@@ -91,12 +91,12 @@ class CreateProductInvoiceAction
                 $calc['coupon']->increment('used_count');
             }
 
-            // النقاط لا تُخصم من رصيد العميل إلا عند اعتماد الفاتورة: المدفوعة
-            // تُخصم نقاطها الآن، والآجلة تبقى نقاطها محجوزةً عليها حتى يكتمل
-            // سدادها. ثم يأتي الاكتساب، ولا يقع إلا على فاتورة مدفوعة.
+            // Points are deducted from the customer's balance only on approval: a paid invoice has
+            // its points deducted now, while a due one keeps them reserved until it is fully
+            // settled. Earning comes next, and only happens on a paid invoice.
             if ($status === InvoiceStatusEnum::PAID) {
                 $this->redeemLoyaltyPoints->handle($invoice);
-                // تاسك 217: مدفوعةٌ عند البيع — نصيب المندوب كاملاً بتاريخها.
+                // Task 217: paid at the sale — the agent's full share on its date.
                 $this->syncAgentCommission->handle($invoice, $invoice->paid_at);
             }
 
@@ -177,12 +177,14 @@ class CreateProductInvoiceAction
                 ]);
             }
 
-            // تاسك 51: كمية المنتج المسعّر بالمتر المربع تُشتقّ هنا من المقاس
-            // وعدد القطع — لا تُؤخذ مما أرسلته الواجهة، فالسعر والمخزون معاً
-            // يقومان عليها. أما منتج القطعة فكميته هي المُرسَلة كما كانت.
+            // Task 51: the quantity of a product priced by the square meter is derived here from
+            // the dimensions and the piece count — not taken from what the UI sent, since both
+            // price and stock rest on it. A piece product's quantity is the one submitted, as
+            // before.
             [$qty, $widthCm, $heightCm, $pieces] = $this->resolveLineQuantity($line, $product);
 
-            // تاسك 241: سعرٌ لم يُرسَل يأخذ شريحة الكمية — اقتراحٌ لا قيد (المحاسب حرّ).
+            // Task 241: a price that was not sent takes the quantity tier — a suggestion, not a
+            // constraint (the accountant is free).
             if ($unitPrice <= 0 && ($tier = PriceTiers::tierFor($product->price_tiers, $qty)) !== null) {
                 $unitPrice = (float) $tier['price'];
             }
@@ -217,7 +219,7 @@ class CreateProductInvoiceAction
         $subtotal = round($subtotal, 2);
 
         $customer = $customerId !== null ? Customer::find($customerId) : null;
-        // نقاطه ومستواه ومندوبه من حسابه في فرع الفاتورة.
+        // Points, tier and agent come from the customer's account in the invoice's branch.
         $account = $customer?->accountFor($branchId);
         $config = LoyaltyConfig::forBranch($branchId);
 
@@ -251,18 +253,18 @@ class CreateProductInvoiceAction
 
         $requestedPoints = (int) ($data['redeem_points'] ?? 0);
 
-        // الرصيد المتاح لا المسجَّل: ما حُجز على فواتير هذا العميل التي لم
-        // تُعتمد بعد ليس له أن يُستبدل مرة أخرى.
+        // The available balance, not the recorded one: what is reserved on this customer's
+        // unapproved invoices may not be redeemed again.
         $available = $customer !== null ? $this->availablePoints->handle($customer, $branchId, $invoice) : null;
 
         [$pointsRedeemed, $pointsDiscount] = $this->loyalty->redemption($account, $loyaltyEligible, $config, $requestedPoints, $afterAgent, $available);
 
-        // الأسعار المُدخلة في نقطة البيع شاملة لضريبة القيمة المضافة: ما يبقى
-        // بعد كامل سلسلة الخصومات هو ما يدفعه العميل بالضبط، والضريبة تُستخرج
-        // من داخله بالطرح لا بالضرب. مطابق لفاتورة الخدمة تماماً.
+        // Prices entered in the POS include VAT: what remains after the whole discount chain is
+        // exactly what the customer pays, and VAT is extracted from inside it by subtraction, not
+        // multiplication. Identical to the service invoice.
         $afterPoints = round($afterAgent - $pointsDiscount, 2);
 
-        // الخصم الإضافي (ApplyInvoiceDiscountAction) يبقى عند التعديل.
+        // The extra discount (ApplyInvoiceDiscountAction) survives an edit.
         $manualDiscount = round(min((float) ($invoice?->manual_discount ?? 0), $afterPoints), 2);
         $total = round($afterPoints - $manualDiscount, 2);
         $netBeforeVat = round($total / (1 + $vatPct / 100), 2);
@@ -294,7 +296,7 @@ class CreateProductInvoiceAction
                 'total_amount' => $total,
                 // Invoice-level remark for the customer, printed under the lines.
                 'notes' => $this->normalizeNotes($data['notes'] ?? null),
-                // تاسك 95: ملاحظة داخلية لا تُطبع للعميل.
+                // Task 95: an internal note, not printed for the customer.
                 'internal_notes' => $this->normalizeNotes($data['internal_notes'] ?? null),
             ],
         ];
@@ -322,11 +324,11 @@ class CreateProductInvoiceAction
     /**
      * A product line's billable quantity, plus the measurement snapshot that explains it.
      *
-     * منتج بالمتر المربع: المقاس وعدد القطع مطلوبان، والكمية = (العرض/100) ×
-     * (الطول/100) × عدد القطع بالمتر المربع. ومنتج بالمتر الطولي: الطول وحده
-     * (في `width_cm` كما في سطر الخدمة الطولي) والكمية = (الطول/100) × عدد القطع.
-     * وفي الحالتين `selling_price` سعرُ المتر لا سعرُ القطعة. ومنتج القطعة يبقى
-     * كما كان: الكمية هي المُرسَلة، ولا مقاس له.
+     * Square-meter product: dimensions and piece count are required, and quantity = (width/100) ×
+     * (length/100) × pieces, in square meters. Linear-meter product: the length alone (in
+     * `width_cm`, as on a linear service line) and quantity = (length/100) × pieces. In both cases
+     * `selling_price` is per meter, not per piece. A piece product stays as it was: the quantity is
+     * the one submitted, with no dimensions.
      *
      * @param  array<string, mixed>  $line
      * @return array{0: float, 1: ?float, 2: ?float, 3: ?int}
@@ -401,7 +403,7 @@ class CreateProductInvoiceAction
     private function resolveCustomerId(array $data, int $branchId): ?int
     {
         if (! empty($data['customer_id'])) {
-            // الطلب يتحقّق من وجود العميل فقط؛ الفرع يُحسم هنا.
+            // The request only checks that the customer exists; the branch is settled here.
             if (! Customer::query()->inBranch($branchId)->whereKey($data['customer_id'])->exists()) {
                 throw ValidationException::withMessages([
                     'customer_id' => 'العميل المحدد لا يتبع فرع هذه الفاتورة.',
@@ -438,7 +440,7 @@ class CreateProductInvoiceAction
             ->whereRaw('LOWER(code) = ?', [mb_strtolower($code)])
             ->first();
 
-        // الفاتورة المعدَّلة تحتفظ بكوبونها ولو عُطّل أو انتهت صلاحيته بعد البيع.
+        // An edited invoice keeps its coupon even if it was disabled or expired after the sale.
         $isOwnCoupon = $coupon !== null && $invoice?->coupon_id === $coupon->id;
 
         if (! $coupon

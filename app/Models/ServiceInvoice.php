@@ -88,8 +88,9 @@ class ServiceInvoice extends Model implements HasMedia
     ];
 
     /**
-     * حالة موعد التسليم — تم التسليم / متأخر / اليوم / قادم، أو null إن لم يُحدَّد
-     * موعد ولم تُسلَّم، أو كانت الفاتورة ملغاة أو مرتجعة (لم يعد لها عمل يُسلَّم).
+     * The delivery date's status — delivered / overdue / today / upcoming, or null if no date was
+     * set and it was not delivered, or the invoice is cancelled or returned (it no longer has work
+     * to deliver).
      */
     public function deliveryStatus(): ?DeliveryStatusEnum
     {
@@ -97,8 +98,8 @@ class ServiceInvoice extends Model implements HasMedia
     }
 
     /**
-     * تاسك 109 — هل على الفاتورة توصيل؟ طلبٌ واحد على الأقل (تاسك 170) — لا
-     * shipping_fee، فافتراضيّه 0 والتوصيل المجاني مسموح.
+     * Task 109 — does the invoice have delivery? At least one shipment (Task 170) — not
+     * shipping_fee, since it defaults to 0 and free delivery is allowed.
      */
     public function hasShipping(): bool
     {
@@ -141,7 +142,8 @@ class ServiceInvoice extends Model implements HasMedia
     }
 
     /**
-     * مَن سلّم العمل للعميل — يُعرض بجوار ختم التسليم في تفاصيل الفاتورة.
+     * Who delivered the work to the customer — shown next to the delivery stamp in the invoice
+     * details.
      *
      * @return BelongsTo<User, $this>
      */
@@ -175,18 +177,19 @@ class ServiceInvoice extends Model implements HasMedia
     }
 
     /**
-     * تاسك 170 — طلبات التوصيل، لكلٍّ سائقه وعنوانه وقيمته.
+     * Task 170 — the deliveries, each with its driver, address and value.
      *
      * @return HasMany<ServiceInvoiceShipment, $this>
      */
     public function shipments(): HasMany
     {
-        // الطلب المنتظر اعتماد المحاسب ليس توصيلاً بعد: لا رسم ولا كشف ولا تعديل.
+        // A request awaiting the accountant's approval is not a delivery yet: no fee, no statement
+        // and no edit.
         return $this->hasMany(ServiceInvoiceShipment::class)->approved()->orderBy('id');
     }
 
     /**
-     * توصيلٌ طُلب بعد اعتماد الفاتورة ولم يعتمده المحاسب بعد.
+     * A delivery requested after the invoice was approved and not approved by the accountant yet.
      *
      * @return HasMany<ServiceInvoiceShipment, $this>
      */
@@ -196,8 +199,8 @@ class ServiceInvoice extends Model implements HasMedia
     }
 
     /**
-     * تاسك 196 — فواتير عليها طلب توصيلٍ ينتظر المحاسب، وما زالت تقبله
-     * (ServiceInvoicePolicy::requestShipment). عدّاد القائمة وفلتر الفواتير معاً.
+     * Task 196 — invoices with a delivery request awaiting the accountant, and that still accept it
+     * (ServiceInvoicePolicy::requestShipment). The sidebar counter and the invoices filter alike.
      *
      * @param  Builder<self>  $query
      */
@@ -213,8 +216,9 @@ class ServiceInvoice extends Model implements HasMedia
     }
 
     /**
-     * تاسك 112 — المصروفات المربوطة بهذا الطلب (توصيل، خامات، مشتريات)، و`pivot->amount`
-     * حصّته من كلٍّ منها (تاسك 187: المصروف الواحد يتوزّع على عدّة فواتير).
+     * Task 112 — the expenses linked to this order (delivery, materials, purchases), and
+     * `pivot->amount` is its share of each (Task 187: a single expense is spread over several
+     * invoices).
      *
      * @return BelongsToMany<Expense, $this>
      */
@@ -223,7 +227,7 @@ class ServiceInvoice extends Model implements HasMedia
         return $this->belongsToMany(Expense::class, 'expense_service_invoice')->withPivot('amount');
     }
 
-    /** عرض السعر الذي حُوِّلت منه الفاتورة، إن وُجد. */
+    /** The quotation the invoice was converted from, if any. */
     public function quotation(): HasOne
     {
         return $this->hasOne(Quotation::class, 'invoice_id')->where('type', InvoiceTypeEnum::SERVICE);
@@ -242,8 +246,9 @@ class ServiceInvoice extends Model implements HasMedia
     }
 
     /**
-     * صفوف عمولة هذه الفاتورة في commission_ledger: صفوف أسطرها لصاحبها، وصفوف
-     * مساعديها لكلٍّ منهم. كل عكسٍ أو فحصٍ للعمولة يمرّ من هنا فلا يُنسى المساعد.
+     * This invoice's commission rows in commission_ledger: its lines' rows for its owner, and its
+     * helpers' rows for each of them. Every commission reversal or check goes through here, so no
+     * helper is forgotten.
      *
      * @return Builder<CommissionLedger>
      */
@@ -257,20 +262,23 @@ class ServiceInvoice extends Model implements HasMedia
     }
 
     /**
-     * تاسك 192: أقلّ ما يجب أن يبلغه المحصَّل قبل أن تُقبل دفعةٌ جزئية — تكلفة
-     * الخامات وحدها (العمولة تُكتب بنسبة المحصَّل، تاسك 191). يُقرأ من الفاتورة
-     * المحفوظة، ولا يتجاوز الإجمالي — فالدفعة المُكمِلة مقبولةٌ دائماً.
+     * Task 192: the least the collected amount must reach before a partial payment is accepted —
+     * the materials cost alone (commission is written by the collected ratio, Task 191). Read from
+     * the saved invoice, and never above the total — so the completing payment is always accepted.
      */
     public function paymentFloor(): float
     {
-        // المحمَّل يُقرأ كما هو (طابور المراجعة)، وإلا فمن القاعدة — فالدفعة تقرأ
-        // أرقام الخصم الذي سبقها في المعاملة نفسها.
+        // What is loaded is read as is (the review queue), otherwise from the database — so the
+        // payment reads the figures of the discount that preceded it in the same transaction.
         $lines = $this->relationLoaded('lines') ? $this->lines : $this->lines()->get(['materials_total']);
 
         return round(min((float) $lines->sum('materials_total'), (float) $this->total_amount), 2);
     }
 
-    /** أقلّ دفعة جزئية مقبولة الآن، أو null حين يُقبل أيّ مبلغ (المحصَّل بلغ الحدّ). */
+    /**
+     * The smallest partial payment accepted now, or null when any amount is accepted (the collected
+     * amount reached the floor).
+     */
     public function minimumPayment(): ?float
     {
         if (! $this->status->acceptsPayment()) {
@@ -283,8 +291,8 @@ class ServiceInvoice extends Model implements HasMedia
     }
 
     /**
-     * صفوف العمولة غير المصروفة مقفلةً ومجمَّعةً لكل سطر (ومساعد) — ما يعكسه
-     * الإرجاع والتعديل بصافيه لا بصفوفه الموجبة (تاسك 182).
+     * The unpaid commission rows, locked and grouped per line (and helper) — what a return or an
+     * edit reverses by its net, not by its positive rows (Task 182).
      *
      * @return Collection<string, Collection<int, CommissionLedger>>
      */
@@ -304,13 +312,13 @@ class ServiceInvoice extends Model implements HasMedia
         return $this->morphMany(Refund::class, 'invoice');
     }
 
-    /** تاسك 135 — طلبات استرجاع الموظف؛ الأحدث أولاً. */
+    /** Task 135 — the employee's return requests; newest first. */
     public function returnRequests(): HasMany
     {
         return $this->hasMany(InvoiceReturnRequest::class)->latest('id');
     }
 
-    /** المحادثة الداخلية (تاسك 100). @return HasMany<InvoiceMessage, $this> */
+    /** The internal thread (Task 100). @return HasMany<InvoiceMessage, $this> */
     public function messages(): HasMany
     {
         return $this->hasMany(InvoiceMessage::class, 'service_invoice_id');

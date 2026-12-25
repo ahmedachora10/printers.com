@@ -34,10 +34,10 @@ interface Props {
     topServices: DashboardTopService[];
     recentInvoices: DashboardRecentInvoice[];
     incentive: DashboardIncentive | null;
-    /** للموظف وحده — null لبقية الأدوار. */
+    /** For the employee alone — null for the other roles. */
     deductions: DashboardDeductions | null;
     scope: DashboardScope;
-    /** تاسك 128 — للسوبر أدمن وحده؛ فارغةٌ لغيره. */
+    /** Task 128 — for the super admin alone; empty for others. */
     branches: { id: number; name: string }[];
     filters: { branch: string | null };
 }
@@ -93,7 +93,7 @@ export default function Dashboard({ kpis, revenueTrend, salesByType, paymentMeth
             valueClass: kpis.lowStockCount > 0 ? 'text-amber-600' : undefined,
         });
 
-    // تاسك 228: عدّاد الاشتراك لمدير الفرع وحده.
+    // Task 228: the subscription counter is for the branch manager alone.
     const subscription = auth.role === 'branch-admin' ? auth.branch?.subscription : null;
     if (subscription) {
         const days = subscription.daysLeft;
@@ -148,8 +148,8 @@ export default function Dashboard({ kpis, revenueTrend, salesByType, paymentMeth
                         </ChartCard>
                     )}
 
-                    {/* الخصومات: كارتٌ مستقلّ يظهر للموظف دائماً ولو كان صفراً — القصد
-                        ألّا يفاجئه الحسم في كشف الراتب. */}
+                    {/* Deductions: a separate card always shown to the employee even at zero — the
+                        point is that a deduction does not surprise them on the payslip. */}
                     {deductions && <DeductionsCard deductions={deductions} />}
 
                     {/* Top services gets its own card when not already used as the fallback above. */}
@@ -268,8 +268,8 @@ function IncentiveCard({ incentive }: { incentive: DashboardIncentive }) {
 }
 
 /**
- * تاسك 128 — فلتر الفروع (متعدد) للسوبر أدمن. بلا فلتر تاريخ: التاسك 17 استثنى
- * لوحة التحكم عمداً، وبطاقاتها ذات فترات ثابتة.
+ * Task 128 — a branch filter (multiple) for the super admin. No date filter: Task 17 deliberately
+ * excluded the dashboard, whose cards have fixed periods.
  */
 function BranchFilter({ branches, applied }: { branches: { id: number; name: string }[]; applied: string }) {
     const f = useReportFilters('/dashboard', { branch: applied }, { branch: '' });

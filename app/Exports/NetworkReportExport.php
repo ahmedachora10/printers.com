@@ -10,7 +10,7 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-/** تاسك 146 — تصدير تقرير مبالغ الشبكة؛ نفس صفوف الشاشة. */
+/** Task 146 — network amounts report export; the same rows as the screen. */
 class NetworkReportExport implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles
 {
     /**

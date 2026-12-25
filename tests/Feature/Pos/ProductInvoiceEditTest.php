@@ -146,7 +146,7 @@ it('recomputes earned loyalty points instead of stacking them', function () {
     expect(account($customer)->points_balance)->toBe(21)
         ->and((float) account($customer)->cumulative_spend)->toBe(50.00);
 
-    // وتعديلٌ ثانٍ لا يسحب الاكتساب الأول مرة أخرى.
+    // A second edit does not withdraw the first earning again.
     $this->put(route('pos.product.update', $invoice), productEditPayload(3, ['customer_id' => $customer->id]));
     expect(account($customer)->points_balance)->toBe(13)
         ->and((float) account($customer)->cumulative_spend)->toBe(30.00);

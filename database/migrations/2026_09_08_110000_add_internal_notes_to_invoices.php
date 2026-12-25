@@ -5,12 +5,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 95 — ملاحظةٌ داخلية للموظفين والإدارة: تعليمات تنفيذ أو تنبيه للمحاسب،
- * لا يراها العميل ولا تُطبع في أي ورقة.
+ * Task 95 — an internal note for employees and management: execution instructions or an alert for
+ * the accountant, neither seen by the customer nor printed on any sheet.
  *
- * حقلٌ **ثالث** لا تعديلٌ على القائمَين: `notes` على الفاتورة «ملاحظات للعميل»
- * وتُطبع تحت البنود منذ تاسك 26، و`service_invoice_lines.notes` تفصيلُ خدمةٍ
- * يُطبع تحت اسمها منذ تاسك 5. تغيير معنى أيٍّ منهما يقلب فواتير منشورة كثيرة.
+ * A **third** field, not a change to the two existing ones: `notes` on the invoice are the notes to
+ * the customer, printed below the items since Task 26, and `service_invoice_lines.notes` is a
+ * service's detail printed under its name since Task 5. Changing the meaning of either would alter
+ * many published invoices.
  */
 return new class extends Migration
 {

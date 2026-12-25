@@ -5,12 +5,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * سقف سعر البيع للخدمة: لا يبيع الموظف بأعلى منه. الخانة اختيارية — NULL يعني
- * أن السعر مفتوح كما كان قبل هذه الهجرة، فلا تتغيّر أي خدمة قائمة.
+ * A cap on the service's selling price: the employee does not sell above it. The field is optional
+ * — NULL means the price is open as it was before this migration, so no existing service changes.
  *
- * معنى الرقم يتبع نوع تسعير الخدمة: خدمة «بالوحدة» يُقارَن سقفها بسعر الوحدة،
- * وخدمة «بالمتر المربع» يُقارَن سقفها بسعر المتر الفعلي للسطر (السعر ÷ المساحة)
- * — إذ إن سعر القطعة هناك يتبع المقاس فلا معنى لسقفٍ ثابت عليه.
+ * The number's meaning follows the service's pricing type: a "per unit" service has its cap
+ * compared to the unit price, and a "per square meter" one has it compared to the line's effective
+ * meter price (price ÷ area) — since the piece price there follows the dimensions, a fixed cap on
+ * it is meaningless.
  */
 return new class extends Migration
 {

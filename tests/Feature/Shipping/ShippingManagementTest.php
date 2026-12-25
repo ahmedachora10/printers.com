@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 93 — الكوميت الأول: كيانا التوصيل وشاشتهما.
+ * Task 93 — the first commit: the two delivery entities and their screen.
  */
 describe('Shipping management', function () {
     beforeEach(function () {
@@ -21,7 +21,8 @@ describe('Shipping management', function () {
         $this->superAdmin = User::factory()->create(['branch_id' => null]);
         $this->superAdmin->addRole('super-admin');
 
-        // فرع مدير الفرع يأتي من `branches.owner_id` لا من عمود `branch_id`.
+        // The branch manager's branch comes from `branches.owner_id`, not from the `branch_id`
+        // column.
         $this->branchAdmin = User::factory()->create(['branch_id' => null]);
         $this->branchAdmin->addRole('branch-admin');
         $this->branch = Branch::factory()->create(['owner_id' => $this->branchAdmin->id]);
@@ -32,7 +33,7 @@ describe('Shipping management', function () {
         $this->employee->addRole('employee');
     });
 
-    // ── الوصول ────────────────────────────────────────────────────
+    // ── Access ────────────────────────────────────────────────────
 
     it('opens the shipping screen for a branch admin', function () {
         $this->actingAs($this->branchAdmin)
@@ -47,11 +48,11 @@ describe('Shipping management', function () {
             ->assertForbidden();
     });
 
-    // ── المزوّدون ──────────────────────────────────────────────────
+    // ── The providers ──────────────────────────────────────────────────
 
     it('creates a delivery provider pinned to the branch admin own branch', function () {
         $this->actingAs($this->branchAdmin)
-            // الفرع المرسل في الطلب يُتجاهَل تماماً ويُثبَّت من المستخدم.
+            // The branch sent in the request is entirely ignored and pinned from the user.
             ->post(route('delivery-providers.store'), [
                 'branch_id' => $this->otherBranch->id,
                 'name' => 'أبو محمد',
@@ -120,11 +121,11 @@ describe('Shipping management', function () {
         $this->assertSoftDeleted('delivery_providers', ['id' => $provider->id]);
     });
 
-    // ── الشرائح: الحي والمسافة ────────────────────────────────────
+    // ── The zones: district and distance ────────────────────────────────────
 
     it('creates an area zone and leaves its range empty', function () {
         $this->actingAs($this->branchAdmin)
-            // حتى لو أرسلت الواجهة حدوداً، صفّ الحيّ لا يحملها.
+            // Even if the UI sent bounds, a district row does not carry them.
             ->post(route('delivery-zones.store'), [
                 'type' => 'area',
                 'name' => 'حي النرجس',
@@ -200,7 +201,7 @@ describe('Shipping management', function () {
         expect((float) DeliveryZone::firstWhere('name', 'حي مجاني')->price)->toBe(0.0);
     });
 
-    // ── حارس التداخل ──────────────────────────────────────────────
+    // ── The overlap guard ──────────────────────────────────────────────
 
     it('rejects a distance zone that overlaps an active one in the same branch', function () {
         DeliveryZone::factory()->distance(0, 5)->create(['branch_id' => $this->branch->id]);
@@ -219,7 +220,7 @@ describe('Shipping management', function () {
     it('allows adjacent distance zones because the range is half open', function () {
         DeliveryZone::factory()->distance(0, 5)->create(['branch_id' => $this->branch->id]);
 
-        // 5 يخصّ الشريحة الثانية وحدها، فلا تداخل بين 0–5 و5–10.
+        // 5 belongs to the second zone alone, so there is no overlap between 0–5 and 5–10.
         $this->actingAs($this->branchAdmin)
             ->post(route('delivery-zones.store'), [
                 'type' => 'distance',
@@ -279,7 +280,8 @@ describe('Shipping management', function () {
     it('lets a zone keep its own range when edited', function () {
         $zone = DeliveryZone::factory()->distance(0, 5)->create(['branch_id' => $this->branch->id]);
 
-        // لا يُقاس تداخل الصفّ مع نفسه، وإلا استحال تعديل السعر وحده.
+        // A row's overlap with itself is not measured, or else editing the price alone would be
+        // impossible.
         $this->actingAs($this->branchAdmin)
             ->put(route('delivery-zones.update', $zone), [
                 'type' => 'distance',
@@ -308,7 +310,7 @@ describe('Shipping management', function () {
             ->and((float) $fresh->to_km)->toBe(5.0);
     });
 
-    // ── مطابقة المسافة ────────────────────────────────────────────
+    // ── Matching the distance ────────────────────────────────────────────
 
     it('matches a distance to exactly one zone', function () {
         $first = DeliveryZone::factory()->distance(0, 5)->make();
@@ -316,7 +318,7 @@ describe('Shipping management', function () {
         $open = DeliveryZone::factory()->distance(20, null)->make();
 
         expect($first->coversDistance(4.9))->toBeTrue()
-            // الحدّ الأعلى غير شامل، فالخامس للشريحة التالية وحدها.
+            // The upper bound is exclusive, so the fifth kilometer belongs to the next zone alone.
             ->and($first->coversDistance(5))->toBeFalse()
             ->and($second->coversDistance(5))->toBeTrue()
             ->and($open->coversDistance(999))->toBeTrue()
@@ -329,7 +331,7 @@ describe('Shipping management', function () {
         expect($area->coversDistance(5))->toBeFalse();
     });
 
-    // ── نطاق العرض ────────────────────────────────────────────────
+    // ── The display scope ────────────────────────────────────────────────
 
     it('shows a branch admin only their own branch rows', function () {
         DeliveryProvider::factory()->create(['branch_id' => $this->branch->id, 'name' => 'سائق فرعي']);

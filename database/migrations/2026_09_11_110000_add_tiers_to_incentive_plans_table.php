@@ -5,11 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 105 — شرائح متعددة لخطة الحوافز: [{threshold, value}] مرتّبة بالعتبة.
+ * Task 105 — several tiers for an incentive plan: [{threshold, value}] ordered by threshold.
  *
- * NULL = خطة بشريحة واحدة هي (target_amount, bonus_value) — كل خطة قائمة — فلا
- * هجرة بيانات ولا يتغيّر حافزٌ قائم. وأدنى شريحة تُنسخ دائماً إلى العمودين،
- * فكل قارئ لـ«الهدف» يبقى صحيحاً.
+ * NULL = a single-tier plan, which is (target_amount, bonus_value) — every existing plan — so there
+ * is no data migration and no existing incentive changes. The lowest tier is always copied to the
+ * two columns, so every reader of the target stays right.
  */
 return new class extends Migration
 {

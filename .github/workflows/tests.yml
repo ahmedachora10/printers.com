@@ -8,8 +8,8 @@ on:
     branches:
       - develop
       - main
-  # يستدعيها ورك‌فلو النشر قبل أن يمسّ الإنتاج. ولأنّها تعمل من هناك على
-  # كل دفعٍ إلى main، أُسقط main من المُشغِّل أعلاه كي لا تعمل مرتين.
+  # Called by the deploy workflow before it touches production. Since it runs from there on every
+  # push to main, main was dropped from the trigger above so it does not run twice.
   workflow_call:
 
 jobs:
@@ -39,8 +39,8 @@ jobs:
       - name: Create SQLite Database
         run: touch database/database.sqlite
 
-      # قبل بناء الواجهة: إضافة wayfinder في vite تستدعي artisan
-      # أثناء البناء، والـ artisan لا يقوم بغير vendor/autoload.php ومفتاح التطبيق.
+      # Before the frontend build: the wayfinder vite plugin calls artisan during the build, and
+      # artisan cannot boot without vendor/autoload.php and the app key.
       - name: Install Dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 

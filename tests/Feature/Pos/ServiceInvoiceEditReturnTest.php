@@ -122,7 +122,7 @@ describe('Service invoice edit/return', function () {
             ->and((float) $invoice->subtotal)->toBe(50.00)
             // Net of VAT 50 / 1.15 = 43.48, at 10% = 4.35.
             ->and((float) $invoice->employee_commission)->toBe(4.35)
-            // السعر شامل الضريبة، فالإجمالي هو المجموع الفرعي نفسه.
+            // The price includes VAT, so the total is the subtotal itself.
             ->and((float) $invoice->total_amount)->toBe(50.00)
             ->and($invoice->lines()->count())->toBe(1);
 
@@ -168,12 +168,13 @@ describe('Service invoice edit/return', function () {
             ->and($invoice->paid_at->equalTo($paidAt))->toBeTrue()
             ->and((float) $invoice->total_amount)->toBe(50.00)
             ->and((float) CommissionLedger::where('user_id', $this->employee->id)->sum('amount'))->toBe(4.35)
-            // الأصل وعكسه والجديد كلها في شهر الاعتماد، لا في شهر التعديل.
+            // The original, its reversal and the new one are all in the approval month, not the
+            // edit month.
             ->and(CommissionLedger::pluck('earned_at')->every(fn ($at) => $at->equalTo($paidAt)))->toBeTrue();
     });
 
     it('lets the branch admin switch a paid line to another service: its commission, a reversing entry, its materials', function () {
-        // تاسك 248.
+        // Task 248.
         $product = Product::factory()->create(['branch_id' => $this->branch->id, 'cost_price' => 0]);
         StockMovement::factory()->create([
             'product_id' => $product->id, 'branch_id' => $this->branch->id,
@@ -197,7 +198,7 @@ describe('Service invoice edit/return', function () {
             ->and((float) $line->commission_pct)->toBe(20.0)
             // 30 / 1.15 = 26.09 × 20%.
             ->and((float) CommissionLedger::where('user_id', $this->employee->id)->sum('amount'))->toBe(5.22)
-            // الأصل لا يُعدَّل: يُعكس بقيدٍ سالب.
+            // The original is not modified: it is reversed with a negative entry.
             ->and(CommissionLedger::where('amount', -2.61)->exists())->toBeTrue()
             ->and((float) StockMovement::where('product_id', $product->id)->sum('qty'))->toBe(97.0);
     });
@@ -245,16 +246,17 @@ describe('Service invoice edit/return', function () {
             'lines' => [['branch_service_id' => $this->service->id, 'qty' => 1, 'unit_price' => $unitPrice, 'discount_pct' => 0]],
         ]);
 
-        // تحت ما حُصِّل: مرفوض.
+        // Below what was collected: refused.
         $edit(5)->assertSessionHasErrors('lines');
 
-        // يساوي ما حُصِّل: اكتمل السداد وكُتبت العمولة (10 / 1.15 × 10% = 0.87).
+        // Equals what was collected: settlement is complete and the commission was written (10 /
+        // 1.15 × 10% = 0.87).
         $edit(10)->assertSessionHasNoErrors();
         $invoice->refresh();
         expect($invoice->status->value)->toBe('paid')
             ->and((float) CommissionLedger::sum('amount'))->toBe(0.87);
 
-        // مدفوعة بدفعات ثم زاد إجماليها: دفعة تسوية بالفرق.
+        // Paid by payments, then its total increased: a settlement payment for the difference.
         $edit(20)->assertSessionHasNoErrors();
         $invoice->refresh();
         expect($invoice->paidAmount())->toBe(20.0)
@@ -307,13 +309,14 @@ describe('Service invoice edit/return', function () {
         ])->assertSessionHasNoErrors();
     });
 
-    // ---- تاسك 70: المراجع يصحّح قبل الاعتماد -----------------------------
+    // ---- Task 70: the reviewer corrects before approval -----------------------------
 
     it('lets a branch admin edit a due invoice raised by an employee in their branch', function () {
-        // الخدمة تحمل خامات بـ 5 للوحدة — وهذا بالضبط ما لا يملك الموظف تغييره.
+        // The service carries materials at 5 per unit — and this is exactly what the employee may
+        // not change.
         $this->service->update(['has_materials' => true, 'materials_cost' => 5]);
 
-        $invoice = makeOwnedDueInvoice(); // 3 × 10 = 30 شاملة الضريبة ← صافٍ 26.09، خامات 15
+        $invoice = makeOwnedDueInvoice(); // 3 × 10 = 30 including VAT ← net 26.09, materials 15
 
         expect((float) $invoice->lines()->firstOrFail()->commission_amount)->toEqual(1.11);
 
@@ -333,15 +336,15 @@ describe('Service invoice edit/return', function () {
         $invoice->refresh();
         $line = $invoice->lines()->firstOrFail();
 
-        // الخامات نزلت إلى 6، فقاعدة العمولة 20.09 وعند 10% = 2.01 — والفاتورة
-        // تبقى للموظف ومعلّقة: التعديل ليس اعتماداً.
+        // The materials dropped to 6, so the commission base is 20.09 and at 10% = 2.01 — and the
+        // invoice stays the employee's and pending: an edit is not an approval.
         expect((float) $line->materials_cost)->toEqual(2.00)
             ->and((float) $line->commission_amount)->toEqual(2.01)
             ->and((float) $invoice->employee_commission)->toEqual(2.01)
             ->and($invoice->user_id)->toBe($this->employee->id)
             ->and($invoice->status->value)->toBe('due');
 
-        // وعند الاعتماد يُكتب الرقم المصحّح للموظف لا لمن عدّل.
+        // On approval the corrected figure is written for the employee, not for whoever edited.
         $this->actingAs($this->branchAdmin)->patch(route('invoices.service.pay', payable($invoice->refresh())));
 
         expect((float) CommissionLedger::where('user_id', $this->employee->id)->sum('amount'))->toEqual(2.01)
@@ -349,8 +352,8 @@ describe('Service invoice edit/return', function () {
     });
 
     it('refuses an accountant the edit screen of an employee invoice', function () {
-        // المحاسب يراجع المال لا العمل: بيانات العميل وطريقة الدفع من مساريهما،
-        // أما خدمةٌ أو سعرٌ أو تكلفة خامة فليست له.
+        // The accountant reviews the money, not the work: the customer's data and the payment
+        // method from their two routes, while a service, a price or a material cost is not theirs.
         $invoice = makeOwnedDueInvoice();
 
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
@@ -381,8 +384,8 @@ describe('Service invoice edit/return', function () {
     it('seeds a reviewer edit screen with the invoice owner commission rate', function () {
         $invoice = makeOwnedDueInvoice();
 
-        // مدير الفرع لا يملك صفّ user_services أصلاً؛ لو قُرئت النسبة به لظهرت
-        // صفراً على الشاشة بينما يحسب الخادم 10% عند الحفظ.
+        // The branch manager has no user_services row at all; if the percentage were read through
+        // it, it would show as zero on the screen while the server computes 10% on save.
         $this->actingAs($this->branchAdmin)
             ->get(route('pos.service.edit', $invoice))
             ->assertOk()
@@ -413,7 +416,7 @@ describe('Service invoice edit/return', function () {
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);
 
-        // بعد الاعتماد يعدّلها مدير الفرع ومدير النظام وحدهما.
+        // After approval, the branch manager and the super admin alone edit it.
         $this->actingAs($this->branchAdmin)->get(route('pos.service.edit', $invoice))->assertOk();
         $this->actingAs($accountant)->get(route('pos.service.edit', $invoice))->assertForbidden();
         $this->actingAs($accountant)->put(route('pos.service.update', $invoice), [
@@ -439,11 +442,12 @@ describe('Service invoice edit/return', function () {
             ]],
         ])->assertRedirect();
 
-        // تاسك 54 لم ينكسر: الموظف يعدّل فاتورته، وتبقى خامات الخدمة كما هي.
+        // Task 54 did not break: the employee edits their invoice, and the service's materials stay
+        // as they are.
         expect((float) $invoice->fresh()->lines()->firstOrFail()->materials_cost)->toEqual(5.00);
     });
 
-    // ---- Return (استرجاع) ---------------------------------------------------
+    // ---- Return ---------------------------------------------------
 
     it('returns a due invoice without deleting it and books no refund', function () {
         $invoice = makeOwnedDueInvoice();
@@ -462,7 +466,8 @@ describe('Service invoice edit/return', function () {
             ->and((float) CommissionLedger::where('user_id', $this->employee->id)->sum('amount'))->toBe(0.00);
     });
 
-    // تاسك 225: الآجلة لا مرتجع يحمل السبب — فيُحفظ على الفاتورة ويُعرض.
+    // Task 225: a due invoice has no refund to carry the reason — so it is saved on the invoice and
+    // shown.
     it('keeps the return reason on a due invoice that books no refund', function () {
         $invoice = makeOwnedDueInvoice();
 
@@ -474,7 +479,7 @@ describe('Service invoice edit/return', function () {
     });
 
     it('books a refund for the full total and reverses commission when returning a paid invoice', function () {
-        $invoice = makeOwnedDueInvoice(); // total 30.00 شامل الضريبة، commission 2.61
+        $invoice = makeOwnedDueInvoice(); // total 30.00 including VAT, commission 2.61
         $this->actingAs($this->branchAdmin)->patch(route('invoices.service.pay', payable($invoice)));
 
         expect((float) CommissionLedger::where('user_id', $this->employee->id)->sum('amount'))->toBe(2.61);
@@ -488,7 +493,8 @@ describe('Service invoice edit/return', function () {
             ->and($invoice->status->value)->toBe('returned')
             ->and((float) $refund->amount)->toBe(30.00)
             ->and($refund->reason)->toBe('العميل ألغى الطلب')
-            // تاسك 135: المرتجع باسم من اعتمد الطلب وردّ المبلغ.
+            // Task 135: the refund is in the name of whoever approved the request and gave the
+            // amount back.
             ->and($refund->user_id)->toBe($this->branchAdmin->id)
             // The reversal is a new negative row — the ledger is never mutated.
             ->and(CommissionLedger::where('user_id', $this->employee->id)->count())->toBe(2)
@@ -496,7 +502,8 @@ describe('Service invoice edit/return', function () {
             ->and($refund->payment_method_id)->toBe(paymentMethodId($invoice->branch_id));
     });
 
-    // تاسك 135: ما حُصِّل منه مالٌ لا يُرجعه الموظف بنفسه — يرفع طلباً فقط.
+    // Task 135: an invoice on which money was collected is not returned by the employee themselves
+    // — they only raise a request.
     it('only raises a return request when the employee returns an invoice that collected money', function () {
         $invoice = makeOwnedDueInvoice();
         $this->actingAs($this->branchAdmin)->patch(route('invoices.service.pay', payable($invoice)));
@@ -510,7 +517,7 @@ describe('Service invoice edit/return', function () {
     });
 
     it('refunds only the remainder when the invoice was already partially refunded', function () {
-        $invoice = makeOwnedDueInvoice(); // total 30.00 شامل الضريبة، commission 2.61
+        $invoice = makeOwnedDueInvoice(); // total 30.00 including VAT, commission 2.61
         $this->actingAs($this->branchAdmin)->patch(route('invoices.service.pay', payable($invoice)));
 
         $this->actingAs($this->branchAdmin)->post(route('refunds.store'), [
@@ -528,7 +535,8 @@ describe('Service invoice edit/return', function () {
         expect($invoice->status->value)->toBe('returned')
             ->and(Refund::where('invoice_id', $invoice->id)->count())->toBe(2)
             ->and((float) Refund::where('invoice_id', $invoice->id)->sum('amount'))->toBe(30.00)
-            // ما عُكس مع المرتجع الجزئي + ما عُكس مع الاسترجاع = 2.61 كاملة.
+            // What was reversed with the partial refund + what was reversed with the return = the
+            // full 2.61.
             ->and(round((float) CommissionLedger::where('user_id', $this->employee->id)->sum('amount'), 2) + 0)->toBe(0.00);
     });
 
@@ -555,10 +563,10 @@ describe('Service invoice edit/return', function () {
             'cumulative_spend' => 0,
         ]);
 
-        $invoice = makeOwnedDueInvoice(); // total 30.00 شامل الضريبة
+        $invoice = makeOwnedDueInvoice(); // total 30.00 including VAT
         $invoice->update(['customer_id' => $customer->id]);
 
-        // Approve → النقاط على الصافي من الضريبة: floor(30 ÷ 1.15) = 26.
+        // Approve → points on the net of VAT: floor(30 ÷ 1.15) = 26.
         $this->actingAs($this->branchAdmin)->patch(route('invoices.service.pay', payable($invoice)));
         expect(account($customer)->points_balance)->toBe(26);
 
@@ -575,9 +583,9 @@ describe('Service invoice edit/return', function () {
                 ->exists())->toBeTrue();
     });
 
-    // الإنفاق يُضاف ويُخصم بالمقياس نفسه (الإجمالي شامل الضريبة)، والفئة تتبعه
-    // هبوطاً — فكان الإرجاع يخصم 15% زيادة ويترك الفئة معلّقة فوق إنفاقٍ لم يعد
-    // يبلغها.
+    // The spend is added and deducted by the same measure (the total including VAT), and the tier
+    // follows it down — the return used to deduct 15% too much and leave the tier hanging above a
+    // spend that no longer reaches it.
     it('drops the tier when returning the invoice takes the spend below its threshold', function () {
         LoyaltyConfig::query()->create([
             'branch_id' => $this->branch->id,
@@ -596,18 +604,18 @@ describe('Service invoice edit/return', function () {
             'tier' => CustomerTierEnum::None,
         ]);
 
-        $invoice = makeOwnedDueInvoice(); // total 30.00 شامل الضريبة
+        $invoice = makeOwnedDueInvoice(); // total 30.00 including VAT
         $invoice->update(['customer_id' => $customer->id]);
 
         $this->actingAs($this->branchAdmin)->patch(route('invoices.service.pay', payable($invoice)));
 
-        // 30.00 يبلغ حدّ البرونزي (20) فيترقّى.
+        // 30.00 reaches the bronze threshold (20), so they are upgraded.
         expect(account($customer)->tier)->toBe(CustomerTierEnum::Bronze)
             ->and((float) account($customer)->cumulative_spend)->toBe(30.00);
 
         returnServiceInvoice($invoice);
 
-        // والإرجاع يعيد الإنفاق إلى الصفر فتسقط الفئة معه.
+        // And the return brings the spend back to zero, so the tier drops with it.
         expect(account($customer)->tier)->toBe(CustomerTierEnum::None)
             ->and((float) account($customer)->cumulative_spend)->toBe(0.00);
     });

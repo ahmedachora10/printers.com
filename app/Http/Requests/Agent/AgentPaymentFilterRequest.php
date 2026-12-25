@@ -6,16 +6,17 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * فلاتر «سجل الدفعات» في شاشة مدفوعات المناديب (تاسك 57).
+ * The "payments log" filters on the agent payments screen (Task 57).
  *
- * تاسك 164: المدى يُطبَّق على **الفترة المدفوع عنها** (`period_start/period_end`)
- * — دفعةٌ تتداخل فترتها مع المدى تظهر — لا على `paid_at`، بطلب العميل.
+ * Task 164: the range applies to the **period paid for** (`period_start/period_end`) — a payment
+ * whose period overlaps the range shows — not to `paid_at`, at the client's request.
  *
- * تاسك 232: `due_*` لبطاقة «العمولات المستحقة» وحدها — أسماءٌ لا تتصادم مع فلاتر السجلّ.
+ * Task 232: `due_*` is for the "due commissions" card alone — names that do not collide with the
+ * log's filters.
  */
 class AgentPaymentFilterRequest extends FormRequest
 {
-    /** الحقول التي يُسمح بالفرز عليها — قائمة مغلقة تمنع حقن اسم عمود. */
+    /** The fields sorting is allowed on — a closed list preventing column name injection. */
     public const SORTABLE = ['paid_at', 'total_rebate', 'total_invoices'];
 
     public function authorize(): bool
@@ -34,7 +35,8 @@ class AgentPaymentFilterRequest extends FormRequest
             'dir' => ['nullable', Rule::in(['asc', 'desc'])],
             'due_from' => ['nullable', 'date_format:Y-m-d'],
             'due_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:due_from'],
-            // تاسك 245: قائمة «3,7» (فارغ = كل الفروع)، و due_agents قائمة مناديب بالصيغة نفسها.
+            // Task 245: a "3,7" list (empty = all branches), and due_agents is a list of agents in
+            // the same format.
             'due_branch' => ['nullable', 'regex:/^\d+(,\d+)*$/'],
             'due_agents' => ['nullable', 'regex:/^\d+(,\d+)*$/'],
             'due_sort' => ['nullable', Rule::in(['name', 'amount'])],

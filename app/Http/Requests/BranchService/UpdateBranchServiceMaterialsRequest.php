@@ -6,8 +6,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * خامات المخزون التي تستهلكها خدمة الفرع (تاسك 50). القائمة المرسلة هي القائمة
- * كاملة: ما لم يَرِد فيها يُحذف، فحذف خامة هو إرسالها ناقصة.
+ * The stock materials a branch service consumes (Task 50). The submitted list is the complete list:
+ * whatever is not in it is deleted, so removing a material means sending the list without it.
  */
 class UpdateBranchServiceMaterialsRequest extends FormRequest
 {
@@ -23,7 +23,8 @@ class UpdateBranchServiceMaterialsRequest extends FormRequest
 
         return [
             'materials' => ['present', 'array'],
-            // منتج من مخزون هذا الفرع وحده — لا تُخصم خامةٌ من مخزون فرع آخر.
+            // A product from this branch's stock alone — no material is deducted from another
+            // branch's stock.
             'materials.*.product_id' => [
                 'required',
                 'integer',
@@ -33,7 +34,7 @@ class UpdateBranchServiceMaterialsRequest extends FormRequest
                     ->whereNull('deleted_at'),
             ],
             'materials.*.qty_per_unit' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
-            // نسبة الهالك: فاقد القصّ وضبط الألوان. صفرٌ حين لا تُرسل.
+            // Waste percentage: what is lost to cutting and colour calibration. Zero when not sent.
             'materials.*.waste_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ];
     }

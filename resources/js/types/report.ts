@@ -2,19 +2,22 @@ export interface CommissionReportSummaryRow {
     userId: number;
     userName: string;
     lineCount: number;
-    /** تاسك 174: إجمالي الفواتير المعتمدة التي أنشأها الموظف — شاملاً الضريبة، ناقصاً المرتجعات. */
+    /**
+     * Task 174: the total of the approved invoices the employee created — including VAT, minus
+     * refunds.
+     */
     revenue: number;
-    /** دفعات تلك الفواتير بيوم قبضها. */
+    /** The payments of those invoices, by the day they were received. */
     collected: number;
     earned: number;
-    /** أجوبة العميل (السؤال 5): earned مقسوماً — منتجات + خدمات = earned */
+    /** Client answers (question 5): earned split up — products + services = earned */
     productEarned: number;
     serviceEarned: number;
     paid: number;
     pending: number;
-    /** Agent (مندوب) line-commissions on the approved invoices this employee raised. */
+    /** Agent line-commissions on the approved invoices this employee raised. */
     lineCommission: number;
-    /** تكلفة الخامات المخصومة من أساس العمولة على تلك الفواتير — داخلية. */
+    /** The materials cost deducted from the commission base on those invoices — internal. */
     materials: number;
 }
 
@@ -27,13 +30,16 @@ export interface CommissionReportDayRow {
     pending: number;
     lineCommission: number;
     materials: number;
-    /** تاسك 133: فواتير معتمدة في يوم أول دفعة — شاملة الضريبة، ناقصاً مرتجعات اليوم. */
+    /**
+     * Task 133: invoices approved on the day of the first payment — including VAT, minus the day's
+     * refunds.
+     */
     invoiceCount: number;
     revenue: number;
-    /** ما حُصِّل في اليوم، وضريبته في `vat`. */
+    /** What was collected in the day, with its VAT in `vat`. */
     collected: number;
     vat: number;
-    /** revenue − materials − lineCommission (عمولة الموظف لا تُطرح). */
+    /** revenue − materials − lineCommission (the employee's commission is not subtracted). */
     afterMaterials: number;
 }
 
@@ -43,17 +49,20 @@ export interface CommissionReportLine {
     userName: string;
     invoiceId: number;
     invoiceNumber: string;
-    /** تاسك 175: إجمالي الفاتورة — يتكرّر على كل بنودها، فلا يُجمع. */
+    /** Task 175: the invoice total — it repeats on all its items, so it is not summed. */
     invoiceTotal: number;
-    /** ما حُصِّل على الفاتورة حتى الآن — يتكرّر مثل `invoiceTotal`، فلا يُجمع. */
+    /**
+     * What was collected on the invoice so far — it repeats like `invoiceTotal`, so it is not
+     * summed.
+     */
     invoiceCollected: number;
     invoiceStatus: 'paid' | 'due' | 'cancelled' | 'returned';
     serviceName: string;
     isProduct: boolean;
     amount: number;
-    /** The مندوب's share of this same line — shown beside `amount`, never added to it. */
+    /** The agent's share of this same line — shown beside `amount`, never added to it. */
     lineCommission: number;
-    /** تكلفة خامات هذا السطر — خُصمت أصلاً من `amount`، تُعرض للتوضيح. */
+    /** This line's materials cost — already deducted from `amount`, shown for clarification. */
     materials: number;
     tierApplied: number | null;
     sourceType: string;
@@ -76,7 +85,7 @@ export interface CommissionReportTotals {
     vat: number;
     invoiceCount: number;
     afterMaterials: number;
-    /** afterMaterials − employee commission: بطاقة «إجمالي الإيرادات». */
+    /** afterMaterials − employee commission: the total revenue card. */
     netRevenue: number;
 }
 
@@ -88,7 +97,10 @@ export interface CommissionReportFilters {
     status: 'all' | 'paid' | 'pending';
 }
 
-/** تقرير الحوافز والخصومات — صفٌّ لكل موظف: ما استُهدف منه وما صُرف له وما حُسم عليه. */
+/**
+ * The incentives and deductions report — a row per employee: what was targeted of them, what was
+ * paid to them and what was deducted from them.
+ */
 export interface IncentiveReportSummaryRow {
     userId: number;
     userName: string | null;
@@ -97,12 +109,12 @@ export interface IncentiveReportSummaryRow {
     target: number;
     achieved: number;
     progressPct: number;
-    /** مكافآت الخطط التي بلغت هدفها — مستحقةً كانت أو مصروفة. */
+    /** The bonuses of plans that reached their target — due or paid. */
     bonusEarned: number;
     bonusPaid: number;
     deductions: number;
     deductionCount: number;
-    /** المصروف ناقص الخصومات — قراءةٌ لا قيد. */
+    /** Paid minus deductions — a reading, not an entry. */
     net: number;
 }
 
@@ -115,7 +127,7 @@ export interface IncentiveReportPlanRow {
     target: number;
     achieved: number;
     progressPct: number;
-    /** «2 من 3» — null قبل بلوغ أدنى شريحة (تاسك 105). */
+    /** "2 of 3" — null before reaching the lowest tier (Task 105). */
     reachedTier: string | null;
     bonusAmount: number;
     bonusPaid: number;

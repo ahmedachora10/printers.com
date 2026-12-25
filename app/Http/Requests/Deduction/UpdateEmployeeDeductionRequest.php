@@ -5,9 +5,10 @@ namespace App\Http\Requests\Deduction;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * تاسك 126 — تعديل قيدٍ مسجَّل. نفس قواعد `Store` إلا `user_id`: الموظف
- * المحسوم عليه لا يُغيَّر، فتغييره نقلُ مالٍ من ذمّةٍ إلى أخرى — والصحيح حذفٌ
- * وتسجيلٌ جديد. وأُضيف `deducted_at` لأنه ممّا يُصحَّح فعلاً.
+ * Task 126 — editing a recorded entry. The same rules as `Store` except `user_id`: the employee
+ * deducted from does not change, since changing them moves money from one person's account to
+ * another's — the right way is a deletion and a new entry. `deducted_at` was added because it is
+ * something that does get corrected.
  */
 class UpdateEmployeeDeductionRequest extends FormRequest
 {

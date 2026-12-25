@@ -9,9 +9,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * طريقة الدفع — على الفاتورة أو على صفّ دفعةٍ منها، لكلا نوعي الفواتير، قبل
- * الاعتماد وبعده (تاسك 99). back() لا وجهةٌ ثابتة: المحاسب يصحّحها من طابور
- * المراجعة ومن شاشة الفاتورة، ويبقى حيث كان.
+ * The payment method — on the invoice or on one of its payment rows, for both invoice types, before
+ * and after approval (Task 99). back() rather than a fixed destination: the accountant corrects it
+ * from the review queue and from the invoice screen, and stays where they were.
  */
 class InvoicePaymentMethodController extends Controller
 {

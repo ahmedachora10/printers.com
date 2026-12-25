@@ -19,14 +19,17 @@ export const formatCurrency = (amount: number, currency = 'SAR'): string => {
 };
 
 /**
- * كمية مخزون: عشرية منذ تاسك 51 لكن أكثرها أعداد صحيحة. تُكتب كما تُقرأ — «3»
- * و«0.5» و«12.25» لا «3.00». مطابقة لـ App\Support\Quantity على الخادم.
+ * A stock quantity: decimal since Task 51, but mostly whole numbers. Written as it is read — "3",
+ * "0.5" and "12.25", not "3.00". Matches App\Support\Quantity on the server.
  */
 export const formatQty = (qty: number): string => {
     return String(Math.round((qty + Number.EPSILON) * 100) / 100);
 };
 
-/** Customer-facing money: `1,234.50 ر.س` (the catalogue / price-list style). */
+/**
+ * Customer-facing money: `1,234.50` followed by the Arabic SAR abbreviation (the catalogue /
+ * price-list style).
+ */
 export const formatSar = (amount: number): string => {
     return `${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ر.س`;
 };
@@ -42,13 +45,13 @@ export const formatDate = (date: string | Date, locale: string = 'ar'): string =
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
-/** التاريخ بالصيغة المعتمدة في النظام: DD/MM/YYYY بأرقام لاتينية. */
+/** The date in the system's adopted format: DD/MM/YYYY with latin digits. */
 export const formatDateNumeric = (date: string | Date): string => {
     const d = typeof date === 'string' ? new Date(date) : date;
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
 
-/** موعد بتاريخ ووقت: `DD/MM/YYYY — HH:MM` (موعد التسليم يُعرض بهذه الصيغة). */
+/** A date with its time: `DD/MM/YYYY — HH:MM` (the delivery date is shown in this format). */
 export const formatDateTimeNumeric = (date: string | Date): string => {
     const d = typeof date === 'string' ? new Date(date) : date;
     return `${formatDateNumeric(d)} — ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -73,10 +76,13 @@ export const formatDateTime = (date: string | Date, locale: string = 'ar'): stri
     }).format(dateObj);
 };
 
-/** اليوم YYYY-MM-DD بتوقيت الجهاز لا UTC — بعد منتصف الليل في الرياض UTC ما زال أمس. */
+/**
+ * Today as YYYY-MM-DD in the device's timezone, not UTC — after midnight in Riyadh UTC is still
+ * yesterday.
+ */
 export const todayIso = (): string => new Date().toLocaleDateString('en-CA');
 
-/** YYYY-MM-DD ± أيام، بلا انزياح المنطقة الزمنية. */
+/** YYYY-MM-DD ± days, without a timezone shift. */
 export const shiftDay = (date: string, days: number): string => {
     const d = new Date(`${date}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + days);
@@ -84,8 +90,9 @@ export const shiftDay = (date: string, days: number): string => {
 };
 
 /**
- * تاسك 266: لون الرصيد — رمادي لفرعٍ غير مربوط (null)، أحمر نافد، برتقالي عند الحدّ الأدنى فأقل،
- * أصفر حتى الحدّ + نسبة التنبيه من الإعدادات (50% افتراضاً: حدّ 30 ⇒ أصفر حتى 45)، وإلا أخضر.
+ * Task 266: the balance color — gray for an unlinked branch (null), red when out, orange at the
+ * minimum or below, yellow up to the minimum + the alert percentage from the settings (50% by
+ * default: a minimum of 30 ⇒ yellow up to 45), otherwise green.
  */
 export const stockTone = (stock: number | null, min: number, warnPct: number): string =>
     stock === null
@@ -98,5 +105,5 @@ export const stockTone = (stock: number | null, min: number, warnPct: number): s
               ? 'text-amber-500'
               : 'text-emerald-600';
 
-/** تاسك 228: لون الأيام المتبقية من اشتراك الفرع — أحمر ≤ 7، كهرماني ≤ 30. */
+/** Task 228: the color of the days left in the branch's subscription — red ≤ 7, amber ≤ 30. */
 export const subscriptionTone = (days: number): string | undefined => (days <= 7 ? 'text-red-600' : days <= 30 ? 'text-amber-600' : undefined);

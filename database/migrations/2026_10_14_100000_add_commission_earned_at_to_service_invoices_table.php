@@ -5,9 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 182: عمولة الفاتورة قد تُكتب قبل اكتمال سدادها (حين يغطّي المحصَّلُ الحدَّ
- * الأدنى). هذا الختم وحده يقول «كُتبت عمولتها» — وجودُ صفوف ledger لا يصلح علامةً،
- * فالتعديل يعكسها ويعيد كتابتها. وقيمته تاريخ استحقاقها (earned_at).
+ * Task 182: an invoice's commission may be written before its settlement is complete (when the
+ * collected amount covers the floor). This stamp alone says "its commission was written" — the
+ * existence of ledger rows is no marker, since an edit reverses and rewrites them. Its value is the
+ * date it was earned (earned_at).
  */
 return new class extends Migration
 {

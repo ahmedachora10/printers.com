@@ -13,19 +13,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Settles a service invoice: marks it paid, stamps paid_at, writes the
- * employee's commission ledger, spends the points the customer redeemed on it,
- * credits the points it earned, and draws the services' materials out of stock.
- * Commission, points (redeemed and earned) and stock are all only realised once
- * the invoice becomes paid (approved).
+ * Settles a service invoice: marks it paid, stamps paid_at, writes the employee's commission
+ * ledger, spends the points the customer redeemed on it, credits the points it earned, and draws
+ * the services' materials out of stock. Commission, points (redeemed and earned) and stock are all
+ * only realised once the invoice becomes paid (approved).
  *
- * This is the single approval path. It is reached either by an accountant
- * approving the whole invoice from the review queue, or by the final instalment
- * completing an invoice that was being paid off (عربون + دفعات لاحقة) — in which
- * case RecordInvoicePaymentAction calls it with that last payment's moment as
- * $paidAt. ولأنه المسار الوحيد، فحصُ كفاية الخامات موضوعٌ فيه لا في المتحكِّم:
- * الاعتمادُ وإكمالُ الدفعة كلاهما يمرّ منه. Only an invoice that still awaits money (due or partially paid) can
- * be settled here, so the ledger and the points are never written twice.
+ * This is the single approval path. It is reached either by an accountant approving the whole
+ * invoice from the review queue, or by the final instalment completing an invoice that was being
+ * paid off (deposit + later payments) — in which case RecordInvoicePaymentAction calls it with that
+ * last payment's moment as $paidAt. Being the only path, it is where the materials sufficiency
+ * check lives, not the controller: approval and payment completion both go through it. Only an
+ * invoice that still awaits money (due or partially paid) can be settled here, so the ledger and
+ * the points are never written twice.
  */
 class MarkServiceInvoicePaidAction
 {
@@ -55,7 +54,8 @@ class MarkServiceInvoicePaidAction
         return DB::transaction(function () use ($invoice, $paidAt) {
             $invoice->update([
                 'status' => InvoiceStatusEnum::PAID,
-                // فاتورة سُدِّدت على دفعات: تاريخ السداد هو لحظة آخر دفعة، لا لحظة الاعتماد.
+                // An invoice settled in instalments: the paid date is the moment of the last
+                // payment, not of approval.
                 'paid_at' => $paidAt ?? now(),
             ]);
 
@@ -66,9 +66,9 @@ class MarkServiceInvoicePaidAction
     }
 
     /**
-     * ما يكتبه الاعتماد: العمولة، والنقاط المستبدلة والمكتسبة، وصرف الخامات،
-     * والحوافز. يستدعيه تعديل فاتورةٍ معتمدة أيضاً بعد أن يفكّ أثرها القديم.
-     * داخل معاملة المتصل.
+     * What approval writes: commission, redeemed and earned points, materials issue, and
+     * incentives. Also called when editing an approved invoice after its old effect is undone. Runs
+     * inside the caller's transaction.
      */
     public function realise(ServiceInvoice $invoice): void
     {
@@ -76,26 +76,26 @@ class MarkServiceInvoicePaidAction
         // commission — what the partial payments already wrote stays (task 191).
         $this->syncCommissionLedger($invoice, $invoice->paid_at ?? now());
 
-        // الآن وقد اعتُمدت الفاتورة تُخصم نقاطها المحجوزة من رصيد العميل: قبل
-        // الاعتماد كان الخصم ظاهراً على الفاتورة فقط والرصيد لم يُمسّ.
-        // الخصم قبل الاكتساب، فيقرأ الاكتساب رصيداً محدَّثاً.
+        // Now that the invoice is approved, its reserved points are deducted from the customer's
+        // balance: before approval the discount showed on the invoice only and the balance was
+        // untouched. Deduct before earning, so earning reads an updated balance.
         $this->redeemLoyaltyPoints->handle($invoice);
 
         // Credit points now that the invoice is paid; no-ops for ineligible
         // customers (corporate, agent-linked, or inactive loyalty config).
         $this->earnLoyaltyPoints->handle($invoice);
 
-        // تاسك 50: الخدمة المنفَّذة استهلكت خاماتها — تُخصم من المخزون الآن.
-        // المُنفِّذ هنا هو المعتمِد (المحاسب/مدير الفرع) لا صاحب الفاتورة.
+        // Task 50: the service carried out consumed its materials — deducted from stock now. The
+        // actor here is the approver (accountant/branch manager), not the invoice owner.
         $this->consumeMaterials->consume($invoice, (int) (auth()->id() ?? $invoice->user_id));
 
-        // تاسك 160: الفاتورة المعتمدة تدخل محقَّق حوافز صاحبها.
+        // Task 160: an approved invoice enters its owner's incentive achieved amount.
         $this->recalculateIncentive->refreshForInvoice($invoice);
     }
 
     /**
-     * المنتج المبيع كخدمة يخرج من المخزون مع أول دفعة — العميل أخذه — لا عند
-     * اكتمال السداد كخامات الخدمات. داخل معاملة الدفعة.
+     * A product sold as a service leaves stock with the first payment — the customer took it — not
+     * at full settlement like service materials. Runs inside the payment's transaction.
      */
     public function drawProductLines(ServiceInvoice $invoice, bool $confirmedShortage = false): void
     {
@@ -105,9 +105,10 @@ class MarkServiceInvoicePaidAction
     }
 
     /**
-     * كفايةُ المخزون لما سيُصرف الآن: العجز ليس منعاً بل وقفةٌ يقرّها المعتمِد
-     * صراحةً، فالشغل قد سُلِّم للعميل فعلاً ورفضُ اعتماده يعلّق الفاتورة في قائمة
-     * المراجعة بلا مخرج. أما المرور صامتاً فيُخفي أن الرصيد صار سالباً.
+     * Stock sufficiency for what will be issued now: a shortage is not a block but a pause the
+     * approver acknowledges explicitly, since the work was already handed to the customer and
+     * refusing approval would strand the invoice in the review queue. Passing silently, however,
+     * would hide a balance going negative.
      */
     private function assertStock(ServiceInvoice $invoice, bool $confirmedShortage, bool $productLinesOnly = false): void
     {

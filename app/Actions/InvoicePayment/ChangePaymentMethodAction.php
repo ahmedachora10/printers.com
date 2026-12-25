@@ -10,11 +10,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 99 — تغيير طريقة دفع فاتورة أو دفعةٍ منها، ولو بعد الاعتماد.
+ * Task 99 — change the payment method of an invoice or one of its payments, even after approval.
  *
- * لا يمسّ مبلغاً ولا تاريخاً ولا حالة: الطريقة وحدها، وإيصالها إن طُلب. وكل
- * تغيير يُكتب في سجلّ النشاط على **الفاتورة** (لا على الدفعة) حتى تجمع شاشتها
- * تاريخ الطريقة كلّه في مكانٍ واحد.
+ * It touches no amount, date or status: only the method, and its receipt if required. Every change
+ * is logged on the **invoice** (not the payment) so its screen gathers the whole history of the
+ * method in one place.
  */
 class ChangePaymentMethodAction
 {
@@ -30,10 +30,10 @@ class ChangePaymentMethodAction
             $invoice = $target instanceof InvoicePayment ? $target->invoice : $target;
             $before = $target->payment_method_id;
 
-            // ⚠️ الاستثناء الوحيد على قاعدة «invoice_payments للإضافة فقط»:
-            // الطريقة وحدها تُصحَّح في مكانها. المبلغ والتاريخ لا يُمسّان أبداً —
-            // تصحيحهما دفعةٌ سالبة كما كان. صفٌّ سالب ثم صفٌّ جديد هنا كان
-            // سيضاعف أحداث التحصيل في تقرير المبيعات لمالٍ لم يتغيّر.
+            // ⚠️ The only exception to the "invoice_payments is insert-only" rule: the method alone
+            // is corrected in place. Amount and date are never touched — correcting those is still
+            // a negative payment. A negative row followed by a new one here would double the
+            // collection events in the sales report for money that never moved.
             $target->forceFill(['payment_method_id' => $paymentMethodId])->save();
 
             $target->addReceipts($receipts);

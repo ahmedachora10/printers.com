@@ -11,15 +11,17 @@ use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
- * خدمات فرعٍ واحد في ورقتين، تعودان بالاستيراد كما خرجتا.
+ * One branch's services in two sheets that import back exactly as they were exported.
  *
- * الفصل بين الورقتين ليس تجميلاً: الورقة الأولى صفٌّ لكل خدمة، والثانية صفٌّ لكل
- * (خدمة × موظف) — وحشوهما في ورقةٍ واحدة كان سيكرّر إعدادات الخدمة على كل موظف،
- * فيصير للخدمة الواحدة نسختان متعارضتان من «أقصى خصم» في الملف نفسه.
+ * Splitting the sheets is not cosmetic: the first has a row per service, the second a row per
+ * (service × employee) — cramming both into one would repeat the service settings on every
+ * employee, giving a single service two conflicting versions of "maximum discount" in the same
+ * file.
  *
- * ولا عمود «الفرع» في ورقة الخدمات: الاستيراد يهبط على فرع المستورِد أيّاً كان
- * مصدر الملف، وهكذا يُبنى فرعٌ جديد من ملف فرعٍ قائم. أما ورقتا العمولات فتحملانه:
- * عمولةٌ تخصّ أشخاص فرعٍ آخر لا تنتقل معه، والعمود هو ما يعرف به الاستيراد ذلك.
+ * There is no "branch" column in the services sheet: the import lands on the importer's branch
+ * whatever the file's origin, which is how a new branch is built from an existing one's file. The
+ * commission sheets do carry it: a commission belonging to another branch's people does not move
+ * with it, and the column is how the import knows.
  */
 class BranchServicesExport implements WithMultipleSheets
 {
@@ -27,13 +29,13 @@ class BranchServicesExport implements WithMultipleSheets
 
     public const COMMISSIONS_SHEET = 'عمولات الموظفين';
 
-    /** تاسك 153: عمولة كل مندوب على كل خدمة — صفٌّ لكل (خدمة × مندوب). */
+    /** Task 153: every agent's commission on every service — a row per (service × agent). */
     public const AGENT_COMMISSIONS_SHEET = 'عمولات المناديب';
 
-    /** فاصل أمثلة الملاحظات داخل الخلية الواحدة — يقرأه الاستيراد نفسه. */
+    /** The separator of note examples within a single cell — read by the import itself. */
     public const NOTE_SEPARATOR = ' | ';
 
-    /** @param  array<string, mixed>  $filters  فلاتر الشاشة — BranchService::scopeFilteredBy() */
+    /** @param  array<string, mixed>  $filters  Screen filters — BranchService::scopeFilteredBy() */
     public function __construct(
         private readonly int $branchId,
         private readonly array $filters = [],
@@ -76,7 +78,7 @@ class BranchServicesExport implements WithMultipleSheets
         $services = $this->services();
         $branch = (string) Branch::query()->whereKey($this->branchId)->value('name');
 
-        // فلتر الشاشة يضيّق ورقة الخدمات وحدها؛ ورقتا العمولات تبقيان كاملتين.
+        // The screen filter narrows the services sheet only; the commission sheets stay complete.
         $listed = $this->filters === [] ? $services : $services->whereIn('id', BranchService::query()
             ->where('branch_id', $this->branchId)
             ->filteredBy($this->filters)
@@ -111,7 +113,7 @@ class BranchServicesExport implements WithMultipleSheets
             $service->serviceTemplate?->name,
             $this->number($service->base_commission_pct),
             $this->number($service->max_discount_pct),
-            // فارغٌ = مفتوح من تلك الجهة. صفرٌ هنا كان سيُقرأ سقفاً حقيقياً.
+            // Empty = open on that side. A zero here would have been read as a real cap.
             $service->max_selling_price !== null ? $this->number($service->max_selling_price) : '',
             $service->min_selling_price !== null ? $this->number($service->min_selling_price) : '',
             $service->pricing_type?->label(),
@@ -163,7 +165,10 @@ class BranchServicesExport implements WithMultipleSheets
             ->values());
     }
 
-    /** رقمٌ بفاصلةٍ عشرية لاتينية بلا فواصل آلاف — يعود من Excel رقماً لا نصّاً. */
+    /**
+     * A number with a latin decimal point and no thousands separators — it comes back from Excel as
+     * a number, not text.
+     */
     private function number(mixed $value): string
     {
         return number_format((float) $value, 2, '.', '');

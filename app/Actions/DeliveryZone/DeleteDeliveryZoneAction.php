@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * الشريحة المذكورة على فاتورة — أو على عنوانٍ في دفتر عميل — لا تُحذف.
+ * A zone mentioned on an invoice — or on an address in a customer's book — cannot be deleted.
  */
 class DeleteDeliveryZoneAction
 {

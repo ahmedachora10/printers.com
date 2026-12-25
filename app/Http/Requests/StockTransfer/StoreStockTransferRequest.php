@@ -5,7 +5,10 @@ namespace App\Http\Requests\StockTransfer;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** طلب نقل من الفرع المستلم: أصنافٌ من مخزون الفرع المرسل بكمياتها. */
+/**
+ * A transfer request from the receiving branch: items from the sending branch's stock with their
+ * quantities.
+ */
 class StoreStockTransferRequest extends FormRequest
 {
     public function authorize(): bool

@@ -26,10 +26,9 @@ function startOfMonth(): Date {
 }
 
 /**
- * The range one step back (-1) or forward (+1), same length (تاسك 138). A range
- * that starts on the 1st and stays inside one month (هذا الشهر، الشهر الماضي)
- * steps a whole calendar month instead — Aug 1–28 back is July 1–31, not Jul 4–31.
- * Forward never runs past today.
+ * The range one step back (-1) or forward (+1), same length (Task 138). A range that starts on the
+ * 1st and stays inside one month (this month, last month) steps a whole calendar month instead —
+ * Aug 1–28 back is July 1–31, not Jul 4–31. Forward never runs past today.
  */
 function step(from: string, to: string, dir: -1 | 1): { from: string; to: string } {
     const today = iso(new Date());
@@ -83,19 +82,20 @@ interface Props {
 }
 
 /**
- * Always-visible date range: six shortcuts (تاسك 162: «الشهر الماضي» في كل القوائم) plus من/إلى, applied immediately.
- * Sits above a report so the common case (today, yesterday, this month) never
- * costs a trip through the filter modal. Navigating through useReportFilters
- * keeps the page's other filters applied.
+ * Always-visible date range: six shortcuts (Task 162: "last month" in every list) plus from/to,
+ * applied immediately. Sits above a report so the common case (today, yesterday, this month) never
+ * costs a trip through the filter modal. Navigating through useReportFilters keeps the page's other
+ * filters applied.
  */
 export default function DateRangeBar({ filters, from, to, fromKey = 'from', toKey = 'to' }: Props) {
     const go = (next: { from: string; to: string }) => filters.replaceMany({ [fromKey]: next.from, [toKey]: next.to });
-    // تاسك 189: الخادم يقصّ المدى للمحاسب ويُرسل الحدّ — هنا يُقيَّد الإدخال ويُنبَّه عليه فقط.
+    // Task 189: the server clamps the range for the accountant and sends the limit — here the input
+    // is only restricted and a notice shown.
     const minDate = usePage<SharedData>().props.reportMinDate;
 
     const isCurrent = (range: { from: string; to: string }) => range.from === from && range.to === to;
 
-    // Arrows as on the reconciliation screen: previous before من, next after إلى.
+    // Arrows as on the reconciliation screen: previous before "from", next after "to".
     const canStep = from !== '' && to !== '';
     const arrow = (dir: -1 | 1) => (
         <Button

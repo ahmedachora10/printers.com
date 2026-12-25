@@ -13,20 +13,23 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     branchServiceId: number | null;
     serviceName: string;
-    /** هل الخدمة مسعّرة بالمتر المربع — يغيّر معنى «لكل وحدة» في النص المساعد */
+    /**
+     * Whether the service is priced by the square meter — changes the meaning of "per unit" in the
+     * helper text
+     */
     isSqmService: boolean;
     products: BranchProductOption[];
     current: BranchServiceMaterial[];
 }
 
-/** سطر قيد التحرير — الأرقام نصٌّ لتبقى الحقول فارغة حتى يكتب المستخدم. */
+/** A line being edited — the numbers are text so the fields stay empty until the user types. */
 interface DraftRow {
     productId: string;
     qtyPerUnit: string;
     wastePct: string;
 }
 
-/** رقمان بعد الفاصلة، بلا أصفار عائدة — كما يعرضها الخادم. */
+/** Two decimals, without trailing zeros — as the server shows them. */
 function round2(value: number): number {
     return Math.round(value * 100) / 100;
 }
@@ -35,15 +38,16 @@ function buildRows(current: BranchServiceMaterial[]): DraftRow[] {
     return current.map((m) => ({
         productId: String(m.productId),
         qtyPerUnit: String(m.qtyPerUnit),
-        // الصفر يُترك فارغاً: «بلا هالك» أوضح من «0» في خانةٍ نادراً ما تُملأ.
+        // Zero is left empty: "no waste" is clearer than "0" in a field rarely filled.
         wastePct: m.wastePct > 0 ? String(m.wastePct) : '',
     }));
 }
 
 /**
- * تعريف خامات المخزون التي تستهلكها الخدمة (تاسك 50). ليست تكلفة الخامات
- * المحاسبية — تلك مبلغ يُخصم من عمولة الموظف، وهذه منتجات تُخصم من المخزون
- * كمياتُها عند اعتماد الفاتورة وتعود إليه عند استرجاعها.
+ * Defines the stock materials the service consumes (Task 50). Not the accounting materials cost —
+ * that is an amount deducted from the employee's commission, while these are products whose
+ * quantities are deducted from stock when the invoice is approved and go back to it when it is
+ * returned.
  */
 export default function BranchServiceMaterialsModal({
     open,
@@ -88,8 +92,8 @@ export default function BranchServiceMaterialsModal({
         });
     }
 
-    // الخادم يردّ أخطاء الأسطر بمفاتيح materials.0.product_id — تُجمع في سطر واحد
-    // فوق الجدول بدل تعليقها على حقول قد يكون ترتيبها تغيّر.
+    // The server returns line errors under keys like materials.0.product_id — gathered into one
+    // line above the table instead of attaching them to fields whose order may have changed.
     const rowErrors = Object.entries(errors as Record<string, string>)
         .filter(([key]) => key.startsWith('materials'))
         .map(([, message]) => message);
@@ -120,7 +124,8 @@ export default function BranchServiceMaterialsModal({
                     ) : (
                         rows.map((row, index) => {
                             const product = products.find((p) => String(p.id) === row.productId);
-                            // ما يقع في المخزون فعلاً — نفس صيغة الخادم: الكمية زائد الهالك.
+                            // What actually happens in stock — the server's own formula: the
+                            // quantity plus waste.
                             const effective = round2(Number(row.qtyPerUnit || 0) * (1 + Number(row.wastePct || 0) / 100));
 
                             return (

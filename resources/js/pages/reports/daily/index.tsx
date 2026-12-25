@@ -81,18 +81,19 @@ export default function DailyReportIndex({ rows, totals, showPurchases, detailed
             });
         }
 
-        // ترتيب أعمدة العميل (تاسك 58): المنتجات، الخدمات، الإجمالي، المحصَّل،
-        // المرتجعات، المشتريات، عمولة الموظفين، الضريبة، المبلغ المتبقي.
+        // The client's column order (Task 58): products, services, total, collected, refunds,
+        // purchases, employees' commission, VAT, remaining amount.
         cols.push(
-            // «المنتجات/الخدمات/الإجمالي» شاملة الضريبة منذ التاسك 58.
+            // "Products/services/total" include VAT since Task 58.
             { key: 'products', header: 'المنتجات', cell: (row) => formatCurrency(row.products) },
             { key: 'services', header: 'الخدمات', cell: (row) => formatCurrency(row.services) },
-            // تاسك 93: الشحن عمودٌ مستقلّ — أجرةُ سائقٍ لا بيعُ خدمة.
+            // Task 93: shipping is a separate column — a driver's wage, not the sale of a service.
             { key: 'shipping', header: 'التوصيل', cell: (row) => formatCurrency(row.shipping) },
             { key: 'total', header: 'الإجمالي', className: 'font-semibold text-green-600', cell: (row) => formatCurrency(row.total) },
-            // المحصَّل: ما دخل الصندوق فعلاً ذلك اليوم (دفعات الفواتير)، لا ما استُحق.
+            // Collected: what actually entered the till that day (invoice payments), not what was
+            // due.
             { key: 'collected', header: 'المحصَّل', className: 'font-medium text-sky-600', cell: (row) => formatCurrency(row.collected) },
-            // تاسك 181: المحصَّل كامل، والمرتجعات تُطرح في «المبلغ المتبقي».
+            // Task 181: collected is in full, and refunds are subtracted in the remaining amount.
             { key: 'refunds', header: 'المرتجعات', className: 'text-rose-600', cell: (row) => formatCurrency(row.refunds) },
         );
 
@@ -101,7 +102,8 @@ export default function DailyReportIndex({ rows, totals, showPurchases, detailed
         }
 
         cols.push(
-            // لا تُطرح من «المبلغ المتبقي» (تاسك 58)، بل من «بعد خصم العمولة» (تاسك 181).
+            // Not subtracted from the remaining amount (Task 58), but from the one after deducting
+            // commission (Task 181).
             { key: 'commission', header: 'عمولة الموظفين', className: 'text-amber-600', cell: (row) => formatCurrency(row.commission) },
             { key: 'vat', header: 'الضريبة', className: 'text-muted-foreground', cell: (row) => formatCurrency(row.vat) },
         );
@@ -157,7 +159,7 @@ export default function DailyReportIndex({ rows, totals, showPurchases, detailed
 
                 {/* Summary tiles */}
                 <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {/* ترتيب البطاقات يتبع ترتيب الأعمدة (تاسك 58). */}
+                    {/* The cards' order follows the columns' (Task 58). */}
                     <SummaryCard
                         icon={<TrendingUp className="size-4" />}
                         label="إجمالي المبيعات (شامل الضريبة)"
@@ -252,7 +254,7 @@ function SummaryCard({
     label: string;
     value: string;
     valueClass?: string;
-    /** سطر صغير تحت الرقم — لمعادلةٍ لا تُقرأ من العنوان وحده. */
+    /** A small line under the number — for an equation that cannot be read from the title alone. */
     hint?: string;
 }) {
     return (

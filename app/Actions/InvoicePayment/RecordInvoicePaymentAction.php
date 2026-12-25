@@ -20,22 +20,23 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * يسجّل دفعة على فاتورة — عربوناً كانت أو دفعة لاحقة — ويحرّك حالة الفاتورة تبعاً
- * لما تجمّع من تحصيل:
+ * Records a payment on an invoice — a deposit or a later payment — and moves the invoice status by
+ * what has been collected so far:
  *
- *  - مجموع الدفعات < الإجمالي  ← «مدفوعة جزئياً»، بشرط أن يبلغ حدَّ
- *    ServiceInvoice::paymentFloor() (الخامات، تاسك 192)، وتُكتب من عمولة الموظف
- *    نسبةُ ما حُصِّل بتاريخ الدفعة (تاسك 191)
- *  - مجموع الدفعات = الإجمالي  ← «مدفوعة»، وتاريخ السداد لحظةُ آخر دفعة، ثم تُسلك
- *    مسارات الاعتماد المعتادة (عمولة الموظف في commission_ledger، ونقاط الولاء:
- *    خصمُ ما استبدله العميل واحتسابُ ما اكتسبه).
+ *  - sum of payments < total  → "partially paid", provided it reaches
+ *    ServiceInvoice::paymentFloor() (materials, Task 192), and the collected ratio of the employee
+ *    commission is written on the payment date (Task 191)
+ *  - sum of payments = total  → "paid", with the last payment's moment as the paid date, then the
+ *    usual approval paths run (employee commission in commission_ledger, and loyalty points:
+ *    deducting what the customer redeemed and crediting what they earned).
  *
- * لا تُسجَّل دفعة على فاتورة مسدَّدة أو ملغاة أو مرتجعة، فلا يُعاد اعتمادُ فاتورة
- * سبق اعتمادها ولا تُكتب عمولتها أو نقاطها مرتين. إشعار الموظف بالاعتماد يرسله
- * المتحكِّم من خارج المعاملة عند اكتمال السداد بهذه الدفعة وحدها.
+ * No payment is recorded on a paid, cancelled or returned invoice, so an approved invoice is never
+ * approved again nor its commission or points written twice. The employee's approval notification
+ * is sent by the controller outside the transaction, only when this payment completes the
+ * settlement.
  *
- * جدول الدفعات للإضافة فقط: تصحيح دفعة خاطئة يمرّ من هنا بمبلغ سالب مقابل، على
- * أن يبقى مجموع الدفعات بين الصفر وإجمالي الفاتورة.
+ * The payments table is insert-only: a wrong payment is corrected through here with an opposite
+ * negative amount, as long as the sum of payments stays between zero and the invoice total.
  */
 class RecordInvoicePaymentAction
 {
@@ -51,14 +52,14 @@ class RecordInvoicePaymentAction
 
     /**
      * @param  array{amount: float|string, discount?: float|string|null, paid_at?: string|null, payment_method_id?: int|null, notes?: string|null}  $data
-     * @param  array<int, UploadedFile>  $receipts  إيصال التحويل حين تشترطه طريقة الدفع
-     * @param  bool  $confirmedShortage  إقرارُ المعتمِد بعجز خامات المخزون حين تُغلق هذه الدفعةُ الفاتورة
+     * @param  array<int, UploadedFile>  $receipts  The transfer receipt when the payment method requires one
+     * @param  bool  $confirmedShortage  The approver's acknowledgement of a materials stock shortage when this payment closes the invoice
      */
     public function handle(ProductInvoice|ServiceInvoice $invoice, array $data, User $actor, array $receipts = [], bool $confirmedShortage = false): InvoicePayment
     {
         return DB::transaction(function () use ($invoice, $data, $actor, $receipts, $confirmedShortage) {
-            // قفل صف الفاتورة يُسلسل الدفعات المتزامنة، فلا يمرّ تحصيلان معاً
-            // فيتجاوز مجموعُهما الإجمالي.
+            // Locking the invoice row serializes concurrent payments, so two collections cannot
+            // pass together and exceed the total.
             $invoice = $invoice->newQuery()->whereKey($invoice->getKey())->lockForUpdate()->firstOrFail();
 
             $owesAfterApproval = $invoice->owesAfterApproval();
@@ -71,8 +72,9 @@ class RecordInvoicePaymentAction
                 ]);
             }
 
-            // خصمٌ يرافق الدفعة («80 والباقي 20 خصم»): يُطبَّق أولاً، فتُقاس الدفعة
-            // على المتبقي الجديد وتُغلق الفاتورة إن غطّته.
+            // A discount accompanying the payment ("80, and the other 20 is a discount") is applied
+            // first, so the payment is measured against the new remainder and closes the invoice if
+            // it covers it.
             if ((float) ($data['discount'] ?? 0) !== 0.0) {
                 $this->applyDiscount->handle($invoice, (float) $data['discount']);
             }
@@ -92,15 +94,15 @@ class RecordInvoicePaymentAction
                 ]);
             }
 
-            // دفعة تصحيحية سالبة لا يجوز أن تهبط بالمحصَّل تحت الصفر.
+            // A negative correcting payment may not bring the collected amount below zero.
             if (round($collected + $amount, 2) < 0) {
                 throw ValidationException::withMessages([
                     'amount' => 'لا يمكن أن يقل مجموع الدفعات عن صفر. المحصَّل حالياً: '.number_format($collected, 2).' ر.س.',
                 ]);
             }
 
-            // تاسك 192: الدفعة الجزئية لا تُقبل ما لم يبلغ المحصَّل بعدها تكلفةَ الخامات.
-            // الدفعة المُكمِلة مقبولةٌ دائماً.
+            // Task 192: a partial payment is refused unless the collected amount then reaches the
+            // materials cost. The completing payment is always accepted.
             $partial = $invoice instanceof ServiceInvoice
                 && ! $owesAfterApproval
                 && $amount > 0
@@ -127,7 +129,8 @@ class RecordInvoicePaymentAction
 
             $payment->addReceipts($receipts);
 
-            // معتمدةٌ أصلاً: الدفعة تحصيلٌ فحسب — لكنها مبيعاتٌ في شهرها (تاسك 201).
+            // Already approved: the payment is mere collection — but it counts as sales in its
+            // month (Task 201).
             if ($owesAfterApproval) {
                 if ($invoice instanceof ServiceInvoice) {
                     $this->recalculateIncentive->refreshForInvoice($invoice);
@@ -141,11 +144,13 @@ class RecordInvoicePaymentAction
             } else {
                 $invoice->update(['status' => InvoiceStatusEnum::PARTIALLY_PAID]);
 
-                // تاسك 191: نصيب هذه الدفعة من العمولة بتاريخها — والتصحيح السالب يعكسه.
-                // تاسك 201: الدفعة الجزئية تدخل المحقَّق بقدرها في شهرها.
+                // Task 191: this payment's share of the commission on its date — and a negative
+                // correction reverses it. Task 201: a partial payment enters the achieved amount
+                // for its own value in its month.
                 if ($invoice instanceof ServiceInvoice) {
-                    // المنتج المبيع كخدمة يخرج مع أول دفعة، ويعود إن صحّحت دفعةٌ
-                    // سالبة المحصَّلَ إلى صفر — ثم تصرفه الدفعة الحقيقية التالية.
+                    // A product sold as a service leaves stock with the first payment, and returns
+                    // if a negative payment brings the collected amount back to zero — then the
+                    // next real payment issues it.
                     if (round($collected + $amount, 2) > 0) {
                         $this->markServiceInvoicePaid->drawProductLines($invoice, $confirmedShortage);
                     } else {
@@ -155,7 +160,7 @@ class RecordInvoicePaymentAction
                     $this->markServiceInvoicePaid->syncCommissionLedger($invoice, $paidAt);
                     $this->recalculateIncentive->refreshForInvoice($invoice);
                 } else {
-                    // تاسك 217: مندوب فاتورة المنتجات يأخذ نصيب الدفعة بتاريخها.
+                    // Task 217: a product invoice's agent takes the payment's share on its date.
                     $this->syncAgentCommission->handle($invoice, $paidAt);
                 }
             }
@@ -165,8 +170,9 @@ class RecordInvoicePaymentAction
     }
 
     /**
-     * خصمٌ بلا دفعة (زر «إضافة خصم»). إن غطّى المحصَّلُ الإجماليَّ الجديد أُغلقت
-     * الفاتورة، وتاريخ سدادها لحظةُ آخر دفعة — المال وصل حينها، لا لحظة الخصم.
+     * A discount without a payment (the "add discount" button). If the collected amount covers the
+     * new total the invoice is closed, with the last payment's moment as its paid date — that is
+     * when the money arrived, not when the discount was given.
      */
     public function discount(ProductInvoice|ServiceInvoice $invoice, float $delta, bool $confirmedShortage = false): void
     {
@@ -184,9 +190,9 @@ class RecordInvoicePaymentAction
     }
 
     /**
-     * اكتمل السداد: تُسلك مسارات الاعتماد نفسها التي يسلكها المحاسب حين يعتمد
-     * الفاتورة كاملة. فواتير الخدمات تمرّ من MarkServiceInvoicePaidAction (عمولة
-     * + نقاط)، وفواتير المنتجات لا عمولة لها فيبقى منها احتساب النقاط.
+     * Fully settled: runs the same approval paths the accountant takes when approving a whole
+     * invoice. Service invoices go through MarkServiceInvoicePaidAction (commission + points),
+     * while product invoices have no commission, leaving only the points to credit.
      */
     private function settle(ProductInvoice|ServiceInvoice $invoice, CarbonInterface $paidAt, bool $confirmedShortage = false): void
     {
@@ -203,8 +209,8 @@ class RecordInvoicePaymentAction
 
         $this->syncAgentCommission->handle($invoice, $paidAt);
 
-        // خصم النقاط المحجوزة ثم احتساب المكتسبة، بالترتيب نفسه الذي يسلكه
-        // اعتماد فاتورة الخدمة.
+        // Deduct the reserved points, then credit the earned ones, in the same order as approving a
+        // service invoice.
         $this->redeemLoyaltyPoints->handle($invoice);
         $this->earnLoyaltyPoints->handle($invoice);
     }

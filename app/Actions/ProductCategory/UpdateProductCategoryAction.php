@@ -14,7 +14,8 @@ class UpdateProductCategoryAction
         DB::transaction(function () use ($productCategory, $data) {
             $productCategory->update(array_filter(Arr::except($data, ['branch_ids', 'stopped_branch_ids']), fn ($value) => $value !== null));
 
-            // تاسك 237: [] = عامة؛ تبديل الحالة لا يرسل branch_ids فلا يمسّها.
+            // Task 237: [] = general; the status toggle does not send branch_ids, so it leaves them
+            // alone.
             if (array_key_exists('branch_ids', $data)) {
                 $productCategory->branches()->sync($data['branch_ids']);
             }

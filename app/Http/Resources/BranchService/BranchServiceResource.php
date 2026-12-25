@@ -31,8 +31,8 @@ class BranchServiceResource extends JsonResource
             'serviceTemplateName' => $hasPivot ? null : $this->serviceTemplate?->name,
             'baseCommissionPct' => (float) ($hasPivot ? $this->pivot->base_commission_pct : $this->base_commission_pct),
             'maxDiscountPct' => (float) ($hasPivot ? $this->pivot->max_discount_pct : $this->max_discount_pct),
-            // حدّا سعر البيع — null يعني «مفتوح» من تلك الجهة، فلا يُصبّ أحدهما
-            // في float وإلا صار صفراً وقرأته نقطة البيع حدّاً حقيقياً.
+            // The two selling price limits — null means "open" on that side, so neither is cast to
+            // float, or it would become zero and the POS would read it as a real limit.
             'maxSellingPrice' => ($hasPivot ? $this->pivot->max_selling_price : $this->max_selling_price) !== null
                 ? (float) ($hasPivot ? $this->pivot->max_selling_price : $this->max_selling_price)
                 : null,
@@ -46,8 +46,9 @@ class BranchServiceResource extends JsonResource
             'noteExamples' => array_values(($hasPivot ? $this->pivot->note_examples : $this->note_examples) ?? []),
             'hasMaterials' => (bool) ($hasPivot ? $this->pivot->has_materials : $this->has_materials),
             'materialsCost' => (float) ($hasPivot ? $this->pivot->materials_cost : $this->materials_cost),
-            // خامات المخزون (تاسك 50) — مستقلّة تماماً عن materialsCost أعلاه:
-            // تلك رقم يُخصم من عمولة الموظف، وهذه حركات تُخصم من المخزون.
+            // Stock materials (Task 50) — entirely independent of materialsCost above: that is a
+            // number deducted from the employee's commission, these are movements deducted from
+            // stock.
             'materials' => $hasPivot ? [] : $this->materials
                 ->map(fn (BranchServiceMaterial $m) => [
                     'productId' => $m->product_id,
@@ -59,9 +60,10 @@ class BranchServiceResource extends JsonResource
                 ->values()
                 ->all(),
             'isActive' => (bool) ($hasPivot ? $this->pivot->is_active : $this->is_active),
-            // تاسك 116: قالبٌ معطَّلٌ من مدير النظام يمنع البيع في كل الفروع مهما
-            // كانت حالة الصفّ — فالشاشة تقول ذلك بدل أن تعرض «نشطة» لخدمةٍ لا تُباع.
-            // في وضع الـpivot الصفُّ مقروءٌ من جهة القالب، فحالته حالة القالب نفسه.
+            // Task 116: a template disabled by the super admin blocks selling in all branches
+            // whatever the row's status — so the screen says so instead of showing "active" for a
+            // service that does not sell. In pivot mode the row is read from the template's side,
+            // so its status is the template's own.
             'templateIsActive' => $hasPivot ? true : (bool) ($this->serviceTemplate?->is_active ?? true),
             'createdAt' => ($hasPivot ? $this->pivot->created_at : $this->created_at)?->toISOString(),
             'updatedAt' => ($hasPivot ? $this->pivot->updated_at : $this->updated_at)?->toISOString(),

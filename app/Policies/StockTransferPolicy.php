@@ -7,8 +7,9 @@ use App\Models\StockTransfer;
 use App\Models\User;
 
 /**
- * كل خطوة لمدير الفرع أو محاسبه في الطرف الذي يملكها: المستلم يطلب ويستلم
- * ويلغي طلبه، والمرسل يعتمد ويسلّم أو يرفض. مدير النظام يطّلع على الكل.
+ * Each step is for the manager or accountant of the party that owns it: the receiver requests,
+ * receives and cancels their request, and the sender approves and hands over or rejects. The super
+ * admin sees everything.
  */
 class StockTransferPolicy
 {

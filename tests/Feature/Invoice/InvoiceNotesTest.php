@@ -18,9 +18,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * Invoice-level note (ملاحظات للعميل) on both invoice types: it is saved from
- * the POS, survives a re-edit, comes back on every screen that prints it, and
- * is capped at 1000 characters.
+ * Invoice-level note (notes for the customer) on both invoice types: it is saved from the POS,
+ * survives a re-edit, comes back on every screen that prints it, and is capped at 1000 characters.
  */
 function notesBranchService(int $branchId): BranchService
 {

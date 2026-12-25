@@ -12,7 +12,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-/** تاسك 111 — تسوية أجر السائق لكل طلب توصيل (تاسك 170) من كشف التوصيل، وإلغاؤها. */
+/**
+ * Task 111 — settling the driver's wage per delivery (Task 170) from the delivery log, and
+ * cancelling it.
+ */
 class DeliverySettlementController extends Controller
 {
     public function store(SettleDeliveryRequest $request, ServiceInvoiceShipment $shipment, SettleDeliveryAction $action): RedirectResponse
@@ -27,7 +30,10 @@ class DeliverySettlementController extends Controller
         return back()->with('success', "تمت تسوية توصيل {$invoice->invoice_number}");
     }
 
-    /** الإلغاء حذفٌ ناعم للمصروف بسببٍ مسجَّل — «التعديل» إلغاءٌ ثم تسويةٌ جديدة. */
+    /**
+     * Cancelling is a soft delete of the expense with a recorded reason — an "edit" is a
+     * cancellation followed by a new settlement.
+     */
     public function destroy(Request $request, Expense $expense): RedirectResponse
     {
         abort_if($expense->delivery_provider_id === null, 404);

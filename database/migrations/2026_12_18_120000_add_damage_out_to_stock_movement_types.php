@@ -5,7 +5,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/** تاسك 276: نوع الحركة «تالف / هدر» (damage_out). */
+/** Task 276: the "damaged / waste" movement type (damage_out). */
 return new class extends Migration
 {
     public function up(): void

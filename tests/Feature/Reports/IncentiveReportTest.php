@@ -14,7 +14,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تقرير الحوافز والخصومات: القراءة المجمَّعة للبندين معاً، وحدودُ من يقرؤها.
+ * The incentives and deductions report: the aggregated reading of both items together, and the
+ * limits of who reads it.
  */
 describe('Incentive & deduction report', function () {
     beforeEach(function () {
@@ -69,7 +70,7 @@ describe('Incentive & deduction report', function () {
                     ->where('totals.bonusEarned', 800)
                     ->where('totals.bonusPaid', 800)
                     ->where('totals.deductions', 200)
-                    // الصافي على المصروف لا على المستحق.
+                    // The net is on what was paid out, not on what is due.
                     ->where('totals.net', 600)
                     ->where('summary.0.userId', $this->employee->id)
                     ->where('summary.0.deductionCount', 1)
@@ -98,7 +99,7 @@ describe('Incentive & deduction report', function () {
     });
 
     it('opens on the current month and honours an explicit range', function () {
-        // خطةُ الشهر الماضي وحسمُه: خارج المدى الافتراضي، داخل المدى الموسَّع.
+        // Last month's plan and its deduction: outside the default range, inside the widened range.
         IncentivePlan::factory()->create([
             'user_id' => $this->employee->id,
             'branch_id' => $this->branch->id,

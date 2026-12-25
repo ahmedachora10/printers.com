@@ -12,8 +12,9 @@ use Spatie\Activitylog\Models\Activity;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 113 — المحاسب يسجّل ويعدّل ويحذف قبل الاعتماد وحده؛ مدير الفرع يعتمد
- * (فردياً أو كل ما تحت الفلاتر) ويعدّل المعتمد بسجلّ القديم والجديد.
+ * Task 113 — the accountant records, edits and deletes only before approval; the branch manager
+ * approves (individually or everything under the filters) and edits an approved one with a log of
+ * the old and new.
  */
 describe('Expense approval', function () {
     beforeEach(function () {
@@ -95,8 +96,8 @@ describe('Expense approval', function () {
     });
 
     /**
-     * تاسك 123 يعكس 113: «المصروف يُحتسب سواء تم اعتماده أم لم يتم» — زرّ الاعتماد
-     * يثبّت القيد ويقفل التعديل، ولا يُدخله الحسابات.
+     * Task 123 reverses 113: "the expense counts whether it was approved or not" — the approve
+     * button fixes the entry and locks editing, and does not bring it into the accounts.
      */
     it('counts unapproved expenses in the reports, flagged but not excluded', function () {
         ($this->makeExpense)(['total' => 40]);
@@ -137,7 +138,8 @@ describe('Expense approval', function () {
                 ->where('filters.paid_from', 'cash_drawer')
                 ->where('pendingSummary.count', 1));
 
-        // الفلتر يمرّ عبر filteredQuery المشتركة، فزرّ «اعتماد الكل» يحترمه.
+        // The filter goes through the shared filteredQuery, so the "approve all" button respects
+        // it.
         $this->actingAs($this->branchAdmin)
             ->post(route('expenses.approve-all', ['paid_from' => 'cash_drawer']))
             ->assertRedirect();

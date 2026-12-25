@@ -120,7 +120,7 @@ it('lets a branch admin link an existing card to their branch only', function ()
         ->and($row->sku)->toBe($master->sku)
         ->and((float) $row->selling_price)->toBe(18.0);
 
-    // ربطٌ ثانٍ لنفس الفرع مرفوض.
+    // A second link for the same branch is refused.
     $this->post(route('inventory.product-masters.link', $master), ['cost_price' => 6, 'selling_price' => 18])
         ->assertSessionHasErrors('name');
 });
@@ -141,11 +141,11 @@ it('creates variants with their own SKU, linked where the parent is sold', funct
         ->and($variants[1]->sku)->toBe('TS-BLUE-M')
         ->and(Product::where('branch_id', $this->branch->id)->count())->toBe(3);
 
-    // تكرار متغيّر مرفوض.
+    // A duplicate variant is refused.
     $this->post(route('inventory.product-masters.variants.store', $parent), ['variants' => [['color' => 'أحمر', 'size' => 'l']]])
         ->assertSessionHasErrors('variants.0.color');
 
-    // إعادة تسمية الأب تسري على أسماء المتغيّرات وصفوف فروعها.
+    // Renaming the parent applies to the variants' names and their branches' rows.
     $parent->update(['name' => 'قميص']);
     expect(Product::where('product_master_id', $variants[0]->id)->value('name'))->toBe('قميص — أحمر — L');
 });
@@ -303,7 +303,7 @@ describe('task 262(b) — category merge and per-branch stop', function () {
         $this->actingAs($this->superAdmin)->post(route('inventory.products.store'), productPayload([
             'category_id' => $dup->id, 'branch_ids' => [$this->otherBranch->id],
         ]))->assertSessionHasNoErrors();
-        Product::sole()->delete(); // صفٌّ أُلغي ربطه ينتقل أيضاً
+        Product::sole()->delete(); // An unlinked row moves as well
 
         $this->actingAs($this->admin)->post(route('product-categories.merge'), ['target_id' => $main->id, 'source_ids' => [$dup->id]])->assertForbidden();
         $this->actingAs($this->superAdmin)->post(route('product-categories.merge'), ['target_id' => $main->id, 'source_ids' => [$dup->id]])
@@ -368,7 +368,7 @@ it('shows one row per card with each branch stock and the total in the unified v
             ->count('unified.rows.data.1.stocks', 3)
             ->where('unified.rows.data.1.total', 100));
 
-    // مدير الفرع: بطاقات فرعه وحدها، بأرصدة كل فروعها.
+    // The branch manager: their branch's cards alone, with the balances of all its branches.
     $this->admin->update(['branch_id' => $this->branch->id]);
     $this->actingAs($this->admin)->get(route('inventory.products.index', ['view' => 'unified']))
         ->assertInertia(fn ($page) => $page->count('unified.rows.data', 1)->where('unified.rows.data.0.total', 100));
@@ -403,7 +403,7 @@ it('filters the products screen by stock state, on screen and in the export (tas
     $move('قلم', 'opening_stock', 5);
     $this->travelTo(now()->subDays(40), function () use ($move) {
         $move('حبر', 'opening_stock', 50);
-        $move('حبر', 'sale_out', -30); // رصيده 20 تحت حدّه 30، وآخر بيعه قبل 40 يوماً
+        $move('حبر', 'sale_out', -30); // Its balance of 20 is below its minimum of 30, and its last sale was 40 days ago
     });
 
     $names = fn (array $query) => collect($this->get(route('inventory.products.index', ['branch' => $this->branch->id, ...$query]))
@@ -418,7 +418,7 @@ it('filters the products screen by stock state, on screen and in the export (tas
         ->and($names(['stock' => 'least', 'days' => 60]))->toBe(['ورق', 'حبر'])
         ->and($names(['stock' => 'partial']))->toEqualCanonicalizing(['حبر', 'قلم'])
         ->and($names(['stock' => 'price_diff']))->toBe(['كوب'])
-        ->and($names(['stock' => 'below_cost']))->toBe(['قلم']) // 15 شاملةً < 14 × 1.15
+        ->and($names(['stock' => 'below_cost']))->toBe(['قلم']) // 15 inclusive < 14 × 1.15
         ->and($names(['stock' => 'no_movement']))->toBe(['كوب']);
 
     $this->get(route('inventory.products.index', ['stock' => 'top', 'days' => 60, 'branch' => $this->branch->id]))
@@ -452,7 +452,7 @@ it('shows the stagnant value and the top consuming branch, and suggests the tran
 });
 
 it('compares each branch net price and margin over cost (task 274)', function () {
-    // مثال العميل: التكلفة 70 والبيع قبل الضريبة 100 / 90 / 95 ⇒ 30% / 22.22% / 26.32%.
+    // The client's example: cost 70 and the sale before VAT 100 / 90 / 95 ⇒ 30% / 22.22% / 26.32%.
     $third = Branch::factory()->create();
     $this->actingAs($this->superAdmin)->post(route('inventory.products.store'), productPayload([
         'branch_ids' => [$this->branch->id, $this->otherBranch->id, $third->id], 'cost_price' => 70,
@@ -481,7 +481,7 @@ it('sums the stats cards over the branch filter, net of VAT, with the 269 defini
     $move('ورق', 'opening_stock', 100);
     $move('ورق', 'sale_out', -10);
     $move('ورق', 'opening_stock', 10, $this->otherBranch);
-    $this->travelTo(now()->subDays(40), fn () => $move('حبر', 'opening_stock', 20)); // راكدٌ تحت حدّه
+    $this->travelTo(now()->subDays(40), fn () => $move('حبر', 'opening_stock', 20)); // Stagnant and below its minimum
 
     foreach (['requested', 'in_transit', 'received'] as $i => $status) {
         StockTransfer::create([
@@ -490,14 +490,14 @@ it('sums the stats cards over the branch filter, net of VAT, with the 269 defini
         ]);
     }
 
-    // الفرع: تكلفة (90 + 20) × 5 = 550؛ البيع (90 + 20) × 15 ÷ 1.15 = 1434.78
+    // The branch: cost (90 + 20) × 5 = 550; sale (90 + 20) × 15 ÷ 1.15 = 1434.78
     $this->get(route('inventory.products.index', ['branch' => $this->branch->id]))
         ->assertInertia(fn ($page) => $page->where('stats', [
             'products' => 3, 'costValue' => 550, 'saleValue' => 1434.78,
             'outCount' => 1, 'lowCount' => 1, 'stagnantValue' => 100, 'pendingTransfers' => 2,
         ]));
 
-    // كل الفروع: البطاقة تُعدّ مرةً واحدة، ورصيد الفرع الآخر يدخل القيمة.
+    // All branches: the card is counted once, and the other branch's balance enters the value.
     $this->get(route('inventory.products.index'))
         ->assertInertia(fn ($page) => $page->where('stats.products', 3)->where('stats.costValue', 600)->where('stats.outCount', 2));
 });
@@ -509,7 +509,7 @@ it('previews then applies bulk edits, links cards to more branches and keeps sha
     $ids = Product::orderBy('id')->pluck('id')->all();
     $bulk = fn (array $data) => $this->post(route('inventory.products.bulk'), ['ids' => $ids, ...$data]);
 
-    // المعاينة لا تكتب شيئاً.
+    // The preview writes nothing.
     $bulk(['action' => 'price', 'field' => 'selling_price', 'mode' => 'percent', 'amount' => 10, 'preview' => true])
         ->assertJsonPath('rows.0.before', '15')->assertJsonPath('rows.0.after', '16.5')->assertJsonPath('rows.1.after', '22');
     expect(Product::pluck('selling_price')->map(fn ($p) => (float) $p)->all())->toBe([15.0, 20.0]);
@@ -532,7 +532,7 @@ it('previews then applies bulk edits, links cards to more branches and keeps sha
 
     expect((new ProductsExport(null, ['ids' => [$ids[0]]]))->collection())->toHaveCount(1);
 
-    // مدير الفرع: صفوف فرعه وحدها، وبلا الحقول المشتركة.
+    // The branch manager: their branch's rows alone, and without the shared fields.
     $this->actingAs($this->admin);
     $bulk(['action' => 'activate'])->assertSessionHas('success');
     $bulk(['action' => 'category', 'category_id' => $this->category->id])->assertForbidden();

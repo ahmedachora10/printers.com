@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * يضيف النوع `refund_reversal` — حركات النقاط التي يكتبها تعديل مرتجعٍ أو
- * التراجع عنه. القواعد الجديدة تحمله من هجرة الإنشاء (enum(...::all()))؛ هذه
- * توسّع القواعد القائمة، على منوال هجرة `partially_paid`.
+ * Adds the `refund_reversal` type — the points movements written by editing or undoing a refund.
+ * Fresh databases carry it from the create migration (enum(...::all())); this widens the existing
+ * ones, along the lines of the `partially_paid` migration.
  */
 return new class extends Migration
 {

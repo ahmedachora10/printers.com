@@ -99,16 +99,16 @@ interface Props {
     paymentMethods: PosPaymentMethod[];
     vatPct: number;
     loyalty: PosLoyalty;
-    /** تاسك 93 — التوصيل: مزوّدو الفرع وشرائح أسعاره. */
+    /** Task 93 — delivery: the branch's providers and price zones. */
     shippingProviders: PosShippingProvider[];
     shippingZones: PosShippingZone[];
-    /** الإدارة تكتب القيمة يدوياً؛ الموظف يختار الشريحة وسعرُها هو الحاكم. */
+    /** Management types the value by hand; the employee chooses the zone, and its price rules. */
     canEditShippingFee: boolean;
-    /** موظفو الفرع الذين يمكن إضافتهم مساعدين — عدا صاحب الفاتورة. */
+    /** The branch's employees who can be added as helpers — except the invoice owner. */
     helperOptions: { id: number; name: string }[];
     /** Present only when an existing invoice is re-opened to edit it — or, without `id`, seeded from a quotation. */
     invoice?: EditServiceInvoice;
-    /** عرض سعر: يُحرَّر هنا بلا دفع، أو يُحوَّل إلى فاتورة جديدة. */
+    /** A quotation: edited here without payment, or converted to a new invoice. */
     quotation?: PosQuotation;
 }
 
@@ -122,7 +122,7 @@ interface AppliedCoupon {
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** يفكّ «YYYY-MM-DD HH:MM» المخزَّن إلى جزأي المنتقي. */
+/** Splits the stored "YYYY-MM-DD HH:MM" into the picker's two parts. */
 function splitDeliveryAt(value: string | null | undefined): { date: string; time: string } {
     if (!value) return { date: '', time: '' };
     const [date = '', time = ''] = value.trim().split(' ');
@@ -130,78 +130,82 @@ function splitDeliveryAt(value: string | null | undefined): { date: string; time
 }
 
 /**
- * وحدات القياس في القطعة الواحدة: المتر المربع يضرب بُعدين، والمتر الطولي يقيس
- * بُعداً واحداً محفوظاً في widthCm وحده (تاسك 80). صفرٌ لخدمة بالوحدة.
+ * The measuring units in a single piece: the square meter multiplies two dimensions, and the linear
+ * meter measures one, saved in widthCm alone (Task 80). Zero for a per-unit service.
  */
 const lineAreaSqm = (line: ServiceCartLine) =>
     line.pricingType === 'linear' ? (line.widthCm ?? 0) / 100 : ((line.widthCm ?? 0) / 100) * ((line.heightCm ?? 0) / 100);
 
 /**
- * الوحدات المُفوترة في السطر: عدد القطع لخدمة بالوحدة، ومجموع وحدات القياس
- * (الكمية × قياس القطعة) لخدمة مسعّرة بمقاس — إذ سعرها سعرُ وحدة قياس لا سعرَ قطعة.
+ * The billed units on the line: the piece count for a per-unit service, and the total measuring
+ * units (quantity × the piece's measure) for a service priced by dimensions — since its price is a
+ * measuring unit's price, not a piece's.
  */
 const lineUnits = (line: ServiceCartLine) => (isMeasured(line.pricingType) ? line.qty * lineAreaSqm(line) : line.qty);
 
-/** إجمالي السطر — نفس صيغة الخادم: الوحدات × السعر، ويُقرَّب المجموع وحده. */
+/** The line total — the server's own formula: units × price, with only the sum rounded. */
 const lineTotal = (line: ServiceCartLine) => round2(lineUnits(line) * line.unitPrice * (1 - line.discountPct / 100));
 
-/** سعر القطعة الواحدة لسطر مقاسيّ = قياسها × سعر وحدة القياس — عرضٌ للاطلاع فقط. */
+/**
+ * A single piece's price on a measured line = its measure × the measuring unit's price — display
+ * only.
+ */
 const linePiecePrice = (line: ServiceCartLine) => round2(lineAreaSqm(line) * line.unitPrice);
 
-/** هل للسطر مقاسٌ كامل؟ الطولي يكفيه بُعدٌ واحد والمربع يلزمه بُعدان. */
+/** Does the line have complete dimensions? Linear needs one dimension and square needs two. */
 const lineHasSize = (line: ServiceCartLine) => !!line.widthCm && (line.pricingType === 'linear' || !!line.heightCm);
 
 /**
- * هل تجاوز السطر سقف سعر الخدمة؟ السقف يقيس السعر المكتوب نفسه في الحالتين —
- * سعر الوحدة أو سعر المتر — لا إجمالي السطر مهما كبر المقاس. يُقرَّب كما يقرّب
- * الخادم: منزلتان.
+ * Did the line exceed the service's price cap? The cap measures the typed price itself in both
+ * cases — the unit price or the meter price — not the line total however large the dimensions.
+ * Rounded as the server rounds: two decimals.
  */
 const isLineOverPriceCap = (line: ServiceCartLine): boolean =>
     line.maxSellingPrice !== null && line.maxSellingPrice > 0 && round2(line.unitPrice) > round2(line.maxSellingPrice);
 
 /**
- * تكلفة خامات السطر كاملة — المبلغ للوحدة مضروباً في **الوحدات المُفوترة** كما
- * يفعل الخادم (تاسك 63): عدد القطع لخدمة بالوحدة، والأمتار المربعة لخدمة بالمتر.
- * صفر حين يكون المفتاح مُطفأً حتى لو حملت الخدمة قيمة افتراضية.
+ * The line's full materials cost — the per-unit amount multiplied by the **billed units**, as the
+ * server does (Task 63): the piece count for a per-unit service, and the square meters for a
+ * service by the meter. Zero when the switch is off, even if the service carries a default value.
  */
 const lineMaterialsTotal = (line: ServiceCartLine) => (line.hasMaterials ? round2(round2(Math.max(0, line.materialsCost)) * lineUnits(line)) : 0);
 
 /**
- * تكلفة خامات **الوحدة الواحدة** في السطر، صافيةً كما عُرّفت. صفر حين لا خامات
- * على السطر. هذا هو الرقم الذي يُخصم من أساس العمولة، ولم يتغيّر.
+ * The materials cost of **a single unit** on the line, net as defined. Zero when the line has no
+ * materials. This is the number deducted from the commission base, and it has not changed.
  */
 const lineMaterialsUnitCost = (line: ServiceCartLine) => (line.hasMaterials ? round2(Math.max(0, line.materialsCost)) : 0);
 
 /**
- * سطرٌ خدمتُه تُسعّر خامتها عند البيع (تاسك 77) ولم تُكتب تكلفتها بعد. الصفر
- * مقبولٌ اليوم — المنع الذي كان يردّ الفاتورة رُفع — لكنه يُرى قبل أن يمضي:
- * بلا تكلفةٍ تسقط أرضية السعر المأخوذة من الخامات وتُحتسب العمولة على كامل
- * الصافي، فالسهو عنها يكلّف المركز لا الموظف.
+ * A line whose service prices its material at sale time (Task 77) and whose cost has not been typed
+ * yet. Zero is accepted today — the block that used to refuse the invoice was lifted — but it is
+ * seen before it goes through: without a cost the price floor taken from materials falls away and
+ * commission is computed on the full net, so overlooking it costs the center, not the employee.
  */
 const lineMaterialsCostMissing = (line: ServiceCartLine) => line.materialsCostIsOpen && line.hasMaterials && lineMaterialsUnitCost(line) <= 0;
 
 /**
- * تكلفة الخامة **شاملةً الضريبة** — الطرف الذي يُقارَن به السعر في أرضية التاسك
- * 65، لأن السعر المكتوب شاملٌ لها منذ التاسك 37. خامةٌ بـ20 = «اكتب 23.00 فأكثر».
+ * The material cost **including VAT** — the side the price is compared to in Task 65's floor,
+ * because the typed price has included it since Task 37. A material at 20 = "type 23.00 or more".
  */
 const lineMaterialsUnitCostGross = (line: ServiceCartLine, vatPct: number) => round2(lineMaterialsUnitCost(line) * (1 + vatPct / 100));
 
 /**
- * أرضية سعر السطر (تاسك 65) — أعلى الحدَّين، وكلاهما **شامل الضريبة**: أقل سعر
- * معرَّف على الخدمة (تاسك 64، وهو سعرٌ فيُقرأ شاملاً كما كُتب) وتكلفة خامات
- * الوحدة مرفوعةً بالضريبة. صفر يعني بلا أرضية.
+ * The line's price floor (Task 65) — the higher of the two limits, both **including VAT**: the
+ * lowest price defined on the service (Task 64, which is a price, so it is read as including VAT as
+ * typed) and the unit's materials cost raised by VAT. Zero means no floor.
  */
 const linePriceFloor = (line: ServiceCartLine, vatPct: number) => Math.max(line.minSellingPrice ?? 0, lineMaterialsUnitCostGross(line, vatPct));
 
 /**
- * السعر المقبوض فعلاً على الوحدة: بعد خصم السطر وشاملاً الضريبة — نفس ما يقيسه
- * الخادم. يخالف السقف في الخصم لا في الضريبة: السقف يقيس المكتوب قبل الخصم
- * ليحمي العميل، والأرضية تقيس ما بعد الخصم لتحمي المركز من خصمٍ ينزل بالسعر
- * تحت التكلفة.
+ * The price actually received per unit: after the line's discount and including VAT — the same
+ * thing the server measures. It differs from the cap in the discount, not in VAT: the cap measures
+ * what was typed before the discount to protect the customer, and the floor measures after the
+ * discount to protect the center from a discount that brings the price below cost.
  */
 const lineEffectiveUnitPrice = (line: ServiceCartLine) => round2(line.unitPrice * (1 - line.discountPct / 100));
 
-/** هل نزل السطر تحت أرضيته؟ */
+/** Did the line drop below its floor? */
 const isLineUnderPriceFloor = (line: ServiceCartLine, vatPct: number): boolean => {
     const floor = linePriceFloor(line, vatPct);
 
@@ -209,25 +213,27 @@ const isLineUnderPriceFloor = (line: ServiceCartLine, vatPct: number): boolean =
 };
 
 /**
- * The line's commission-owner share — mirrors the server formulas. Only the
- * percentage case divides VAT out of its base; a fixed or per-sqm rate is an
- * agreed SAR figure with no tax inside it to strip.
+ * The line's commission-owner share — mirrors the server formulas. Only the percentage case divides
+ * VAT out of its base; a fixed or per-sqm rate is an agreed SAR figure with no tax inside it to
+ * strip.
  *
- * تاسك 69: and only the percentage case bears the line's materials cost, when
- * this branch's terms with the owner say so. The owner has to be passed in
- * because that flag lives on the agent, not on the cart line — and the preview
- * must land on the server's figure or the cashier reads 8.70 while 7.70 saves.
+ * Task 69: and only the percentage case bears the line's materials cost, when this branch's terms
+ * with the owner say so. The owner has to be passed in because that flag lives on the agent, not on
+ * the cart line — and the preview must land on the server's figure or the cashier reads 8.70 while
+ * 7.70 saves.
  */
 /**
- * رصيد المنتج المبيع كخدمة (أجوبة العميل — ملاحظة 4): المنتج خامةُ خدمته نفسها،
- * فرصيده لقطةُ فتح الشاشة من خاماتها. إرشاديٌّ — الخصم عند أول دفعة.
+ * The balance of a product sold as a service (client answers — note 4): the product is its own
+ * service's material, so its balance is the snapshot of the service's materials from when the
+ * screen was opened. Advisory — the deduction is at the first payment.
  */
 function ProductStock({ service }: { service: PosService }) {
     const material = service.productId ? service.materials?.find((m) => m.productId === service.productId) : undefined;
     if (material === undefined) return null;
     const stock = material.availableStock;
 
-    // تاسك 282: كميات الفروع الأخرى عند تمرير الماوس (title المتصفح، كشرائح تاسك 279).
+    // Task 282: the other branches' quantities on hover (the browser's title, like Task 279's
+    // tiers).
     const others = service.otherBranchesStock;
     const title = others.length
         ? [
@@ -244,12 +250,18 @@ function ProductStock({ service }: { service: PosService }) {
     );
 }
 
-/** عمولة الموظف كما تُعرض على البطاقة والسطر: نسبةٌ أو مبلغٌ ثابت للوحدة. */
+/**
+ * The employee's commission as shown on the card and the line: a percentage or a fixed amount per
+ * unit.
+ */
 function commissionLabel(s: Pick<PosService, 'commissionFixed' | 'baseCommissionPct'>): string {
     return s.commissionFixed != null ? `${formatCurrency(s.commissionFixed)} للوحدة` : `${s.baseCommissionPct}%`;
 }
 
-/** عمولة صاحب عمولةٍ واحد على السطر — على أساس السطر نفسه، مستقلةً عن غيره (تاسك 251). */
+/**
+ * A single commission owner's commission on the line — on the line's own base, independent of the
+ * others (Task 251).
+ */
 function lineAgentCommission(line: ServiceCartLine, entry: LineAgentEntry, vatPct: number, agents: PosAgent[]): number {
     switch (entry.type) {
         case 'percentage': {
@@ -268,15 +280,16 @@ function lineAgentCommission(line: ServiceCartLine, entry: LineAgentEntry, vatPc
     }
 }
 
-/** مجموع عمولات أصحاب العمولة على السطر. */
+/** The sum of the commission owners' commissions on the line. */
 function lineAgentsTotal(line: ServiceCartLine, vatPct: number, agents: PosAgent[]): number {
     return round2(line.agents.reduce((sum, entry) => sum + lineAgentCommission(line, entry, vatPct, agents), 0));
 }
 
 /**
- * زرّ النجمة وحده (تاسك 76). يعيش فوق زرّ الخدمة لا داخله — زرٌّ داخل زرّ
- * تركيبٌ غير سليم — ويُوقف انتشار الضغطة كي لا يُضيف الخدمة للسلة. و`onMouseDown`
- * المُلغى يُبقي التركيز في حقل البحث، فلا تُغلق قائمة النتائج تحت الإصبع.
+ * The star button alone (Task 76). It lives on top of the service button, not inside it — a button
+ * within a button is an invalid structure — and stops the click from propagating so it does not add
+ * the service to the cart. The cancelled `onMouseDown` keeps the focus in the search field, so the
+ * results list does not close under the finger.
  */
 function FavoriteStar({ isFavorite, onToggle, className }: { isFavorite: boolean; onToggle: () => void; className?: string }) {
     return (
@@ -298,7 +311,7 @@ function FavoriteStar({ isFavorite, onToggle, className }: { isFavorite: boolean
 }
 
 /**
- * بطاقة خدمة في شبكة «الخدمات المتاحة»، ومعها زرّ النجمة (تاسك 76).
+ * A service card in the available services grid, with the star button (Task 76).
  */
 function ServiceTile({
     service: s,
@@ -343,28 +356,31 @@ export default function ServicePos({
     quotation,
 }: Props) {
     const { props } = usePage<SharedData>();
-    // Employees may only raise DUE (معلق) invoices for an accountant to review;
-    // the paid/due toggle is hidden for them and the status is locked to 'due'.
+    // Employees may only raise DUE (pending) invoices for an accountant to review; the paid/due
+    // toggle is hidden for them and the status is locked to 'due'.
     const isEmployee = props.auth.role === 'employee';
-    // تاسك 248: المديران يبدّلان خدمة أي سطر؛ غيرهما يختارها للسطر اليدوي وحده.
+    // Task 248: the two managers swap the service of any line; others choose it for the manual line
+    // alone.
     const canChangeService = props.auth.role === 'super-admin' || props.auth.role === 'branch-admin';
     const [changingServiceKey, setChangingServiceKey] = useState<string | null>(null);
-    // تاسك 54: تكلفة الخامات تُخصم من عمولة الموظف، فيقرأها ولا يكتبها — وله
-    // وحده يُخفى مفتاح «لها خامات»: إطفاؤه يرفع عمولته كما يرفعها تصفير المبلغ.
+    // Task 54: the materials cost is deducted from the employee's commission, so they read it and
+    // do not type it — and for them alone the "has materials" switch is hidden: turning it off
+    // raises their commission just as zeroing the amount does.
     const canToggleMaterials = !isEmployee;
-    // تاسك 77: والاستثناء الوحيد قرارٌ لكل سطر لا للمستخدم كلّه — خدمةٌ عُرّفت
-    // «لها خامات» وتكلفتها صفر معناها «تُحدَّد وقت البيع»، فيكتبها الموظف هنا.
-    // والقيد الحقيقي على الخادم (CalculateServiceInvoiceAction) كما كان.
+    // Task 77: the only exception is a decision per line, not per user — a service defined as "has
+    // materials" with a zero cost means "set at sale time", so the employee types it here. The real
+    // constraint is on the server (CalculateServiceInvoiceAction), as before.
     const canEditMaterialsCost = (line: ServiceCartLine) => !isEmployee || line.materialsCostIsOpen;
     /**
-     * حدّا سعر البيع يلزمان الموظف وحده — المحاسب ومدير الفرع يبيعان بما يريان،
-     * تماماً كما يقرّر الخادم. الرسالة تظهر تحت حقل السعر ويمنع الحفظ معها.
+     * The two selling price limits bind the employee alone — the accountant and branch manager sell
+     * at what they see fit, exactly as the server decides. The message shows under the price field
+     * and blocks saving with it.
      *
-     * تاسك 81: النصّ المرئي سطرٌ واحد يسمّي الحدّ ورقمه («أقل سعر للبيع 51.75»)،
-     * والتفصيل ينتقل إلى `detail` فيظهر عند المرور بالمؤشّر. ولا يسقط: أرضية
-     * الخامات (تاسك 65) رقمٌ **لا يظهر في أي شاشة** — مصدره التكلفة الصافية
-     * مضروبةً في الضريبة — فمن يحذف الجسر يترك الموظف يبحث عن رقمٍ لا يعرف
-     * من أين جاء.
+     * Task 81: the visible text is a single line naming the limit and its number ("lowest selling
+     * price 51.75"), and the detail moves to `detail`, shown on hover. It is not dropped: the
+     * materials floor (Task 65) is a number that **shows on no screen** — it comes from the net
+     * cost multiplied by VAT — so whoever removes the bridge leaves the employee looking for a
+     * number they do not know the origin of.
      */
     const priceBoundError = (line: ServiceCartLine): PosPriceError | null => {
         if (!isEmployee) return null;
@@ -376,8 +392,9 @@ export default function ServicePos({
 
             return {
                 text: `أعلى سعر للبيع ${cap}${unit}`,
-                // السقف يقيس المكتوب قبل الخصم (يحمي العميل) — تمييزٌ متعمَّد
-                // من التاسك 65 عن الأرضية، فلا تُوحّد صياغتهما.
+                // The cap measures what was typed before the discount (it protects the customer) —
+                // a deliberate distinction from the floor since Task 65, so their wording is not
+                // unified.
                 detail: `أعلى سعر للبيع ${cap}${unit} ويُقاس على السعر المكتوب قبل الخصم، والمكتوب ${formatCurrency(line.unitPrice)}${unit}.`,
             };
         }
@@ -386,8 +403,8 @@ export default function ServicePos({
             const floor = linePriceFloor(line, vatPct);
             const gross = lineMaterialsUnitCostGross(line, vatPct);
             const written = formatCurrency(lineEffectiveUnitPrice(line));
-            // طرف الخامات يذكر أصله الصافي أيضاً، وإلا بحث الموظف عن الـ23.00
-            // في شاشةٍ كُتب فيها 20.00.
+            // The materials part mentions its net origin too, otherwise the employee would look for
+            // the 23.00 on a screen where 20.00 was typed.
             const source =
                 gross > (line.minSellingPrice ?? 0)
                     ? `مصدر الأرضية تكلفة الخامات ${formatCurrency(lineMaterialsUnitCost(line))}${unit} + ضريبة ${vatPct}%`
@@ -395,7 +412,7 @@ export default function ServicePos({
 
             return {
                 text: `أقل سعر للبيع ${formatCurrency(floor)}${unit}`,
-                // والأرضية تقيس المقبوض بعد الخصم (تحمي المركز).
+                // The floor measures what is received after the discount (it protects the center).
                 detail: `${source} = ${formatCurrency(floor)}${unit} شاملة الضريبة، وتُقاس على المقبوض بعد الخصم — والمكتوب ${written}${unit}.`,
             };
         }
@@ -403,7 +420,7 @@ export default function ServicePos({
         return null;
     };
     const isEditing = !!invoice?.id;
-    // تحرير عرض سعر: النموذج نفسه بلا حالةٍ ولا دفعٍ ولا نقاط.
+    // Editing a quotation: the same form without a status, payment or points.
     const quoting = quotation?.mode === 'edit';
     const converting = quotation?.mode === 'convert';
     const lineSeq = useRef(0);
@@ -430,13 +447,13 @@ export default function ServicePos({
                 hasMaterials: l.hasMaterials ?? false,
                 materialsCost: l.materialsCost ?? 0,
                 materialsCostIsOpen: l.materialsCostIsOpen ?? false,
-                // خامات المخزون تُقرأ من الخدمة لا من لقطة السطر: لم تُحفظ عليه،
-                // والتحذير عن الرصيد شأنُ اليوم لا شأنُ يوم الفوترة.
+                // Stock materials are read from the service, not the line's snapshot: they were not
+                // saved on it, and the balance warning is about today, not the invoicing day.
                 materials: services.find((s) => s.id === l.branchServiceId)?.materials ?? [],
                 isManual: false,
                 pricingType: l.pricingType ?? 'unit',
                 pricePerSqm: l.pricePerSqm ?? 0,
-                // السعر المحفوظ يبقى — فتح فاتورةٍ لا يعيد تسعيرها (تاسك 241).
+                // The saved price stays — opening an invoice does not reprice it (Task 241).
                 priceTiers: l.priceTiers ?? [],
                 tierPriced: false,
                 agentCommissionPerSqm: l.agentCommissionPerSqm ?? 0,
@@ -479,23 +496,26 @@ export default function ServicePos({
     // Remark about the whole order, printed under the lines table — distinct
     // from the per-line detail edited inside each cart row.
     const [notes, setNotes] = useState(invoice?.notes ?? '');
-    // تاسك 95: ملاحظة داخلية للموظفين والإدارة — لا تصل العميل ولا تُطبع.
+    // Task 95: an internal note for employees and management — it neither reaches the customer nor
+    // is printed.
     const [internalNotes, setInternalNotes] = useState(invoice?.internalNotes ?? '');
-    // موعد تسليم العمل — يُلتقط تاريخاً ووقتاً منفصلين ويُرسل «YYYY-MM-DD HH:MM».
+    // The work's delivery date — captured as a separate date and time and sent as "YYYY-MM-DD
+    // HH:MM".
     const [deliveryDate, setDeliveryDate] = useState(() => splitDeliveryAt(invoice?.deliveryAt).date);
     const [deliveryTime, setDeliveryTime] = useState(() => splitDeliveryAt(invoice?.deliveryAt).time);
     const [submitting, setSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    // ── تاسك 93: التوصيل ──────────────────────────────────────────
-    // «التوصيل» هنا شحنُ الطلب إلى العميل، لا «موعد التسليم» أعلاه — حقلان
-    // مختلفان تماماً، ولذلك سُمّي كلُّ ما يخصّ الشحن shipping في الكود.
-    // تاسك 170: عدّة طلبات توصيل، لكلٍّ سائقه وعنوانه وقيمته؛ ورسم الفاتورة مجموعها.
+    // ── Task 93: delivery ────────────────────────────────────────────
+    // "Delivery" here is shipping the order to the customer, not the work's delivery date above —
+    // two entirely different fields, hence everything about it is named shipping in the code. Task
+    // 170: several deliveries, each with its driver, address and value; and the invoice's fee is
+    // their sum.
     const [shipments, setShipments] = useState<ShipmentDraft[]>(() => (invoice?.shipments ?? []).map(savedShipment));
     const shippingAmount = round2(shipments.reduce((sum, s) => sum + shipmentFee(s, shippingZones, canEditShippingFee), 0));
     const updateShipment = (key: string, next: ShipmentDraft) => setShipments((list) => list.map((s) => (s.key === key ? next : s)));
 
-    // المساعدون: حصّة كلٍّ منهم تُقتطع من أساس عمولة صاحب الفاتورة.
+    // The helpers: each one's share is carved out of the invoice owner's commission base.
     const [helpers, setHelpers] = useState<InvoiceHelper[]>(() => invoice?.helpers ?? []);
     const updateHelper = (index: number, patch: Partial<InvoiceHelper>) =>
         setHelpers((list) => list.map((h, i) => (i === index ? { ...h, ...patch } : h)));
@@ -521,8 +541,8 @@ export default function ServicePos({
 
     const fetchCustomers = useCallback(fetchCustomerOptions, []);
 
-    // تاسك 76: مفضّلات هذا الموظف. تُحفظ على الخادم وتُحدَّث محلياً في اللحظة
-    // نفسها، فلا تقفز الشبكة تحت إصبع البائع في منتصف فاتورة.
+    // Task 76: this employee's favorites. Saved on the server and updated locally at the same
+    // moment, so the grid does not jump under the seller's finger in the middle of an invoice.
     const [favoriteIds, setFavoriteIds] = useState<number[]>(() => services.filter((s) => s.isFavorite).map((s) => s.id));
 
     const toggleFavorite = useCallback((id: number) => {
@@ -530,13 +550,14 @@ export default function ServicePos({
         router.post(service.favorites.toggle.url(id), {}, { preserveScroll: true, preserveState: true });
     }, []);
 
-    // المفضّلة أولاً، ثم ترتيب الخادم (sort_order ثم الاسم — تاسك 82).
+    // Favorites first, then the server's order (sort_order then name — Task 82).
     const favoriteServices = useMemo(() => services.filter((s) => favoriteIds.includes(s.id)), [services, favoriteIds]);
     const otherServices = useMemo(() => services.filter((s) => !favoriteIds.includes(s.id) && !s.productId), [services, favoriteIds]);
-    // المنتجات المبيعة كخدمة في قسمها الخاص؛ المُميَّز منها يبقى في المفضّلة وحدها.
+    // Products sold as services are in their own section; favorited ones stay in favorites alone.
     const productServices = useMemo(() => services.filter((s) => !favoriteIds.includes(s.id) && !!s.productId), [services, favoriteIds]);
-    // تصنيفٌ فيه منتجان فأكثر يظهر بطاقةً تفتح منتجاته؛ المنتج الوحيد في تصنيفه (أو بلا تصنيف) يظهر مباشرة.
-    // عدٌّ يدوي لا Object.groupBy: أجهزة iPad الأقدم من iOS 17.4 لا تعرفها.
+    // A category with two products or more shows as a card that opens its products; a product alone
+    // in its category (or without one) shows directly. Counted by hand rather than with
+    // Object.groupBy: iPads older than iOS 17.4 do not know it.
     const productCategoryCounts = useMemo(() => {
         const counts = new Map<string, number>();
         productServices.forEach((s) => s.productCategory && counts.set(s.productCategory, (counts.get(s.productCategory) ?? 0) + 1));
@@ -558,17 +579,18 @@ export default function ServicePos({
         return (
             services
                 .filter((s) => s.name.toLowerCase().includes(term))
-                // والمفضّل يتقدّم داخل نتائج البحث كذلك، لا في الشبكة وحدها.
+                // Favorites come first within the search results too, not in the grid alone.
                 .sort((a, b) => Number(favoriteIds.includes(b.id)) - Number(favoriteIds.includes(a.id)))
                 .slice(0, 8)
         );
     }, [services, search, favoriteIds]);
 
     const subtotal = useMemo(() => round2(cart.reduce((sum, l) => sum + lineTotal(l), 0)), [cart]);
-    // إجمالي تكلفة الخامات — داخلي، لا يمسّ ما يدفعه العميل.
-    // نقص خامات المخزون في السلة كلها، مجموعاً حسب المنتج لا حسب السطر: خامةٌ
-    // تستهلكها خدمتان في الفاتورة نفسها لا يُكشف عجزها إلا بعد جمعهما. إرشاديٌّ
-    // محض — الرصيد لقطةٌ وقتَ فتح الشاشة، والفحص المُلزِم عند الاعتماد على الخادم.
+    // The total materials cost — internal, and does not touch what the customer pays. The stock
+    // material shortage across the whole cart, summed by product rather than by line: a material
+    // consumed by two services on the same invoice only shows its shortage after summing them.
+    // Purely advisory — the balance is a snapshot from when the screen was opened, and the binding
+    // check is at approval on the server.
     const materialsShortfall = useMemo(() => {
         const demand = new Map<number, { name: string; unitName: string | null; required: number; available: number; reserved: number }>();
 
@@ -581,7 +603,8 @@ export default function ServicePos({
                     name: material.name,
                     unitName: material.unitName,
                     required: 0,
-                    // تاسك 276: المحجوز لفواتير غير مسدّدة خارج المتاح — تنبيهٌ لا منع.
+                    // Task 276: what is reserved for unsettled invoices is outside what is
+                    // available — a warning, not a block.
                     available: round2(material.availableStock - material.reservedStock),
                     reserved: material.reservedStock,
                 };
@@ -596,9 +619,10 @@ export default function ServicePos({
     const materialsTotal = useMemo(() => round2(cart.reduce((sum, l) => sum + lineMaterialsTotal(l), 0)), [cart]);
 
     /**
-     * خطأ السلة المعروض فوق الجدول. الخادم يردّ أخطاء الأسطر بمفاتيح مثل
-     * `lines.0.materials_cost`، وكانت الشاشة لا تقرأ إلا `lines` وحده فتُبتلع
-     * البقيّة ويُرفض الحفظ بلا سبب معلن — تُجمع هنا جميعاً بلا تكرار.
+     * The cart error shown above the table. The server returns line errors under keys like
+     * `lines.0.materials_cost`, and the screen used to read only `lines` itself, so the rest were
+     * swallowed and the save was refused without a stated reason — they are all gathered here
+     * without repetition.
      */
     const cartError = useMemo(() => {
         const messages = Object.entries(errors)
@@ -611,7 +635,8 @@ export default function ServicePos({
     const selectedPaymentMethod = useMemo(() => paymentMethods.find((m) => m.id === paymentMethodId) ?? null, [paymentMethods, paymentMethodId]);
     const requiresReceipt = selectedPaymentMethod?.requiresAttachment ?? false;
 
-    // ما يُرسل للخادم: التاريخ وحده لا يكفي موعداً، فيُفترض معه منتصف النهار.
+    // What is sent to the server: a date alone is not enough of an appointment, so midday is
+    // assumed with it.
     const deliveryAt = useMemo(() => (deliveryDate ? `${deliveryDate} ${deliveryTime || '12:00'}` : null), [deliveryDate, deliveryTime]);
 
     // Loyalty benefits apply only to an eligible customer with no agent on the
@@ -650,13 +675,13 @@ export default function ServicePos({
         if (pts <= 0) return 0;
         return round2(Math.min(pts / loyalty.redemptionRate, afterAgent));
     }, [loyaltyOn, redeemPoints, loyalty.redemptionRate, afterAgent]);
-    // الأسعار المُدخلة شاملة للضريبة: ما يبقى بعد الخصومات هو الإجمالي الذي
-    // يدفعه العميل، والضريبة تُستخرج من داخله بالطرح. مطابق للخادم حرفياً.
+    // The prices entered include VAT: what remains after the discounts is the total the customer
+    // pays, and VAT is extracted from within it by subtraction. It matches the server literally.
     //
-    // تاسك 93: وعاءان كما في الخادم — مال الخدمات وحده أساسُ كل عمولة، ورسم
-    // التوصيل يُضاف بعد كامل سلسلة الخصومات فلا يخصمه كوبونٌ ولا فئة، ولا
-    // يدخل أساسَ عمولة.
-    // الخصم الإضافي المسجَّل عند التحصيل يبقى عند تعديل الفاتورة — كالخادم.
+    // Task 93: two pots, as on the server — the services' money alone is the base of every
+    // commission, and the delivery fee is added after the whole chain of discounts, so neither a
+    // coupon nor a tier discounts it, and it enters no commission base. The extra discount recorded
+    // at collection stays when the invoice is edited — like the server.
     const manualDiscount = useMemo(
         () => round2(Math.min(invoice?.manualDiscount ?? 0, afterAgent - pointsDiscount)),
         [invoice?.manualDiscount, afterAgent, pointsDiscount],
@@ -666,15 +691,13 @@ export default function ServicePos({
     const total = useMemo(() => round2(servicesTotal + shippingAmount), [servicesTotal, shippingAmount]);
     const netBeforeVat = useMemo(() => round2(total / (1 + vatPct / 100)), [total, vatPct]);
     const vatAmount = useMemo(() => round2(total - netBeforeVat), [total, netBeforeVat]);
-    // Employee commission is earned on that net value, after every invoice-level
-    // discount (tier, coupon, agent discount, points) and after the line's own
-    // materials cost. Mirrors the server line by line: each line takes its share
-    // of netBeforeVat proportionally to its gross subtotal, subtracts its
-    // materials (never scaled — a real SAR cost, clamped so commission can't go
-    // negative), then applies the rate. Stays an estimate — it uses the service
-    // base rate, not the employee's own rate.
-    // حصص المساعدين صافيةً من الضريبة — كالخادم: المبلغ يُقسم على (1 + ض)،
-    // والنسبة من مال الخدمات الصافي.
+    // Employee commission is earned on that net value, after every invoice-level discount (tier,
+    // coupon, agent discount, points) and after the line's own materials cost. Mirrors the server
+    // line by line: each line takes its share of netBeforeVat proportionally to its gross subtotal,
+    // subtracts its materials (never scaled — a real SAR cost, clamped so commission can't go
+    // negative), then applies the rate. Stays an estimate — it uses the service base rate, not the
+    // employee's own rate. The helpers' shares are net of VAT, as on the server: an amount is
+    // divided by (1 + VAT), and a percentage is of the net services money.
     const helpersShare = useMemo(
         () =>
             round2(
@@ -694,10 +717,11 @@ export default function ServicePos({
             return round2(lineNet - Math.min(lineMaterialsTotal(l), lineNet));
         });
         const pool = round2(bases.reduce((sum, b) => sum + b, 0));
-        // ما تأخذه حصص المساعدين يخرج من أساس صاحب الفاتورة.
+        // What the helpers' shares take comes out of the invoice owner's base.
         const kept = pool > 0 ? Math.max(0, pool - helpersShare) / pool : 1;
 
-        // العمولة الثابتة: المبلغ × الكمية بلا خامات — كما في CalculateServiceInvoiceAction::commissions().
+        // A fixed commission: the amount × the quantity without materials — as in
+        // CalculateServiceInvoiceAction::commissions().
         return round2(
             cart.reduce(
                 (sum, l, i) =>
@@ -709,8 +733,9 @@ export default function ServicePos({
             ),
         );
     }, [cart, servicesNet, subtotal, helpersShare]);
-    // تفكيك ما يُعرض للكاشير: مجموع فرعي وخصومات صافية من الضريبة يجمعها العمود
-    // مع الضريبة فيساوي الإجمالي بالقرش — نفس اشتقاق شاشة الفاتورة والطباعة.
+    // The breakdown shown to the cashier: a subtotal and discounts net of VAT, which the column
+    // adds up with VAT to equal the total to the cent — the same derivation as the invoice screen
+    // and the print.
     const totals = useMemo(
         () =>
             invoiceTotals({
@@ -752,7 +777,8 @@ export default function ServicePos({
                     name: s.name,
                     notes: '',
                     noteExamples: s.noteExamples ?? [],
-                    // سطر المتر يبدأ بسعر متر الخدمة، والمنتج بسعر بيعه — قابلاً للتعديل؛ وغيرهما بصفر.
+                    // A meter line starts at the service's meter price, and a product at its
+                    // selling price — editable; anything else at zero.
                     unitPrice: isMeasured(s.pricingType) || s.productId ? s.pricePerSqm : 0,
                     qty: 1,
                     discountPct: 0,
@@ -782,7 +808,8 @@ export default function ServicePos({
 
     /** Pick a customer and re-seed the editable details from that record. */
     function pickCustomer(customer: PosCustomer | null) {
-        // عميلٌ من فرعٍ آخر وُجد بجواله: يُملأ عابراً، ويربطه حفظ الفاتورة بهذا الفرع.
+        // A customer from another branch was found by their mobile: filled in as a walk-in, and
+        // saving the invoice links them to this branch.
         if (customer && !customer.linked) {
             setWalkinName(customer.fullName);
             setWalkinPhone(customer.phone);
@@ -798,9 +825,10 @@ export default function ServicePos({
         });
         setCustomerErrors({});
 
-        // تاسك 93: عنوانه الافتراضيّ يقع عليه الاختيار، وتتبعه شريحته وسعرها —
-        // فلا يقدّر الكاشير مسافةً ولا يبحث عن حيّ. وتبديل العميل يمسح عنوان
-        // سابقه من كل طلب، وإلا شُحن طلبٌ إلى عنوان عميلٍ آخر.
+        // Task 93: their default address is selected, followed by its zone and price — so the
+        // cashier neither guesses a distance nor searches for a district. Switching the customer
+        // clears the previous one's address from every delivery, otherwise an order would be
+        // shipped to another customer's address.
         const preferred = customer?.addresses?.find((address) => address.isDefault) ?? null;
         setShipments((list) => list.map((s) => withCustomerAddress(s, preferred)));
     }
@@ -870,8 +898,9 @@ export default function ServicePos({
     }
 
     /**
-     * تاسك 241: شريحة وحدات السطر تملأ سعره — ما لم يكتبه الكاشير — وتضع حدّيها مكان حدّي
-     * الخدمة (الفارغ منهما يرث حدّ الخدمة). نظير ما يفعله الخادم بالأرقام نفسها.
+     * Task 241: the line units' tier fills its price — unless the cashier typed one — and puts its
+     * two limits in place of the service's (an empty one inherits the service's limit). The
+     * counterpart of what the server does with the same numbers.
      */
     function applyTier(line: ServiceCartLine): ServiceCartLine {
         const tier = tierFor(line.priceTiers, lineUnits(line));
@@ -886,7 +915,8 @@ export default function ServicePos({
     }
 
     function updateLine(key: string, patch: Partial<ServiceCartLine>) {
-        // سعرٌ يكتبه الكاشير يوقف ملء الشريحة؛ وتغيّر الكمية أو المقاس يعيد حسابها.
+        // A price the cashier types stops the tier from filling it; and a change of quantity or
+        // dimensions recomputes it.
         const tierPriced = (l: ServiceCartLine) => patch.tierPriced ?? ('unitPrice' in patch ? false : l.tierPriced);
         setCart((prev) => prev.map((l) => (l.key === key ? applyTier({ ...l, ...patch, tierPriced: tierPriced(l) }) : l)));
     }
@@ -904,7 +934,8 @@ export default function ServicePos({
             minSellingPrice: s.minSellingPrice ?? null,
             baseCommissionPct: s.baseCommissionPct,
             commissionFixed: s.commissionFixed ?? null,
-            // الخامات تُعاد تعبئتها من الخدمة الجديدة — الخدمة تغيّرت فتغيّرت موادها.
+            // The materials are refilled from the new service — the service changed, so its
+            // materials changed.
             hasMaterials: s.hasMaterials,
             materialsCost: s.materialsCost,
             materialsCostIsOpen: s.materialsCostIsOpen,
@@ -915,12 +946,14 @@ export default function ServicePos({
             priceTiers: s.priceTiers ?? [],
             tierPriced: true,
             agentCommissionPerSqm: s.agentCommissionPerSqm,
-            // سعر سطر المتر هو سعر متر الخدمة؛ والمقاس يُفرَّغ ليُدخَل من جديد.
+            // A meter line's price is the service's meter price; and the dimensions are emptied to
+            // be entered again.
             ...(isMeasured(s.pricingType) || s.productId
                 ? { unitPrice: s.pricePerSqm, widthCm: null, heightCm: null }
                 : { widthCm: null, heightCm: null }),
             agents: line.agents.map((entry) => {
-                // تاسك 153: الخدمة الجديدة قد تحمل عمولةً محدَّدة لصاحب العمولة نفسه.
+                // Task 153: the new service may carry a set commission for the same commission
+                // owner.
                 const term = s.agentTerms?.[entry.agentId];
                 if (term) return { ...entry, type: term.type, value: term.value };
                 // A per_sqm commission type no longer applies on a unit service.
@@ -931,20 +964,23 @@ export default function ServicePos({
         });
     }
 
-    /** تاسك 153: عمولة المندوب التي حدّدتها الإدارة لهذه الخدمة، إن وُجدت. */
+    /** Task 153: the agent's commission management set for this service, if any. */
     function agentTermFor(branchServiceId: number | null, agentId: number | null) {
         if (!branchServiceId || !agentId) return undefined;
         return services.find((s) => s.id === branchServiceId)?.agentTerms?.[agentId];
     }
 
-    /** تاسك 251: يضيف صاحب عمولةٍ إلى السطر بشروطه المقترحة؛ والمندوب لا يتكرّر في السطر. */
+    /**
+     * Task 251: adds a commission owner to the line with their suggested terms; an agent does not
+     * repeat within a line.
+     */
     function addLineAgent(line: ServiceCartLine, agentId: number) {
         const agent = agents.find((a) => a.id === agentId);
         if (!agent || line.agents.some((e) => e.agentId === agentId)) return;
-        // تاسك 153: عمولة الإدارة لهذا المندوب على هذه الخدمة تسبق كل اقتراح.
-        // Sqm services default to the per-sqm rate from the service settings;
-        // otherwise the agent's saved profile terms are the suggestion. All stay
-        // editable — the server recomputes the amount from what is submitted.
+        // Task 153: management's commission for this agent on this service comes before any
+        // suggestion. Sqm services default to the per-sqm rate from the service settings; otherwise
+        // the agent's saved profile terms are the suggestion. All stay editable — the server
+        // recomputes the amount from what is submitted.
         const term = agentTermFor(line.branchServiceId, agentId);
         const entry: LineAgentEntry = term
             ? { agentId, type: term.type, value: term.value }
@@ -974,11 +1010,12 @@ export default function ServicePos({
     }
 
     /**
-     * الإجمالي مكتوباً والسعر مشتقّاً منه — عكس اتجاه الحساب المعتاد. الرقم الذي
-     * يكتبه الكاشير هو ما سيدفعه العميل على السطر: شاملاً الضريبة كالمعروض،
-     * و**بعد** الخصم، فتُخرَج نسبة الخصم من المقسوم عليه ليبقى الخصم كما كتبه.
-     * وسطر المتر يُشتقّ له سعر المتر لأن وحداته مساحته لا قطعه. السعر يُقرَّب
-     * لخانتين كسائر أسعار النظام، فقد يعود الإجمالي أقلّ من المكتوب بالهللة.
+     * The total typed and the price derived from it — the reverse of the usual direction. The
+     * number the cashier types is what the customer will pay for the line: including VAT as
+     * displayed, and **after** the discount, so the discount percentage is taken out of the divisor
+     * to keep the discount as typed. A meter line has a meter price derived because its units are
+     * its area, not its pieces. The price is rounded to two decimals like every price in the
+     * system, so the total may come back lower than what was typed by a halala.
      */
     function setLineTotal(line: ServiceCartLine, total: number) {
         const divisor = lineUnits(line) * (1 - line.discountPct / 100);
@@ -1033,7 +1070,7 @@ export default function ServicePos({
         setInternalNotes('');
         setDeliveryDate('');
         setDeliveryTime('');
-        // تاسك 93: الفاتورة التالية تبدأ بلا سائق ولا عنوان.
+        // Task 93: the next invoice starts without a driver or address.
         setShipments([]);
         setHelpers([]);
         removeCoupon();
@@ -1061,7 +1098,8 @@ export default function ServicePos({
             );
             return;
         }
-        // الأرضية (تاسك 65) — أعلى الحدَّين: تكلفة الخامات وأقل سعر معرَّف.
+        // The floor (Task 65) — the higher of the two limits: the materials cost and the lowest
+        // defined price.
         const underFloor = isEmployee ? cart.find((l) => isLineUnderPriceFloor(l, vatPct)) : undefined;
         if (underFloor) {
             const reason = lineMaterialsUnitCostGross(underFloor, vatPct) > (underFloor.minSellingPrice ?? 0) ? 'تكلفة الخامات' : 'أقل سعر للبيع';
@@ -1072,7 +1110,8 @@ export default function ServicePos({
             );
             return;
         }
-        // الموظف يحفظ فاتورته المعلّقة بلا طريقة دفع؛ من يعتمدها هو من يلزمه ذلك.
+        // The employee saves their pending invoice without a payment method; whoever approves it is
+        // the one required to have it.
         if (!quoting && !isEmployee && !paymentMethodId) {
             toast.error('اختر طريقة الدفع قبل حفظ الفاتورة');
             return;
@@ -1088,8 +1127,9 @@ export default function ServicePos({
             toast.error('يجب إرفاق إيصال التحويل لطريقة الدفع المحددة');
             return;
         }
-        // تنبيهٌ لا يمنع: خدمةٌ تُسعّر خامتها عند البيع مرّت بلا تكلفة. الفاتورة
-        // تُحفظ كما هي — القرار للموظف — لكنه يُقال له أثرها قبل أن تمضي.
+        // A warning that does not block: a service whose material is priced at sale time went
+        // through without a cost. The invoice is saved as is — the decision is the employee's — but
+        // they are told its effect before it goes through.
         const missingMaterials = cart.filter(lineMaterialsCostMissing);
         if (missingMaterials.length > 0) {
             toast.warning(`بلا تكلفة خامات: ${missingMaterials.map((l) => l.name).join('، ')} — تُحفظ الفاتورة وتُحتسب العمولة على كامل الصافي.`);
@@ -1111,7 +1151,7 @@ export default function ServicePos({
             notes: notes.trim() || null,
             internal_notes: internalNotes.trim() || null,
             delivery_at: deliveryAt,
-            // تاسك 93، 170 — طلبات التوصيل.
+            // Tasks 93, 170 — the deliveries.
             shipments: shipments.map((s) => shipmentPayload(s, canEditShippingFee)),
             helpers: helpers.map((h) => ({
                 user_id: h.userId,
@@ -1126,7 +1166,8 @@ export default function ServicePos({
                 unit_price: l.unitPrice,
                 discount_pct: l.discountPct,
                 width_cm: isMeasured(l.pricingType) ? l.widthCm : null,
-                // الطولي بُعدٌ واحد: يُرسل الطول في width_cm ويبقى height_cm فارغاً.
+                // Linear is a single dimension: the length is sent in width_cm and height_cm stays
+                // empty.
                 height_cm: l.pricingType === 'sqm' ? l.heightCm : null,
                 has_materials: l.hasMaterials,
                 materials_cost: l.hasMaterials ? l.materialsCost : 0,
@@ -1139,8 +1180,9 @@ export default function ServicePos({
         const options = {
             forceFormData: true,
             preserveScroll: true,
-            // شبكة أمان: كل خطأ عائدٍ من الخادم يُقال، ولو لم يكن لحقله موضعٌ
-            // على الشاشة. بدونها يُرفض الحفظ صامتاً ولا يعرف الموظف لماذا.
+            // A safety net: every error returned by the server is stated, even if its field has no
+            // place on the screen. Without it the save is refused silently and the employee does
+            // not know why.
             onError: (e: Record<string, string>) => {
                 setErrors(e);
                 const first = Object.values(e)[0];
@@ -1163,7 +1205,8 @@ export default function ServicePos({
         }
     }
 
-    // سطر واحد خارج حدَّيه يكفي لتعطيل الحفظ — لا تُرسَل فاتورة يرفضها الخادم.
+    // A single line outside its limits is enough to disable saving — no invoice the server would
+    // refuse is sent.
     const hasPriceCapViolation = isEmployee && cart.some((l) => isLineOverPriceCap(l) || isLineUnderPriceFloor(l, vatPct));
 
     const showResults = searchFocused && search.trim() !== '';
@@ -1183,8 +1226,8 @@ export default function ServicePos({
                 { title: 'فاتورة خدمة', href: service.create().url },
             ];
 
-    // أزرار الحفظ مرّتين: أسفل العمود الجانبي وفوق البحث عن الخدمات (تاسك 142) —
-    // مع سلة طويلة لا يمرّر الموظف للأسفل في كل فاتورة.
+    // The save buttons appear twice: at the bottom of the side column and above the service search
+    // (Task 142) — with a long cart the employee does not scroll down on every invoice.
     const saveActions = (full: string) =>
         quoting ? (
             <>
@@ -1290,8 +1333,8 @@ export default function ServicePos({
                 </div>
             )}
 
-            {/* تاسك 70: مراجعٌ يصحّح فاتورة موظف قبل اعتمادها — يُقال له صراحةً
-                إنّ الفاتورة ليست له وإنّ التعديل مُسجّل. */}
+            {/* Task 70: a reviewer correcting an employee's invoice before approving it — they are
+                told explicitly that the invoice is not theirs and that the edit is recorded. */}
             {isEditing && invoice!.isOwn === false && (
                 <div className="px-4 pt-4">
                     <div className="flex items-start gap-2 rounded-md border border-sky-500/40 bg-sky-500/10 p-3 text-sm text-sky-700 dark:text-sky-400">
@@ -1389,8 +1432,9 @@ export default function ServicePos({
                                 <CardTitle className="text-base">حالة الفاتورة</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {/* التعديل لا يعتمد: الفاتورة تبقى معلّقة حتّى تُعتمد من طابور
-                                المراجعة — فلا يُعرض مفتاحٌ لا يُرسَل أصلاً. */}
+                                {/* Editing does not approve: the invoice stays pending until
+                                    approved from the review queue — so no switch is shown that is
+                                    never sent. */}
                                 {isEmployee || isEditing ? (
                                     <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
                                         {isEditing ? (
@@ -1536,8 +1580,8 @@ export default function ServicePos({
                                     <span>−{formatCurrency(totals.discounts[4])}</span>
                                 </div>
                             )}
-                            {/* تاسك 93: التوصيل سطرٌ مستقلٌّ فوق الضريبة — إضافةٌ
-                                لا خصم، فيقرؤه العميل واضحاً على فاتورته. */}
+                            {/* Task 93: delivery is a separate line above VAT — an addition, not a
+                                discount, so the customer reads it clearly on their invoice. */}
                             {shipments.length > 0 && (
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">التوصيل</span>
@@ -1612,9 +1656,9 @@ export default function ServicePos({
                             <p className="text-muted-foreground text-xs">تُطبع أسفل جدول البنود في الفاتورة.</p>
                             {errors.notes && <p className="text-destructive text-xs">{errors.notes}</p>}
 
-                            {/* تاسك 95: الملاحظة الداخلية — تعليمات تنفيذ أو تنبيه
-                                للمحاسب. الخادم يحذفها من حمولة الطباعة، فلا تصل
-                                العميل بفتح مصدر الصفحة. */}
+                            {/* Task 95: the internal note — execution instructions or an alert for
+                                the accountant. The server removes it from the print payload, so it
+                                does not reach the customer by viewing the page source. */}
                             {!quoting && (
                                 <div className="mt-4 space-y-1.5 border-t pt-4">
                                     <Label htmlFor="invoice-internal-notes" className="flex items-center gap-1.5 text-sm">
@@ -1683,8 +1727,8 @@ export default function ServicePos({
                         </Card>
                     )}
 
-                    {/* موعد تسليم العمل — بجوار طريقة الدفع، يُعرض DD/MM/YYYY
-                        ويُخزَّن YYYY-MM-DD HH:MM. لا يُقبل موعد قبل اليوم. */}
+                    {/* The work's delivery date — next to the payment method, displayed DD/MM/YYYY
+                        and stored YYYY-MM-DD HH:MM. No date before today is accepted. */}
                     <Card>
                         <CardHeader className="pb-3">
                             <CardTitle className="flex items-center gap-2 text-base">
@@ -1704,7 +1748,8 @@ export default function ServicePos({
                                         value={deliveryDate}
                                         onChange={(e) => {
                                             setDeliveryDate(e.target.value);
-                                            // موعد بلا وقت مبهم — يُقترح منتصف النهار ويبقى قابلاً للتعديل.
+                                            // A date without a time is vague — midday is suggested
+                                            // and stays editable.
                                             if (e.target.value && !deliveryTime) setDeliveryTime('12:00');
                                             if (!e.target.value) setDeliveryTime('');
                                         }}
@@ -1749,9 +1794,10 @@ export default function ServicePos({
                         </CardContent>
                     </Card>
 
-                    {/* تاسك 93 — التوصيل: شحنُ الطلب إلى العميل. لا يُخلط ببطاقة
-                        «موعد التسليم» أعلاه، وهي موعد استلام العمل من الفرع.
-                        تاسك 170: عدّة طلبات في الفاتورة الواحدة بدل فاتورتين. */}
+                    {/* Task 93 — delivery: shipping the order to the customer. Not to be confused
+                        with the delivery date card above, which is when the work is picked up from
+                        the branch. Task 170: several deliveries on a single invoice instead of two
+                        invoices. */}
                     <Card>
                         <CardHeader className="pb-3">
                             <CardTitle className="text-base">التوصيل</CardTitle>
@@ -1783,8 +1829,9 @@ export default function ServicePos({
                         </CardContent>
                     </Card>
 
-                    {/* المساعدون: موظفٌ ساعد في الشغل يأخذ نسبته هو على حصّته، والحصة
-                        تُقتطع من أساس عمولة صاحب الفاتورة. */}
+                    {/* The helpers: an employee who helped with the work takes their own rate on
+                        their share, and the share is carved out of the invoice owner's commission
+                        base. */}
                     {helperOptions.length > 0 && (
                         <Card>
                             <CardHeader className="pb-3">
@@ -1898,8 +1945,9 @@ export default function ServicePos({
                                     <p className="text-muted-foreground p-3 text-center text-sm">لا توجد خدمات مطابقة</p>
                                 ) : (
                                     filteredServices.map((s) => (
-                                        // النجمة هنا كما في الشبكة: تُميّز الخدمة دون إضافتها للسلة،
-                                        // والقائمة تبقى مفتوحة فيتقدّم الصفّ المُميَّز إلى أعلى النتائج.
+                                        // The star here is as in the grid: it favorites the service
+                                        // without adding it to the cart, and the list stays open so
+                                        // the favorited row moves to the top of the results.
                                         <div key={s.id} className="relative">
                                             <button
                                                 type="button"
@@ -1930,7 +1978,7 @@ export default function ServicePos({
                                 <CardTitle className="text-base">الخدمات المتاحة</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-3">
-                                {/* تاسك 76: المفضّلة أعلى القائمة — والخدمة لا تتكرّر في القسمين. */}
+                                {/* Task 76: favorites at the top of the list — and a service does not repeat in both sections. */}
                                 {favoriteServices.length > 0 && (
                                     <div className="space-y-2">
                                         <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
@@ -1951,7 +1999,7 @@ export default function ServicePos({
                                     </div>
                                 )}
 
-                                {/* المنتجات المبيعة كخدمة في تبويب خاص؛ بلا منتجات تبقى الشبكة كما كانت. */}
+                                {/* Products sold as services are in their own tab; without products the grid stays as it was. */}
                                 {productServices.length > 0 ? (
                                     <Tabs defaultValue="services">
                                         <TabsList>
@@ -2016,7 +2064,8 @@ export default function ServicePos({
                                 error={cartError}
                                 isLineSelectable={(line) => (line.isManual && !line.branchServiceId) || changingServiceKey === line.key}
                                 renderLineSelect={(line) => (
-                                    // تاسك 165: قائمة الخدمات طويلة — يُبحث فيها بكتابة الاسم.
+                                    // Task 165: the service list is long — it is searched by typing
+                                    // the name.
                                     <Combobox
                                         options={services.map((s) => ({
                                             value: String(s.id),
@@ -2025,7 +2074,8 @@ export default function ServicePos({
                                         value={line.branchServiceId ? String(line.branchServiceId) : ''}
                                         onChange={(v) => {
                                             setChangingServiceKey(null);
-                                            // إعادة اختيار الخدمة نفسها تُلغي التغيير ولا تمسّ السطر.
+                                            // Choosing the same service again cancels the change
+                                            // and does not touch the line.
                                             if (v && Number(v) !== line.branchServiceId) selectLineService(line, Number(v));
                                         }}
                                         placeholder="اختر خدمة"
@@ -2039,10 +2089,12 @@ export default function ServicePos({
 
                                     if (isMeasured(line.pricingType)) parts.push(pricingTypeLabel(line.pricingType));
 
-                                    // تاسك 241: الشريحة التي بلغتها الكمية وسعرها — وكلها عند التمرير (279).
+                                    // Task 241: the tier the quantity reached and its price — and
+                                    // all of them on hover (279).
                                     parts.push(priceTierMeta(line.priceTiers, lineUnits(line)));
 
-                                    // الموظف وحده مقيَّد بالحدَّين، فلا يُعرضان على غيره.
+                                    // Only the employee is bound by the two limits, so they are not
+                                    // shown to anyone else.
                                     if (isEmployee) {
                                         const unit = isMeasured(line.pricingType) ? ' للمتر' : '';
 
@@ -2050,8 +2102,9 @@ export default function ServicePos({
                                             parts.push(`أعلى سعر للبيع ${formatCurrency(line.maxSellingPrice)}${unit}`);
                                         }
 
-                                        // والأرضية تُعرض قبل أن يُخطئ لا بعده — وهي
-                                        // شاملة الضريبة، بلغة الحقل الذي سيكتب فيه.
+                                        // The floor is shown before they get it wrong, not after —
+                                        // and it includes VAT, in the terms of the field they will
+                                        // type in.
                                         const floor = linePriceFloor(line, vatPct);
 
                                         if (floor > 0) {
@@ -2074,24 +2127,28 @@ export default function ServicePos({
                                         </>
                                     );
                                 }}
-                                // حتى سطر المتر المربع قابل لتحرير سعره: المقاس يملأ
-                                // الحقل والكاشير يكتب فوقه عند الاتفاق على سعر آخر.
+                                // Even a square meter line's price is editable: the dimensions fill
+                                // the field and the cashier types over it when another price is
+                                // agreed.
                                 isPriceEditable={() => true}
                                 getPriceError={priceBoundError}
-                                // سطر المتر: الرقم في هذا العمود سعر المتر لا سعر القطعة.
+                                // A meter line: the number in this column is the meter price, not
+                                // the piece price.
                                 getPriceHint={(line) => (isMeasured(line.pricingType) ? meterLabel(line.pricingType) : null)}
                                 getMaxDiscount={(line) => (line.maxDiscountPct > 0 ? line.maxDiscountPct : 100)}
                                 getLineTotal={lineTotal}
                                 onTotalChange={setLineTotal}
-                                // سطر المتر بلا مقاس بلا وحدات يُقسم عليها، فلا إجمالي يُكتب فيه بعد.
+                                // A meter line without dimensions has no units to divide by, so no
+                                // total is typed in it yet.
                                 isTotalEditable={(line) => lineUnits(line) > 0}
                                 onQtyChange={changeQty}
                                 onPriceChange={(line, price) => updateLine(line.key, { unitPrice: price })}
                                 onDiscountChange={setDiscount}
                                 onRemove={removeLine}
                                 onAddManual={addManualLine}
-                                // سطر المتر بلا مقاس بلا إجمالي — يُفتح عند إضافته حتى لا
-                                // يبحث الكاشير عن حقول العرض والطول.
+                                // A meter line without dimensions has no total — it opens when
+                                // added so the cashier does not search for the width and height
+                                // fields.
                                 isLineDetailsInitiallyOpen={(line) => isMeasured(line.pricingType) && !lineHasSize(line)}
                                 renderLineSummary={(line) => {
                                     if (!line.branchServiceId) return null;
@@ -2100,9 +2157,11 @@ export default function ServicePos({
                                     const hasDimensions = lineHasSize(line);
                                     const materials = lineMaterialsTotal(line);
                                     const note = line.notes.trim();
-                                    // تكلفة الخامة تُكتب هنا لا في تعريف الخدمة — تُقال على
-                                    // الشريط المطوي لأن الحقل نفسه داخل اللوحة، فلا يُطلب من
-                                    // الموظف أن يفتح كل سطرٍ ليعرف أن فيه ما يُكتب.
+                                    // The material cost is typed here, not in the service
+                                    // definition — it is stated on the collapsed bar because the
+                                    // field itself is inside the panel, so the employee is not
+                                    // asked to open every line to learn that there is something to
+                                    // type in it.
                                     const needsMaterialsCost = lineMaterialsCostMissing(line);
 
                                     if (!measured && line.agents.length === 0 && materials <= 0 && !note && !needsMaterialsCost) return null;
@@ -2158,11 +2217,14 @@ export default function ServicePos({
                                         <>
                                             {measured && (
                                                 <LineSection
-                                                    // تاسك 80: الطولي بُعدٌ واحد — يطلب الطول وحده، ويبقى
-                                                    // الطول محفوظاً في widthCm كما يقرؤه الخادم.
+                                                    // Task 80: linear is a single dimension — it asks
+                                                    // for the length alone, and the length stays saved
+                                                    // in widthCm as the server reads it.
                                                     title={isLinear ? 'طول القطعة' : 'مقاس القطعة'}
-                                                    // السعر هنا سعر وحدة القياس لا سعر القطعة، فالمقاس يضربه
-                                                    // ولا يغيّره؛ وسعر متر الخدمة بجانبه للمقارنة.
+                                                    // The price here is the measuring unit's price, not
+                                                    // the piece's, so the dimensions multiply it and do
+                                                    // not change it; the service's meter price is next
+                                                    // to it for comparison.
                                                     aside={`سعر متر الخدمة: ${formatCurrency(line.pricePerSqm)}`}
                                                 >
                                                     <div className="grid gap-3 sm:grid-cols-3">
@@ -2221,8 +2283,9 @@ export default function ServicePos({
                                                             />
                                                         </LineField>
                                                     </div>
-                                                    {/* الرسالة نفسها التي يعرضها عمود السعر — سقفاً كانت
-                                                        أم أرضية، فلا يتناقض نصّان في شاشةٍ واحدة. */}
+                                                    {/* The same message the price column shows — cap or
+                                                        floor — so no two texts contradict each other on
+                                                        one screen. */}
                                                     {(() => {
                                                         const bound = priceBoundError(line);
 
@@ -2276,15 +2339,19 @@ export default function ServicePos({
                                                 </LineSection>
                                             )}
 
-                                            {/* تاسك 56: «صاحب العمولة» نزل من عمود في الجدول إلى هنا.
-                                                تاسك 251: أكثر من واحد — صفٌّ لكلٍّ بنوع عمولته وقيمتها، و«إضافة مندوب» بعد الأول. */}
+                                            {/* Task 56: the commission owner moved down here from a
+                                                column in the table. Task 251: more than one — a row
+                                                for each with their commission's type and value, and
+                                                an add agent button after the first. */}
                                             {agents.length > 0 && (
                                                 <LineSection
                                                     title="صاحب العمولة"
                                                     aside={line.agents.length > 0 ? 'تُدفع للمندوب لاحقاً — لا تُخصم من العميل' : 'اختياري'}
                                                 >
                                                     {line.agents.map((entry) => {
-                                                        // تاسك 153: عمولةٌ حدّدتها الإدارة لا يغيّرها الموظف — والخادم يفرضها أيضاً.
+                                                        // Task 153: a commission set by management is not
+                                                        // changed by the employee — and the server enforces
+                                                        // it too.
                                                         const locked = isEmployee && !!agentTermFor(line.branchServiceId, entry.agentId);
                                                         const id = `${line.key}-${entry.agentId}`;
 
@@ -2369,7 +2436,7 @@ export default function ServicePos({
                                                         );
                                                     })}
 
-                                                    {/* تاسك 247: يُبحث في المناديب بالكتابة. المختار يُضاف صفّاً ويعود المنتقي فارغاً. */}
+                                                    {/* Task 247: agents are searched by typing. The chosen one is added as a row and the picker goes back to empty. */}
                                                     {line.agents.length < agents.length && (
                                                         <LineField
                                                             label={line.agents.length === 0 ? 'المندوب' : undefined}
@@ -2392,10 +2459,13 @@ export default function ServicePos({
                                                 </LineSection>
                                             )}
 
-                                            {/* تكلفة الخامات — داخلية بالكامل: لا تظهر للعميل ولا تغيّر
-                                                الإجمالي، وإنما تُخصم من أساس عمولة الموظف وحده.
-                                                ولذلك لا يكتبها الموظف على نفسه (تاسك 54): تصله من
-                                                تعريف الخدمة للقراءة، والخادم يتجاهل ما يرسله. */}
+                                            {/* The materials cost — entirely internal: it is not
+                                                shown to the customer and does not change the total,
+                                                only deducted from the employee's commission base.
+                                                That is why the employee does not type it on
+                                                themselves (Task 54): it reaches them read-only from
+                                                the service definition, and the server ignores what
+                                                they send. */}
                                             <LineSection
                                                 title={
                                                     canToggleMaterials ? (
@@ -2444,8 +2514,10 @@ export default function ServicePos({
                                                                 <LineReadout>{formatCurrency(line.materialsCost)}</LineReadout>
                                                             )}
                                                         </LineField>
-                                                        {/* العنوان يسمّي المضروب فيه فعلاً: وحدات القياس
-                                                            لخدمة بالمتر، وعدد القطع لخدمة بالوحدة (تاسك 63). */}
+                                                        {/* The title names what is actually multiplied by:
+                                                            the measuring units for a service by the meter,
+                                                            and the piece count for a per-unit service (Task
+                                                            63). */}
                                                         <LineField
                                                             label={
                                                                 measured

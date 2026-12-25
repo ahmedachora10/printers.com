@@ -14,11 +14,11 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
- * تاسك 100 — رسالةٌ في المحادثة الداخلية لفاتورة خدمات. لا تُستبدل: الجديدة
- * صفٌّ جديد. تعديلها وحذفها (الناعم) لمدير الفرع والسوبر أدمن وحدهما، والنص
- * القديم ومن فعل ذلك في activity_log — لا أعمدة *_by مكرَّرة هنا.
+ * Task 100 — a message in a service invoice's internal thread. Not replaced: a new one is a new
+ * row. Editing and (soft) deleting are for the branch manager and super admin alone, with the old
+ * text and who did it in activity_log — no duplicated *_by columns here.
  *
- * لا تصل أي حمولة طباعة: الخيط prop مستقلّ على شاشة الفاتورة لا حقلٌ في
+ * It reaches no print payload: the thread is a separate prop on the invoice screen, not a field in
  * InvoiceResource.
  */
 class InvoiceMessage extends Model implements HasMedia
@@ -31,7 +31,7 @@ class InvoiceMessage extends Model implements HasMedia
 
     public const LOG_DELETED = 'deleted invoice message';
 
-    /** الدوران اللذان يُشار إليهما أو تُرسل إليهما الخاصة، برموزهما. */
+    /** The two roles that can be mentioned or sent a private message, by their tokens. */
     public const ROLE_LABELS = ['role:accountant' => 'المحاسب', 'role:branch-admin' => 'مدير الفرع'];
 
     protected $fillable = [
@@ -62,7 +62,7 @@ class InvoiceMessage extends Model implements HasMedia
         return $this->belongsTo(ServiceInvoice::class, 'service_invoice_id');
     }
 
-    /** NULL = ملاحظة التاسك 95 المُرحَّلة. @return BelongsTo<User, $this> */
+    /** NULL = the migrated Task 95 note. @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -75,12 +75,12 @@ class InvoiceMessage extends Model implements HasMedia
     }
 
     /**
-     * عدد الرسائل غير المقروءة لكل فاتورة: بعد موضع قراءة المستخدم، ليست منه.
-     * الملاحظة المُرحَّلة (بلا مؤلف) لا تُعدّ جديدةً على أحد — وإلا حملت كل
-     * فاتورةٍ لها ملاحظة قديمة بادجاً عند كل مراجع يوم الترحيل.
+     * The number of unread messages per invoice: after the user's read position, not from them. The
+     * migrated note (without an author) does not count as new to anyone — otherwise every invoice
+     * with an old note would have carried a badge for every reviewer on migration day.
      *
      * @param  list<int>  $invoiceIds
-     * @return array<int, int> service_invoice_id ⇒ العدد، والصفر غائب
+     * @return array<int, int> service_invoice_id ⇒ the count, zeros absent
      */
     public static function unreadCounts(User $user, array $invoiceIds): array
     {
@@ -101,13 +101,13 @@ class InvoiceMessage extends Model implements HasMedia
     }
 
     /**
-     * شرط «غير مقروءة للناظر» الواحد (unreadCounts، قائمة الملاحظات، عدّاد القائمة
-     * الجانبية): بعد موضع قراءته، ليست منه، وليست ملاحظةً مُرحَّلة. يحتاج
-     * withReadPointer، والربط الوحيد معرّف الناظر.
+     * The single "unread by the viewer" condition (unreadCounts, the notes list, the sidebar
+     * counter): after their read position, not from them, and not a migrated note. Needs
+     * withReadPointer, and the only binding is the viewer's id.
      */
     public const UNREAD_SQL = 'invoice_messages.user_id IS NOT NULL AND invoice_messages.user_id <> ? AND invoice_messages.id > COALESCE(p.last_read_message_id, 0)';
 
-    /** موضع قراءة الناظر في خيط كل رسالة، باسم `p`. */
+    /** The viewer's read position in each message's thread, as `p`. */
     public function scopeWithReadPointer(Builder $query, User $user): void
     {
         $query->leftJoin('invoice_thread_participants as p', fn ($join) => $join
@@ -116,8 +116,9 @@ class InvoiceMessage extends Model implements HasMedia
     }
 
     /**
-     * تاسك 209 — ما تعرضه قائمة الملاحظات للناظر: الرسائل التي يراها (visibleTo)
-     * في فرعه، والمراجعون كل الخيوط، والموظف خيوط فواتيره وما شارك فيه.
+     * Task 209 — what the notes list shows the viewer: the messages they may see (visibleTo) in
+     * their branch; reviewers get all threads, and an employee the threads of their invoices and
+     * those they took part in.
      */
     public function scopeListedFor(Builder $query, User $user): void
     {
@@ -134,9 +135,9 @@ class InvoiceMessage extends Model implements HasMedia
     }
 
     /**
-     * تاسكات 223/220 — خيوط قائمة الملاحظات، صفٌّ لكل فاتورة: آخر رسالة وعددها
-     * وغير المقروء منها، بفلاتر القائمة. بلا ترتيب: القائمة والتنقّل (219) يرتّبان
-     * بـ last_id.
+     * Tasks 223/220 — the notes list's threads, one row per invoice: the last message, their count
+     * and the unread ones, with the list's filters. Unordered: the list and the navigation (219)
+     * order by last_id.
      *
      * @param  array<string, mixed>  $filters  from, to, author, read (read|unread), closed (1|0)
      */
@@ -161,10 +162,11 @@ class InvoiceMessage extends Model implements HasMedia
     }
 
     /**
-     * تاسك 208 — شرط الرؤية الواحد لكل قراءة للرسائل: العامة لكل من يرى الخيط،
-     * والخاصة (private_to) لمرسلها ولمن أُرسلت إليه وحدهما — شخصاً بعينه، أو
-     * كل من يحمل الدور في فرع الفاتورة. ومدير الفرع والسوبر أدمن يريان كل الرسائل
-     * (قرار 30/10/2026) — الفرع نفسه تحرسه صلاحية الفاتورة.
+     * Task 208 — the single visibility condition for every read of the messages: public ones for
+     * everyone who sees the thread, and private ones (private_to) for their sender and whoever they
+     * were sent to alone — a specific person, or everyone holding the role in the invoice's branch.
+     * The branch manager and the super admin see all messages (decision of 30/10/2026) — the branch
+     * itself is guarded by the invoice's permission.
      */
     public static function visibleTo(User $user): Closure
     {
@@ -184,7 +186,10 @@ class InvoiceMessage extends Model implements HasMedia
         return static::withTrashed()->whereKey($this->id)->where(self::visibleTo($user))->exists();
     }
 
-    /** يقدّم موضع قراءة المستخدم إلى $messageId (ويجعله مشاركاً إن لم يكن). */
+    /**
+     * Moves the user's read position forward to $messageId (and makes them a participant if they
+     * are not one).
+     */
     public static function markRead(User $user, ServiceInvoice $invoice, int $messageId): void
     {
         DB::table('invoice_thread_participants')->upsert(
@@ -201,14 +206,14 @@ class InvoiceMessage extends Model implements HasMedia
     }
 
     /**
-     * من يُشار إليه في خيط هذه الفاتورة: الدوران، ثم مستخدمو فرعها النشطون —
-     * منها تُبنى قائمة @ في الواجهة وقاعدة التحقق على الخادم معاً.
+     * Who can be mentioned in this invoice's thread: the two roles, then its branch's active users
+     * — both the @ list in the UI and the server's validation rule are built from it.
      *
      * @return Collection<int, array{token: string, label: string}>
      */
     public static function mentionables(ServiceInvoice $invoice): Collection
     {
-        // مدير الفرع مالكُه (branches.owner_id) لا صاحب users.branch_id.
+        // The branch manager is its owner (branches.owner_id), not whoever holds users.branch_id.
         $ownerId = $invoice->branch?->owner_id;
 
         $users = User::query()

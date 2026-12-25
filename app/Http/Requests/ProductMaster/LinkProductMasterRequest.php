@@ -6,9 +6,9 @@ use App\Http\Requests\Product\StoreProductRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * ربط بطاقة قائمة بفروع: صفٌّ لكل فرع بسعره وتكلفته وحدّه الأدنى وتفعيله.
- * الفروع كما في إنشاء المنتج ({@see StoreProductRequest::branchIds()}): مدير
- * النظام يختار، ومدير الفرع مثبَّتٌ على فرعه.
+ * Linking an existing card to branches: one row per branch with its price, cost, minimum and
+ * activation. Branches work as when creating a product ({@see StoreProductRequest::branchIds()}):
+ * the super admin picks, and a branch manager is pinned to theirs.
  */
 class LinkProductMasterRequest extends StoreProductRequest
 {

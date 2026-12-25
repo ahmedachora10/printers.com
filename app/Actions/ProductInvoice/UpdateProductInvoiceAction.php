@@ -16,18 +16,19 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * يعدّل فاتورة منتجات قائمة — آجلةً أو مدفوعة — في مكانها، برقمها نفسه. الحارس
- * (لا ملغاة ولا مرتجعة ولا دفعة مندوب) في ProductInvoicePolicy::update.
+ * Edits an existing product invoice — due or paid — in place, under the same number. The guard (not
+ * cancelled, not returned, not in an agent payout) is in ProductInvoicePolicy::update.
  *
- * يُفكّ أثر الفاتورة الحالية أولاً (النقاط المستبدلة تُردّ، والمكتسبة تُسحب،
- * والكوبون يُحرَّر)، ثم يُعاد تسعيرها كاملةً بحساب الإنشاء نفسه، ثم يُعاد تطبيق
- * الأثر. والحالة لا تتغيّر بالتعديل.
+ * The current invoice's effect is undone first (redeemed points returned, earned ones taken back,
+ * the coupon released), then it is fully repriced with the same computation as creation, then the
+ * effect is reapplied. Editing does not change the status.
  *
- *  - المخزون: بالفرق وحده لكل منتج — زيادةٌ صرفُ مبيعات، ونقصٌ إرجاع — فتعديلٌ لا
- *    يمسّ الكميات لا يكتب حركة، ودفتر المخزون يبقى للإضافة فقط.
- *  - التحصيل يتبع الإجمالي الجديد: المسدَّدة عند البيع بلا صفوف دفعات محصَّلُها
- *    إجماليُّها من تلقاء نفسه، والمسدَّدة بدفعات تُكتب لها دفعة تسوية بالفرق
- *    (موجبة أو سالبة) ولا تُمسّ دفعاتها السابقة.
+ *  - Stock: only the difference per product — an increase is a sale issue, a decrease a return — so
+ *    an edit that leaves quantities alone writes no movement, and the stock ledger stays
+ *    insert-only.
+ *  - Collection follows the new total: an invoice paid at the sale without payment rows has its
+ *    total as its collected amount automatically, while one settled by payments gets a settlement
+ *    payment for the difference (positive or negative) and its earlier payments are untouched.
  */
 class UpdateProductInvoiceAction
 {
@@ -77,7 +78,7 @@ class UpdateProductInvoiceAction
                 $this->redeemLoyaltyPoints->handle($invoice);
             }
 
-            // تاسك 217: ريبيت المندوب المعدَّل بفرقه وحده، بنسبة المحصَّل.
+            // Task 217: the edited agent's rebate by its difference only, at the collected ratio.
             $this->syncAgentCommission->handle($invoice, now());
 
             $this->earnLoyaltyPoints->handle($invoice);

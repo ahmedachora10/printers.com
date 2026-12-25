@@ -7,11 +7,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Adds the `returned` invoice status (تاسك 4 — «حذف الفاتورة» صارت «استرجاع»).
+ * Adds the `returned` invoice status (Task 4 — "delete invoice" became "return").
  *
- * Fresh databases already get the value: both create-table migrations declare
- * the column as enum(InvoiceStatusEnum::all()), so adding the case is enough.
- * This migration only widens databases that were built before the new case.
+ * Fresh databases already get the value: both create-table migrations declare the column as
+ * enum(InvoiceStatusEnum::all()), so adding the case is enough. This migration only widens
+ * databases that were built before the new case.
  */
 return new class extends Migration
 {

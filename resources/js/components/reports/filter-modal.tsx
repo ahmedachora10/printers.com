@@ -18,10 +18,9 @@ interface FilterModalProps {
 }
 
 /**
- * Reusable filter modal shell for report pages: a trigger button carrying an
- * active-filter count badge, a dialog holding the (page-provided) fields, and a
- * تطبيق / إعادة تعيين footer. Field state lives with the caller (see
- * useReportFilters); this component is presentation only.
+ * Reusable filter modal shell for report pages: a trigger button carrying an active-filter count
+ * badge, a dialog holding the (page-provided) fields, and an apply / reset footer. Field state
+ * lives with the caller (see useReportFilters); this component is presentation only.
  */
 export function FilterModal({
     open,

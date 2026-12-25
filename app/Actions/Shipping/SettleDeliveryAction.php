@@ -8,11 +8,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * تاسك 111 — «تسليم مبلغ التوصيل»: يُسجَّل أجر السائق مصروفاً معتمداً مربوطاً
- * بالطلب وسائقه. النقدي يُطرح من نقد الدرج (تاسك 110) والتحويل لا يمسّه.
- * حالة الفاتورة (سداد العميل) لا تُمسّ — لكن لا تسوية قبل سدادها كاملاً (تاسك 193).
+ * Task 111 — "hand over the delivery amount": the driver's wage is recorded as an approved expense
+ * linked to the delivery and its driver. Cash comes off the drawer (Task 110), a transfer does not
+ * touch it. The invoice status (customer payment) is untouched — but there is no settlement before
+ * it is fully paid (Task 193).
  *
- * تاسك 170: التسوية لكل طلب توصيل — فاتورةٌ بسائقين تُسوّى مع كلٍّ على حدة.
+ * Task 170: settlement is per delivery — an invoice with two drivers is settled with each
+ * separately.
  */
 class SettleDeliveryAction
 {
@@ -20,7 +22,7 @@ class SettleDeliveryAction
     public function handle(ServiceInvoiceShipment $shipment, array $data): Expense
     {
         return DB::transaction(function () use ($shipment, $data) {
-            // القفل على الطلب يمنع تسويتين متزامنتين له.
+            // Locking the delivery prevents two concurrent settlements of it.
             ServiceInvoiceShipment::whereKey($shipment->id)->lockForUpdate()->first();
 
             if ($shipment->isPending()) {
@@ -34,7 +36,7 @@ class SettleDeliveryAction
             $user = auth()->user();
             $invoice = $shipment->invoice;
 
-            // تاسك 193: مكانٌ واحد يحمي زرّ الفاتورة وكشف التوصيل معاً.
+            // Task 193: one place guarding both the invoice button and the delivery log.
             if ($invoice->remainingAmount() > 0) {
                 throw ValidationException::withMessages(['amount' => 'لا يُسلَّم مبلغ التوصيل قبل سداد الفاتورة كاملاً']);
             }
@@ -53,7 +55,8 @@ class SettleDeliveryAction
                 'supplier_name' => $shipment->provider?->name,
                 'comment' => "تسوية توصيل {$invoice->invoice_number}",
                 'date' => today(),
-                // من يسوّي هو من يعتمد (مدير الفرع/السوبر أدمن)، فيُحسب في التقارير فوراً.
+                // Whoever settles is whoever approves (branch manager/super admin), so it counts in
+                // the reports immediately.
                 'approved_at' => now(),
                 'approved_by' => $user->id,
             ]);

@@ -24,13 +24,14 @@ Schedule::command(ExpireLoyaltyPointsCommand::class)
     ->dailyAt('02:00')
     ->withoutOverlapping();
 
-// الاستضافة المشتركة بلا عامل دائم: الطابور يُفرَّغ كل دقيقة على cron الجدولة نفسه.
+// Shared hosting without a permanent worker: the queue is emptied every minute on the scheduler's
+// own cron.
 Schedule::command('queue:work --stop-when-empty --max-time=600')
     ->everyMinute()
     ->withoutOverlapping(15)
     ->runInBackground();
 
-// ملفات ZIP التي بناها BuildMediaZipJob تُحذف بعد 24 ساعة.
+// The ZIP files built by BuildMediaZipJob are deleted after 24 hours.
 Schedule::call(function () {
     $disk = Storage::disk('local');
     foreach ($disk->allFiles('zips') as $file) {

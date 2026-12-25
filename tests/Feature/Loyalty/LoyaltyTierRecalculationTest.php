@@ -18,8 +18,8 @@ use function Pest\Laravel\artisan;
 uses(RefreshDatabase::class);
 
 /**
- * تصحيحٌ لمرّة واحدة بعد تغيير قاعدة الفئات: الإنفاق يُقاس شاملاً الضريبة،
- * والفئة تتبعه صعوداً وهبوطاً. الأمر يعيد بناء الرقمين من الفواتير المدفوعة.
+ * A one-time correction after the tier rule changed: spend is measured including VAT, and the tier
+ * follows it up and down. The command rebuilds both figures from the paid invoices.
  */
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -86,7 +86,7 @@ function tierServiceInvoice(Customer $customer, float $total): ServiceInvoice
 }
 
 it('promotes a customer whose invoices now clear the threshold', function () {
-    // 460 صافياً كانت دون حدّ 500، و529 شاملةً الضريبة تبلغه.
+    // 460 net was below the 500 threshold, and 529 including VAT reaches it.
     $customer = tierCustomer(['cumulative_spend' => 460]);
     tierProductInvoice($customer, 529.00);
 
@@ -97,7 +97,7 @@ it('promotes a customer whose invoices now clear the threshold', function () {
 });
 
 it('demotes a customer left in a tier their invoices never supported', function () {
-    // عميلٌ ذهبيّ بفاتورة واحدة صغيرة — أثرُ قاعدة «الفئة لا تنزل أبداً».
+    // A gold customer with a single small invoice — the effect of the "tier never downgrades" rule.
     $customer = tierCustomer(['tier' => CustomerTierEnum::Gold, 'cumulative_spend' => 6000]);
     tierProductInvoice($customer, 700.00);
 
@@ -121,7 +121,7 @@ it('subtracts refunds from the rebuilt spend', function () {
 
     artisan('loyalty:recalculate-tiers')->assertSuccessful();
 
-    // 2500 − 700 = 1800، دون حدّ الفضي (2000).
+    // 2500 − 700 = 1800, below the silver threshold (2000).
     expect(account($customer)->tier)->toBe(CustomerTierEnum::Bronze)
         ->and((float) account($customer)->cumulative_spend)->toBe(1800.00);
 });

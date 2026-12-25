@@ -4,9 +4,10 @@ import { type DeliveryStatus } from '@/types/invoice';
 import { CalendarClock, PackageCheck } from 'lucide-react';
 
 /**
- * موعد تسليم العمل، ملوَّناً بحالته: الأخضر لما سُلّم فعلاً، والأحمر لما تأخّر عن
- * موعده، والكهرماني لما يُسلَّم اليوم، والمحايد لما هو قادم. الحالة تأتي محسوبة
- * من الخادم (DeliveryStatusEnum) فلا يُعاد اشتقاقها هنا من التاريخ.
+ * The work's delivery date, colored by its status: green for what was actually delivered, red for
+ * what is overdue, amber for what is due today, and neutral for what is upcoming. The status
+ * arrives computed from the server (DeliveryStatusEnum), so it is not derived again here from the
+ * date.
  */
 const STATUS_STYLES: Record<DeliveryStatus, string> = {
     delivered: 'border-green-300 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300',
@@ -25,17 +26,17 @@ const STATUS_LABELS: Record<DeliveryStatus, string> = {
 interface Props {
     deliveryAt: string | null;
     deliveryStatus: DeliveryStatus | null;
-    /** ختم التسليم الفعلي — يحلّ محلّ الموعد على البادج متى وُجد. */
+    /** The actual delivery stamp — replaces the date on the badge when present. */
     deliveredAt?: string | null;
-    /** يُظهر وصف الحالة (سُلّم / متأخر / اليوم) تحت الموعد — للقوائم. */
+    /** Shows the status description (delivered / overdue / today) under the date — for lists. */
     showLabel?: boolean;
 }
 
 export default function DeliveryBadge({ deliveryAt, deliveryStatus, deliveredAt = null, showLabel = false }: Props) {
     const isDelivered = deliveryStatus === 'delivered';
 
-    // فاتورة سُلّم عملها بلا موعد مجدوَل تستحق البادج كذلك — وهي الحالة الوحيدة
-    // التي تظهر فيها البادج بلا deliveryAt.
+    // An invoice whose work was delivered without a scheduled date deserves the badge too — and it
+    // is the only case where the badge shows without a deliveryAt.
     const shownDate = isDelivered ? (deliveredAt ?? deliveryAt) : deliveryAt;
     if (!shownDate) return null;
 

@@ -12,14 +12,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * Single entry point for writing to the immutable stock ledger. Reused by the
- * POS, refunds, purchase-order receiving and reconciliation flows. Callers pass
- * a positive quantity; the action signs it according to the movement direction
- * so that products.current_stock = SUM(stock_movements.qty).
+ * Single entry point for writing to the immutable stock ledger. Reused by the POS, refunds,
+ * purchase-order receiving and reconciliation flows. Callers pass a positive quantity; the action
+ * signs it according to the movement direction so that products.current_stock =
+ * SUM(stock_movements.qty).
  *
- * Quantities are decimal since تاسك 51: a product priced per square metre moves
- * in fractions of a metre, so the ledger stores DECIMAL(12,2) and every quantity
- * is rounded to two places here — never left as a raw float.
+ * Quantities are decimal since Task 51: a product priced per square metre moves in fractions of a
+ * metre, so the ledger stores DECIMAL(12,2) and every quantity is rounded to two places here —
+ * never left as a raw float.
  */
 class RecordStockMovementAction
 {
@@ -46,8 +46,8 @@ class RecordStockMovementAction
                 'created_by' => $attributes['created_by'] ?? Auth::id(),
             ]);
 
-            // تصفير المخزون التجريبي (inventory:reset-trial) يُنزل كل الأرصدة
-            // دفعةً واحدة — لا تنبيهات «وصل الحد الأدنى» لكل منتج.
+            // Resetting trial stock (inventory:reset-trial) brings all balances down at once — no
+            // "reached the minimum" alert per product.
             if (! ($attributes['silent'] ?? false)) {
                 $this->maybeNotifyLowStock($product, $signedQty);
             }

@@ -32,19 +32,20 @@ class RefundPolicy
     }
 
     /**
-     * إنشاء مرتجع. المحاسب ممنوع منه **بعد اعتماد الفاتورة** (تاسك 42): بمجرد أن
-     * تصير الفاتورة مدفوعة يعود ردّ المال قراراً إدارياً لمدير الفرع، ويبقى
-     * للموظف صاحبها زرّ «استرجاع الفاتورة» المستقل (ServiceInvoicePolicy::
-     * returnInvoice) الذي لم يُمَس.
+     * Creating a refund. The accountant is barred from it **once the invoice is approved** (Task
+     * 42): as soon as the invoice is paid, giving money back becomes a management decision for the
+     * branch manager, and the owning employee keeps the separate "return invoice" button
+     * (ServiceInvoicePolicy::returnInvoice), which was not touched.
      *
-     * تاسك 199: المدفوعة جزئياً مثلها — الاسترجاع عليها بطلب الموظف وموافقة المحاسب.
+     * Task 199: a partially paid one is treated the same — it is returned by the employee's request
+     * and the accountant's approval.
      *
-     * تُستدعى بلا فاتورة من شاشة /refunds العامة، فيُسمح بالدخول ثم تُفحص كل
-     * فاتورة على حدة عند الحفظ — لذلك $invoice اختيارية.
+     * Called without an invoice from the general /refunds screen, so entry is allowed and each
+     * invoice is then checked separately on save — hence $invoice is optional.
      */
     public function create(User $user, ProductInvoice|ServiceInvoice|null $invoice = null): bool
     {
-        // تاسك 125: مراجع الحسابات يطّلع على المرتجعات ولا يُنشئها.
+        // Task 125: the auditor views refunds and does not create them.
         if (! $this->viewAny($user) || $user->roleName->isAuditor()) {
             return false;
         }
@@ -57,8 +58,8 @@ class RefundPolicy
     }
 
     /**
-     * عاجل (16/12/2026): تعديل مرتجعٍ مسجَّل أو التراجع عنه — لمدير النظام، ولمدير
-     * الفرع في فرعه. لا المحاسب ولا المراجع.
+     * Urgent (16/12/2026): editing or undoing a recorded refund — for the super admin, and for the
+     * branch manager in their branch. Not the accountant or the auditor.
      */
     public function revise(User $user, Refund $refund): bool
     {

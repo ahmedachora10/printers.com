@@ -17,21 +17,19 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * Full catalogue export: one flat sheet, one row per price. The owning
- * category and subcategory are repeated on every row so the file round-trips
- * through CatalogueImport. Categories/subcategories with no prices still get
- * a row (with empty price columns) so the structure is preserved.
+ * Full catalogue export: one flat sheet, one row per price. The owning category and subcategory are
+ * repeated on every row so the file round-trips through CatalogueImport. Categories/subcategories
+ * with no prices still get a row (with empty price columns) so the structure is preserved.
  *
- * تاسك 47 — the sheet holds **one owner's rows**: `$branchId = null` is the
- * shared catalogue, a branch id is that branch's own additions and price
- * overrides. Exporting only what the owner wrote is what makes the file safe
- * to re-import: dumping the effective view a branch *sees* would turn every
- * inherited row into a branch-owned duplicate on the way back in, quietly
- * cutting the branch off from later edits to the shared catalogue.
+ * Task 47 — the sheet holds **one owner's rows**: `$branchId = null` is the shared catalogue, a
+ * branch id is that branch's own additions and price overrides. Exporting only what the owner wrote
+ * is what makes the file safe to re-import: dumping the effective view a branch *sees* would turn
+ * every inherited row into a branch-owned duplicate on the way back in, quietly cutting the branch
+ * off from later edits to the shared catalogue.
  *
- * تاسك 122 — the category and subcategory pictures travel inside the sheet:
- * each is embedded in its own column on the first row that names it, which is
- * where CatalogueImport looks for it on the way back in.
+ * Task 122 — the category and subcategory pictures travel inside the sheet: each is embedded in its
+ * own column on the first row that names it, which is where CatalogueImport looks for it on the way
+ * back in.
  */
 class CatalogueExport implements FromCollection, ShouldAutoSize, WithColumnWidths, WithDrawings, WithHeadings, WithStyles
 {

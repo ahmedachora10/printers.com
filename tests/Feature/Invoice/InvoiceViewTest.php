@@ -262,7 +262,7 @@ describe('Invoice View (M13)', function () {
         $this->get(route('invoices.print', ['type' => 'service', 'id' => $invoice->id]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('invoices/print')
-                // العنوان يُشتق في الواجهة من الحالة: غير مدفوعة ⇒ «لم يتم التعميد»
+                // The title is derived in the UI from the status: unpaid ⇒ "not confirmed"
                 ->where('invoice.status', 'due')
                 ->where('invoice.branch.taxNumber', null)
                 ->where('zatcaQr', null));
@@ -284,7 +284,7 @@ describe('Invoice View (M13)', function () {
         $employee->addRole(Roles::EMPLOYEE->value);
         $invoice = makeServiceInvoice($this->branch, $employee);
 
-        // المدير هو من يطبع، والاسم المطبوع يبقى اسم صاحب الفاتورة.
+        // The manager is the one printing, and the printed name stays the invoice owner's.
         $this->get(route('invoices.print', ['type' => 'service', 'id' => $invoice->id]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('invoices/print')
@@ -311,11 +311,11 @@ describe('Invoice View (M13)', function () {
         $middle = makeServiceInvoice($this->branch, $colleague);
         $last = makeServiceInvoice($this->branch, $employee);
 
-        // مدير الفرع يرى الفرع كله.
+        // The branch manager sees the whole branch.
         $this->get(route('invoices.show', ['type' => 'service', 'id' => $first->id]))
             ->assertInertia(fn ($page) => $page->where('neighbours.prevId', null)->where('neighbours.nextId', $middle->id));
 
-        // الموظف يتخطّى فاتورة زميله كما في قائمته.
+        // The employee skips a colleague's invoice, as in their list.
         $this->actingAs($employee)
             ->get(route('invoices.show', ['type' => 'service', 'id' => $first->id]))
             ->assertInertia(fn ($page) => $page->where('neighbours.nextId', $last->id));
@@ -326,7 +326,7 @@ describe('Invoice View (M13)', function () {
         makeServiceInvoice($this->branch, $this->admin, ['status' => 'due', 'paid_at' => null]);
         $third = makeServiceInvoice($this->branch, $this->admin);
 
-        // القائمة مصفّاة على «مدفوعة» ⇒ التالية تتخطّى الآجلة.
+        // The list is filtered on "paid" ⇒ the next one skips the due invoice.
         $this->get(route('invoices.index', ['status' => 'paid']))->assertOk();
 
         $this->get(route('invoices.show', ['type' => 'service', 'id' => $first->id]))
@@ -353,7 +353,7 @@ describe('Invoice View (M13)', function () {
     });
 
     it('prints a refund notice with the VAT drawn out at the invoice rate (تاسك 150)', function () {
-        $invoice = makeServiceInvoice($this->branch, $this->admin); // 230 شاملة 30 ضريبة
+        $invoice = makeServiceInvoice($this->branch, $this->admin); // 230 including 30 VAT
         $refund = Refund::create([
             'branch_id' => $this->branch->id,
             'user_id' => $this->admin->id,
@@ -374,12 +374,12 @@ describe('Invoice View (M13)', function () {
                 ->where('notice.vatAmount', 15)
                 ->where('notice.netAmount', 100));
 
-        // مرتجعٌ لا يخصّ الفاتورة المذكورة في المسار.
+        // A refund that does not belong to the invoice named in the route.
         $other = makeServiceInvoice($this->branch, $this->admin);
         $this->get(route('invoices.refund-print', ['type' => 'service', 'id' => $other->id, 'refund' => $refund->id]))
             ->assertNotFound();
 
-        // فرعٌ آخر.
+        // Another branch.
         $outsider = User::factory()->create(['branch_id' => Branch::factory()->create()->id]);
         $outsider->addRole(Roles::ACCOUNTANT->value);
         $this->actingAs($outsider)

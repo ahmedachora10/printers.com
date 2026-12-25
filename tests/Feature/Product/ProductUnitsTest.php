@@ -19,8 +19,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * أجوبة العميل (5 ديسمبر 2026) — السؤال 1: المتر الطولي ووحدة شراء بمعامل
- * (كرتون = 12 قطعة، رول = 50 متراً). المخزون دائماً بوحدة المنتج.
+ * Client answers (5 December 2026) — question 1: the linear meter and a purchase unit with a factor
+ * (carton = 12 pieces, roll = 50 meters). Stock is always in the product's unit.
  */
 describe('Product units: linear metre and purchase unit', function () {
     beforeEach(function () {
@@ -85,7 +85,7 @@ describe('Product units: linear metre and purchase unit', function () {
     it('sells a linear product by its length only and draws metres from stock', function () use ($product) {
         $banner = $product(['pricing_type' => 'linear', 'selling_price' => 20], stock: 30);
 
-        // 250 سم × 2 قطعة = 5 م.ط × 20 = 100
+        // 250 cm × 2 pieces = 5 linear meters × 20 = 100
         $this->actingAs($this->accountant)->post(route('pos.product.store'), [
             'payment_method_id' => paymentMethodId(),
             'status' => 'paid',
@@ -124,7 +124,7 @@ describe('Product units: linear metre and purchase unit', function () {
         $this->actingAs($this->admin)->post(route('inventory.purchase-orders.store'), [
             'supplier_id' => $supplier->id,
             'order_date' => now()->format('Y-m-d'),
-            // 3 كراتين بـ 60 ر.س للكرتون
+            // 3 cartons at 60 SAR per carton
             'lines' => [['product_id' => $pens->id, 'ordered_qty' => 3, 'unit_cost' => 60]],
         ])->assertRedirect();
 
@@ -141,7 +141,7 @@ describe('Product units: linear metre and purchase unit', function () {
 
         $movement = StockMovement::where('product_id', $pens->id)->where('type', StockMovementTypeEnum::PURCHASE_IN)->firstOrFail();
 
-        // كرتونان × 12 = 24 قطعة، و60 ÷ 12 = 5 ر.س للقطعة
+        // Two cartons × 12 = 24 pieces, and 60 ÷ 12 = 5 SAR per piece
         expect($pens->refresh()->current_stock)->toEqual(24)
             ->and((float) $movement->unit_cost)->toEqual(5.0)
             ->and($line->refresh()->received_qty)->toEqual(2);

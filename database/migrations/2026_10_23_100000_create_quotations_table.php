@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * عروض الأسعار المستقلة (خدمات ومنتجات) — منفصلة عن الفواتير فلا تدخل
-     * مبيعاً ولا عمولة. `data` لقطة حاسبة الفاتورة كما حُسب العرض (الأسطر
-     * والإجماليات)، منها يُطبع العرض ويُعاد فتحه في نقطة البيع.
+     * Independent quotations (services and products) — separate from invoices, so they enter
+     * neither sales nor commission. `data` is a snapshot of the invoice calculator as the quotation
+     * was computed (lines and totals), from which it is printed and reopened in the POS.
      */
     public function up(): void
     {
@@ -24,7 +24,7 @@ return new class extends Migration
             $table->json('data');
             $table->decimal('total_amount', 12, 2);
             $table->text('rejection_reason')->nullable();
-            // الفاتورة الناتجة عن التحويل — جدولها يُعرف من `type`.
+            // The invoice resulting from the conversion — its table is known from `type`.
             $table->unsignedBigInteger('invoice_id')->nullable();
             $table->string('invoice_number')->nullable();
             $table->timestamps();

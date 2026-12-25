@@ -57,7 +57,7 @@ describe('ProductCategory Management', function () {
             'name'      => 'ورق طباعة',
             'is_active' => true,
         ]);
-        // تاسك 237: فئة مدير الفرع لفرعه.
+        // Task 237: the branch manager's category belongs to their branch.
         expect(ProductCategory::firstWhere('name', 'ورق طباعة')->branchIds())->toBe([$this->branch->id]);
     });
 
@@ -127,7 +127,7 @@ describe('ProductCategory Management', function () {
             ->assertForbidden();
     });
 
-    // ── تاسك 237: فئات لفرعٍ أو عدّة فروع ──────────────────────────
+    // ── Task 237: categories for one branch or several ──────────────────────────
 
     describe('branch scope', function () {
         beforeEach(function () {
@@ -145,7 +145,8 @@ describe('ProductCategory Management', function () {
             $category = ProductCategory::firstWhere('name', 'دروع');
             expect(collect($category->branchIds())->sort()->values()->all())->toBe([$this->branch->id, $this->otherBranch->id]);
 
-            // يراها الفرع الأول في خيارات المنتج، ولا يراها فرعٌ ثالث ولا يقبل الخادم معرّفها منه.
+            // The first branch sees it in the product options, and a third branch neither sees it
+            // nor has the server accept its id from it.
             $this->actingAs($this->branchAdmin)->get(route('inventory.products.index'))
                 ->assertInertia(fn ($page) => $page->where('categories', fn ($rows) => collect($rows)->pluck('id')->contains($category->id)));
 
@@ -185,17 +186,17 @@ describe('ProductCategory Management', function () {
             $this->put(route('product-categories.update', $mine), ['name' => 'z', 'branch_ids' => [$this->otherBranch->id]])
                 ->assertSessionHasNoErrors();
 
-            // branch_ids من مدير الفرع تُتجاهل.
+            // branch_ids from a branch manager are ignored.
             expect($mine->fresh()->branchIds())->toBe([$this->branch->id]);
         });
 
         it('keeps a name unique only where two scopes meet', function () {
             ProductCategory::factory()->forBranches($this->otherBranch->id)->create(['name' => 'أحبار']);
 
-            // فرعٌ آخر منفصل: مسموح.
+            // Another, separate branch: allowed.
             $this->post(route('product-categories.store'), ['name' => 'أحبار'])->assertSessionHasNoErrors();
 
-            // عامةٌ بالاسم نفسه تصادم الاثنين.
+            // A general one with the same name collides with both.
             $this->actingAs($this->superAdmin)
                 ->post(route('product-categories.store'), ['name' => 'أحبار', 'branch_ids' => []])
                 ->assertSessionHasErrors('name');

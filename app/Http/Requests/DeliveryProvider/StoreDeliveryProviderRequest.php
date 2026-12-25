@@ -14,8 +14,9 @@ class StoreDeliveryProviderRequest extends FormRequest
     }
 
     /**
-     * الفرع يُثبَّت من المستخدم لا من الطلب: مدير الفرع يكتب لفرعه وحده مهما
-     * أرسل. والسوبر أدمن وحده يختار الفرع — العمود إلزاميّ ولا فرع له هو.
+     * The branch is fixed from the user, not the request: a branch manager writes to theirs only
+     * whatever they send. Only the super admin picks a branch — the column is mandatory and they
+     * have none.
      */
     protected function prepareForValidation(): void
     {

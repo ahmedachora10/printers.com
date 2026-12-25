@@ -14,7 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** تاسك 257: راتبٌ يسري منذ زمن — يكفي اختبارات الشهر الواحد. */
+/** Task 257: a salary in effect for a long time — enough for the single-month tests. */
 function salaried(User $user, float $salary): User
 {
     $user->setSalary($salary, CarbonImmutable::parse('2000-01-01'));
@@ -161,7 +161,7 @@ describe('Commission System', function () {
     // ── MONTH RANGE (task 255) + SALARY HISTORY (task 257) ─────────
 
     it('sums a month range with each month at the salary it had then', function () {
-        // مثال العميل: 2,000 لشهرين ثم 2,500 ⇒ 6,500 للأشهر الثلاثة.
+        // The client's example: 2,000 for two months then 2,500 ⇒ 6,500 for the three months.
         $first = CarbonImmutable::now()->startOfMonth()->subMonths(2);
         $this->employee->setSalary(2000, $first);
         $this->employee->setSalary(2500, CarbonImmutable::now());
@@ -201,7 +201,7 @@ describe('Commission System', function () {
                 ->where('summary.totalSalaries', 6500)
                 ->where('summary.totalNet', 6900));
 
-        // المقلوب يُبدَّل، والشهر الأول وحده براتبه القديم.
+        // A reversed one is swapped, and the first month alone has its old salary.
         $this->get(route('commissions.index', ['month_from' => now()->format('Y-m'), 'month_to' => $first->format('Y-m')]))
             ->assertInertia(fn ($page) => $page
                 ->where('filters.monthFrom', $first->format('Y-m'))

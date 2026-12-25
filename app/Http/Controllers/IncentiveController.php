@@ -52,16 +52,16 @@ class IncentiveController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        // تاسك 74: الخصومات بندٌ مستقلّ يُعرض بجانب الخطط ولا يُعيد كتابة أي رقم
-        // منشور — لا عمولة ولا مكافأة. صفحتها الخاصّة كي لا يزاحم تصفيحُها تصفيحَ
-        // الخطط في الشاشة الواحدة.
+        // Task 74: deductions are a separate item shown beside the plans that rewrites no published
+        // figure — neither commission nor bonus. They have their own page parameter so their
+        // pagination does not collide with the plans' on the same screen.
         $deductionQuery = fn () => EmployeeDeduction::query()
             ->when($branchIds, fn ($q) => $q->whereIn('branch_id', $branchIds))
             ->when($scope['userIds'], fn ($q) => $q->whereIn('user_id', $scope['userIds']))
             ->deductedBetween($scope['from'], $scope['to']);
 
         $deductions = $deductionQuery()
-            // تاسك 126: `activities` لعارض التعديلات في نافذة التعديل.
+            // Task 126: `activities` for the changes viewer in the edit dialog.
             ->with(['user:id,name', 'branch:id,name', 'deductedBy:id,name', 'activities.causer:id,name'])
             ->latest('deducted_at')
             ->paginate(10, pageName: 'deductionsPage')
@@ -70,10 +70,11 @@ class IncentiveController extends Controller
         return Inertia::render('incentives/index', [
             'plans' => IncentivePlanResource::collection($plans),
             'deductions' => EmployeeDeductionResource::collection($deductions),
-            // الإجمالي يتبع التصفية لا كل التاريخ: رقمٌ أسفل جدولٍ مصفّى لا يقرؤه
-            // أحدٌ إلا على أنه مجموع ما يراه.
+            // The total follows the filter, not all of history: a number below a filtered table is
+            // only ever read as the sum of what is seen.
             'deductionsTotal' => (float) $deductionQuery()->sum('amount'),
-            // تاسك 253: قائمة تُضاف إليها — فتُقرأ من جدولها بترتيب الإضافة.
+            // Task 253: a list that can be added to — so it is read from its table in order of
+            // addition.
             'deductionReasons' => DeductionReason::query()->orderBy('id')->get()
                 ->map(fn (DeductionReason $r) => ['value' => (string) $r->id, 'label' => $r->name]),
             'employees' => $this->employees($branchId, $isSuper),

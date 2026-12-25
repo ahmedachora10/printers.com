@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** تاسك 121 — حفظ موازنات الأجهزة ليومٍ وفرع. المعتمَد مقفل. */
+/** Task 121 — save the device balances of one day and branch. An approved one is locked. */
 class SaveAccountReconciliationAction
 {
     /**
@@ -17,7 +17,8 @@ class SaveAccountReconciliationAction
     public function handle(int $branchId, string $date, array $devices, ?string $notes, User $actor): AccountReconciliation
     {
         return DB::transaction(function () use ($branchId, $date, $devices, $notes, $actor) {
-            // withTrashed: القيد الفريد لا يرى الحذف الناعم (نفس SettlementFileController).
+            // withTrashed: the unique constraint does not see soft deletes (same as
+            // SettlementFileController).
             $reconciliation = AccountReconciliation::withTrashed()->lockForUpdate()->firstOrCreate(
                 ['branch_id' => $branchId, 'date' => $date],
                 ['created_by' => $actor->id],
@@ -28,11 +29,13 @@ class SaveAccountReconciliationAction
                 throw ValidationException::withMessages(['devices' => 'المطابقة معتمدة — ألغِ الاعتماد أولاً']);
             }
 
-            // تاسك 146: طريقة الدفع ورقم الجهاز لقطةٌ من الجهاز لحظة الحفظ.
+            // Task 146: the payment method and device number are a snapshot of the device at save
+            // time.
             $known = NetworkDevice::query()->whereKey(array_column($devices, 'network_device_id'))->get()->keyBy('id');
 
-            // ponytail: صفوف ما قبل تاسك 146 (بلا جهاز) تبقى كما هي ولا تُحرَّر من الواجهة؛
-            // ترحيلٌ يربطها بجهاز إن احتاج العميل تصحيح يومٍ قديم.
+            // ponytail: rows from before Task 146 (no device) stay as they are and cannot be edited
+            // from the UI; add a migration linking them to a device if the client needs to correct
+            // an old day.
             $reconciliation->devices()->whereNotNull('network_device_id')->delete();
             $reconciliation->devices()->createMany(array_map(fn (array $d) => [
                 ...$d,

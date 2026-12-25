@@ -9,8 +9,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 
 /**
- * وحدات القياس — جدولٌ عامٌّ صغير (اسمٌ فقط) يديره السوبر أدمن من نافذة في
- * شاشة المنتجات. المسار محميّ بـ role:super-admin فلا سياسة منفصلة.
+ * Units of measure — a small general table (name only) managed by the super admin from a dialog on
+ * the products screen. The route is protected by role:super-admin, so there is no separate policy.
  */
 class ProductUnitController extends Controller
 {
@@ -30,7 +30,8 @@ class ProductUnitController extends Controller
 
     public function destroy(ProductUnit $productUnit): RedirectResponse
     {
-        // وحدةٌ عليها منتج (بيعاً أو شراءً، ولو محذوفاً) تبقى — تعطيله لا يحرّرها.
+        // A unit with a product on it (selling or purchase, even a deleted one) stays — disabling
+        // the product does not free it.
         $used = Product::withTrashed()
             ->where(fn ($q) => $q->where('unit_id', $productUnit->id)->orWhere('purchase_unit_id', $productUnit->id))
             ->exists();

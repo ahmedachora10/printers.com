@@ -57,35 +57,34 @@ class InvoiceListResource extends JsonResource
             && $user->roleName->isEmployee()
             && (int) $this->user_id === $user->id;
 
-        // A reviewer of service invoices — branch admin, accountant or super admin.
-        // They edit the customer inline (invoices.service.update-customer) and,
-        // since تاسك 70, the due invoice itself. Never employees. The server keeps
-        // the final, policy-aware say on either update.
+        // A reviewer of service invoices — branch admin, accountant or super admin. They edit the
+        // customer inline (invoices.service.update-customer) and, since Task 70, the due invoice
+        // itself. Never employees. The server keeps the final, policy-aware say on either update.
         $isReviewer = $user !== null
             && $type === InvoiceTypeEnum::SERVICE
             && ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->roleName->isAccountant());
 
         $canEditCustomer = $isReviewer;
 
-        // من يفتح شاشة التعديل الكاملة: المراجع ما لم يكن محاسباً. الخدمات
-        // والأسعار وتكلفة الخامات ليست للمحاسب — بيانات العميل وطريقة الدفع
-        // وحدهما، ولكلٍّ منهما زرّه. مرآةً لـServiceInvoicePolicy::update.
+        // Whoever opens the full edit screen: a reviewer unless an accountant. Services, prices and
+        // materials cost are not for the accountant — only customer data and payment method, each
+        // with its own button. Mirrors ServiceInvoicePolicy::update.
         $isFullEditor = $isReviewer && ! $user->roleName->isAccountant();
 
-        // Who may stamp "تم تسليم العمل" from the list, mirroring
-        // ServiceInvoicePolicy::deliver — the owning employee or a reviewer, on a
-        // service invoice that is still live and not delivered yet. The list row
-        // is a raw union record, not a model, hence the repetition.
+        // Who may stamp "work delivered" from the list, mirroring ServiceInvoicePolicy::deliver —
+        // the owning employee or a reviewer, on a service invoice that is still live and not
+        // delivered yet. The list row is a raw union record, not a model, hence the repetition.
         $canDeliver = $type === InvoiceTypeEnum::SERVICE
             && ($isOwnerEmployee || $isReviewer)
             && $this->delivered_at === null
             && $status !== InvoiceStatusEnum::CANCELLED
             && $status !== InvoiceStatusEnum::RETURNED;
 
-        // زرّ الاعتماد السريع (تاسك 88): مرآةً للميدلوير على invoices.service.pay
-        // وللحالة التي يقبلها ServiceInvoiceController::markPaid. المدفوعة جزئياً
-        // مستثناة عمداً — تُغلق بتسجيل دفعةٍ بالمتبقي لا باعتمادٍ مجمل، والمتحكّم
-        // يرفضها صراحةً. القرار النهائي يبقى للسياسة على الخادم.
+        // The quick approve button (Task 88): mirrors the middleware on invoices.service.pay and
+        // the status ServiceInvoiceController::markPaid accepts. A partially paid one is
+        // deliberately excluded — it is closed by recording a payment for the remainder, not by a
+        // blanket approval, and the controller explicitly refuses it. The final decision stays with
+        // the policy on the server.
         $canApprove = $isReviewer && $status === InvoiceStatusEnum::DUE;
 
         return [
@@ -101,26 +100,27 @@ class InvoiceListResource extends JsonResource
                 : [],
             'invoiceNumber' => $this->invoice_number,
             'totalAmount' => (float) $this->total_amount,
-            // ما حُصِّل وما بقي على العميل. الفاتورة التي سُدِّدت عند البيع لا تحمل
-            // صفوف دفعات، فالمحصَّل منها إجمالُها؛ والملغاة/المرتجعة لا مطالبة عليها.
+            // What was collected and what the customer still owes. An invoice paid at the sale
+            // carries no payment rows, so its collected amount is its total; and nothing is owed on
+            // a cancelled/returned one.
             'paidAmount' => $this->collectedAmount($status),
             'remainingAmount' => $this->remainingAmount($status),
-            // ما استُرجع من الفاتورة. المرتجع الكامل يقلب الحالة إلى «مرتجع»،
-            // أما الجزئي فيترك الفاتورة قائمةً — وهذا الرقم هو ما يُظهر أنّ
-            // عليها مرتجعاً بدل أن يمرّ صامتاً.
+            // What was refunded on the invoice. A full refund flips the status to "returned", while
+            // a partial one leaves the invoice standing — and this figure is what shows it has a
+            // refund instead of passing silently.
             'refundedAmount' => round((float) $this->refunded_amount, 2),
-            // تاسك 173: للمراجعين وحدهم (قاعدة InvoiceResource::showsInternalCostsTo)،
-            // وnull لفواتير المنتجات فتُعرض «—».
+            // Task 173: for reviewers only (the InvoiceResource::showsInternalCostsTo rule), and
+            // null for product invoices, so "—" is shown.
             'materialsTotal' => $this->when(
                 (bool) $user?->roleName?->seesInternalCosts(),
                 fn () => $type === InvoiceTypeEnum::SERVICE ? round((float) $this->materials_total, 2) : null,
             ),
-            // تاسك 148: شارة «طلب استرجاع — تحت المراجعة» في القائمة.
+            // Task 148: the "return request — under review" badge in the list.
             'hasPendingReturnRequest' => (int) $this->pending_return_requests > 0,
             'status' => $status->value,
             'statusLabel' => $status->label(),
-            // Feeds the tooltip on the "ملغاة" badge so the employee sees why
-            // their invoice was rejected without opening it (تاسك 18).
+            // Feeds the tooltip on the "cancelled" badge so the employee sees why their invoice was
+            // rejected without opening it (Task 18).
             'cancellationReason' => $this->cancellation_reason,
             'customerId' => $this->customer_id !== null ? (int) $this->customer_id : null,
             'customerName' => $this->customer_name,
@@ -134,8 +134,9 @@ class InvoiceListResource extends JsonResource
                 fn () => $this->branch_name,
             ),
             'createdAt' => $this->created_at,
-            // موعد تسليم العمل وحالته (تم التسليم / متأخر / اليوم / قادم) — فواتير
-            // الخدمات فقط. الصف يأتي من استعلام اتحاد خام، فالتاريخ نص يُحوّل هنا.
+            // The work delivery date and its status (delivered / overdue / today / upcoming) —
+            // service invoices only. The row comes from a raw union query, so the date is a string
+            // converted here.
             'deliveryAt' => $this->delivery_at,
             'deliveredAt' => $this->delivered_at,
             'deliveryStatus' => DeliveryStatusEnum::forInvoice(
@@ -143,16 +144,17 @@ class InvoiceListResource extends JsonResource
                 $this->delivery_at !== null ? CarbonImmutable::parse($this->delivery_at) : null,
                 $status,
             )?->value,
-            // زر «تم تسليم العمل» السريع في صف القائمة. الصف خام لا موديل، فتُكرَّر
-            // شروط ServiceInvoicePolicy::deliver هنا؛ الخادم يبقى صاحب القرار
-            // النهائي عند الضغط.
+            // The quick "work delivered" button on the list row. The row is raw, not a model, so
+            // ServiceInvoicePolicy::deliver's conditions are repeated here; the server keeps the
+            // final decision on press.
             'canDeliver' => $canDeliver,
-            // تاسك 70: يعدّل الفاتورة المعلّقة صاحبُها الموظف أو مدير الفرع —
-            // مرآةً لـServiceInvoicePolicy::update. والمحاسب يبقى له تعديل بيانات
-            // العميل هنا (canEditCustomer) لا الفاتورة نفسها.
+            // Task 70: a pending invoice is edited by its owning employee or the branch manager —
+            // mirroring ServiceInvoicePolicy::update. The accountant is left with editing customer
+            // data here (canEditCustomer), not the invoice itself.
             'canEdit' => (($isOwnerEmployee || $isFullEditor) && $status === InvoiceStatusEnum::DUE)
-                // وفي أي حالة، للنوعين: مدير الفرع ومدير النظام — مرآةُ update في
-                // السياستين عدا حارسَي دفعة المندوب والعمولة المصروفة.
+                // And in any status, for both types: the branch manager and super admin — a mirror
+                // of update in both policies except for the agent payout and paid commission
+                // guards.
                 || (($user?->roleName->isSuperAdmin() || $user?->roleName->isBranchAdmin())
                     && ! in_array($status->value, InvoiceStatusEnum::excludedFromRevenue(), true)),
             'canReturn' => $isOwnerEmployee
@@ -162,22 +164,23 @@ class InvoiceListResource extends JsonResource
             // disabled — so the row reads as "returned", not as "not yours".
             'returnLocked' => $isOwnerEmployee && $status === InvoiceStatusEnum::RETURNED,
             'canEditCustomer' => $canEditCustomer,
-            // طريقة الدفع في القائمة (تاسك 88) — «—» في الواجهة عند غيابها.
+            // The payment method in the list (Task 88) — "—" in the UI when absent.
             'paymentMethodName' => $this->payment_method_name,
             'canApprove' => $canApprove,
-            // ما ينقص الفاتورة قبل أن تُعتمد، فيُنقل المستخدم إلى شاشتها برسالةٍ
-            // تسمّي الناقص بدل أن يفشل الطلب صامتاً. عجز الخامات ليس منها: لا
-            // يُعرف إلا بمحاولة الاعتماد، وله حوار إقرارٍ في شاشة الفاتورة.
+            // What the invoice lacks before it can be approved, so the user is taken to its screen
+            // with a message naming what is missing instead of the request failing silently. A
+            // materials shortage is not among them: it is only known by attempting approval, and
+            // has an acknowledgement dialog on the invoice screen.
             'approveBlockedReason' => $canApprove ? $this->approveBlockedReason() : null,
-            // تاسك 100: رسائل المحادثة الداخلية غير المقروءة — يضعها المتحكّم بعد الترقيم.
+            // Task 100: unread internal thread messages — set by the controller after pagination.
             'unreadMessages' => (int) ($this->unread_messages ?? 0),
         ];
     }
 
     /**
-     * حارسا الاعتماد اللذان يمكن قراءتهما من صفّ القائمة: طريقة الدفع المحفوظة
-     * (تاسك 59) وإيصال التحويل حين تستلزمه الطريقة. مرآةُ
-     * ServiceInvoiceController::assertPaymentMethodChosen وassertReceiptAttached.
+     * The two approval guards that can be read from the list row: the saved payment method (Task
+     * 59) and the transfer receipt when the method requires it. Mirrors
+     * ServiceInvoiceController::assertPaymentMethodChosen and assertReceiptAttached.
      */
     private function approveBlockedReason(): ?string
     {
@@ -193,8 +196,8 @@ class InvoiceListResource extends JsonResource
     }
 
     /**
-     * ما حُصِّل من الفاتورة: مجموع دفعاتها إن وُجدت، وإلا إجمالُها إن كانت مسدَّدة.
-     * `paid_amount` يأتي من استعلام الاتحاد كمجموع صفوف invoice_payments.
+     * What was collected on the invoice: the sum of its payments if any, otherwise its total if it
+     * is paid. `paid_amount` comes from the union query as the sum of invoice_payments rows.
      */
     private function collectedAmount(InvoiceStatusEnum $status): float
     {
@@ -207,7 +210,10 @@ class InvoiceListResource extends JsonResource
         return $status === InvoiceStatusEnum::PAID ? round((float) $this->total_amount, 2) : 0.0;
     }
 
-    /** المتبقي على العميل — صفر للفاتورة الملغاة أو المرتجعة، فلا مطالبة عليها. */
+    /**
+     * What the customer still owes — zero for a cancelled or returned invoice, since nothing is
+     * owed on it.
+     */
     private function remainingAmount(InvoiceStatusEnum $status): float
     {
         if ($status === InvoiceStatusEnum::CANCELLED || $status === InvoiceStatusEnum::RETURNED) {

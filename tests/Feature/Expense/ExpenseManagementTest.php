@@ -42,7 +42,7 @@ describe('Expense Management', function () {
             ->assertInertia(fn ($page) => $page->component('expenses/index'));
     });
 
-    // ── تاسك 104: الشاشة تفتح على اليوم ───────────────────────────
+    // ── Task 104: the screen opens on today ───────────────────────────
 
     it('opens on today\'s expenses', function () {
         foreach ([today(), today()->subDay()] as $date) {
@@ -81,7 +81,7 @@ describe('Expense Management', function () {
                 ->where('filters.from', null)
                 ->where('filters.range', 'all'));
 
-        // المدى الصريح يغلب range=all العالق في الرابط.
+        // An explicit range beats a range=all stuck in the URL.
         $day = today()->subDays(3)->toDateString();
         $this->get(route('expenses.index', ['range' => 'all', 'from' => $day, 'to' => $day]))
             ->assertInertia(fn ($page) => $page->has('items.data', 1)->where('filters.range', null));
@@ -207,7 +207,7 @@ describe('Expense Management', function () {
 
         $this->post(route('expenses.store'), $payload)->assertSessionHasErrors(['paid_from']);
 
-        // تاسك 187: التحويل يحمل حساب الفرع البنكي.
+        // Task 187: the transfer carries the branch's bank account.
         $account = BankAccount::create(['branch_id' => $this->branch->id, 'name' => 'الحساب الرئيسي']);
 
         $this->post(route('expenses.store'), [...$payload, 'paid_from' => 'company_transfer', 'bank_account_id' => $account->id])

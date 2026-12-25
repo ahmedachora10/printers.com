@@ -75,7 +75,7 @@ interface Branch {
     name: string;
 }
 
-/** تاسك 265: صفّ «العرض الموحّد» — بطاقةٌ ورصيدها في كل فرعٍ مربوط (بمعرّف الفرع). */
+/** Task 265: a "unified view" row — a card and its balance in each linked branch (by branch id). */
 interface UnifiedRow {
     masterId: number;
     name: string;
@@ -86,16 +86,19 @@ interface UnifiedRow {
 
 interface Props {
     items: PaginatedProduct;
-    /** تاسك 266: نسبة التنبيه (الأصفر) من الإعدادات */
+    /** Task 266: the alert percentage (yellow) from the settings */
     stockWarningPct: number;
-    /** تاسك 267: يملك «طلب نقل إلى فرعي» */
+    /** Task 267: may request a transfer to their branch */
     canRequestTransfer: boolean;
-    /** تاسك 273: التحديد والتعديل الجماعي */
+    /** Task 273: selection and bulk editing */
     canBulkEdit: boolean;
-    /** تاسك 275: أعمدة الجدول كما حفظها المستخدم */
+    /** Task 275: the table's columns as the user saved them */
     columnPrefs: ColumnPrefs | null;
     unified: { branches: Branch[]; rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
-    /** تاسك 270: بطاقات أعلى الشاشة على نطاق فلتر الفروع — ProductController::stats() */
+    /**
+     * Task 270: the cards at the top of the screen, on the branch filter's scope —
+     * ProductController::stats()
+     */
     stats: {
         products: number;
         costValue: number;
@@ -107,10 +110,16 @@ interface Props {
     };
     categories: Category[];
     units: ProductUnit[];
-    /** تاسك 72: فروع السوبر أدمن ليختار نطاق التصدير/الاستيراد — null لمن ثُبِّت فرعه. */
+    /**
+     * Task 72: the super admin's branches, to choose the export/import scope — null for whoever is
+     * pinned to a branch.
+     */
     branches: Branch[] | null;
     ownBranchName?: string | null;
-    /** عمولات المنتج المربوط بخدمة — null لمن لا يدير الخدمات */
+    /**
+     * The commissions of the product linked to a service — null for whoever does not manage
+     * services
+     */
     commissionEditors: {
         branchEmployees: Record<number, BranchEmployee[]>;
         employeeCommissions: Record<number, EmployeeCommission[]>;
@@ -128,7 +137,7 @@ interface Props {
     };
 }
 
-/** تاسك 269: فلتر «حالة المخزون» — Product::applyStockFilter(). */
+/** Task 269: the "stock status" filter — Product::applyStockFilter(). */
 const STOCK_FILTERS = [
     { value: 'out', label: 'نافدة' },
     { value: 'low', label: 'تحت الحد الأدنى' },
@@ -140,7 +149,7 @@ const STOCK_FILTERS = [
     { value: 'below_cost', label: 'تُباع بأقل من التكلفة' },
     { value: 'no_movement', label: 'بلا أي حركة' },
 ];
-/** المدّة تخصّ ما يقيس البيع وحده. */
+/** The period concerns only what measures sales. */
 const PERIOD_STOCK_FILTERS = ['stagnant', 'top', 'least'];
 
 export default function ProductsIndex({
@@ -164,11 +173,12 @@ export default function ProductsIndex({
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Product | null>(null);
     const [deleting, setDeleting] = useState<Product | null>(null);
-    // تاسك 264: أرصدة البطاقة في كل الفروع — prop 261 نفسه (?master=)، لمدير النظام.
+    // Task 264: the card's balances in all branches — Task 261's own prop (?master=), for the super
+    // admin.
     const [stockOfId, setStockOfId] = useState<number | null>(null);
     const { masterBranches } = usePage<{ masterBranches?: ProductMaster | null }>().props;
     const allBranches = !!branches && !filters.branch;
-    // تاسك 273: المحدَّد يبقى عبر الصفحات؛ مفتاح الجدول يفرّغه بعد الاعتماد.
+    // Task 273: the selection stays across pages; the table's key empties it after approval.
     const [selected, setSelected] = useState<number[]>([]);
     const [bulkOpen, setBulkOpen] = useState(false);
     const [tableKey, setTableKey] = useState(0);
@@ -199,7 +209,7 @@ export default function ProductsIndex({
         });
     }
 
-    // إعادة تحويلٍ بعد إيقاف: النسبة السابقة جاهزة في الخانة.
+    // Converting again after a stop: the previous percentage is ready in the field.
     function openSellAsService(item: Product) {
         sellForm.setData('commission_pct', item.serviceCommissionPct ? String(item.serviceCommissionPct) : '');
         setSellingAsService(item);
@@ -252,7 +262,7 @@ export default function ProductsIndex({
                         ) : (
                             <span className="font-medium">{item.name}</span>
                         )}
-                        {/* منتج بالمتر (تاسك 51) — كمياته وسعره بالمتر المربع أو الطولي */}
+                        {/* A product by the meter (Task 51) — its quantities and price are per square or linear meter */}
                         {item.pricingType !== 'unit' && (
                             <span className="rounded-full border px-1.5 py-0.5 text-[10px] leading-4 font-medium text-sky-700 dark:text-sky-400">
                                 {item.pricingType === 'linear' ? 'م.ط' : 'م²'}
@@ -282,7 +292,7 @@ export default function ProductsIndex({
                 header: 'المخزون الحالي',
                 cell: (item) => (
                     <span className={cn('font-semibold', stockTone(item.currentStock, item.minStockLevel, stockWarningPct))}>
-                        {/* تاسك 267: الضغط على الرصيد — الحركة، أرصدة الفروع، طلب نقل، النقولات المعلّقة. */}
+                        {/* Task 267: clicking the balance — movements, branch balances, a transfer request, pending transfers. */}
                         <DropdownMenu dir="rtl">
                             <DropdownMenuTrigger className="cursor-pointer underline decoration-dotted underline-offset-4">
                                 {formatQty(item.currentStock)}
@@ -319,9 +329,9 @@ export default function ProductsIndex({
                         {item.pricingType !== 'unit' && (
                             <span className="text-muted-foreground text-xs"> {item.pricingType === 'linear' ? 'م' : 'م²'}</span>
                         )}
-                        {/* النقل بين الفروع: في الطريق إلى الفرع، خارج رصيده حتى يُستلم. */}
+                        {/* Transfers between branches: on its way to the branch, outside its balance until received. */}
                         {item.inTransit > 0 && <span className="block text-xs font-normal text-sky-700">+{formatQty(item.inTransit)} قيد النقل</span>}
-                        {/* تاسك 276: أجزاء الرصيد — المحجوز ينقص المتاح للبيع ولا ينقص الرصيد حتى يُسحب. */}
+                        {/* Task 276: the parts of the balance — what is reserved reduces what is available for sale and does not reduce the balance until drawn. */}
                         {item.reserved > 0 && (
                             <span className="block text-xs font-normal text-amber-700">
                                 محجوز {formatQty(item.reserved)} · متاح {formatQty(item.currentStock - item.reserved)}
@@ -337,7 +347,8 @@ export default function ProductsIndex({
             ...(filters.stock === 'top' || filters.stock === 'least'
                 ? [{ key: 'soldQty', header: `المباع (${filters.days ?? 30} يوماً)`, cell: (item: Product) => formatQty(item.soldQty ?? 0) }]
                 : []),
-            // تاسك 272: قيمة الراكد بالتكلفة، والفرع الأكثر استهلاكاً له — يُنبَّه ليطلب نقله.
+            // Task 272: the value of stagnant stock at cost, and the branch that consumes it most —
+            // alerted so it can request its transfer.
             ...(filters.stock === 'stagnant'
                 ? [
                       {
@@ -508,12 +519,14 @@ export default function ProductsIndex({
         router.get(inventory.products.index().url, buildQuery({ view: filterValues.view }, ''), { preserveState: true, replace: true });
     };
 
-    // تاسك 72: الاستيراد يهبط على فرعٍ واحد. السوبر أدمن يسمّيه في النافذة —
-    // وفلتر الشاشة مجرّد اقتراحٍ افتتاحي — ومدير الفرع يُقال له اسم فرعه.
+    // Task 72: the import lands on a single branch. The super admin names it in the dialog — the
+    // screen's filter is only an opening suggestion — and a branch manager is told their branch's
+    // name.
     const [importBranch, setImportBranch] = useState(filters.branch ?? '');
 
-    // يُصدّر ما تملك: فرع المدير، أو ما يرشّحه فلتر السوبر أدمن (وكل الفروع بلا فلتر).
-    // التصدير يتبع الشاشة: البحث والفلاتر نفسها، كل الصفحات.
+    // Exports what you own: the manager's branch, or what the super admin's filter selects (and all
+    // branches without a filter). The export follows the screen: the same search and filters, all
+    // pages.
     const exportUrl = productRoutes.export.url({ query: buildQuery(filterValues, search) });
 
     return (
@@ -537,7 +550,7 @@ export default function ProductsIndex({
                                 <History className="size-4" /> تحركات المخزون
                             </Link>
                         </Button>
-                        {/* السوبر أدمن وحده (branches ≠ null) — الوحدات عامة لكل الفروع. */}
+                        {/* The super admin alone (branches ≠ null) — units are general for every branch. */}
                         {branches && (
                             <Button variant="outline" size="sm" onClick={() => setUnitsOpen(true)}>
                                 <Ruler className="size-4" /> وحدات القياس
@@ -620,7 +633,8 @@ export default function ProductsIndex({
                                       },
                                   ]
                                 : []),
-                            // فلتر الفرع للسوبر أدمن وحده — من ثُبّت فرعه لا يرى إلا فرعه أصلاً.
+                            // The branch filter is for the super admin alone — whoever is pinned to
+                            // a branch sees only it anyway.
                             ...(branches
                                 ? [
                                       {
@@ -637,7 +651,7 @@ export default function ProductsIndex({
                     />
                 </div>
 
-                {/* تاسك 265: التبديل بين التفصيلي (صفٌّ لكل فرع) والموحّد (صفٌّ لكل بطاقة). */}
+                {/* Task 265: switching between the detailed view (a row per branch) and the unified one (a row per card). */}
                 <div className="mb-3 flex gap-1">
                     <Button size="sm" variant={unified ? 'outline' : 'default'} onClick={() => handleFilterChange('view', '')}>
                         تفصيلي

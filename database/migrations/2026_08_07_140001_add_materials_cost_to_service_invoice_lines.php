@@ -5,11 +5,12 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * لقطة تكلفة الخامات وقت الفوترة. تُخصم من نصيب السطر من قيمة الفاتورة الصافية
- * قبل احتساب عمولة الموظف، فلا يأخذ عمولة على تكلفة تحمّلها المركز.
+ * A snapshot of the materials cost at invoicing time. It is deducted from the line's share of the
+ * invoice's net value before computing the employee's commission, so they take no commission on a
+ * cost the center bore.
  *
- * materials_cost = للوحدة الواحدة، materials_total = × الكمية. يُخزَّن الإجمالي
- * غير مقصوص (تكلفة فعلية تُجمَّع في التقارير)؛ القصّ عند صفر يحدث في الحساب فقط.
+ * materials_cost = per unit, materials_total = × quantity. The total is stored unclamped (an actual
+ * cost summed in reports); clamping at zero happens in the computation only.
  */
 return new class extends Migration
 {

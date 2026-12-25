@@ -9,13 +9,12 @@ use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
 
 /**
- * An agent (مندوب) works with one or more branches, each on its own rate and
- * discount mode. The form posts those links as `branches[]`.
+ * An agent works with one or more branches, each on its own rate and discount mode. The form posts
+ * those links as `branches[]`.
  *
- * The flat `discount_mode` / `discount_type` / `rate` fields stay: they are the
- * agent's profile defaults, and when no `branches[]` is posted they also define
- * the single link for `branch_id` — which keeps every single-branch caller
- * working unchanged.
+ * The flat `discount_mode` / `discount_type` / `rate` fields stay: they are the agent's profile
+ * defaults, and when no `branches[]` is posted they also define the single link for `branch_id` —
+ * which keeps every single-branch caller working unchanged.
  */
 trait NormalizesAgentBranchTerms
 {
@@ -67,8 +66,8 @@ trait NormalizesAgentBranchTerms
             // Left null when absent so `required` still reports a missing rate
             // rather than silently reading as zero.
             'rate' => $row['rate'] ?? null,
-            // تاسك 69: an unchecked box posts nothing, and its absence means
-            // "do not deduct" — today's behaviour for every existing agent.
+            // Task 69: an unchecked box posts nothing, and its absence means "do not deduct" —
+            // today's behaviour for every existing agent.
             'deduct_materials' => (bool) ($row['deduct_materials'] ?? false),
         ], $branches));
 

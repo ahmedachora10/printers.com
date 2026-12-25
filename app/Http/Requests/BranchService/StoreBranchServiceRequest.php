@@ -32,10 +32,11 @@ class StoreBranchServiceRequest extends FormRequest
     {
         return [
             ...$this->noteExampleRules(),
-            // تاسك 241: شرائح السعر حسب الكمية.
+            // Task 241: price tiers by quantity.
             ...$this->priceTierRules(),
-            // خدمة مملوكة لهذا الفرع بعينه — لا تُربط خدمةُ فرعٍ آخر بفرعنا (تاسك 45).
-            // تاسك 236: والعامة يربطها السوبر أدمن وحده؛ مدير الفرع يحصل عليها بالاستيراد.
+            // A service owned by this very branch — another branch's service is not linked to ours
+            // (Task 45). Task 236: general ones are linked by the super admin alone; a branch
+            // manager gets them through import.
             'service_template_id' => [
                 'required',
                 Rule::exists('service_templates', 'id')
@@ -51,18 +52,18 @@ class StoreBranchServiceRequest extends FormRequest
             ],
             'base_commission_pct' => ['required', 'numeric', 'min:0', 'max:100'],
             'max_discount_pct' => ['required', 'numeric', 'min:0', 'max:100'],
-            // سقف سعر البيع وأرضيته (اختياريان): فارغٌ = مفتوح من تلك الجهة.
-            // معناهما يتبع نوع التسعير — سعر الوحدة لخدمة بالوحدة، وسعر المتر
-            // لخدمة بالمتر المربع.
+            // The selling price cap and floor (both optional): empty = open on that side. Their
+            // meaning follows the pricing type — the unit price for a per-piece service and the
+            // meter price for a square-meter one.
             'max_selling_price' => ['nullable', 'numeric', 'min:0'],
             'min_selling_price' => ['nullable', 'numeric', 'min:0', ...$this->sellingPriceFloorRules()],
             'pricing_type' => ['nullable', Rule::enum(ServicePricingTypeEnum::class)],
-            // تاسك 80: `price_per_sqm` يُقرأ «سعر وحدة القياس» — سعر المتر المربع
-            // للمربع وسعر المتر الطولي للطولي، فيلزم في التسعيرين معاً.
+            // Task 80: `price_per_sqm` reads as "unit price" — the square meter price for square
+            // and the linear meter price for linear, so it is required for both.
             'price_per_sqm' => ['nullable', 'required_if:pricing_type,sqm', 'required_if:pricing_type,linear', 'numeric', 'min:0'],
             'agent_commission_per_sqm' => ['nullable', 'numeric', 'min:0'],
-            // الخامات: مفتاح + تكلفة افتراضية للوحدة تُعبَّأ في نقطة البيع. صفر
-            // مقبول — يعني «لها خامات لكن المبلغ يُدخَل مع كل فاتورة».
+            // Materials: a switch + a default cost per unit filled in the POS. Zero is accepted —
+            // it means "it has materials but the amount is entered with each invoice".
             'has_materials' => ['boolean'],
             'materials_cost' => ['nullable', 'numeric', 'min:0'],
             'is_active' => ['boolean'],

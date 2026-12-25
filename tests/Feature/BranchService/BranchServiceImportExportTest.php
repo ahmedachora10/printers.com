@@ -19,11 +19,11 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 uses(RefreshDatabase::class);
 
 /**
- * تصدير/استيراد خدمات الفرع في ورقتين.
+ * Exporting/importing branch services in two sheets.
  *
- * كل ورقةٍ هنا تُبنى من عناوين التصدير نفسها لا من نصٍّ معاد كتابته: العناوين
- * العربية تُسلَّك إلى لاتينية عند القراءة، وهذا بالضبط ما جعل استيرادات سابقة
- * تُبلّغ بالنجاح وقد كتبت صفراً من الصفوف.
+ * Every sheet here is built from the export's own headings, not from retyped text: Arabic headings
+ * are slugged to latin when read, and that is exactly what made earlier imports report success
+ * having written zero rows.
  *
  * @param  array<int, array{title: string, headings: array<int, string>, rows: array<int, array<int, mixed>>}>  $sheets
  */
@@ -35,8 +35,8 @@ function branchServicesWorkbook(array $sheets): UploadedFile
     foreach ($sheets as $index => $sheet) {
         $worksheet = $spreadsheet->createSheet($index);
         $worksheet->setTitle($sheet['title']);
-        // strictNullComparison: بدونها تُعدّ الخليّة التي قيمتها 0 فارغةً فتُحذف،
-        // وعمود «نشط» كلّه أصفار وآحاد.
+        // strictNullComparison: without it a cell whose value is 0 counts as empty and is dropped,
+        // and the active column is all zeros and ones.
         $worksheet->fromArray([$sheet['headings'], ...$sheet['rows']], null, 'A1', true);
     }
 
@@ -58,7 +58,8 @@ function branchServicesSheet(array $services, ?array $commissions = null, ?array
         'rows' => $services,
     ]];
 
-    // الأوراق تُطابَق بالفهرس، فورقة المناديب تحتاج ورقة الموظفين قبلها ولو فارغة.
+    // Sheets are matched by index, so the agents sheet needs the employees sheet before it, even if
+    // empty.
     if ($commissions !== null || $agentCommissions !== null) {
         $sheets[] = [
             'title' => BranchServicesExport::COMMISSIONS_SHEET,
@@ -79,11 +80,13 @@ function branchServicesSheet(array $services, ?array $commissions = null, ?array
 }
 
 /**
- * صفُّ خدمةٍ كامل الأعمدة بقيمٍ افتراضية معقولة، يُعدَّل منه ما يخصّ الاختبار.
+ * A service row with all its columns at reasonable defaults, of which the test modifies what
+ * concerns it.
  *
- * الاتحاد `+` لا النثر `...`: النثر يعيد ترقيم المفاتيح الصحيحة فيلحق البدائل
- * بذيل الصف بدل أن تحلّ محلّ أعمدتها. وksort بعده لأن الاتحاد يحفظ المفاتيح ولا
- * يرتّبها — فبديلُ العمود الثاني كان يخرج أولاً ويصير اسمَ الخدمة.
+ * The union `+` rather than the spread `...`: spreading renumbers integer keys, so it appends the
+ * overrides to the end of the row instead of replacing their columns. ksort comes after it because
+ * the union keeps keys and does not order them — so an override of the second column used to come
+ * out first and become the service's name.
  *
  * @param  array<int, mixed>  $overrides
  * @return array<int, mixed>
@@ -92,17 +95,17 @@ function serviceRow(string $name, array $overrides = []): array
 {
     $row = $overrides + [
         0 => $name,
-        1 => '10.00',   // نسبة العمولة
-        2 => '5.00',    // أقصى خصم
-        3 => '',        // أعلى سعر
-        4 => '',        // أقل سعر
-        5 => 'بالوحدة', // نوع التسعير
-        6 => '0.00',    // سعر المتر
-        7 => '0.00',    // عمولة الوكيل للمتر
-        8 => 0,         // لها خامات
-        9 => '0.00',    // تكلفة الخامات
-        10 => '',       // أمثلة الملاحظات
-        11 => 1,        // نشط
+        1 => '10.00',   // Commission rate
+        2 => '5.00',    // Maximum discount
+        3 => '',        // Highest price
+        4 => '',        // Lowest price
+        5 => 'بالوحدة', // Pricing type
+        6 => '0.00',    // Meter price
+        7 => '0.00',    // Agent commission per meter
+        8 => 0,         // Has materials
+        9 => '0.00',    // Materials cost
+        10 => '',       // Note examples
+        11 => 1,        // Active
     ];
 
     ksort($row);
@@ -111,8 +114,9 @@ function serviceRow(string $name, array $overrides = []): array
 }
 
 /**
- * خدمةٌ مربوطة بفرع. الربط يمرّ بالعلاقة لا بـ`BranchService::create()`:
- * الموديل Pivot، فالإنشاء المباشر لا يُرجع مفتاحاً يُبنى عليه سطر عمولة.
+ * A service attached to a branch. The attachment goes through the relation rather than
+ * `BranchService::create()`: the model is a Pivot, so direct creation does not return a key to
+ * build a commission row on.
  *
  * @param  array<string, mixed>  $pivot
  */
@@ -232,7 +236,8 @@ describe('export', function () {
 });
 
 describe('import', function () {
-    // تاسك 236: ملفٌّ من فرعٍ آخر يُنشئ نسخاً خاصة بالفرع المستورِد، لا يربطه بالعامة.
+    // Task 236: a file from another branch creates the importing branch its own copies, and does
+    // not attach it to the general ones.
     it('creates its own copy of a general service the sheet names', function () {
         $general = ServiceTemplate::factory()->create(['name' => 'تغليف حراري']);
 
@@ -282,7 +287,8 @@ describe('import', function () {
             'file' => branchServicesSheet([serviceRow('خدمة الجيران')]),
         ])->assertOk();
 
-        // قالبٌ جديد مملوك لفرعنا، والقالب المجاور لم يُمسّ ولم يُربط.
+        // A new template owned by our branch, while the neighbouring template was neither touched
+        // nor attached.
         expect(ServiceTemplate::where('name', 'خدمة الجيران')->count())->toBe(2);
         $this->assertDatabaseHas('service_templates', [
             'name' => 'خدمة الجيران',
@@ -311,7 +317,7 @@ describe('import', function () {
             'max_selling_price' => 120,
         ]);
 
-        // ورقةٌ مقصوصة إلى عمودَين: الاسم والعمولة.
+        // A sheet trimmed to two columns: the name and the commission.
         $this->post(route('branch-services.import'), [
             'file' => branchServicesWorkbook([[
                 'title' => BranchServicesExport::SERVICES_SHEET,
@@ -346,7 +352,8 @@ describe('import', function () {
             ->and((float) $service->price_per_sqm)->toBe(25.0);
     });
 
-    // الشاشة تقبل سعر متر صفراً، فملفٌّ صدّرته خدمةٌ كهذه يعود كما خرج.
+    // The screen accepts a zero meter price, so a file exported by such a service comes back as it
+    // left.
     it('accepts a measured service whose unit price is zero', function (string $pricing, string $type) {
         $response = $this->post(route('branch-services.import'), [
             'file' => branchServicesSheet([serviceRow('بنر', [5 => $pricing, 6 => '0.00'])]),
@@ -361,8 +368,8 @@ describe('import', function () {
         'linear metre' => ['بالمتر الطولي', 'linear'],
     ]);
 
-    // تاسك 80: وحدة القياس الثالثة تدخل بنفس الورقة وبنفس العمود — «سعر المتر»
-    // يُقرأ سعر وحدة القياس أيّاً كانت، فلا عمود جديد ولا ورقة جديدة.
+    // Task 80: the third measuring unit comes in with the same sheet and column — the meter price
+    // is read as the measuring unit's price whichever it is, so no new column and no new sheet.
     it('reads a linear-metre service with its metre price', function () {
         $this->post(route('branch-services.import'), [
             'file' => branchServicesSheet([serviceRow('شريط', [5 => 'بالمتر الطولي', 6 => '5.00'])]),
@@ -403,8 +410,8 @@ describe('import', function () {
     it('imports a file exported before task 227, ignoring its «تحضير» column', function () {
         $headings = BranchServicesExport::serviceHeadings();
         array_splice($headings, 8, 0, ['تحضير']);
-        $row = serviceRow('تجليد', [8 => 1, 11 => 0]); // لها خامات = 1، نشط = 0
-        array_splice($row, 8, 0, [1]);                  // تحضير = 1
+        $row = serviceRow('تجليد', [8 => 1, 11 => 0]); // Has materials = 1, active = 0
+        array_splice($row, 8, 0, [1]);                  // Tahazir = 1
 
         $this->post(route('branch-services.import'), [
             'file' => branchServicesWorkbook([[
@@ -545,7 +552,7 @@ describe('preview', function () {
             ->assertForbidden();
     });
 
-    // تاسك 153: الورقة الثالثة — عمولات المناديب.
+    // Task 153: the third sheet — agent commissions.
     it('exports the agent commissions sheet', function () {
         $service = attachedService($this->branch, 'طباعة ملونة');
         AgentService::create([

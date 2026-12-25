@@ -25,7 +25,7 @@ export interface NetworkDevice {
     isDefault: boolean;
 }
 
-/** تاسك 243: branches فارغة = نوع عام لكل الفروع. */
+/** Task 243: empty branches = a general type for every branch. */
 export interface CardType extends BranchScoped {
     id: number;
     name: string;
@@ -39,11 +39,14 @@ interface Props {
     branches: { id: number; name: string }[];
     isSuperAdmin: boolean;
     canManageDevices: boolean;
-    /** تاسك 243: مدير الفرع يضيف أنواع فرعه أيضاً. */
+    /** Task 243: the branch manager adds their branch's types too. */
     canCreateCardTypes: boolean;
 }
 
-/** تاسك 146 — أجهزة الشبكة (لكل فرع، واحدٌ افتراضي) وأنواع البطاقات (عامة أو لفروع — تاسك 243). */
+/**
+ * Task 146 — network devices (per branch, one default) and card types (general or per branch — Task
+ * 243).
+ */
 export default function NetworkDevicesTab({
     devices,
     cardTypes,
@@ -207,7 +210,7 @@ function DeviceDialog({
         is_default: device?.isDefault ?? false,
     });
 
-    // طرق «شبكة» يراها فرع الجهاز: العامة + ما يخصّه.
+    // The "network" methods the device's branch sees: the general ones + its own.
     const methods = paymentMethods.filter(
         (m) => m.isNetwork && (!m.branches?.length || !isSuperAdmin || m.branches.some((b) => b.id === form.data.branch_id)),
     );
@@ -317,7 +320,7 @@ function CardTypeDialog({
     onClose,
 }: {
     cardType: CardType | null;
-    /** للسوبر أدمن وحده — مدير الفرع يُثبَّت على فرعه في الخادم. */
+    /** For the super admin alone — the branch manager is pinned to their branch on the server. */
     branches: { id: number; name: string }[] | null;
     onClose: () => void;
 }) {

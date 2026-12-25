@@ -9,9 +9,10 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 251 — صاحب عمولةٍ على سطر خدمة، بلقطة شروطه ومبلغه. للسطر أكثر من واحد،
- * كلٌّ على أساس السطر نفسه مستقلاً عن غيره. المبالغ تُجمع لكل مندوب في
- * service_invoice_agent.line_commission_amount، ومنه تُستحق وتُصرف.
+ * Task 251 — a commission owner on a service line, with a snapshot of their terms and amount. A
+ * line has more than one, each on the line's own base independently of the others. The amounts are
+ * summed per agent in service_invoice_agent.line_commission_amount, from which they fall due and
+ * are paid.
  */
 class ServiceInvoiceLineAgent extends Model
 {
@@ -35,7 +36,10 @@ class ServiceInvoiceLineAgent extends Model
         return $this->belongsTo(Agent::class, 'agent_id');
     }
 
-    /** مجموع عمولات المناديب لكل سطر — يُضمّ إلى service_invoice_lines بـ leftJoinSub. */
+    /**
+     * The sum of the agents' commissions per line — joined to service_invoice_lines with
+     * leftJoinSub.
+     */
     public static function totalsPerLine(): Builder
     {
         return DB::table('service_invoice_line_agents')

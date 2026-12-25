@@ -29,7 +29,7 @@ interface Props {
 }
 
 export default function RefundsIndex({ items, sourceTypes, filters }: Props) {
-    // تاسك 125: مراجع الحسابات يطّلع على المرتجعات ولا يُنشئها.
+    // Task 125: the auditor views refunds and does not create them.
     const canCreate = usePage<SharedData>().props.auth.role !== 'auditor';
     const [formOpen, setFormOpen] = useState(false);
     const [filterValues, setFilterValues] = useState<Record<string, string>>({
@@ -109,7 +109,7 @@ export default function RefundsIndex({ items, sourceTypes, filters }: Props) {
                 cell: (item) => (
                     <span className="flex items-center gap-1.5 text-sm">
                         {item.paymentMethodName ?? '—'}
-                        {/* تاسك 213: إيصال تحويل الردّ */}
+                        {/* Task 213: the refund's transfer receipt */}
                         <ReceiptLinks receipts={item.receipts} />
                     </span>
                 ),
@@ -149,7 +149,8 @@ export default function RefundsIndex({ items, sourceTypes, filters }: Props) {
                     </span>
                 ),
             },
-            // تاسك 150: إشعار المرتجع — والمراجع لا يطبع (من لا يُنشئ لا يطبع).
+            // Task 150: the refund note — and the auditor does not print (whoever does not create
+            // does not print).
             ...(canCreate
                 ? [
                       {

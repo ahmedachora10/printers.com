@@ -43,14 +43,16 @@ class CommissionReportController extends Controller
             'byDay' => $byDay,
             'lines' => $lines,
             'totals' => [
-                // تاسك 133: الإيراد يومي المحور (يوم الاعتماد)، فمجموع الأيام هو إجماليه.
+                // Task 133: revenue runs on a daily axis (the approval day), so the sum of the days
+                // is its total.
                 'revenue' => round($byDay->sum('revenue'), 2),
                 'collected' => round($byDay->sum('collected'), 2),
                 'vat' => round($byDay->sum('vat'), 2),
                 'invoiceCount' => $byDay->sum('invoiceCount'),
                 'afterMaterials' => round($byDay->sum('afterMaterials'), 2),
-                // بطاقة «إجمالي الإيرادات» (لقطة العميل): بعد الخامات و**كل** العمولات —
-                // تزيد على عمود afterMaterials بطرح عمولة الموظف أيضاً (1000 ⇒ 825).
+                // The "total revenue" card (client screenshot): after materials and **all**
+                // commissions — it goes beyond the afterMaterials column by also subtracting
+                // employee commission (1000 ⇒ 825).
                 'netRevenue' => round($byDay->sum('afterMaterials') - $byDay->sum('earned'), 2),
                 'earned' => (float) $summary->sum('earned'),
                 'productEarned' => round($summary->sum('productEarned'), 2),
@@ -76,7 +78,7 @@ class CommissionReportController extends Controller
                 ? []
                 : Branch::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'isSuperAdmin' => $scope['isSuper'],
-            // تاسك 211: الموظف يرى «المحصّل» مكان بطاقة «إجمالي الإيرادات».
+            // Task 211: the employee sees "collected" instead of the "total revenue" card.
             'isEmployee' => $scope['forcedUserId'],
         ]);
     }
@@ -92,11 +94,11 @@ class CommissionReportController extends Controller
     }
 
     /**
-     * Resolve the effective filter scope, folding role restrictions into the
-     * raw request filters. Employees are locked to their own rows; branch-admins
-     * and the auditor to their own branch. Only super-admin may pick freely.
+     * Resolve the effective filter scope, folding role restrictions into the raw request filters.
+     * Employees are locked to their own rows; branch-admins and the auditor to their own branch.
+     * Only super-admin may pick freely.
      *
-     * تاسك 246: الفرع والموظف قائمتان («3,7»)، فارغة = الكل.
+     * Task 246: branch and employee are lists ("3,7"), empty = all.
      *
      * @return array{isSuper: bool, branchIds: list<int>, userIds: list<int>, forcedBranchId: bool, forcedUserId: bool, from: ?Carbon, to: ?Carbon, status: string}
      */
@@ -151,16 +153,16 @@ class CommissionReportController extends Controller
             ->when($scope['to'], fn ($q) => $q->where('commission_ledger.earned_at', '<=', $scope['to']))
             ->when($scope['status'] === 'paid', fn ($q) => $q->whereNotNull('commission_ledger.paid_at'))
             ->when($scope['status'] === 'pending', fn ($q) => $q->whereNull('commission_ledger.paid_at'))
-            // "مرتجعة" is a view of what was reversed, so it keeps exactly the rows
-            // every other view drops.
+            // "Returned" is a view of what was reversed, so it keeps exactly the rows every other
+            // view drops.
             ->when($scope['status'] === 'returned',
                 fn ($q) => $q->whereExists(fn ($sub) => $this->returnedInvoiceSubquery($sub)));
     }
 
     /**
-     * Aggregate query: the ledger rows that still represent money, with the
-     * unpaid commission of returned invoices left out (تاسك 10). القاعدة نفسها
-     * يستدعيها التقرير اليومي عبر ExcludeReturnedCommission، فلا يفترقان.
+     * Aggregate query: the ledger rows that still represent money, with the unpaid commission of
+     * returned invoices left out (Task 10). The daily report calls the same rule through
+     * ExcludeReturnedCommission, so the two never diverge.
      *
      * @param  array<string, mixed>  $scope
      */
@@ -194,7 +196,7 @@ class CommissionReportController extends Controller
 
         // Columns read off the employee's own approved invoices, not the ledger.
         $invoiceSide = fn (int $userId) => [
-            // تاسك 174: نفس dailyRows مجمّعاً بالموظف، فيتطابق مجموعا الجدولين.
+            // Task 174: the same dailyRows grouped by employee, so the two tables' totals match.
             'revenue' => round(($revenue[$userId]['amount'] ?? 0.0) - ($refunds[$userId]['amount'] ?? 0.0), 2),
             'collected' => $collected[$userId]['amount'] ?? 0.0,
             'lineCommission' => $lineCommissions[$userId]['amount'] ?? 0.0,
@@ -232,8 +234,8 @@ class CommissionReportController extends Controller
      */
     private function ledgerSummaryRows(array $scope): Collection
     {
-        // أجوبة العميل (السؤال 5): عمولة المنتجات وحدها — صفٌّ لسطرٍ أو مساعدٍ
-        // خدمتُه مربوطة بمنتج. والباقي (خدمات، إحالات) عمولة خدمات.
+        // Client answers (question 5): product commission alone — a row for a line or helper whose
+        // service is linked to a product. The rest (services, referrals) is service commission.
         return $this->moneyQuery($scope)
             ->join('users', 'users.id', '=', 'commission_ledger.user_id')
             ->leftJoin('service_invoice_lines as pl', fn ($j) => $j
@@ -321,7 +323,8 @@ class CommissionReportController extends Controller
         }
 
         foreach ($days as $day => $row) {
-            // المرتجع يُطرح يوم تسجيله من «الإجمالي» (ملاحظات العميل 23/10/2026).
+            // A refund is subtracted from "total" on the day it was recorded (client notes
+            // 23/10/2026).
             $total = round(($revenue[$day]['total'] ?? 0.0) - ($refunds[$day] ?? 0.0), 2);
             $lineCommission = $lineCommissions[$day]['amount'] ?? 0.0;
             $materials = $lineCommissions[$day]['materials'] ?? 0.0;
@@ -331,12 +334,13 @@ class CommissionReportController extends Controller
                 'invoiceCount' => $revenue[$day]['count'] ?? 0,
                 'revenue' => $total,
                 'collected' => $collected[$day]['amount'] ?? 0.0,
-                // ضريبة ما حُصِّل، كعمود الضريبة في التقرير اليومي (تاسك 139).
+                // The VAT of what was collected, like the VAT column in the daily report (Task
+                // 139).
                 'vat' => $collected[$day]['vat'] ?? 0.0,
                 'lineCommission' => $lineCommission,
                 'materials' => $materials,
-                // تاسك 133 — مثال العميل: 1000 − 25 خامات − 50 خارجية = 925.
-                // عمولة الموظف لا تُطرح هنا.
+                // Task 133 — the client's example: 1000 − 25 materials − 50 external = 925.
+                // Employee commission is not subtracted here.
                 'afterMaterials' => round($total - $materials - $lineCommission, 2),
             ];
         }
@@ -347,19 +351,19 @@ class CommissionReportController extends Controller
     }
 
     /**
-     * Line-level detail: one row per ledger entry, resolved to its service
-     * invoice for drill-down (invoice number, service name, date).
+     * Line-level detail: one row per ledger entry, resolved to its service invoice for drill-down
+     * (invoice number, service name, date).
      *
-     * Unlike the aggregates this keeps the rows of returned invoices — they carry
-     * the "مرتجعة" badge, which is what explains why they are missing from the
-     * totals above them.
+     * Unlike the aggregates this keeps the rows of returned invoices — they carry the "returned"
+     * badge, which is what explains why they are missing from the totals above them.
      *
      * @param  array<string, mixed>  $scope
      * @return Collection<int, array<string, mixed>>
      */
     private function detailLines(array $scope): Collection
     {
-        // الصفّ لسطرٍ (صاحب الفاتورة) أو لمساعد — والفاتورة من أيّهما وُجد.
+        // The row belongs to a line (the invoice owner) or a helper — and the invoice comes from
+        // whichever is present.
         return $this->baseQuery($scope)
             ->whereIn('commission_ledger.invoice_line_type', [ServiceInvoiceLine::class, ServiceInvoiceHelper::class])
             ->join('users', 'users.id', '=', 'commission_ledger.user_id')
@@ -369,7 +373,7 @@ class CommissionReportController extends Controller
             ->leftJoin('service_invoice_helpers', fn ($j) => $j
                 ->on('service_invoice_helpers.id', '=', 'commission_ledger.invoice_line_id')
                 ->where('commission_ledger.invoice_line_type', ServiceInvoiceHelper::class))
-            // تاسك 251: عمولات أصحاب العمولة على السطر مجموعةً — قد يكونون أكثر من واحد.
+            // Task 251: the commissions of the line's owners summed — there may be more than one.
             ->leftJoinSub(ServiceInvoiceLineAgent::totalsPerLine(), 'la', 'la.service_invoice_line_id', '=', 'service_invoice_lines.id')
             ->join('service_invoices', 'service_invoices.id', '=', DB::raw('COALESCE(service_invoice_lines.invoice_id, service_invoice_helpers.service_invoice_id)'))
             ->leftJoin('branch_services as pbs', 'pbs.id', '=', DB::raw('COALESCE(service_invoice_lines.branch_service_id, service_invoice_helpers.branch_service_id)'))
@@ -394,8 +398,9 @@ class CommissionReportController extends Controller
                 'commission_ledger.paid_at as paid_at',
                 DB::raw('CASE WHEN pbs.product_id IS NULL THEN 0 ELSE 1 END as is_product'),
             ])
-            // ما حُصِّل على الفاتورة حتى الآن — منطق HasInvoicePayments::paidAmount():
-            // دفعاتها، وإلا إجماليها إن سُدِّدت عند البيع بلا صفوف دفعات.
+            // What was collected on the invoice so far — the logic of
+            // HasInvoicePayments::paidAmount(): its payments, or its total if it was paid at the
+            // sale without payment rows.
             ->selectRaw(
                 'COALESCE((SELECT SUM(ip.amount) FROM invoice_payments ip WHERE ip.invoice_type = ? AND ip.invoice_id = service_invoices.id),'
                 .' CASE WHEN service_invoices.status = ? THEN service_invoices.total_amount ELSE 0 END) as invoice_collected',
@@ -408,17 +413,18 @@ class CommissionReportController extends Controller
                 'userName' => $row->user_name,
                 'invoiceId' => (int) $row->invoice_id,
                 'invoiceNumber' => $row->invoice_number,
-                // تاسك 175: للمرجعية — يتكرّر على كل بنود الفاتورة فلا يُجمع.
+                // Task 175: for reference — it repeats on every line of the invoice, so it is not
+                // summed.
                 'invoiceTotal' => (float) $row->invoice_total,
                 'invoiceCollected' => (float) $row->invoice_collected,
                 'invoiceStatus' => $row->invoice_status,
                 'serviceName' => $row->service_name,
                 'isProduct' => (bool) $row->is_product,
-                // The مندوب's share of this same line — shown beside the
-                // employee's commission, never added to it.
+                // The agent's share of this same line — shown beside the employee's commission,
+                // never added to it.
                 'lineCommission' => (float) $row->agent_commission_amount,
-                // تكلفة خامات هذا السطر — خُصمت أصلاً من مبلغ العمولة المجاور،
-                // وتُعرض للتوضيح فقط.
+                // This line's materials cost — already subtracted from the commission amount next
+                // to it, and shown for clarity only.
                 'materials' => (float) $row->materials_total,
                 'amount' => (float) $row->amount,
                 'tierApplied' => $row->tier_applied !== null ? (int) $row->tier_applied : null,
@@ -433,17 +439,16 @@ class CommissionReportController extends Controller
     }
 
     /**
-     * Agent line-commissions ("للعمولات") on the invoices each employee raised.
+     * Agent line commissions on the invoices each employee raised.
      *
-     * This is money owed to the مندوب named on an invoice line, not to the
-     * employee, so it is read from service_invoice_lines and never from
-     * commission_ledger. It is summed off the lines rather than the
-     * service_invoice_agent pivot because the two hold the same total (the pivot
+     * This is money owed to the agent named on an invoice line, not to the employee, so it is read
+     * from service_invoice_lines and never from commission_ledger. It is summed off the lines
+     * rather than the service_invoice_agent pivot because the two hold the same total (the pivot
      * aggregates the lines per agent) and the lines also feed the detail rows.
      *
-     * Only approved invoices count, matching when the ledger records a
-     * commission as earned. The report's paid/pending status filter is a ledger
-     * concept and deliberately does not narrow this column.
+     * Only approved invoices count, matching when the ledger records a commission as earned. The
+     * report's paid/pending status filter is a ledger concept and deliberately does not narrow this
+     * column.
      *
      * @param  array<string, mixed>  $scope
      * @return Collection<int, array{userId: int, userName: string, amount: float}>
@@ -490,9 +495,9 @@ class CommissionReportController extends Controller
     }
 
     /**
-     * تاسك 133: إيراد الفواتير المعتمدة يومياً — شاملاً الضريبة، في يوم اعتمادها
-     * الذي تُؤرَّخ به العمولات الخارجية والخامات أيضاً. يُجمع من رأس الفاتورة لا
-     * من البنود، فلا يتكرّر total_amount بعدد بنودها.
+     * Task 133: daily revenue of approved invoices — VAT included, on their approval day, which
+     * also dates external commissions and materials. Summed from the invoice header rather than the
+     * lines, so total_amount does not repeat per line.
      *
      * @param  array<string, mixed>  $scope
      * @return array<string, array{count: int, total: float}> YYYY-MM-DD => totals
@@ -503,7 +508,7 @@ class CommissionReportController extends Controller
             ->groupBy(DB::raw('DATE('.self::APPROVED_AT.')'))
             ->get([
                 DB::raw('DATE('.self::APPROVED_AT.') as day'),
-                // صفّ لكل مشارك — فالفاتورة تُعدّ مرة واحدة.
+                // One row per participant — so an invoice is counted once.
                 DB::raw('COUNT(DISTINCT service_invoices.id) as invoice_count'),
                 DB::raw('COALESCE(SUM(service_invoices.total_amount * sp.factor), 0) as total'),
             ])
@@ -515,7 +520,7 @@ class CommissionReportController extends Controller
     }
 
     /**
-     * «المحصّل» وضريبته يومياً، كعمودَي التقرير اليومي.
+     * "Collected" and its VAT per day, like the two columns of the daily report.
      *
      * @param  array<string, mixed>  $scope
      * @return array<string, array{amount: float, vat: float}> YYYY-MM-DD => totals
@@ -573,10 +578,11 @@ class CommissionReportController extends Controller
     }
 
     /**
-     * ما حُصِّل فعلاً، على منوال DailyReportController::collectedDaily(): كل دفعة
-     * بيوم قبضها، والفاتورة المسدَّدة عند البيع بلا صفوف دفعات بكامل إجماليها يوم
-     * سدادها. ولأن الفرع الثاني يسقط بأول صفّ دفعة، لا تُحسب دفعةٌ مرتين حين
-     * يكتمل السداد. المرتجعة بالكامل خارجه كما هي خارج «الإجمالي».
+     * What was actually collected, like DailyReportController::collectedDaily(): each payment on
+     * the day it was received, and an invoice paid at the sale without payment rows for its full
+     * total on its paid day. Since the second branch drops out at the first payment row, no payment
+     * is counted twice when settlement completes. A fully returned one is excluded, as it is from
+     * "total".
      *
      * @param  array<string, mixed>  $scope
      */
@@ -593,7 +599,8 @@ class CommissionReportController extends Controller
                 'i.branch_id',
                 DB::raw('p.paid_at as collected_at'),
                 DB::raw('p.amount * sp.factor as amount'),
-                // تاسك 139: ضريبة الدفعة بنسبة فاتورتها. الضرب في 1.0 يمنع قسمة SQLite الصحيحة.
+                // Task 139: a payment's VAT at its invoice's rate. Multiplying by 1.0 prevents
+                // SQLite's integer division.
                 DB::raw('p.amount * sp.factor * i.vat_amount * 1.0 / NULLIF(i.total_amount, 0) as vat'),
             ]);
 
@@ -621,9 +628,9 @@ class CommissionReportController extends Controller
     }
 
     /**
-     * المرتجعات الجزئية، مؤرَّخةً بيوم تسجيلها، تُطرح من «الإجمالي». الفاتورة
-     * المرتجعة بالكامل خارج «الإجمالي» أصلاً (حالتها returned)، فلا يُطرح
-     * مرتجعها مرّةً ثانية.
+     * Partial refunds, dated on the day they were recorded, are subtracted from "total". A fully
+     * returned invoice is already outside "total" (its status is returned), so its refund is not
+     * subtracted a second time.
      *
      * @param  array<string, mixed>  $scope
      */
@@ -643,9 +650,9 @@ class CommissionReportController extends Controller
     }
 
     /**
-     * تاسك 206 — الفواتير المعتمدة مع صفّ لكل مشارك فيها (sp): المساعد يُنسب
-     * إليه من «الإجمالي» نصيبه وتُعدّ له الفاتورة، ويُطرح نصيبه من صاحبها.
-     * الخامات والعمولات الخارجية تبقى على صاحب الفاتورة.
+     * Task 206 — approved invoices with a row for each participant (sp): the helper is credited
+     * with their share of "total" and the invoice is counted for them, and their share is
+     * subtracted from its owner. Materials and external commissions stay with the invoice owner.
      *
      * @param  array<string, mixed>  $scope
      */
@@ -669,16 +676,17 @@ class CommissionReportController extends Controller
         return $this->approvedInvoiceQuery(
             DB::table('service_invoice_lines')
                 ->join('service_invoices', 'service_invoices.id', '=', 'service_invoice_lines.invoice_id')
-                // تاسك 251: صفٌّ واحد لكل سطر، فلا يتضاعف مجموع الخامات.
+                // Task 251: a single row per line, so the materials total is not multiplied.
                 ->leftJoinSub(ServiceInvoiceLineAgent::totalsPerLine(), 'la', 'la.service_invoice_line_id', '=', 'service_invoice_lines.id'),
             $scope,
         );
     }
 
     /**
-     * يوم الاعتماد = يوم أول دفعة، وإلا paid_at للمسدَّدة عند البيع — كما في
-     * DailyReportController::invoiceDaily(). **أول** دفعة لا آخرها: فاتورة العربون
-     * تدخل «الإجمالي» يوم عربونها بكامل قيمتها، ولا تقفز يوم اكتمال سدادها.
+     * Approval day = the day of the first payment, otherwise paid_at for one paid at the sale — as
+     * in DailyReportController::invoiceDaily(). The **first** payment, not the last: an invoice
+     * with a deposit enters "total" on its deposit day at full value, and does not jump to the day
+     * its settlement completes.
      */
     private const APPROVED_AT = 'COALESCE(fp.first_paid_at, service_invoices.paid_at)';
 

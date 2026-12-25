@@ -12,8 +12,8 @@ class SalesReportFilterRequest extends FormRequest
     }
 
     /**
-     * تاسك 124: الفرع يقبل عدّة معرّفات — `?branch=3,7` من الواجهة، أو مصفوفة،
-     * أو معرّفاً واحداً (الروابط المحفوظة). كلُّها تُطبَّع إلى قائمة.
+     * Task 124: branch accepts several ids — `?branch=3,7` from the UI, an array, or a single id
+     * (saved links). All are normalized to a list.
      */
     protected function prepareForValidation(): void
     {
@@ -37,7 +37,7 @@ class SalesReportFilterRequest extends FormRequest
             'branch' => ['nullable', 'array'],
             'branch.*' => ['integer', 'exists:branches,id'],
             'type' => ['nullable', 'in:all,product,service'],
-            // تاسك 106: يقرؤه تنزيل الإيصالات وحده.
+            // Task 106: read by the receipts download alone.
             'payment_method' => ['nullable', 'integer', 'exists:payment_methods,id'],
         ];
     }

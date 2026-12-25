@@ -3,10 +3,11 @@
 namespace App\Enums;
 
 /**
- * تاسك 110 — من أين دُفع المصروف. النقدي وحده يُطرح من «المتبقي من النقد» في
- * تقرير المبيعات؛ التحويل مصروفٌ فعلي للشركة لا يمسّ درج الكاشير.
+ * Task 110 — where the expense was paid from. Only cash is subtracted from "remaining cash" in the
+ * sales report; a transfer is a real company expense that does not touch the cashier's drawer.
  *
- * ليس `payment_method_id`: طرق الدفع تحصيلٌ من العميل، والعميل حدّد خيارين.
+ * It is not `payment_method_id`: payment methods collect from the customer, and the client
+ * specified two options.
  */
 enum ExpenseSourceEnum: string
 {

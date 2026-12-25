@@ -29,7 +29,7 @@ beforeEach(function () {
 afterEach(function () {
     File::delete(storage_path('app/deploy-options.json'));
 
-    // المُفسِّر يُحفظ في ذاكرة الصنف، فيتسرّب بين الاختبارات إن لم يُنسَ.
+    // The interpreter is kept in the class's memory, so it leaks between tests unless forgotten.
     PhpBinary::forget();
 });
 
@@ -73,7 +73,8 @@ it('لا يفتح بمفتاحٍ فارغ حين لا مفتاح مضبوطاً 
 
     $this->post(route('deployment.unlock'), ['token' => ''])->assertSessionHasErrors('token');
 
-    // ولمن دخل بحساب يُقال إنّ الخادم بلا مفتاح، فهو تشخيصٌ لا استطلاع.
+    // Whoever is logged in with an account is told that the server has no key, as that is
+    // diagnosis, not reconnaissance.
     $employee = User::factory()->create();
     $employee->addRole('employee');
 
@@ -85,8 +86,8 @@ it('لا يفتح بمفتاحٍ فارغ حين لا مفتاح مضبوطاً 
 it('لا يُفشي للزائر المجهول أنّ الخادم بلا مفتاح', function () {
     config()->set('deploy.token', null);
 
-    // النموذج يُعرض كأنّ ثمّة مفتاحاً، والخطأ واحدٌ في الحالتين، فلا يعرف
-    // الطارقُ أوقف على بابٍ بلا قفلٍ أم أخطأ المفتاح.
+    // The form is shown as if there were a key, and the error is the same in both cases, so whoever
+    // knocks does not know whether they stand at a door with no lock or got the key wrong.
     $this->get(route('deployment.index'))
         ->assertInertia(fn ($page) => $page->component('deployment/unlock')->where('configured', true));
 
@@ -114,8 +115,8 @@ it('يُغلق الفتح بالمفتاح بعد طول سكون', function () 
 it('يُجدّد المهلة بكلّ طلبٍ مأذون فلا تُقطع جلسةٌ عاملة', function () {
     $this->post(route('deployment.unlock'), ['token' => 'secret-token']);
 
-    // عشرون دقيقة، ثمّ زيارةٌ تُجدّد الختم، ثمّ عشرون أخرى: المجموع أربعون
-    // وهو فوق المهلة، والسكون المتّصل عشرون وهو دونها.
+    // Twenty minutes, then a visit renewing the stamp, then another twenty: the total is forty,
+    // which is above the timeout, while the continuous idleness is twenty, which is below it.
     $this->travel(20)->minutes();
     $this->get(route('deployment.index'))
         ->assertInertia(fn ($page) => $page->component('deployment/index')->etc());
@@ -146,7 +147,7 @@ it('يُنبّه المديرين العامّين بعد تكرار المحا�
 
     Notification::assertSentTo($this->superAdmin, DeployUnlockAttemptsNotification::class);
 
-    // ولا يُعاد الخبر على كلّ محاولةٍ بعده.
+    // The news is not repeated on every attempt after it.
     Notification::fake();
     $this->post(route('deployment.unlock'), ['token' => 'wrong-4']);
     Notification::assertNothingSent();
@@ -172,7 +173,8 @@ it('يُنفّذ لحامل المفتاح ويُسجّله بابه في الس
     $response = $this->post(route('deployment.run'), ['dryRun' => true]);
     $response->assertOk();
 
-    // سجلّ النشاط يُكتب داخل الدفق، فلا يوجد قبل أن يُقرأ المحتوى.
+    // The activity log is written inside the stream, so it does not exist before the content is
+    // read.
     $response->streamedContent();
 
     $this->assertDatabaseHas('activity_log', [

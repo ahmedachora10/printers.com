@@ -6,7 +6,10 @@ use App\Models\PaymentMethod;
 use App\Rules\VisibleToBranch;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** تاسك 187 — إضافة/تعديل حساب بنكي. غير المدير العام مثبَّتٌ على فرعه مهما أرسل. */
+/**
+ * Task 187 — add/edit a bank account. Anyone but the super admin is pinned to their branch whatever
+ * they send.
+ */
 class SaveBankAccountRequest extends FormRequest
 {
     protected function prepareForValidation(): void
@@ -26,7 +29,8 @@ class SaveBankAccountRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'bank_name' => ['nullable', 'string', 'max:100'],
             'iban_last4' => ['nullable', 'digits:4'],
-            // تاسك 234: طريقة الدفع المقابلة في تقرير المبيعات — عامة أو من فرع الحساب نفسه.
+            // Task 234: the matching payment method in the sales report — general or of the
+            // account's own branch.
             'payment_method_id' => ['nullable', 'integer', new VisibleToBranch(PaymentMethod::class, $this->integer('branch_id'))],
         ];
     }

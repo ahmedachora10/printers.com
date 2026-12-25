@@ -23,17 +23,17 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     branchServiceId: number | null;
     serviceName: string;
-    /** خدمة بالمتر المربع/الطولي — وحدها تقبل عمولة «لكل وحدة قياس» */
+    /** A service by the square/linear meter — only it accepts a "per measuring unit" commission */
     measured: boolean;
     agents: BranchAgent[];
     /** Existing per-agent terms for the selected service. */
     current: AgentCommission[];
 }
 
-// النوع '' = بلا إعداد — الموظف يكتب العمولة يدوياً في نقطة البيع.
+// Type '' = no setting — the employee types the commission by hand in the POS.
 type TermMap = Record<number, { type: LineAgentCommissionType | ''; value: string }>;
 
-/** «لكل وحدة قياس» للخدمة بالمتر وحدها، أو لقيمةٍ محفوظة بها سلفاً. */
+/** "Per measuring unit" for a service by the meter alone, or for a value already saved with it. */
 export function AgentCommissionTypeSelect({
     value,
     measured,
@@ -57,7 +57,7 @@ export function AgentCommissionTypeSelect({
     );
 }
 
-/** قيمة العمولة — معطّلة ما لم يُختر نوع. */
+/** The commission value — disabled unless a type is chosen. */
 function AgentCommissionValueInput({
     type,
     value,
@@ -96,10 +96,14 @@ function buildTerms(agents: BranchAgent[], current: AgentCommission[]): TermMap 
     );
 }
 
-/** تاسك 153 — عمولة كل مندوب على خدمة فرع، على منوال «عمولات الموظفين». */
+/**
+ * Task 153 — each agent's commission on a branch service, along the lines of the employee
+ * commissions dialog.
+ */
 export default function BranchServiceAgentsModal({ open, onOpenChange, branchServiceId, serviceName, measured, agents, current }: Props) {
     const [terms, setTerms] = useState<TermMap>(() => buildTerms(agents, current));
-    // تاسك 278: تعديلٌ جماعي — نوعٌ وقيمة للمحدَّدين (والنوع الفارغ يعيدهم «يكتبها الموظف»).
+    // Task 278: bulk edit — a type and value for the selected ones (and an empty type returns them
+    // to "typed by the employee").
     const [selected, setSelected] = useState<number[]>([]);
     const [bulk, setBulk] = useState<TermMap[number]>({ type: '', value: '' });
     const { transform, put, processing, errors } = useForm({});

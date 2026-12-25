@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\DB;
 class CreateProductAction
 {
     /**
-     * بطاقةٌ رئيسية واحدة وصفٌّ لكل فرع — الصف الأول ينشئ البطاقة
-     * (Product::creating) وما بعده يُربط بها، فيحمل كلُّ الفروع رمزاً واحداً.
-     * السعر والحد الأدنى والتفعيل والتكلفة ملك كل فرع.
+     * One master card and one row per branch — the first row creates the card (Product::creating)
+     * and the rest are linked to it, so every branch carries the same SKU. Price, minimum,
+     * activation and cost belong to each branch.
      *
      * @param  array<string, mixed>  $data
      * @param  array<int, int>  $branchIds
@@ -25,7 +25,8 @@ class CreateProductAction
             $masterId = $data['product_master_id'] ?? null;
 
             return collect($branchIds)->map(function (int $branchId) use ($data, &$masterId) {
-                // تاسك 260: فرعٌ أُلغي ربطه يُسترجع صفّه بحركاته — UNIQUE(sku, branch_id) يشمل المحذوف.
+                // Task 260: a branch that was unlinked gets its row restored with its movements —
+                // UNIQUE(sku, branch_id) includes the deleted ones.
                 $trashed = $masterId ? Product::onlyTrashed()->where('product_master_id', $masterId)->where('branch_id', $branchId)->first() : null;
                 if ($trashed) {
                     $trashed->fill($data)->restore();

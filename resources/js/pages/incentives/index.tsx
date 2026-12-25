@@ -41,7 +41,7 @@ const STATUS_VARIANT: Record<string, 'secondary' | 'default' | 'outline' | 'dest
 
 interface Props {
     plans: PaginatedIncentivePlan;
-    /** تاسك 74: سجل الخصومات — بند مستقل تحت الحوافز. */
+    /** Task 74: the deductions log — a separate item below incentives. */
     deductions: PaginatedEmployeeDeduction;
     deductionsTotal: number;
     deductionReasons: DeductionReasonOption[];
@@ -75,7 +75,7 @@ export default function IncentivesIndex({
     const [deleting, setDeleting] = useState<IncentivePlan | null>(null);
     const [paying, setPaying] = useState<IncentivePlan | null>(null);
     const [deductionOpen, setDeductionOpen] = useState(false);
-    // تاسك 126: نفس النافذة للتسجيل والتعديل — القيد المفتوح أو null.
+    // Task 126: the same dialog for recording and editing — the open entry or null.
     const [editingDeduction, setEditingDeduction] = useState<EmployeeDeduction | null>(null);
     const [deletingDeduction, setDeletingDeduction] = useState<EmployeeDeduction | null>(null);
 
@@ -125,14 +125,14 @@ export default function IncentivesIndex({
             {
                 key: 'target',
                 header: 'الهدف',
-                // ذات الشرائح: كل عتبة بمكافأتها، والمبلوغة بخطٍّ عريض.
+                // One with tiers: each threshold with its bonus, and the reached one in bold.
                 cell: (p) =>
                     p.tiers.length > 1 ? (
                         <div className="space-y-0.5 text-xs tabular-nums">
                             {p.tiers.map((t, i) => (
                                 <div key={t.threshold} className={t.reached ? 'font-semibold' : 'text-muted-foreground'}>
                                     {formatCurrency(t.threshold)} ← {formatCurrency(t.bonus)}
-                                    {/* تاسك 214: كل شريحة بحالة صرفها. */}
+                                    {/* Task 214: each tier with its payment status. */}
                                     {t.paidAt && (
                                         <span className="mr-1 font-normal text-green-600" title={`${t.paidAt} — ${t.paidBy ?? ''}`}>
                                             ✓ تم الصرف
@@ -167,7 +167,7 @@ export default function IncentivesIndex({
                     <div className="text-sm">
                         <span className="font-semibold tabular-nums">{formatCurrency(p.bonusAmount)}</span>
                         <span className="text-muted-foreground mr-1 text-xs">({p.bonusTypeLabel})</span>
-                        {/* تاسك 230: ما صُرف قبل التاسك بالتجميع قد يفوق المستحق — لا يُستردّ، ويُعرض. */}
+                        {/* Task 230: what was paid by accumulation before the task may exceed what is due — it is not reclaimed, and is shown. */}
                         {p.paidAmount !== null && p.paidAmount !== p.bonusAmount && (
                             <div className="text-muted-foreground text-xs tabular-nums">صُرف {formatCurrency(p.paidAmount)}</div>
                         )}
@@ -188,7 +188,7 @@ export default function IncentivesIndex({
                 headerClassName: 'w-32',
                 cell: (p) => (
                     <div className="flex items-center justify-end gap-2">
-                        {/* تاسك 230: زرّ واحد على أعلى شريحة مبلوغة. */}
+                        {/* Task 230: a single button on the highest reached tier. */}
                         {p.payableNow > 0 && (
                             <Button size="sm" onClick={() => setPaying(p)}>
                                 <Wallet className="h-3.5 w-3.5" /> صرف{p.tiers.length > 1 && ` ش${p.reachedTier}`}
@@ -285,8 +285,9 @@ export default function IncentivesIndex({
         [isSuperAdmin],
     );
 
-    // نفس آليّة تصفية التقارير: الفروق كلها في الحقول، فلا نسخةَ ثانية من منطق
-    // المسوّدة والتنقّل. والمدى هنا يبدأ فارغاً — القائمة تُفتح على كل الفترات.
+    // The same filtering mechanism as the reports: all the differences are in the fields, so there
+    // is no second copy of the draft and navigation logic. The range here starts empty — the list
+    // opens on all periods.
     const defaults = useMemo<FilterValues>(() => ({ from: '', to: '', employee: '', branch: '', status: '' }), []);
 
     const applied: FilterValues = {
@@ -384,11 +385,9 @@ export default function IncentivesIndex({
                     onPageChange={(page) => router.reload({ data: { page } })}
                 />
 
-                {/*
-                    تاسك 74: الخصومات. بندٌ مستقلّ عمداً — لا يُنقص صفّاً في
-                    commission_ledger ولا مكافأةً مصروفة، فكلاهما جدولٌ غير قابل
-                    للتعديل. يُعرض هنا بجانب المستحق ولا يُعيد كتابة رقمٍ منشور.
-                */}
+                {/* Task 74: deductions. Deliberately a separate item — it reduces neither a row in
+                    commission_ledger nor a paid bonus, since both are immutable tables. It is shown
+                    here next to what is due and rewrites no published figure. */}
                 <div className="mt-10 mb-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 className="text-xl font-bold">الخصومات</h2>
@@ -490,8 +489,8 @@ export default function IncentivesIndex({
             <PayBonusModal key={paying?.id ?? 'none'} open={!!paying} onOpenChange={(open) => !open && setPaying(null)} plan={paying} />
 
             <DeductionFormModal
-                // تاسك 126: مفتاحٌ لكل قيد — يُعيد تركيب النافذة فتُبتدأ حقولها
-                // من الصفّ المفتوح، بلا تصفيرٍ يدويّ في useEffect.
+                // Task 126: a key per entry — it remounts the dialog so its fields are initialized
+                // from the open row, without a manual reset in useEffect.
                 key={editingDeduction?.id ?? 'new'}
                 open={deductionOpen}
                 onOpenChange={setDeductionOpen}

@@ -5,8 +5,8 @@ namespace App\Enums;
 use Carbon\CarbonInterface;
 
 /**
- * حالة موعد تسليم العمل للعميل مقارنةً باليوم. الاشتقاق الوحيد لها هو
- * `forInvoice()` — تستخدمه الموارد وقائمة الفواتير معاً حتى لا يتفرّع المنطق.
+ * The status of the work delivery date relative to today. `forInvoice()` is its only derivation —
+ * used by both the resources and the invoice list so the logic does not fork.
  */
 enum DeliveryStatusEnum: string
 {
@@ -26,12 +26,12 @@ enum DeliveryStatusEnum: string
     }
 
     /**
-     * حالة الموعد لفاتورة: null إن كانت الفاتورة ملغاة أو مرتجعة — فلم يعد لها
-     * عمل يُنتظر تسليمه — أو إن لم يُحدَّد موعد ولم تُسلَّم بعد.
+     * An invoice's delivery status: null if it is cancelled or returned — it no longer has work
+     * awaiting delivery — or if no date was set and it was not delivered yet.
      *
-     * التسليم الفعلي (`delivered_at`) له الأسبقية على الموعد المتوقَّع: فاتورة
-     * سُلّمت متأخرةً تُقرأ «تم تسليم العمل» لا «متأخر عن موعده»، وفاتورة سُلّمت
-     * بلا موعد مجدوَل تحمل الحالة كذلك.
+     * Actual delivery (`delivered_at`) takes precedence over the expected date: an invoice
+     * delivered late reads "work delivered", not "overdue", and one delivered without a scheduled
+     * date carries the status as well.
      */
     public static function forInvoice(
         ?CarbonInterface $deliveredAt,

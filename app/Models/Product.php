@@ -27,8 +27,9 @@ class Product extends Model
     use HasFactory, LogsActivity, SoftDeletes;
 
     /**
-     * أجوبة العميل (السؤال 2): سجلٌّ بكل تعديلٍ على المنتج ومن أجراه — السعر
-     * والتكلفة أولاً. الرصيد مشتقٌّ من الحركات (ولها سجلّها) فلا يُسجَّل هنا.
+     * Client answers (question 2): a log of every edit to the product and who made it — price and
+     * cost above all. The balance is derived from movements (which have their own log), so it is
+     * not logged here.
      */
     public function getActivitylogOptions(): LogOptions
     {
@@ -41,10 +42,10 @@ class Product extends Model
     }
 
     /**
-     * خدمة الفرع المربوطة تتبع المنتج عند كل حفظ — من نافذة التعديل وزر الحالة
-     * والاستيراد معاً — وتُعطَّل بحذفه.
+     * The linked branch service follows the product on every save — from the edit dialog, the
+     * status button and the import alike — and is disabled when it is deleted.
      */
-    /** صفوفٌ تُكتب من البطاقة نفسها — لا تُعاد إليها. */
+    /** Rows written from the card itself — not sent back to it. */
     private static bool $fromMaster = false;
 
     /** @template T @param callable(): T $callback @return T */
@@ -62,8 +63,8 @@ class Product extends Model
 
     protected static function booted(): void
     {
-        // كل صفّ فرعٍ له بطاقة: المعطاة، أو التي يطابقها رمزه/اسمه، أو جديدة منه.
-        // والحقول المشتركة تُؤخذ من البطاقة لا من الصف.
+        // Every branch row has a card: the one given, or the one its SKU/name matches, or a new one
+        // made from it. Shared fields are taken from the card, not the row.
         static::creating(function (Product $product): void {
             $master = $product->product_master_id !== null
                 ? ProductMaster::findOrFail($product->product_master_id)
@@ -77,14 +78,15 @@ class Product extends Model
             $product->fill($master->only(ProductMaster::SHARED));
         });
 
-        // تعديل حقلٍ مشترك على صف فرع = تعديل البطاقة، فيسري على كل فروعها.
+        // Editing a shared field on a branch row = editing the card, so it applies to all its
+        // branches.
         static::updated(function (Product $product): void {
             if (! self::$fromMaster && $product->product_master_id !== null && $product->wasChanged(ProductMaster::SHARED)) {
                 $product->master->update($product->only(ProductMaster::SHARED));
             }
         });
 
-        // لا عند كل حركة مخزون: recalculateStock() يحفظ المنتج أيضاً.
+        // Not on every stock movement: recalculateStock() saves the product too.
         static::saved(function (Product $product): void {
             if ($product->wasChanged(['name', 'pricing_type', 'selling_price', 'price_tiers', 'cost_price', 'is_active', 'deleted_at'])) {
                 app(SellProductAsServiceAction::class)->sync($product);
@@ -119,10 +121,11 @@ class Product extends Model
         'purchase_unit_factor' => 'float',
         'cost_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
-        // تاسك 241: شرائح السعر حسب الكمية — App\Support\PriceTiers.
+        // Task 241: price tiers by quantity — App\Support\PriceTiers.
         'price_tiers' => 'array',
-        // كميات المخزون عشرية منذ تاسك 51 — المنتج المسعّر بالمتر المربع يُخصم
-        // بكسور المتر. تُقرأ float لا decimal:2 لأنها أرقام حساب لا مبالغ تُعرض.
+        // Stock quantities are decimal since Task 51 — a product priced by the square meter is
+        // deducted in fractions of a meter. They are read as float rather than decimal:2 because
+        // they are figures for computation, not amounts for display.
         'min_stock_level' => 'float',
         'current_stock' => 'float',
         'is_active' => 'boolean',
@@ -153,7 +156,8 @@ class Product extends Model
     }
 
     /**
-     * وحدة الشراء — اختيارية، ومعاملها كم وحدةَ مخزونٍ فيها (كرتون = 12 قطعة).
+     * The purchase unit — optional, and its factor is how many stock units it holds (carton = 12
+     * pieces).
      *
      * @return BelongsTo<ProductUnit, $this>
      */
@@ -162,16 +166,16 @@ class Product extends Model
         return $this->belongsTo(ProductUnit::class, 'purchase_unit_id');
     }
 
-    /** معامل تحويل وحدة الشراء إلى وحدة المخزون — 1 حين لا وحدة شراء. */
+    /** The factor converting the purchase unit to the stock unit — 1 when there is no purchase unit. */
     public function purchaseFactor(): float
     {
         return $this->purchase_unit_id !== null && $this->purchase_unit_factor > 0 ? $this->purchase_unit_factor : 1.0;
     }
 
     /**
-     * «بالمتر المربع» — مشتقٌّ من `pricing_type` منذ أن صار للمنتج تسعيرٌ طولي
-     * أيضاً. يبقى للقراءة فقط كي لا يتغيّر من يسأل عن المربع وحده (المقاسان،
-     * وحدة «م²» في التقارير وطلبات الشراء).
+     * "By the square meter" — derived from `pricing_type` since products also gained linear
+     * pricing. It remains for reading only, so that whoever asks about square alone does not change
+     * (the two dimensions, the "m²" unit in reports and purchase requests).
      */
     public function getIsSqmAttribute(): bool
     {
@@ -179,7 +183,7 @@ class Product extends Model
     }
 
     /**
-     * خدمة الفرع التي يُباع بها المنتج من شاشة الموظف — واحدةٌ أو لا شيء.
+     * The branch service through which the product is sold from the employee screen — one or none.
      *
      * @return HasOne<BranchService, $this>
      */
@@ -206,8 +210,8 @@ class Product extends Model
     }
 
     /**
-     * «قيد النقل» إلى هذا الصف: ما سُلِّم من فرعٍ آخر ولم يُعتمد استلامه — يُعرض
-     * بجانب الرصيد ولا يدخله.
+     * "In transit" to this row: what was handed over from another branch and whose receipt is not
+     * approved yet — shown next to the balance and not part of it.
      *
      * @param  Builder<$this>  $query
      */
@@ -222,9 +226,10 @@ class Product extends Model
     }
 
     /**
-     * تاسك 276: أجزاء الرصيد بجانبه — قيد النقل، والمطلوب من الموردين (المتبقي من أوامر
-     * الشراء المرسلة بوحدة المخزون)، والتالف (مجموع حركات «تالف / هدر»). «المحجوز» يُحسب
-     * في PHP بصيغة الصرف نفسها: ResolveReservedStockAction.
+     * Task 276: the parts of the balance shown next to it — in transit, on order from suppliers
+     * (what remains of the sent purchase orders, in stock units), and damaged (the sum of the
+     * "damaged / waste" movements). "Reserved" is computed in PHP with the same formula as the
+     * deduction: ResolveReservedStockAction.
      *
      * @param  Builder<$this>  $query
      */
@@ -245,7 +250,8 @@ class Product extends Model
     }
 
     /**
-     * فلاتر شاشة المنتجات — تقرؤها الشاشة والتصدير معاً، فالملف يحوي ما يُرى.
+     * The products screen's filters — read by the screen and the export alike, so the file contains
+     * what is seen.
      *
      * @param  Builder<$this>  $query
      * @param  array<string, mixed>  $filters
@@ -258,7 +264,7 @@ class Product extends Model
             ->when(filled($search), fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', '%'.$search.'%')
                 ->orWhere('sku', 'like', '%'.$search.'%')))
-            // تاسك 273: «تصدير المحدَّد».
+            // Task 273: "export selected".
             ->when(filled($filters['ids'] ?? null), fn ($q) => $q->whereIn('products.id', (array) $filters['ids']))
             ->when(filled($filters['category_id'] ?? null), fn ($q) => $q->where('category_id', (int) $filters['category_id']))
             ->when(filled($filters['status'] ?? null), fn ($q) => $q->where('is_active', (bool) $filters['status']))
@@ -266,7 +272,8 @@ class Product extends Model
     }
 
     /**
-     * تاسك 269/272: بداية مدّة «الراكد» و«الأكثر/الأقل مبيعاً» — 30/60/90/180/365 يوماً (أجوبة 17/12).
+     * Task 269/272: the start of the period for "stagnant" and "best/least selling" —
+     * 30/60/90/180/365 days (answers of 17/12).
      *
      * @param  array<string, mixed>  $filters
      */
@@ -277,7 +284,10 @@ class Product extends Model
         return now()->subDays(in_array($days, [60, 90, 180, 365], true) ? $days : 30);
     }
 
-    /** صافي ما خرج من الصفّ بيعاً أو استهلاكاً في خدمة منذ $since (المرتجع يُطرح). */
+    /**
+     * The net that left the row by sale or by consumption in a service since $since (returns are
+     * subtracted).
+     */
     public static function soldSince(CarbonInterface $since): Builder
     {
         return StockMovement::query()
@@ -288,8 +298,9 @@ class Product extends Model
     }
 
     /**
-     * تاسك 269: فلتر «حالة المخزون». البطاقة تُقاس بصفوفها في الفروع النشطة؛ سعر البيع شاملٌ
-     * للضريبة (تاسك 37) فيُقارن بالتكلفة مضافاً إليها ضريبة الفرع.
+     * Task 269: the "stock status" filter. A card is measured by its rows in the active branches;
+     * the selling price includes VAT (Task 37), so it is compared to the cost plus the branch's
+     * VAT.
      *
      * @param  Builder<$this>  $query
      */

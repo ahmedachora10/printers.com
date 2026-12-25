@@ -13,8 +13,8 @@ class UpdateLoyaltyConfigRequest extends FormRequest
     }
 
     /**
-     * حقلُ مدة انتهاء الصلاحية يصل نصاً فارغاً من النموذج حين يتركه المستخدم
-     * خالياً، ومعناه «بلا انتهاء صلاحية» أي NULL لا صفراً.
+     * The expiry period field arrives as an empty string when the user leaves it blank, meaning "no
+     * expiry", i.e. NULL rather than zero.
      */
     protected function prepareForValidation(): void
     {
@@ -27,8 +27,9 @@ class UpdateLoyaltyConfigRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // تاسك 52: السوبر أدمن وحده يختار الفرع الذي يُحفظ عليه الإعداد؛
-            // ومن سواه يُستبعد الحقل من المُتحقَّق منه فيعود الخادم إلى فرعه.
+            // Task 52: only the super admin picks the branch the setting is saved on; for anyone
+            // else the field is excluded from the validated data, so the server falls back to their
+            // branch.
             'branch_id' => [
                 Rule::excludeIf(! $this->actorIsSuperAdmin()),
                 'required',
@@ -39,7 +40,7 @@ class UpdateLoyaltyConfigRequest extends FormRequest
             'earning_rate' => ['required', 'numeric', 'min:0', 'max:9999'],
             'redemption_rate' => ['required', 'numeric', 'min:0.01', 'max:9999'],
             'min_redemption_points' => ['required', 'integer', 'min:0'],
-            // فارغاً = بلا انتهاء صلاحية.
+            // Empty = no expiry.
             'expiry_months' => ['nullable', 'integer', 'min:1', 'max:120'],
             'bronze_threshold' => ['required', 'numeric', 'min:0'],
             'silver_threshold' => ['required', 'numeric', 'min:0', 'gte:bronze_threshold'],

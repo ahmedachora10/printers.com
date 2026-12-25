@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\Storage;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 112 — مرفق المصروف على القرص الخاص، وربطه بفاتورة خدمات من فرعه يظهر
- * في الجهتين: رقم الطلب على المصروف، والمصروف على الفاتورة لمن يدير المصروفات.
+ * Task 112 — the expense attachment on the private disk, and linking it to a service invoice of its
+ * branch shows on both sides: the order number on the expense, and the expense on the invoice for
+ * whoever manages expenses.
  */
 function linkableInvoice(Branch $branch, User $user, string $number): ServiceInvoice
 {
@@ -92,7 +93,7 @@ describe('Expense attachment & invoice link', function () {
             ->assertSessionHasErrors('invoices.0.id');
     });
 
-    // تاسك 224: اعتماد المصروف المرتبط من شاشة الفاتورة — للمدير وحده.
+    // Task 224: approving the linked expense from the invoice screen — for the manager alone.
     it('lets the branch admin approve a linked expense from the invoice', function () {
         $expense = Expense::factory()->create([
             'branch_id' => $this->branch->id,
@@ -114,7 +115,8 @@ describe('Expense attachment & invoice link', function () {
         expect($expense->refresh()->isApproved())->toBeTrue();
     });
 
-    // تاسك 256: وإلغاء اعتماده من شاشة الفاتورة — للمدير وحده كما في قائمة المصروفات.
+    // Task 256: and unapproving it from the invoice screen — for the manager alone, as in the
+    // expenses list.
     it('lets the branch admin unapprove a linked expense from the invoice', function () {
         $expense = Expense::factory()->create([
             'branch_id' => $this->branch->id,
@@ -154,7 +156,8 @@ describe('Expense attachment & invoice link', function () {
             ->assertJsonPath('data.0.invoiceNumber', 'SINV-018-00025');
     });
 
-    // تاسك 254: والموظف صاحب الفاتورة يرى مصروف المحاسب — قراءةً بلا مرفق.
+    // Task 254: and the employee owning the invoice sees the accountant's expense — read-only,
+    // without the attachment.
     it('shows the linked expense on the invoice to reviewers and the invoice owner, not to the print sheet', function () {
         $expense = Expense::factory()->create([
             'branch_id' => $this->branch->id,
@@ -172,7 +175,8 @@ describe('Expense attachment & invoice link', function () {
             ->where('invoice.linkedExpenses.0.total', 25)
             ->has('invoice.linkedExpenses.0.attachments', 1));
 
-        // والمرفق يُفتح له قراءةً (جواب العميل 13/12)، ولا يُفتح لموظفٍ آخر في الفرع.
+        // The attachment opens to them read-only (client answer 13/12), and does not open to
+        // another employee in the branch.
         $this->actingAs($this->employee)->get($show)->assertInertia(fn ($page) => $page
             ->has('invoice.linkedExpenses', 1)
             ->where('invoice.linkedExpenses.0.amount', 25)
@@ -191,7 +195,7 @@ describe('Expense attachment & invoice link', function () {
             ->assertInertia(fn ($page) => $page->has('invoice.linkedExpenses', 0));
     });
 
-    // تاسك 149: نافذة «تسجيل مصروف» من الفاتورة — لمن يسجّل المصروفات وحده.
+    // Task 149: the "record expense" dialog from the invoice — for whoever records expenses alone.
     it('passes the expense form to whoever may record expenses, not to the employee', function () {
         $show = route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id]);
 
@@ -199,12 +203,12 @@ describe('Expense attachment & invoice link', function () {
             ->where('expenseForm.categories.0.name', 'توصيل')
             ->where('expenseForm.branches', null));
 
-        // تاسك 157: صاحب الفاتورة يفتح النافذة نفسها طلباً يقبله المحاسب.
+        // Task 157: the invoice owner opens the same dialog as a request the accountant accepts.
         $this->actingAs($this->employee)->get($show)
             ->assertInertia(fn ($page) => $page->where('expenseForm.isRequest', true));
     });
 
-    // تاسك 161 — مرفقات القائمة المصفّاة في ملف ZIP واحد.
+    // Task 161 — the filtered list's attachments in a single ZIP file.
     it('zips the attachments of the filtered list only', function () {
         $other = ExpenseCategory::factory()->create(['name' => 'أحبار']);
         $expense = fn (array $attrs, bool $file = true) => tap(

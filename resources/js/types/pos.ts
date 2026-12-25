@@ -2,19 +2,23 @@ export interface PosProduct {
     id: number;
     name: string;
     sku: string;
-    /** سعر القطعة، أو سعر المتر المربع للمنتج المسعّر بالمساحة */
+    /** The piece price, or the square meter price for a product priced by area */
     sellingPrice: number;
-    /** تاسك 241: شرائح السعر حسب الكمية */
+    /** Task 241: price tiers by quantity */
     priceTiers: PriceTier[];
     currentStock: number;
-    /** تاسك 276: محجوز لفواتير خدمات الفرع غير المسدّدة — تنبيهٌ لا منع */
+    /** Task 276: reserved for the branch's unsettled service invoices — a warning, not a block */
     reservedStock: number;
     unitName: string | null;
-    /** منتج يُباع ويُخصم من المخزون بالقطعة أو بالمتر المربع (تاسك 51) أو بالمتر الطولي */
+    /**
+     * A product sold and deducted from stock by the piece, the square meter (Task 51) or the linear
+     * meter
+     */
     pricingType: ServicePricingType;
 }
 
-// نوع التسعير مصدره ملفّ خدمات الفرع — تعريفٌ واحد لا نسختان تفترقان (تاسك 80).
+// The pricing type comes from the branch services file — a single definition, not two copies that
+// drift apart (Task 80).
 export type { ServicePricingType } from './branch-service';
 import { type LineUnitPriceBasis, type PriceTier } from '@/lib/invoice';
 import { type ServicePricingType } from './branch-service';
@@ -26,51 +30,72 @@ export interface PosService {
     id: number;
     name: string;
     baseCommissionPct: number;
-    /** عمولة الموظف مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    /**
+     * The employee's commission is a fixed amount per unit instead of a percentage — null =
+     * percentage
+     */
     commissionFixed?: number | null;
     maxDiscountPct: number;
-    /** سقف سعر البيع للموظف — null يعني السعر مفتوح. لخدمة م² هو سقف سعر المتر. */
+    /**
+     * The selling price cap for the employee — null means the price is open. For an m² service it
+     * is the meter price cap.
+     */
     maxSellingPrice: number | null;
-    /** أرضية سعر البيع للموظف — null يعني بلا أرضية. لخدمة م² هي أرضية سعر المتر. */
+    /**
+     * The selling price floor for the employee — null means no floor. For an m² service it is the
+     * meter price floor.
+     */
     minSellingPrice: number | null;
     pricingType: ServicePricingType;
     pricePerSqm: number;
-    /** تاسك 241: شرائح السعر حسب الكمية */
+    /** Task 241: price tiers by quantity */
     priceTiers: PriceTier[];
-    /** منتجٌ يُباع كخدمة — سطره يبدأ بسعر بيع المنتج (pricePerSqm) لا بصفر */
+    /**
+     * A product sold as a service — its line starts at the product's selling price (pricePerSqm),
+     * not zero
+     */
     productId: number | null;
-    /** اسم تصنيف المنتج في المخزون — تُجمَع به بطاقات «المنتجات كخدمة» */
+    /** The product's category name in stock — the "products as a service" cards are grouped by it */
     productCategory: string | null;
-    /** تاسك 281: أول صورة لبطاقة المنتج — تظهر في سطر الفاتورة وتُكبَّر بالضغط */
+    /**
+     * Task 281: the first image of the product's card — shown in the invoice line and enlarged on
+     * click
+     */
     imageUrl: string | null;
-    /** تاسك 282: رصيد بطاقة المنتج في الفروع الأخرى المرتبطة — كميات فقط */
+    /** Task 282: the product card's balance in the other linked branches — quantities only */
     otherBranchesStock: { branchName: string; stock: number }[];
     agentCommissionPerSqm: number;
-    /** تاسك 153: عمولة المندوب المحدَّدة لهذه الخدمة، بمعرّف المندوب — مقفلة على الموظف */
+    /** Task 153: the agent's set commission for this service, by agent id — locked for the employee */
     agentTerms: Record<number, { type: LineAgentCommissionType; value: number }>;
     /** ready-made detail phrases set by the branch admin for this service */
     noteExamples: string[];
-    /** خدمة رفعها هذا الموظف أعلى قائمته (تاسك 76) */
+    /** A service this employee raised to the top of their list (Task 76) */
     isFavorite: boolean;
-    /** هل للخدمة خامات، وتكلفتها الافتراضية للوحدة الواحدة */
+    /** Whether the service has materials, and their default cost per unit */
     hasMaterials: boolean;
     materialsCost: number;
-    /** تكلفة خامات صفرٌ على خدمةٍ لها خامات = يكتبها الموظف لكل فاتورة (تاسك 77) */
+    /**
+     * A zero materials cost on a service that has materials = the employee types it for each
+     * invoice (Task 77)
+     */
     materialsCostIsOpen: boolean;
-    /** خامات المخزون التي تستهلكها الخدمة، ومتاحُ كلٍّ منها لحظةَ فتح الشاشة */
+    /**
+     * The stock materials the service consumes, with what was available of each when the screen was
+     * opened
+     */
     materials: ServiceMaterialOption[];
 }
 
-/** خامة مخزون على خدمة، كما تصل نقطةَ البيع للتحذير من نقص الرصيد. */
+/** A stock material on a service, as it reaches the POS to warn of a low balance. */
 export interface ServiceMaterialOption {
     productId: number;
     name: string;
     unitName: string | null;
     qtyPerUnit: number;
     wastePct: number;
-    /** لقطةُ رصيدٍ وقتَ فتح الشاشة — إرشادية، والفحص الحقيقي عند الاعتماد */
+    /** A balance snapshot from when the screen was opened — advisory; the real check is at approval */
     availableStock: number;
-    /** تاسك 276: ما تحجزه فواتير الفرع غير المسدّدة من الرصيد أعلاه */
+    /** Task 276: what the branch's unsettled invoices reserve of the balance above */
     reservedStock: number;
 }
 
@@ -87,36 +112,54 @@ export interface ServiceCartLine {
     qty: number;
     discountPct: number;
     maxDiscountPct: number;
-    /** سقف سعر البيع للموظف — null يعني السعر مفتوح. لخدمة م² هو سقف سعر المتر. */
+    /**
+     * The selling price cap for the employee — null means the price is open. For an m² service it
+     * is the meter price cap.
+     */
     maxSellingPrice: number | null;
-    /** أرضية سعر البيع للموظف — null يعني بلا أرضية. لخدمة م² هي أرضية سعر المتر. */
+    /**
+     * The selling price floor for the employee — null means no floor. For an m² service it is the
+     * meter price floor.
+     */
     minSellingPrice: number | null;
     baseCommissionPct: number;
-    /** عمولة الموظف مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    /**
+     * The employee's commission is a fixed amount per unit instead of a percentage — null =
+     * percentage
+     */
     commissionFixed?: number | null;
-    /** تكلفة الخامات لهذا السطر — داخلية، تُخصم من أساس عمولة الموظف فقط */
+    /**
+     * The materials cost for this line — internal, deducted from the employee's commission base
+     * only
+     */
     hasMaterials: boolean;
-    /** المبلغ للوحدة الواحدة؛ يُضرب في الكمية */
+    /** The per-unit amount; multiplied by the quantity */
     materialsCost: number;
-    /** خدمة تكلفتها تُحدَّد وقت البيع، فتُفتح الخانة للموظف على هذا السطر (تاسك 77) */
+    /**
+     * A service whose cost is set at sale time, so the field is opened to the employee on this line
+     * (Task 77)
+     */
     materialsCostIsOpen: boolean;
-    /** خامات المخزون التي سيستهلكها السطر — للتحذير وحده، لا تُرسَل للخادم */
+    /** The stock materials the line will consume — for the warning alone, not sent to the server */
     materials: ServiceMaterialOption[];
     isManual: boolean;
     pricingType: ServicePricingType;
     pricePerSqm: number;
-    /** تاسك 241: شرائح الخدمة — تملأ السعر وحدّيه حسب وحدات السطر */
+    /** Task 241: the service's tiers — they fill the price and its two limits by the line's units */
     priceTiers: PriceTier[];
-    /** السعر من الشريحة (يُعاد مع الكمية والمقاس)؛ false بعد أن يكتبه الكاشير */
+    /**
+     * The price is from the tier (recomputed with the quantity and dimensions); false once the
+     * cashier types it
+     */
     tierPriced: boolean;
     agentCommissionPerSqm: number;
     widthCm: number | null;
     heightCm: number | null;
-    /** تاسك 251: أصحاب العمولة على السطر (اختياري)، كلٌّ بشروطه */
+    /** Task 251: the line's commission owners (optional), each with their terms */
     agents: LineAgentEntry[];
 }
 
-/** صاحب عمولةٍ على سطر خدمة: المندوب ونوع عمولته وقيمتها. */
+/** A commission owner on a service line: the agent, their commission's type and its value. */
 export interface LineAgentEntry {
     agentId: number;
     type: LineAgentCommissionType;
@@ -125,46 +168,55 @@ export interface LineAgentEntry {
 
 export interface PosCustomer {
     id: number;
-    /** من عملاء فرع نقطة البيع؟ false: وُجد بجواله في فرعٍ آخر، فيُملأ عابراً ويُربط عند الحفظ */
+    /**
+     * One of the POS branch's customers? false: found by mobile in another branch, so filled in as
+     * a walk-in and linked on save
+     */
     linked: boolean;
     fullName: string;
     phone: string;
     taxNumber: string | null;
     agentId: number | null;
     pointsBalance: number;
-    /** المحجوز على فواتير هذا العميل التي لم تُعتمد بعد — نقاطه لم تُخصم منه بعد */
+    /**
+     * What is reserved on this customer's not-yet-approved invoices — its points were not deducted
+     * from them yet
+     */
     reservedPoints: number;
-    /** pointsBalance − reservedPoints: ما يمكن استبداله فعلاً على فاتورة جديدة */
+    /** pointsBalance − reservedPoints: what can actually be redeemed on a new invoice */
     availablePoints: number;
     tier: string;
     tierLabel: string;
     tierDiscountPct: number;
     loyaltyEligible: boolean;
-    /** دفتر عناوين العميل (تاسك 93) — يسافر مع البطاقة فلا رحلة ثانية لجلبه */
+    /**
+     * The customer's address book (Task 93) — travels with the card, so there is no second trip to
+     * fetch it
+     */
     addresses: PosCustomerAddress[];
 }
 
-/** عنوانٌ محفوظ في دفتر العميل، يحمل شريحة توصيله (تاسك 93). */
+/** A saved address in the customer's book, carrying its delivery zone (Task 93). */
 export interface PosCustomerAddress {
     id: number;
     label: string | null;
     address: string;
     locationUrl: string | null;
-    /** «المكتب — طريق الملك فهد» — ما يُعرض في المنتقي */
+    /** "Office — King Fahd Road" — what the picker shows */
     displayLabel: string;
-    /** اختيار العنوان يملأ الشريحة وسعرها بلا مسافة تُقدَّر */
+    /** Choosing the address fills the zone and its price without guessing a distance */
     deliveryZoneId: number | null;
     isDefault: boolean;
 }
 
-/** مزوّد توصيل متاح في الفرع. */
+/** A delivery provider available in the branch. */
 export interface PosShippingProvider {
     id: number;
     name: string;
     typeLabel: string;
 }
 
-/** شريحة سعر توصيل: حيٌّ باسمه أو مدىً بالكيلومترات. */
+/** A delivery price zone: a named district or a range in kilometers. */
 export interface PosShippingZone {
     id: number;
     name: string;
@@ -172,7 +224,7 @@ export interface PosShippingZone {
     fromKm: number | null;
     toKm: number | null;
     rangeLabel: string | null;
-    /** شاملٌ للضريبة كسائر أسعار النظام (تاسك 37) */
+    /** Includes VAT like every price in the system (Task 37) */
     price: number;
 }
 
@@ -192,8 +244,9 @@ export interface PosAgent {
     discountType: AgentDiscountType;
     rate: number;
     /**
-     * تاسك 69: تُطرح تكلفة خامات السطر من قاعدة عمولته قبل تطبيق النسبة — كما
-     * في عمولة الموظف. لا أثر لها على العمولة بمبلغ ثابت ولا بعمولة المتر.
+     * Task 69: the line's materials cost is subtracted from their commission base before applying
+     * the percentage — as in the employee's commission. It has no effect on a fixed-amount
+     * commission or a per-meter one.
      */
     deductMaterials: boolean;
 }
@@ -214,17 +267,26 @@ export interface EditServiceInvoiceLine {
     unitPrice: number;
     discountPct: number;
     maxDiscountPct: number;
-    /** سقف سعر البيع للموظف — null يعني السعر مفتوح. لخدمة م² هو سقف سعر المتر. */
+    /**
+     * The selling price cap for the employee — null means the price is open. For an m² service it
+     * is the meter price cap.
+     */
     maxSellingPrice: number | null;
-    /** أرضية سعر البيع للموظف — null يعني بلا أرضية. لخدمة م² هي أرضية سعر المتر. */
+    /**
+     * The selling price floor for the employee — null means no floor. For an m² service it is the
+     * meter price floor.
+     */
     minSellingPrice: number | null;
     baseCommissionPct: number;
-    /** عمولة الموظف مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    /**
+     * The employee's commission is a fixed amount per unit instead of a percentage — null =
+     * percentage
+     */
     commissionFixed?: number | null;
-    /** لقطة الخامات المحفوظة على السطر — لا القيمة الافتراضية للخدمة */
+    /** The materials snapshot saved on the line — not the service's default value */
     hasMaterials: boolean;
     materialsCost: number;
-    /** خدمة السطر تكلفتها تُحدَّد وقت البيع (تاسك 77) */
+    /** The line's service has its cost set at sale time (Task 77) */
     materialsCostIsOpen: boolean;
     pricingType: ServicePricingType;
     pricePerSqm: number;
@@ -235,23 +297,26 @@ export interface EditServiceInvoiceLine {
     agents: LineAgentEntry[];
 }
 
-/** عرض سعر مفتوح على شاشة نقطة البيع: يُحرَّر (edit)، أو يُحوَّل إلى فاتورة جديدة (convert). */
+/** A quotation opened on the POS screen: edited (edit), or converted to a new invoice (convert). */
 export interface PosQuotation {
-    /** null لعرضٍ جديد لم يُحفظ بعد */
+    /** null for a new quotation not saved yet */
     id: number | null;
     number: string | null;
     mode: 'edit' | 'convert';
 }
 
 export interface EditServiceInvoice {
-    /** null حين تُبذر الشاشة من عرض سعر لا من فاتورة محفوظة */
+    /** null when the screen is seeded from a quotation rather than a saved invoice */
     id: number | null;
     invoiceNumber: string;
-    /** موظف الفاتورة — تعرضه اللافتة حين يفتحها مراجعٌ لا صاحبُها (تاسك 70) */
+    /**
+     * The invoice's employee — shown by the banner when a reviewer opens it rather than its owner
+     * (Task 70)
+     */
     employeeName: string | null;
-    /** هل الفاعل هو صاحب الفاتورة؟ */
+    /** Is the actor the invoice's owner? */
     isOwn: boolean;
-    /** حالتها — التعديل لا يغيّرها */
+    /** Its status — editing does not change it */
     statusLabel: string;
     customer: PosCustomer | null;
     agentIds: number[];
@@ -260,19 +325,25 @@ export interface EditServiceInvoice {
     manualDiscount: number;
     paymentMethodId: number | null;
     hasReceipt: boolean;
-    /** ملاحظات على مستوى الفاتورة كاملة — تختلف عن ملاحظات السطر */
+    /** Notes at the level of the whole invoice — different from the line's notes */
     notes: string | null;
-    /** لم تعد تُعاد إلى شاشة التعديل (تاسك 100): ما يُكتب في الخانة رسالةٌ جديدة في المحادثة */
+    /**
+     * No longer returned to the edit screen (Task 100): what is typed in the field is a new message
+     * in the thread
+     */
     internalNotes?: string | null;
-    /** موعد تسليم العمل بصيغة «YYYY-MM-DD HH:MM» كما يقرأه المنتقي */
+    /** The work's delivery date in "YYYY-MM-DD HH:MM" format as the picker reads it */
     deliveryAt: string | null;
-    /** طلبات التوصيل كما حُفظت (تاسك 93، 170) — «التوصيل» غير «موعد التسليم» أعلاه */
+    /** The deliveries as saved (Tasks 93, 170) — delivery is not the work's delivery date above */
     shipments: EditServiceInvoiceShipment[];
     helpers: InvoiceHelper[];
     lines: EditServiceInvoiceLine[];
 }
 
-/** موظفٌ ساعد في الفاتورة: حصّته مبلغٌ بالريال شاملاً الضريبة أو نسبةٌ من الإجمالي. */
+/**
+ * An employee who helped with the invoice: their share is an amount in SAR including VAT or a
+ * percentage of the total.
+ */
 export interface InvoiceHelper {
     userId: number;
     branchServiceId: number;
@@ -280,9 +351,12 @@ export interface InvoiceHelper {
     shareValue: number;
 }
 
-/** تاسك 170 — طلب توصيلٍ محفوظ؛ `id` يُعاد مع الحفظ فتبقى تسوية سائقه مربوطةً به. */
+/**
+ * Task 170 — a saved delivery; `id` is sent back on save so its driver's settlement stays linked to
+ * it.
+ */
 export interface EditServiceInvoiceShipment {
-    /** null لطلبٍ آتٍ من عرض سعر — يُنشأ مع الفاتورة */
+    /** null for a delivery coming from a quotation — it is created with the invoice */
     id: number | null;
     providerId: number | null;
     zoneId: number | null;
@@ -292,9 +366,9 @@ export interface EditServiceInvoiceShipment {
     address: string | null;
 }
 
-/** فاتورة منتجات يعيد فتحها مدير الفرع أو مدير النظام للتعديل. */
+/** A product invoice reopened by the branch manager or super admin for editing. */
 export interface EditProductInvoice {
-    /** null حين تُبذر الشاشة من عرض سعر لا من فاتورة محفوظة */
+    /** null when the screen is seeded from a quotation rather than a saved invoice */
     id: number | null;
     invoiceNumber: string;
     customer: PosCustomer | null;
@@ -314,22 +388,28 @@ export interface CartLine {
     productId: number | null;
     name: string;
     sku: string;
-    /** سعر الوحدة — سعر المتر المربع لسطر المنتج المسعّر بالمساحة */
+    /** The unit price — the square meter price for a line of a product priced by area */
     unitPrice: number;
-    /** الكمية المحاسَب عليها: عدد القطع، أو المساحة بالمتر المربع لسطر بالمتر */
+    /** The billed quantity: the piece count, or the area in square meters for a meter line */
     qty: number;
     discountPct: number;
     /** null for manual lines (no stock cap) */
     maxStock: number | null;
     unitName: string | null;
     isManual: boolean;
-    /** سطر منتج مسعّر بالمتر — كميته مشتقّة من المقاس (المربع مقاسان، والطولي طولٌ في widthCm) × عدد القطع */
+    /**
+     * A line of a product priced by the meter — its quantity is derived from the dimensions (square
+     * has two, and linear has a length in widthCm) × the piece count
+     */
     pricingType: ServicePricingType;
     widthCm: number | null;
     heightCm: number | null;
-    /** عدد القطع بهذا المقاس — لسطر المتر المربع وحده */
+    /** The piece count at these dimensions — for a square meter line alone */
     pieces: number;
-    /** تاسك 241: السعر من شريحة الكمية (يُعاد مع الكمية)؛ غائب/false بعد أن يكتبه الكاشير */
+    /**
+     * Task 241: the price is from the quantity's tier (recomputed with the quantity); absent/false
+     * once the cashier types it
+     */
     tierPriced?: boolean;
 }
 
@@ -339,11 +419,14 @@ export interface PosInvoiceLine {
     sku: string | null;
     qty: number;
     unitPrice: number;
-    /** ما يقيسه السعر أعلاه: سعر متر مربع أو طولي، و null سعر وحدة/قطعة */
+    /** What the price above measures: a square or linear meter price, and null a unit/piece price */
     unitPriceBasis?: LineUnitPriceBasis;
     widthCm?: number | null;
     heightCm?: number | null;
-    /** عدد القطع لسطر المنتج المسعّر بالمتر — الكمية أعلاه مساحتها الإجمالية */
+    /**
+     * The piece count of a line of a product priced by the meter — the quantity above is its total
+     * area
+     */
     pieces?: number | null;
     discountPct: number;
     subtotal: number;
@@ -359,30 +442,33 @@ export interface PosInvoice {
     couponDiscount: number;
     agentDiscount: number;
     pointsDiscount: number;
-    /** خصمٌ إضافي بعد البيع (عند التحصيل) — ApplyInvoiceDiscountAction. */
+    /** An extra discount after the sale (at collection) — ApplyInvoiceDiscountAction. */
     manualDiscount: number;
     vatPct: number;
     vatAmount: number;
     totalAmount: number;
     /**
-     * رسم التوصيل شاملاً الضريبة (تاسك 93). اختياريّ لأن إيصال المنتجات يشترك
-     * في هذا النوع وهو بلا شحن.
+     * The delivery fee including VAT (Task 93). Optional because the product receipt shares this
+     * type and has no shipping.
      */
     shippingFee?: number | null;
-    /** العربون وما بقي على العميل — يُطبعان تحت الإجمالي متى قُبضت دفعة */
+    /**
+     * The deposit and what the customer still owes — printed below the total whenever a payment was
+     * received
+     */
     hasPayments: boolean;
     paidAmount: number;
     paymentRemaining: number;
-    /** الموظف صاحب الفاتورة — مَن أنشأها، لا مَن يطبعها */
+    /** The employee owning the invoice — whoever created it, not whoever prints it */
     userName: string | null;
     customerName: string | null;
     customerPhone: string | null;
-    /** يميّز الفاتورة الضريبية (B2B) عن المبسطة (B2C) في ورقة الطباعة */
+    /** Tells a tax invoice (B2B) from a simplified one (B2C) on the print sheet */
     customerTaxNumber: string | null;
     paymentMethod: string | null;
-    /** ملاحظات على مستوى الفاتورة كاملة — تُطبع أسفل جدول البنود */
+    /** Notes at the level of the whole invoice — printed below the items table */
     notes: string | null;
-    /** موعد تسليم العمل للعميل — يُطبع مع بيانات الفاتورة */
+    /** The date the work is due to the customer — printed with the invoice data */
     deliveryAt?: string | null;
     lines: PosInvoiceLine[];
 }
@@ -393,6 +479,6 @@ export interface PosBranch {
     address: string | null;
     commercialRegNo: string | null;
     taxNumber: string | null;
-    /** شعار الفرع كما يُطبع أعلى الإيصال — null إن لم يرفع الفرع شعاراً */
+    /** The branch logo as printed at the top of the receipt — null if the branch uploaded no logo */
     logoUrl: string | null;
 }

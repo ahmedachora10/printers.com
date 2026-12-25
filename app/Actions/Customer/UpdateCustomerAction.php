@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 class UpdateCustomerAction
 {
     /**
-     * الهوية على العميل (تظهر في كل فروعه)، وحقول الفرع على حسابه في $branchId.
+     * Identity lives on the customer (visible in all their branches); branch fields live on their
+     * account in $branchId.
      *
      * @param  array<string, mixed>  $data
      */

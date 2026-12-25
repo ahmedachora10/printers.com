@@ -110,7 +110,7 @@ class ProductInvoice extends Model implements HasMedia
         return $this->belongsTo(PaymentMethod::class);
     }
 
-    /** عرض السعر الذي حُوِّلت منه الفاتورة، إن وُجد. */
+    /** The quotation the invoice was converted from, if any. */
     public function quotation(): HasOne
     {
         return $this->hasOne(Quotation::class, 'invoice_id')->where('type', InvoiceTypeEnum::PRODUCT);

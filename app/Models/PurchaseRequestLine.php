@@ -47,15 +47,16 @@ class PurchaseRequestLine extends Model
         return $this->belongsTo(Product::class);
     }
 
-    /** المنتج الذي استقرّ عليه المعتمِد — قد يخالف ما اقترحه مقدّم الطلب. */
+    /** The product the approver settled on — it may differ from what the requester proposed. */
     public function approvedProduct(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'approved_product_id');
     }
 
     /**
-     * ما يُبنى عليه الحساب: قرار المعتمِد إن اتُّخذ، وإلا ما طلبه الموظف.
-     * تاسك 89 فصل الاثنين، فكل قارئ للرقم «الفعلي» يمرّ من هنا.
+     * What computation is built on: the approver's decision if made, otherwise what the employee
+     * requested. Task 89 separated the two, so every reader of the "effective" figure goes through
+     * here.
      */
     public function effectiveQty(): float
     {
@@ -79,7 +80,10 @@ class PurchaseRequestLine extends Model
         return (bool) ($this->approved_is_sqm ?? $this->is_sqm);
     }
 
-    /** هل خالف القرارُ الطلبَ في شيء؟ يُبرز الفارق في شاشة العرض. */
+    /**
+     * Did the decision depart from the request in anything? Highlights the difference on the view
+     * screen.
+     */
     public function wasSettled(): bool
     {
         return $this->approved_qty !== null

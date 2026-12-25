@@ -18,7 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** تاسك 241 — مثال العميل: ≤10 بـ10، ≤20 بـ8، ≤50 بـ6. */
+/** Task 241 — the client's example: ≤10 at 10, ≤20 at 8, ≤50 at 6. */
 const PIECE_TIERS = [
     ['to' => 10.0, 'price' => 10.0, 'min_price' => null, 'max_price' => null],
     ['to' => 20.0, 'price' => 8.0, 'min_price' => 7.0, 'max_price' => 9.0],
@@ -42,7 +42,7 @@ function tieredService(array $attrs = []): BranchService
     return BranchService::where('service_template_id', $template->id)->firstOrFail();
 }
 
-/** سطرٌ بلا سعر مرسَل — يأخذ سعر الشريحة. */
+/** A line without a sent price — it takes the tier's price. */
 function tierLine(BranchService $service, array $attrs = []): array
 {
     return ['branch_service_id' => $service->id, 'qty' => 1, 'unit_price' => 0, 'discount_pct' => 0, ...$attrs];
@@ -84,11 +84,12 @@ describe('Price tiers', function () {
     it('applies the reached tier to the whole quantity of each line on its own', function () {
         $service = tieredService();
 
-        // 20 قطعة بـ8 = 160، لا جمع الشرائح السابقة.
+        // 20 pieces at 8 = 160, not the sum of the previous tiers.
         expect(tierSale([tierLine($service, ['qty' => 20])]))->toBe([[8.0, 160.0]])
             ->and(tierSale([tierLine($service, ['qty' => 5])]))->toBe([[10.0, 50.0]])
             ->and(tierSale([tierLine($service, ['qty' => 60])]))->toBe([[6.0, 360.0]])
-            // سطران كلٌّ 10 قطع: كلٌّ بسعر 10، لا تُجمع كميتهما.
+            // Two lines of 10 pieces each: each at the price of 10, their quantities are not added
+            // up.
             ->and(tierSale([tierLine($service, ['qty' => 10]), tierLine($service, ['qty' => 10])]))->toBe([[10.0, 100.0], [10.0, 100.0]]);
     });
 
@@ -117,7 +118,7 @@ describe('Price tiers', function () {
             ],
         ]);
 
-        // 3 قطع × 2م × 1م = 6 م² ⇒ الشريحة الثانية.
+        // 3 pieces × 2m × 1m = 6 m² ⇒ the second tier.
         expect(tierSale([tierLine($service, ['qty' => 3, 'width_cm' => 200, 'height_cm' => 100])]))->toBe([[12.0, 72.0]]);
     });
 
@@ -131,7 +132,7 @@ describe('Price tiers', function () {
         $this->post(route('pos.service.store'), ['payment_method_id' => paymentMethodId(), 'status' => 'due', 'lines' => [tierLine($service, ['qty' => 15, 'unit_price' => 6.5])]])
             ->assertSessionHasErrors('lines');
 
-        // المدير غير مقيَّد بحدّي الشريحة.
+        // The manager is not bound by the tier's two limits.
         $this->actingAs($this->branchAdmin);
         expect(tierSale([tierLine($service, ['qty' => 15, 'unit_price' => 9.5])])[0][0])->toBe(9.5);
     });
@@ -146,7 +147,7 @@ describe('Price tiers', function () {
             ['to' => 10, 'price' => 10, 'min_price' => '', 'max_price' => ''],
             ['to' => '', 'price' => '', 'min_price' => '', 'max_price' => ''],
         ]])->assertSessionHasNoErrors();
-        // JSON يعيد 10.0 عدداً صحيحاً — toEqual لا toBe.
+        // JSON returns 10.0 as an integer — toEqual, not toBe.
         expect($service->fresh()->price_tiers)->toEqual([
             ['to' => 10.0, 'price' => 10.0, 'min_price' => null, 'max_price' => null],
             ['to' => null, 'price' => 6.0, 'min_price' => null, 'max_price' => null],
@@ -158,7 +159,7 @@ describe('Price tiers', function () {
             ->assertSessionHasErrors('price_tiers');
         $this->put(route('branch-services.update', $service), [...$base, 'price_tiers' => [['to' => 10, 'price' => 12, 'max_price' => 11]]])
             ->assertSessionHasErrors('price_tiers.0.price');
-        // بلا حدّ للشريحة يرث أعلى سعر للخدمة.
+        // Without a limit on the tier it inherits the service's highest price.
         $this->put(route('branch-services.update', $service), [...$base, 'max_selling_price' => 9, 'price_tiers' => [['to' => 10, 'price' => 10]]])
             ->assertSessionHasErrors('price_tiers.0.price');
     });
@@ -183,7 +184,8 @@ describe('Price tiers', function () {
             'status' => 'paid',
             'lines' => [
                 ['product_id' => $product->id, 'qty' => 20, 'unit_price' => 0, 'discount_pct' => 0],
-                // سعرٌ يكتبه المحاسب يبقى — الشريحة اقتراحٌ له لا قيد.
+                // A price the accountant types stays — the tier is a suggestion to them, not a
+                // constraint.
                 ['product_id' => $product->id, 'qty' => 20, 'unit_price' => 12, 'discount_pct' => 0],
             ],
         ])->assertSessionHasNoErrors();

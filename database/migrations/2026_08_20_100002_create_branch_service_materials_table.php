@@ -5,14 +5,15 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 50 (وشقّ المخزون من تاسك 54): ربط خامات الخدمة بالمخزون. كانت «تكلفة
- * الخامات» رقماً محاسبياً يدوياً لا يمسّ المخزون إطلاقاً؛ هنا تُعرَّف الخامة
- * منتجاً حقيقياً بكمية استهلاك لكل وحدة من الخدمة، فيخصمها اعتمادُ الفاتورة من
- * المخزون ويعيدها استرجاعُها.
+ * Task 50 (and the stock part of Task 54): linking a service's materials to stock. "Materials cost"
+ * was a manual accounting figure that did not touch stock at all; here a material is defined as a
+ * real product with a consumption quantity per unit of the service, so approving the invoice
+ * deducts it from stock and returning the invoice restores it.
  *
- * `qty_per_unit` عشري لأن خامة البنر تُستهلك بالمتر المربع (تاسك 51)، والوحدة
- * المقصودة هي **الكمية المحاسَب عليها في السطر**: عدد القطع لخدمة بالقطعة،
- * ومساحة السطر بالمتر المربع لخدمة مسعّرة بالمتر — فمترٌ من الفينيل لكل متر مبيع.
+ * `qty_per_unit` is decimal because banner material is consumed by the square meter (Task 51), and
+ * the unit meant is **the quantity billed on the line**: the piece count for a service sold by the
+ * piece, and the line's area in square meters for a service priced by the meter — so a meter of
+ * vinyl per meter sold.
  */
 return new class extends Migration
 {

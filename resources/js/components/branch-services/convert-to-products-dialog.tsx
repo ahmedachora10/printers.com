@@ -17,7 +17,7 @@ interface Option {
 
 type Row = {
     branch_service_id: number;
-    /** '' = منتج جديد */
+    /** '' = a new product */
     product_id: string;
     sku: string;
     selling_price: string;
@@ -37,9 +37,10 @@ interface Props {
 const NEW = 'new';
 
 /**
- * أجوبة العميل (5 ديسمبر 2026): خدمةٌ أُدخلت كخدمة تصير منتج مخزون — الصف نفسه،
- * فتبقى عمولاتها وفواتيرها. صفٌّ لكل خدمة: منتجٌ قائم أو جديد، وسعر الخدمة
- * وسعر المنتج ظاهران ليُعتمد أحدهما أو غيرهما.
+ * Client answers (5 December 2026): a service entered as a service becomes a stock product — the
+ * same row, so its commissions and invoices remain. A row per service: an existing product or a new
+ * one, with the service's price and the product's price both visible so either, or another, can be
+ * adopted.
  */
 export default function ConvertToProductsDialog({ open, onOpenChange, services, products, categories, units }: Props) {
     const { data, setData, post, processing, errors, transform, reset } = useForm<{
@@ -71,7 +72,8 @@ export default function ConvertToProductsDialog({ open, onOpenChange, services, 
             data.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)),
         );
 
-    // المنتج القائم: من الفرع، غير مربوط، وبطريقة البيع نفسها — ولا يُختار لخدمتين.
+    // The existing product: from the branch, not linked, and with the same pricing type — and not
+    // chosen for two services.
     const candidates = (service: BranchService, i: number) =>
         products.filter(
             (p) => !p.linked && p.pricingType === service.pricingType && !data.rows.some((r, j) => j !== i && r.product_id === String(p.id)),

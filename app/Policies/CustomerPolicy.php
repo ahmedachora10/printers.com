@@ -8,12 +8,13 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * صلاحيات سجلّ العملاء.
+ * Permissions on the customer registry.
  *
- * المحاسب **خارج** هذا السجلّ بقرار العميل (تاسك 40): إدارة بيانات العملاء لمدير
- * الفرع وحده. ما يبقى للمحاسب هو ما تحتاجه نقطة بيع المنتجات — البحث عن عميل
- * وربطه بفاتورة آجلة — وذلك يمرّ من مسارات نقطة البيع لا من هذه الصلاحيات، ومن
- * اسم العميل الظاهر على الفاتورة نفسها لأنه يحصّل منها.
+ * The accountant is **outside** this registry by the client's decision (Task 40): managing customer
+ * data is the branch manager's alone. What remains for the accountant is what the product POS needs
+ * — searching for a customer and linking them to a due invoice — which goes through the POS routes
+ * rather than these permissions, and the customer's name shown on the invoice itself, since the
+ * accountant collects from them.
  */
 class CustomerPolicy
 {
@@ -36,9 +37,9 @@ class CustomerPolicy
     }
 
     /**
-     * شاشة «أرصدة العملاء» — حاجةُ تحصيلٍ لا حاجةُ إدارة: يقرأها المحاسب وهو
-     * يبيع آجلاً في نقطة بيع المنتجات ويلاحق ما على العملاء، وإن كان سجلّ
-     * العملاء نفسه خارج نطاقه (تاسك 40).
+     * The customer balances screen — a collection need, not a management one: the accountant reads
+     * it as they sell on credit in the product POS and chase what customers owe, even though the
+     * customer registry itself is outside their scope (Task 40).
      */
     public function viewOutstanding(User $user): bool
     {
@@ -53,9 +54,9 @@ class CustomerPolicy
     }
 
     /**
-     * تسجيل عميل جديد **من الفاتورة** — لا من سجلّ العملاء. المحاسب يفعلها وهو
-     * يراجع فاتورة بلا عميل أو يبيع آجلاً في نقطة البيع؛ المنعُ على الشاشة
-     * والتصدير، لا على إتمام بيعةٍ بين يديه.
+     * Registering a new customer **from the invoice** — not from the customer registry. The
+     * accountant does it while reviewing an invoice without a customer or selling on credit in the
+     * POS; the ban is on the screen and the export, not on completing a sale at hand.
      */
     public function createFromInvoice(User $user): bool
     {
@@ -94,9 +95,10 @@ class CustomerPolicy
     }
 
     /**
-     * تعديل مستوى الولاء يدوياً. المحرّك يرقّي ولا ينزّل أبداً، فالتنزيل — وتصحيح
-     * إنفاقٍ تراكميٍّ خاطئ معه — لا يكون إلا من هنا. ولأنه يمسّ مالاً يستحقه
-     * العميل (خصم المستوى)، فهو لمدير الفرع فما فوق لا للموظف.
+     * Editing the loyalty tier by hand. The engine upgrades and never downgrades, so a downgrade —
+     * and correcting a wrong cumulative spend with it — is only possible from here. Since it
+     * touches money the customer is entitled to (the tier discount), it is for the branch manager
+     * and above, not the employee.
      */
     public function overrideTier(User $user, Customer $customer): bool
     {
@@ -128,7 +130,7 @@ class CustomerPolicy
             && $user->roleName->isBranchAdmin();
     }
 
-    /** العميل من عملاء فرع المستخدم (له حسابٌ فيه). */
+    /** The customer is one of the user's branch's customers (has an account in it). */
     private function inBranch(User $user, Customer $customer): bool
     {
         return $user->branchId !== null && $customer->accountFor($user->branchId) !== null;

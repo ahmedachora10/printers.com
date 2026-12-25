@@ -6,8 +6,8 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
- * تاسك 238 — المعرّف لسجلٍّ (ScopedToBranches) يراه هذا الفرع: عامّ أو يشمله.
- * `$branchId === null` لا يقيّد.
+ * Task 238 — the id is of a record (ScopedToBranches) this branch sees: general or covering it.
+ * `$branchId === null` does not restrict.
  */
 class VisibleToBranch implements ValidationRule
 {

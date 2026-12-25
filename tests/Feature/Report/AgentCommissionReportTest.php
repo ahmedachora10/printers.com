@@ -81,7 +81,8 @@ describe('Agent Commission Report', function () {
 
     // ── ACCESS ─────────────────────────────────────────────────────
 
-    // تاسك 189 — المحاسب خارج تقريرَي العمولات وتصديرهما، والقائمة بلا بنديهما.
+    // Task 189 — the accountant is outside the two commission reports and their export, and the
+    // menu does not have their items.
     it('forbids an accountant from both commission reports and their exports', function () {
         foreach (['reports.agent-commissions', 'reports.agent-commissions.export', 'reports.commissions', 'reports.commissions.export'] as $name) {
             $this->actingAs($this->accountant)->get(route($name))->assertForbidden();
@@ -230,7 +231,7 @@ describe('Agent Commission Report', function () {
     it('opens on today and widens with the range', function () {
         agentServiceInvoice($this->branch, $this->employee, $this->agent, ['rebate_amount' => 20]);
 
-        // تاسك 217: يوم التحصيل هو ما يُؤرَّخ به.
+        // Task 217: the collection day is what it is dated by.
         agentServiceInvoice($this->branch, $this->employee, $this->agent, ['rebate_amount' => 40], ['paid_at' => now()->subDays(4)]);
 
         $this->actingAs($this->branchAdmin)
@@ -309,10 +310,10 @@ describe('Agent Commission Report', function () {
                 ->has('rows', 2)
                 ->where('totals.due', 50)
                 ->where('filters.branch', $picked)
-                // الموظفون في القائمة من الفرعين المختارين وحدهما.
+                // The employees in the list are from the two chosen branches alone.
                 ->where('employees', fn ($employees) => collect($employees)->pluck('id')->intersect(User::where('branch_id', $third->id)->pluck('id'))->isEmpty()));
 
-        // مدير الفرع مثبَّت على فرعه مهما أرسل.
+        // The branch manager is pinned to their branch whatever they send.
         $this->actingAs($this->branchAdmin)
             ->get(route('reports.agent-commissions', ['branch' => $second->id.','.$third->id]))
             ->assertInertia(fn ($page) => $page->has('rows', 1)->where('totals.due', 20)->where('filters.branch', null));
@@ -331,7 +332,7 @@ describe('Agent Commission Report', function () {
             ->get(route('reports.agent-commissions'))
             ->assertInertia(fn ($page) => $page
                 ->has('lines', 1)
-                ->where('lines.0.invoiceId', $invoice->id) // تاسك 163
+                ->where('lines.0.invoiceId', $invoice->id) // Task 163
                 ->where('lines.0.employeeName', 'موظف الفرع')
                 ->where('lines.0.itemsLabel', 'طباعة لوحة')
                 ->where('lines.0.amount', 20)

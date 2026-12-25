@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
 /**
- * موضع composer على الخادم. الاستضافة المشتركة تُخفيه في مواضع شتّى، وقد
- * لا تُتيحه أصلاً، فالسؤال عنه يسبق كل خطةٍ تعتمد عليه.
+ * Where composer is on the server. Shared hosting hides it in various places, and may not provide
+ * it at all, so asking about it precedes any plan that depends on it.
  */
 class ComposerBinary
 {
@@ -45,11 +45,11 @@ class ComposerBinary
     }
 
     /**
-     * تثبيت الحزم من ملف القفل. حزم التطوير تُطلب حين يُراد زارعٌ تجريبي،
-     * فـ faker منها ولا سبيل إلى جلبها وحدها.
+     * Installing the packages from the lock file. Dev packages are requested when a demo seeder is
+     * wanted, since faker is one of them and there is no way to fetch it alone.
      *
-     * composer.phar يُشغَّل بمُفسِّرٍ صريح: `php` في المسار على cPanel قد
-     * يكون نسخةً لا تُقلع بها حزم المشروع أصلاً.
+     * composer.phar is run with an explicit interpreter: `php` on the path on cPanel may be a
+     * version the project's packages do not boot on at all.
      */
     public static function install(bool $withDev = false): void
     {
@@ -86,14 +86,14 @@ class ComposerBinary
         }
     }
 
-    /** للاختبارات: تثبيت جواب البحث — null تعني «لا composer على هذا الخادم». */
+    /** For tests: pins the search's answer — null means "no composer on this server". */
     public static function assume(?string $path): void
     {
         self::$lookedUp = true;
         self::$path = $path;
     }
 
-    /** العودة إلى البحث الحقيقي. */
+    /** Back to the real search. */
     public static function forget(): void
     {
         self::$lookedUp = false;

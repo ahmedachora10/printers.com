@@ -20,7 +20,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'فئات المنتجات', hre
 
 interface Props {
     items: PaginatedProductCategory;
-    /** للسوبر أدمن وحده — نطاق الفئة وفلتره (تاسك 237). */
+    /** For the super admin alone — the category's scope and its filter (Task 237). */
     branches: { id: number; name: string }[] | null;
     filters: {
         search?: string;
@@ -34,7 +34,8 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
     const [editing, setEditing] = useState<ProductCategory | null>(null);
     const [deleting, setDeleting] = useState<ProductCategory | null>(null);
     const [importOpen, setImportOpen] = useState(false);
-    // تاسك 262(ب): تحديد المكرّرات في الصفحة (البحث يجمعها) ثم «دمج» في رئيسيةٍ منها.
+    // Task 262(b): selecting the duplicates on the page (the search gathers them), then merging
+    // them into a main one among them.
     const [selected, setSelected] = useState<number[]>([]);
     const [mergeTarget, setMergeTarget] = useState<string | null>(null);
     const merging = items.data.filter((c) => selected.includes(c.id));
@@ -80,7 +81,7 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                     ) : (
                         <span className="flex items-center gap-2 font-medium">
                             {item.name}
-                            {/* مدير الفرع يرى العامة والمشتركة ولا يملكها. */}
+                            {/* The branch manager sees general and shared ones and does not own them. */}
                             {!item.canEdit && (
                                 <Badge variant="outline" className="text-muted-foreground font-normal">
                                     {item.branches?.length ? 'مشتركة' : 'عامة'}

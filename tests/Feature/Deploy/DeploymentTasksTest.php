@@ -108,8 +108,8 @@ it('يُسجّل الأمر في سجلّ النشاط باسمه', function () 
 });
 
 it('يأخذ نسخةً احتياطية قبل الهجرات', function () {
-    // قاعدة الاختبار في الذاكرة فلا ملفَّ يُنسخ؛ والمقصود هنا الترتيب لا
-    // النسخة نفسها — أن تُطلب قبل أن تُمسّ البنية.
+    // The test database is in memory, so there is no file to copy; what is meant here is the order,
+    // not the backup itself — that it is requested before the schema is touched.
     $this->mock(BackupDatabaseAction::class)
         ->shouldReceive('handle')
         ->once()
@@ -124,8 +124,8 @@ it('يأخذ نسخةً احتياطية قبل الهجرات', function () {
 });
 
 it('يقف عن الهجرة إن تعذّرت النسخة الاحتياطية', function () {
-    // النسخة شبكةُ أمانٍ لا زينة: تعذُّرها يعني ألّا يُمسّ شيء. وقاعدة
-    // الاختبار في الذاكرة، فالتعذُّر هنا حقيقيٌّ لا مُصطنع.
+    // The backup is a safety net, not decoration: its failure means nothing is touched. And the
+    // test database is in memory, so the failure here is real, not staged.
     $response = $this->actingAs($this->superAdmin)
         ->post(route('deployment.commands.run'), ['task' => 'migrate']);
 
@@ -172,7 +172,8 @@ it('يُشغّل الزارع المختار وحده دون بقية خطوات
     expect($response->streamedContent())
         ->toContain('زرع: المدن')
         ->toContain('== اكتمل النشر ==')
-        // لا سحبَ كودٍ ولا حزم ولا صيانة — هذا هو المقصود من الأمر المفرد.
+        // No code pull, no packages and no maintenance mode — that is the point of the single
+        // command.
         ->not->toContain('سحب الكود');
 
     expect(City::count())->toBeGreaterThan(0);
@@ -214,8 +215,8 @@ it('يرفض فرعاً غير موجود', function () {
 });
 
 it('لا يذكر أمراً واحداً بأمرٍ حرّ في القائمة', function () {
-    // القائمة مغلقة عمداً: أيّ مفتاحٍ فيها يقابل أمراً مكتوباً في الشيفرة،
-    // ولا يُقبل من الطلب إلا المفتاح.
+    // The list is closed on purpose: any key in it corresponds to a command written in the code,
+    // and only the key is accepted from the request.
     foreach (DeployTasks::all() as $key => $task) {
         expect($task['command'])->not->toContain(' ')
             ->and($key)->toMatch('/^[a-z-]+$/');

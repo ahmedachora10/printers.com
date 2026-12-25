@@ -4,7 +4,7 @@ import { type ReturnRequestItem } from './return-request';
 
 export type InvoiceType = 'product' | 'service';
 export type InvoiceStatus = 'paid' | 'partially_paid' | 'due' | 'cancelled' | 'returned';
-/** حالة موعد التسليم مقارنةً باليوم — تُحسب على الخادم (DeliveryStatusEnum). */
+/** The delivery date's status relative to today — computed on the server (DeliveryStatusEnum). */
 export type DeliveryStatus = 'delivered' | 'overdue' | 'today' | 'upcoming';
 
 export interface InvoiceLine {
@@ -12,25 +12,34 @@ export interface InvoiceLine {
     /** Free-text detail typed at the POS; service lines only. */
     notes: string | null;
     sku: string | null;
-    /** الكمية المحاسَب عليها — مساحة بالمتر المربع لسطرٍ مسعّر بالمساحة */
+    /** The billed quantity — an area in square meters for a line priced by area */
     qty: number;
     unitPrice: number;
-    /** ما يقيسه السعر أعلاه: 'sqm' سعر متر مربع، و'linear' سعر متر طولي، و null سعر وحدة/قطعة */
+    /**
+     * What the price above measures: 'sqm' a square meter price, 'linear' a linear meter price, and
+     * null a unit/piece price
+     */
     unitPriceBasis?: 'sqm' | 'linear' | null;
     widthCm: number | null;
     heightCm: number | null;
-    /** عدد القطع لسطر المنتج المسعّر بالمتر — الكمية أعلاه مساحتها الإجمالية */
+    /**
+     * The piece count of a line of a product priced by the meter — the quantity above is its total
+     * area
+     */
     pieces: number | null;
     discountPct: number;
     subtotal: number;
-    /** عمولة الموظف عن هذا السطر — رقمٌ داخلي، null لمن لا يملك رؤيته ولكل ورقة طباعة */
+    /**
+     * The employee's commission on this line — an internal figure, null for whoever may not see it
+     * and for every printed sheet
+     */
     commissionAmount: number | null;
-    /** تكلفة الخامة للوحدة وإجمالها × الكمية — داخلية كذلك (تاسك 94)، خدمات فقط */
+    /** The material cost per unit and its total × quantity — internal too (Task 94), services only */
     materialsCost: number | null;
     materialsTotal: number | null;
-    /** شريحة العمولة المطبَّقة على السطر (M15) */
+    /** The commission tier applied to the line (M15) */
     tierApplied: number | null;
-    /** تاسك 251: أصحاب العمولة على السطر، كلٌّ بعمولته */
+    /** Task 251: the line's commission owners, each with their commission */
     lineAgents: { name: string | null; amount: number }[];
 }
 
@@ -51,13 +60,13 @@ export interface InvoiceRefund {
     paymentMethodName: string | null;
     userName: string | null;
     createdAt: string | null;
-    /** تعديله أو التراجع عنه — مدير النظام ومدير الفرع */
+    /** Editing or undoing it — the super admin and the branch manager */
     canRevise: boolean;
     paymentMethodId: number | null;
     hasReceipt: boolean;
 }
 
-/** دفعة واحدة على الفاتورة — عربون أو دفعة لاحقة. */
+/** A single payment on the invoice — a deposit or a later payment. */
 export interface InvoicePayment {
     id: number;
     amount: number;
@@ -66,11 +75,11 @@ export interface InvoicePayment {
     paymentMethodId: number | null;
     recordedByName: string | null;
     notes: string | null;
-    /** إيصالات هذه الدفعة بروابطها المحميّة (تاسك 229) */
+    /** This payment's receipts with their protected links (Task 229) */
     receipts: ReceiptFile[];
 }
 
-/** تغييرٌ واحد لطريقة الدفع — على الفاتورة أو على دفعةٍ منها (تاسك 99). */
+/** A single change of the payment method — on the invoice or on one of its payments (Task 99). */
 export interface PaymentMethodChange {
     id: number;
     old: string | null;
@@ -80,21 +89,24 @@ export interface PaymentMethodChange {
     at: string | null;
 }
 
-/** رسالة في المحادثة الداخلية لفاتورة الخدمات (تاسك 100) — لا تصل أي ورقة للعميل. */
+/**
+ * A message in a service invoice's internal thread (Task 100) — it reaches no sheet for the
+ * customer.
+ */
 export interface InvoiceMessage {
     id: number;
-    /** null = ملاحظة التاسك 95 المُرحَّلة */
+    /** null = the migrated Task 95 note */
     authorId: number | null;
     authorName: string;
     authorRole: string | null;
-    /** null للمحذوفة — تبقى في الخيط بلا نصّها */
+    /** null for a deleted one — it stays in the thread without its text */
     body: string | null;
-    /** تاسك 208 — اسم من أُرسلت إليه الرسالة الخاصة، null = للجميع */
+    /** Task 208 — the name of whoever the private message was sent to, null = everyone */
     privateTo: string | null;
     createdAt: string | null;
-    /** جديدة على هذا الناظر منذ آخر زيارة */
+    /** New to this viewer since their last visit */
     isNew: boolean;
-    /** قرأها أحدٌ غير مرسلها */
+    /** Read by someone other than its sender */
     isRead: boolean;
     actionedAt: string | null;
     actionedByName: string | null;
@@ -105,19 +117,19 @@ export interface InvoiceMessage {
     canMarkActioned: boolean;
 }
 
-/** تاسك 209 — صفٌّ في قائمة الملاحظات وحدها. */
-/** تاسك 223 — صفٌّ لكل فاتورة: آخر رسالة فيها وعددها. */
+/** Task 209 — a row in the notes list alone. */
+/** Task 223 — one row per invoice: its last message and their count. */
 export interface InvoiceMessageRow {
     invoiceId: number;
     invoiceNumber: string | null;
     authorName: string;
     body: string | null;
-    /** اسم من أُرسلت إليه الخاصة، null = للجميع */
+    /** The name of whoever the private one was sent to, null = everyone */
     privateTo: string | null;
     createdAt: string | null;
     messageCount: number;
     unreadCount: number;
-    /** تاسك 221 */
+    /** Task 221 */
     closedAt: string | null;
     canClose: boolean;
 }
@@ -150,23 +162,32 @@ export interface Invoice {
     paidAt: string | null;
     status: InvoiceStatus;
     statusLabel: string;
-    /** ملاحظة داخلية — فواتير المنتجات وحدها؛ الخدمات صارت محادثة (تاسك 100). null لمن لا يملك رؤيتها ولكل ورقة طباعة */
+    /**
+     * An internal note — product invoices alone; services became a thread (Task 100). null for
+     * whoever may not see it and for every printed sheet
+     */
     internalNotes: string | null;
-    /** تاسك 112 — المصروفات المربوطة؛ فارغة في الطباعة ولمن لا يديرها إلا الموظف صاحب الفاتورة (تاسك 254) */
+    /**
+     * Task 112 — the linked expenses; empty in print and for whoever does not manage them, except
+     * the employee owning the invoice (Task 254)
+     */
     linkedExpenses: {
         id: number;
         categoryName: string | null;
         total: number;
-        /** تاسك 187 — حصّة هذه الفاتورة من المصروف (= total حين لا توزيع) */
+        /** Task 187 — this invoice's share of the expense (= total when there is no split) */
         amount: number;
         date: string;
         paidFromLabel: string;
         attachments: { id: number; name: string; url: string }[];
-        /** تاسك 157 — طلب موظفٍ لم يقبله المحاسب: يُعرض ولا يدخل المجموع. */
+        /**
+         * Task 157 — an employee request the accountant has not accepted: shown and not part of the
+         * total.
+         */
         pendingRequest: boolean;
-        /** تاسك 224 */
+        /** Task 224 */
         canApprove: boolean;
-        /** تاسك 256 */
+        /** Task 256 */
         canUnapprove: boolean;
     }[];
     canEditInternalNotes: boolean;
@@ -174,12 +195,12 @@ export interface Invoice {
     cancellationReason: string | null;
     cancelledByName: string | null;
     cancelledAt: string | null;
-    /** تاسك 225 — سبب الاسترجاع (فواتير الخدمات). */
+    /** Task 225 — the return reason (service invoices). */
     returnReason: string | null;
-    /** موعد تسليم العمل للعميل — فواتير الخدمات فقط */
+    /** The date the work is due to the customer — service invoices only */
     deliveryAt: string | null;
     deliveryStatus: DeliveryStatus | null;
-    /** ختم تسليم العمل الفعلي ومَن سلّمه (تاسك 31) */
+    /** The actual work delivery stamp and who delivered it (Task 31) */
     deliveredAt: string | null;
     deliveredByName: string | null;
     canDeliver: boolean;
@@ -191,16 +212,19 @@ export interface Invoice {
     agents: InvoiceAgent[];
     pointsRedeemed: number;
     pointsDiscount: number;
-    /** خصمٌ إضافي بعد البيع (عند التحصيل) — ApplyInvoiceDiscountAction. */
+    /** An extra discount after the sale (at collection) — ApplyInvoiceDiscountAction. */
     manualDiscount: number;
     vatPct: number;
     vatAmount: number;
     totalAmount: number;
-    /** تاسك 93 — التوصيل. null على فواتير المنتجات وعلى فاتورة خدمات بلا توصيل (تاسك 109). */
+    /**
+     * Task 93 — delivery. null on product invoices and on a service invoice without delivery (Task
+     * 109).
+     */
     shippingFee: number | null;
-    /** أسماء سائقي الطلبات مضمومةً بـ«، » لسطر «التوصيل» في الإجماليات. */
+    /** The deliveries' driver names joined with an Arabic comma for the delivery line in the totals. */
     shippingProviderName: string | null;
-    /** تاسك 109، 170 — طلبات التوصيل لبطاقة «التفاصيل»؛ فارغةٌ حيث shippingFee null. */
+    /** Tasks 109, 170 — the deliveries for the details card; empty where shippingFee is null. */
     shipments: {
         id: number;
         providerName: string | null;
@@ -209,10 +233,13 @@ export interface Invoice {
         distanceKm: number | null;
         address: string | null;
         fee: number;
-        /** تاسك 190 — تسوية أجر السائق؛ تصل لمن يسوّي وحده (settleForm) */
+        /** Task 190 — the driver's wage settlement; it reaches only whoever settles (settleForm) */
         settlement: DeliveryLogRow['settlement'];
     }[];
-    /** توصيلٌ طُلب بعد اعتماد الفاتورة ولم يعتمده المحاسب — خارج الإجمالي. */
+    /**
+     * A delivery requested after the invoice was approved and not approved by the accountant yet —
+     * outside the total.
+     */
     pendingShipments: {
         id: number;
         providerName: string | null;
@@ -225,57 +252,69 @@ export interface Invoice {
     canRequestShipment: boolean;
     canApproveShipment: boolean;
     employeeCommission: number | null;
-    /** المساعدون في فاتورة الخدمة — عمولة كلٍّ منهم على حصّته */
+    /** The helpers on a service invoice — each one's commission on their share */
     helpers: {
         name: string | null;
         serviceName: string;
-        /** حصّته: نسبةٌ من صافي الفاتورة أو مبلغٌ ثابت شاملاً الضريبة؛ shareNet أساس عمولته. */
+        /**
+         * Their share: a percentage of the invoice's net or a fixed amount including VAT; shareNet
+         * is their commission base.
+         */
         shareType: 'amount' | 'percentage';
         shareValue: number;
         shareNet: number;
-        /** null لغير المساعد نفسه والمديرَين */
+        /** null for anyone but the helper themselves and the two managers */
         commissionPct: number | null;
         commission: number | null;
     }[];
-    /** الموظف صاحب الفاتورة — مَن أنشأها، لا مَن يطبعها */
+    /** The employee owning the invoice — whoever created it, not whoever prints it */
     userName: string | null;
     customerName: string | null;
     customerPhone: string | null;
     customerTaxNumber: string | null;
-    /** طريقة الدفع كما تُقرأ: طرق الدفعات إن سُدّدت بدفعات، وإلا طريقة الفاتورة (تاسك 99) */
+    /**
+     * The payment method as read: the payments' methods if settled by payments, otherwise the
+     * invoice's method (Task 99)
+     */
     paymentMethod: string | null;
-    /** طريقة الفاتورة نفسها — هي ما يحرس الاعتماد */
+    /** The invoice's own method — it is what guards approval */
     paymentMethodId: number | null;
-    /** ملاحظات على مستوى الفاتورة كاملة — تختلف عن ملاحظات السطر */
+    /** Notes at the level of the whole invoice — different from the line's notes */
     notes: string | null;
     receipts: ReceiptFile[];
     lines: InvoiceLine[];
     refundedTotal: number;
     refundableRemaining: number;
     isFullyRefunded: boolean;
-    /** ما حُصِّل من الفاتورة فعلاً (مجموع الدفعات، أو الإجمالي إن سُدِّدت عند البيع) */
+    /**
+     * What was actually collected on the invoice (the sum of its payments, or the total if settled
+     * at the sale)
+     */
     paidAmount: number;
-    /** المتبقي على العميل */
+    /** What the customer still owes */
     paymentRemaining: number;
-    /** ما يُحسب عليه الخصم الإضافي بالنسبة — الإجمالي قبله، بلا التوصيل. */
+    /** What a percentage extra discount is computed on — the total before it, without delivery. */
     discountBase: number;
-    /** تاسك 182: أقلّ دفعة جزئية مقبولة، أو null حين يُقبل أيّ مبلغ. */
+    /** Task 182: the smallest partial payment accepted, or null when any amount is accepted. */
     minPayment: number | null;
     canRecordPayment: boolean;
     canDiscount: boolean;
     payments?: InvoicePayment[];
     canRefund: boolean;
     canApprovePayment: boolean;
-    /** رقم عرض السعر الذي حُوِّلت منه الفاتورة، إن وُجد */
+    /** The number of the quotation the invoice was converted from, if any */
     quotationNumber: string | null;
     canEdit: boolean;
-    /** المحاسب لا يعدّل الخدمات ولا الأسعار — يبقى له هذان على فاتورة الموظف */
+    /**
+     * The accountant edits neither services nor prices — these two are left to them on an
+     * employee's invoice
+     */
     canEditCustomer: boolean;
     canEditPaymentMethod: boolean;
-    /** تعديل طريقة كل دفعة — لفاتورةٍ سُدّدت بدفعات (تاسك 99) */
+    /** Editing each payment's method — for an invoice settled by payments (Task 99) */
     canEditPaymentRows: boolean;
     canReturn: boolean;
-    /** تاسك 135 — آخر طلب استرجاع للموظف على الفاتورة (تاسك 185: يُعتمد منها) */
+    /** Task 135 — the employee's last return request on the invoice (Task 185: approved from it) */
     returnRequest: ReturnRequestItem | null;
     refunds?: InvoiceRefund[];
     branch: InvoiceBranch;
@@ -288,12 +327,18 @@ export interface InvoiceListItem {
     serviceNames: string[];
     invoiceNumber: string;
     totalAmount: number;
-    /** ما حُصِّل من الفاتورة، والمتبقي على العميل (صفر للملغاة والمرتجعة) */
+    /**
+     * What was collected on the invoice, and what the customer still owes (zero for cancelled and
+     * returned ones)
+     */
     paidAmount: number;
     remainingAmount: number;
-    /** مجموع ما استُرجع من الفاتورة — أكبر من صفر مع حالة غير «مرتجع» يعني مرتجعاً جزئياً */
+    /**
+     * The sum of what was refunded on the invoice — above zero with a status other than "returned"
+     * means a partial refund
+     */
     refundedAmount: number;
-    /** تاسك 173: مجموع تكلفة الخامات — للمراجعين وحدهم، null لفواتير المنتجات */
+    /** Task 173: the total materials cost — for reviewers alone, null for product invoices */
     materialsTotal?: number | null;
     hasPendingReturnRequest: boolean;
     status: InvoiceStatus;
@@ -308,10 +353,10 @@ export interface InvoiceListItem {
     /** Super-admins only — omitted from the payload for every other role. */
     branchName?: string | null;
     createdAt: string;
-    /** موعد تسليم العمل للعميل — فواتير الخدمات فقط */
+    /** The date the work is due to the customer — service invoices only */
     deliveryAt: string | null;
     deliveryStatus: DeliveryStatus | null;
-    /** ختم تسليم العمل الفعلي (تاسك 31) */
+    /** The actual work delivery stamp (Task 31) */
     deliveredAt: string | null;
     canDeliver: boolean;
     canEdit: boolean;
@@ -319,13 +364,16 @@ export interface InvoiceListItem {
     /** Owner of an invoice that is already returned — the control shows, disabled. */
     returnLocked: boolean;
     canEditCustomer: boolean;
-    /** طريقة دفع الفاتورة، أو null إن لم تُحدَّد بعد */
+    /** The invoice's payment method, or null if not set yet */
     paymentMethodName: string | null;
-    /** هل يملك المستخدم اعتماد هذه الفاتورة من صفّ القائمة (خدمات، غير مسددة، مراجع) */
+    /** May the user approve this invoice from the list row (services, unsettled, a reviewer) */
     canApprove: boolean;
-    /** ما ينقصها قبل الاعتماد: 'method' طريقة دفع، 'receipt' إيصال تحويل، أو null */
+    /**
+     * What it lacks before approval: 'method' a payment method, 'receipt' a transfer receipt, or
+     * null
+     */
     approveBlockedReason: 'method' | 'receipt' | null;
-    /** رسائل المحادثة الداخلية غير المقروءة (تاسك 100) — صفر للمنتجات */
+    /** The internal thread's unread messages (Task 100) — zero for products */
     unreadMessages: number;
 }
 
@@ -341,19 +389,19 @@ export interface InvoiceFilters {
     status?: string;
     date_from?: string;
     date_to?: string;
-    /** تاسك 114 — HH:mm، ساعاتٌ من كل يوم في المدى */
+    /** Task 114 — HH:mm, hours of every day in the range */
     time_from?: string;
     time_to?: string;
     branch_id?: string;
-    /** 'today' | 'overdue' | 'delivered' — تصفية حسب موعد التسليم */
+    /** 'today' | 'overdue' | 'delivered' — filtering by delivery date */
     delivery?: string;
-    /** منشئ الفاتورة */
+    /** The invoice's creator */
     user_id?: string;
     payment_method_id?: string;
-    /** معرّف branch_services — تصفية بالخدمة تُقصي فواتير المنتجات */
+    /** The branch_services id — filtering by service excludes product invoices */
     branch_service_id?: string;
-    /** تاسك 196 — '1': فواتير عليها طلب توصيل بانتظار الاعتماد */
+    /** Task 196 — '1': invoices with a delivery request awaiting approval */
     pending_shipments?: string;
-    /** تاسك 207 — 'any': فواتير عليها ملاحظات داخلية */
+    /** Task 207 — 'any': invoices with internal notes */
     messages?: string;
 }

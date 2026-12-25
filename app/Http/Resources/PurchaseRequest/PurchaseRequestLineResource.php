@@ -9,9 +9,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * @mixin PurchaseRequestLine
  *
- * تاسك 89: السطر يحمل واقعتين — ما طلبه الموظف وما اعتمده المسؤول. المفاتيح
- * القديمة (itemName/qty/estimatedUnitCost) تبقى **الفعلية** كما كانت تُقرأ قبل
- * الإصلاح، ويُضاف إليها الطرفان صريحَين لتعرضهما الشاشة متجاورين.
+ * Task 89: a line carries two facts — what the employee requested and what the manager approved.
+ * The old keys (itemName/qty/estimatedUnitCost) remain the **effective** ones as read before the
+ * fix, with both sides added explicitly so the screen shows them next to each other.
  */
 class PurchaseRequestLineResource extends JsonResource
 {
@@ -23,7 +23,7 @@ class PurchaseRequestLineResource extends JsonResource
         return [
             'id' => $this->id,
             'productId' => $this->effectiveProductId(),
-            // الفعلي: القرار إن وُجد، وإلا الطلب.
+            // Effective: the decision if there is one, otherwise the request.
             'itemName' => $this->approved_product_id !== null && is_string($approvedName)
                 ? $approvedName
                 : $this->item_name,
@@ -34,14 +34,14 @@ class PurchaseRequestLineResource extends JsonResource
             'estimatedSubtotal' => $this->effectiveQty() * ($this->effectiveUnitCost() ?? 0),
             'notes' => $this->notes,
 
-            // ── ما طلبه الموظف، كما كتبه ──────────────────────────
+            // ── What the employee requested, as written ───────────────
             'requestedItemName' => $this->item_name,
             'requestedQty' => (float) $this->qty,
             'requestedIsSqm' => (bool) $this->is_sqm,
             'requestedUnitCost' => $this->estimated_unit_cost !== null ? (float) $this->estimated_unit_cost : null,
             'requestedSku' => $this->whenLoaded('product', fn () => $this->product?->sku),
 
-            // ── ما اعتمده المسؤول ─────────────────────────────────
+            // ── What the manager approved ────────────────────────────
             'approvedProductId' => $this->approved_product_id,
             'approvedProductName' => $approvedName,
             'approvedSku' => $this->whenLoaded('approvedProduct', fn () => $this->approvedProduct?->sku),

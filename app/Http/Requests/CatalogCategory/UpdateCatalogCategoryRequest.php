@@ -17,8 +17,8 @@ class UpdateCatalogCategoryRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        // A row never changes owner: the name stays unique inside the view of
-        // whoever owns it (تاسك 47).
+        // A row never changes owner: the name stays unique inside the view of whoever owns it (Task
+        // 47).
         $category = $this->route('category');
 
         return [

@@ -20,12 +20,12 @@ use Illuminate\Support\Facades\Route;
 uses(RefreshDatabase::class);
 
 /**
- * Build a due service invoice with one line, mirroring what the employee POS
- * produces. A due invoice carries no commission ledger row — commission is
- * written only when an accountant approves (pays) the invoice.
+ * Build a due service invoice with one line, mirroring what the employee POS produces. A due
+ * invoice carries no commission ledger row — commission is written only when an accountant approves
+ * (pays) the invoice.
  *
- * تحمل طريقة دفع افتراضياً لأن الاعتماد صار يشترطها (تاسك 59)؛ مرّر
- * `payment_method_id => null` لاختبار الرفض.
+ * It carries a payment method by default because approval now requires one (Task 59); pass
+ * `payment_method_id => null` to test the refusal.
  */
 function makeDueInvoice(array $overrides = [], ?int $commission = 10): ServiceInvoice
 {
@@ -68,7 +68,7 @@ describe('Service invoice review', function () {
         $this->accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $this->accountant->addRole(Roles::ACCOUNTANT->value);
 
-        // طريقة دفع عامة مفعّلة — الاعتماد يشترط واحدة (تاسك 59).
+        // An active general payment method — approval requires one (Task 59).
         $this->paymentMethod = PaymentMethod::factory()->create(['name' => 'نقد']);
 
         $this->actingAs($this->accountant);
@@ -120,7 +120,7 @@ describe('Service invoice review', function () {
 
         $this->patch(route('invoices.service.pay', $invoice));
 
-        // النقاط على الصافي من الضريبة: floor(115 ÷ 1.15) = 100.
+        // Points on the net of VAT: floor(115 ÷ 1.15) = 100.
         expect(account($customer)->points_balance)->toBe(100)
             ->and(LoyaltyTransaction::where('type', LoyaltyTransactionTypeEnum::Earn)->count())->toBe(1);
     });
@@ -152,8 +152,8 @@ describe('Service invoice review', function () {
         expect(CommissionLedger::whereIn('invoice_line_id', $lineIds)->count())->toBe(0);
     });
 
-    // نقاط الفاتورة الآجلة محجوزة لا مخصومة، فإلغاؤها يحرّر الحجز بلا حركة ولا
-    // تغيّر في الرصيد — لا يُردّ ما لم يُؤخذ.
+    // A due invoice's points are reserved, not deducted, so cancelling it releases the reservation
+    // without a movement or a change in the balance — what was not taken is not given back.
     it('leaves the balance untouched when cancelling an unapproved invoice', function () {
         $customer = Customer::factory()->create([
             'branch_id' => $this->branch->id,
@@ -169,8 +169,9 @@ describe('Service invoice review', function () {
             ->and(LoyaltyTransaction::count())->toBe(0);
     });
 
-    // أما فاتورةٌ خُصمت نقاطها فعلاً — معتمَدةً كانت أو مُنشأةً قبل تأجيل الخصم —
-    // فالختم يشهد بذلك، فتُردّ نقاطها بتعديل يدوي موجب.
+    // But for an invoice whose points were actually deducted — whether approved or created before
+    // the deduction was deferred — the stamp testifies to it, so its points are given back with a
+    // positive manual adjustment.
     it('restores redeemed points when cancelling an invoice whose points were already taken', function () {
         $customer = Customer::factory()->create([
             'branch_id' => $this->branch->id,
@@ -238,7 +239,7 @@ describe('Service invoice review', function () {
         );
     });
 
-    // ---- The cancellation reason reaching the employee (تاسك 18) ------------
+    // ---- The cancellation reason reaching the employee (Task 18) ------------
 
     it('surfaces the cancellation reason to the employee on the invoice list', function () {
         $invoice = makeDueInvoice();
@@ -495,7 +496,7 @@ describe('Service invoice review', function () {
         expect($customer->refresh()->full_name)->toBe('عميل آخر');
     });
 
-    // ── تاسك 59: طريقة الدفع إلزامية قبل الاعتماد ──────────────────
+    // ── Task 59: the payment method is mandatory before approval ──────────────────
 
     it('refuses to approve an invoice with no payment method', function () {
         $invoice = makeDueInvoice(['payment_method_id' => null]);
@@ -506,12 +507,12 @@ describe('Service invoice review', function () {
 
         expect($invoice->refresh()->status->value)->toBe('due')
             ->and($invoice->paid_at)->toBeNull()
-            // ولا عمولة تُكتب لفاتورة لم تُعتمد.
+            // And no commission is written for an invoice that was not approved.
             ->and(CommissionLedger::count())->toBe(0);
     });
 
     it('refuses to approve with a payment method the branch cannot use', function () {
-        // طريقة تخصّ فرعاً آخر: لا يجوز أن تُعتمد بها فاتورة هذا الفرع.
+        // A method belonging to another branch: this branch's invoice may not be approved with it.
         $otherBranch = Branch::factory()->create();
         $foreign = PaymentMethod::factory()->forBranches($otherBranch->id)->create(['name' => 'شبكة فرع آخر']);
 

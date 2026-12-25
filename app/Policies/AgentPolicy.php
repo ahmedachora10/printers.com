@@ -6,10 +6,11 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * صلاحيات المناديب — تبادلٌ صريح بقرار العميل (تاسكا 40 و41): يُنزع من المحاسب
- * التحكّم ببيانات المندوب (عرضاً وإنشاءً وتعديلاً وحذفاً) وتبقى لمدير الفرع
- * وحده، ويُمنح المحاسب بدلاً منها **صرف** عمولة المندوب. أي عكس التوزيع السابق
- * تماماً: كان يعدّل ولا يصرف، فصار يصرف ولا يعدّل.
+ * Agent permissions — an explicit swap by the client's decision (Tasks 40 and 41): control over
+ * agent data (viewing, creating, editing and deleting) is taken from the accountant and stays with
+ * the branch manager alone, and in return the accountant is granted **paying** the agent's
+ * commission. That is exactly the reverse of the earlier split: they used to edit and not pay, and
+ * now they pay and do not edit.
  */
 class AgentPolicy
 {

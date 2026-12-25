@@ -81,7 +81,7 @@ describe('Loyalty config (app-settings)', function () {
         expect(LoyaltyConfig::where('branch_id', $this->branch->id)->first()->expiry_months)->toBe(18);
     });
 
-    // الحقل يصل نصاً فارغاً من النموذج، ومعناه «بلا انتهاء صلاحية» لا صفراً.
+    // The field arrives from the form as an empty string, and it means "no expiry", not zero.
     it('reads a blank expiry window as no expiry at all', function () {
         put(route('app-settings.update-loyalty'), loyaltyConfigPayload(['expiry_months' => 18]));
         put(route('app-settings.update-loyalty'), loyaltyConfigPayload(['expiry_months' => '']))
@@ -107,8 +107,8 @@ describe('Loyalty config (app-settings)', function () {
         ]))->assertSessionHasErrors('silver_threshold');
     });
 
-    // تاسك 52: المنتقي للسوبر أدمن وحده — `branch_id` من مدير فرعٍ يُهمَل ولا
-    // يمسّ فرعاً ليس فرعه.
+    // Task 52: the picker is for the super admin alone — `branch_id` from a branch manager is
+    // ignored and does not touch a branch that is not theirs.
     it('ignores a branch_id sent by a branch admin', function () {
         $other = Branch::factory()->create();
 
@@ -139,8 +139,9 @@ describe('Loyalty config (app-settings)', function () {
 });
 
 /**
- * تاسك 52: «كيف يُفعَّل برنامج الولاء؟» — الجواب كان محجوباً عن السوبر أدمن: لا
- * فرع له فلا إعدادات تصله. فصار له منتقي فرع يقرأ إعداداته ويحفظ عليها.
+ * Task 52: "how is the loyalty program activated?" — the answer was hidden from the super admin:
+ * they have no branch, so no settings reached them. They now have a branch picker that reads its
+ * settings and saves to it.
  */
 describe('Loyalty config for the super admin', function () {
     beforeEach(function () {
@@ -175,7 +176,8 @@ describe('Loyalty config for the super admin', function () {
                 ->where('loyaltyConfig.earningRate', 3));
     });
 
-    // فرعٌ لا وجود له في القائمة لا يُعرض، ويعود المنتقي إلى فرعٍ قائم.
+    // A branch that does not exist in the list is not shown, and the picker falls back to an
+    // existing branch.
     it('falls back to the first branch for an unknown pick', function () {
         get(route('app-settings.index', ['loyaltyBranch' => 99999]))
             ->assertOk()
@@ -278,8 +280,8 @@ describe('Loyalty overview', function () {
 });
 
 /**
- * الإعدادات لكل فرع، فلا بطاقة معدّلٍ واحدة تصلح للشبكة: السوبر أدمن يرى
- * المجاميع وجدول مقارنة، ويختار فرعاً فيرى شاشته كاملة.
+ * The settings are per branch, so no single rate card suits the network: the super admin sees the
+ * totals and a comparison table, and picks a branch to see its full screen.
  */
 describe('Loyalty overview for the super admin', function () {
     beforeEach(function () {
@@ -307,7 +309,7 @@ describe('Loyalty overview for the super admin', function () {
                 ->where('isSuperAdmin', true)
                 ->where('outstandingPoints', 350)
                 ->where('customerCount', 2)
-                // لا إعدادات واحدة تُعرض على مستوى الشبكة
+                // No single set of settings to show at the network level
                 ->where('config', null)
                 ->has('branchConfigs.data', 2)
                 ->has('branches', 2));
@@ -336,7 +338,7 @@ describe('Loyalty overview for the super admin', function () {
                 ->where('config.active', false)
                 ->where('config.earningRate', 3)
                 ->where('filters.branch', (string) $this->second->id)
-                // الجدول المقارن يسقط حين يُختار فرع بعينه
+                // The comparison table drops out when a particular branch is chosen
                 ->has('branchConfigs.data', 0));
     });
 
@@ -369,7 +371,7 @@ describe('Loyalty overview for the super admin', function () {
                 $row = collect($page->toArray()['props']['branchConfigs']['data'])
                     ->firstWhere('branchName', 'فرع بلا إعدادات');
 
-                // لا أصفار مضلّلة: تُعرض القيم الافتراضية التي سيعمل بها الفرع
+                // No misleading zeros: the default values the branch will work with are shown
                 expect($row['active'])->toBeTrue()
                     ->and($row['earningRate'])->toEqual(1)
                     ->and($row['redemptionRate'])->toEqual(100);
@@ -377,7 +379,7 @@ describe('Loyalty overview for the super admin', function () {
     });
 
     it('counts active branches across the network, not just the visible page', function () {
-        // 12 فرعاً إضافياً فيتجاوز الجدولُ صفحته الأولى (10 لكل صفحة)
+        // 12 additional branches, so the table exceeds its first page (10 per page)
         Branch::factory()->count(12)->create();
 
         get(route('loyalty.index'))
@@ -386,7 +388,7 @@ describe('Loyalty overview for the super admin', function () {
                 ->has('branchConfigs.data', 10)
                 ->where('branchConfigs.meta.total', 14)
                 ->where('branchConfigs.meta.last_page', 2)
-                // 14 فرعاً، أُوقف برنامج الولاء في واحد منها صراحةً
+                // 14 branches, in one of which the loyalty program was explicitly stopped
                 ->where('branchSummary.total', 14)
                 ->where('branchSummary.active', 13));
     });
@@ -419,7 +421,7 @@ describe('Loyalty overview for the super admin', function () {
 
         get(route('loyalty.index'))->assertOk();
 
-        // القائمة تخدم صندوق الاختيار وجدول المقارنة معاً من قراءة واحدة.
+        // The list serves both the select box and the comparison table from a single read.
         expect($branchQueries)->toBe(1);
     });
 });
@@ -464,7 +466,8 @@ describe('Loyalty transaction log paging', function () {
                 ->where('transactions.meta.current_page', 2));
     });
 
-    // الفلتر يُحمل مع رقم الصفحة، فلا يسقط الفرع عند التنقّل بين الصفحات.
+    // The filter is carried with the page number, so the branch does not drop when moving between
+    // pages.
     it('keeps the branch filter alongside the page number', function () {
         $superAdmin = User::factory()->create();
         $superAdmin->addRole(Roles::SUPER_ADMIN->value);

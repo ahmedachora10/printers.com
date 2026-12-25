@@ -18,8 +18,8 @@ interface Props {
 }
 
 /**
- * البيانات الأساسية المشتركة بين الفروع والصور والوصف — مدير النظام وحده.
- * الحفظ يُكتب على صفوف كل الفروع المربوطة.
+ * The core data shared between branches, with images and description — the super admin alone.
+ * Saving is written on the rows of every linked branch.
  */
 export default function MasterEditModal({ master, categories, units, onClose }: Props) {
     const isVariant = master.variantOfId !== null;

@@ -29,18 +29,18 @@ class EmployeeDeductionResource extends JsonResource
             'reasonText' => $this->reasonLabel(),
             'deductedBy' => $this->deductedBy?->name,
             'deductedAt' => $this->deducted_at?->format('d/m/Y'),
-            // تاسك 126: الخام لخانة التاريخ في نافذة التعديل — المعروض أعلاه
-            // بصيغة العرض، و`<input type="date">` لا يقرؤها.
+            // Task 126: the raw value for the date field in the edit dialog — the one above is in
+            // display format, which `<input type="date">` cannot read.
             'deductedAtDate' => $this->deducted_at?->format('Y-m-d'),
             'notes' => $this->notes,
-            // تاسك 126: سجلّ التعديلات — القديم ⇒ الجديد لما تغيّر، من ومتى.
-            // ولا `canUpdate`/`canDelete`: الشاشة للإدارة وحدها والقائمة مقصورةٌ
-            // على فرع المستخدم، فالسياسة صادقةٌ على كل صفٍّ يصله.
+            // Task 126: the edit log — old ⇒ new for what changed, by whom and when. No
+            // `canUpdate`/`canDelete`: the screen is for management only and the list is limited to
+            // the user's branch, so the policy holds for every row that reaches them.
             'history' => $this->relationLoaded('activities') ? $this->readableHistory() : [],
         ];
     }
 
-    /** تسميات الحقول القابلة للتعديل (تاسك 126) — تُقرأ في سجلّ التعديلات. */
+    /** Labels of the editable fields (Task 126) — read in the edit log. */
     private const FIELD_LABELS = [
         'amount' => 'القيمة',
         'reason' => 'السبب',
@@ -50,7 +50,7 @@ class EmployeeDeductionResource extends JsonResource
         'notes' => 'الملاحظات',
     ];
 
-    /** قيم `reason` في سجلّ النشاط قبل تاسك 253. */
+    /** The `reason` values in the activity log before Task 253. */
     private const LEGACY_REASONS = [
         'performance' => 'قصور في الأداء',
         'execution_error' => 'أخطاء في تنفيذ العمل',
@@ -59,8 +59,8 @@ class EmployeeDeductionResource extends JsonResource
     ];
 
     /**
-     * تعديلات هذا القيد سطراً سطراً: تسمية الحقل وقيمتاه مقروءتين — فالواجهة
-     * تعرضها كما هي بلا خريطة تسمياتٍ ثانية عندها.
+     * This entry's edits line by line: the field's label with both values readable — so the UI
+     * shows them as is without a second labels map.
      *
      * @return list<array<string, mixed>>
      */
@@ -68,9 +68,10 @@ class EmployeeDeductionResource extends JsonResource
     {
         $readable = fn (?string $field, mixed $value) => match (true) {
             $value === null || $value === '' => '—',
-            // ما قبل تاسك 253 سُجّل بقيمة الـenum القديمة.
+            // Anything before Task 253 was logged with the old enum value.
             $field === 'reason' => self::LEGACY_REASONS[$value] ?? $value,
-            // ponytail: استعلامٌ لكل تعديلِ سببٍ في السجلّ — نادر؛ يُجمَّع إن كثر.
+            // ponytail: one query per reason change in the log — rare; batch it if it becomes
+            // common.
             $field === 'deduction_reason_id' => DeductionReason::find($value)?->name ?? (string) $value,
             $field === 'deducted_at' => Carbon::parse($value)->format('d/m/Y'),
             default => (string) $value,

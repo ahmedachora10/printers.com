@@ -41,7 +41,8 @@ class StoreAgentPaymentRequest extends FormRequest
             'branch_id' => ['required', 'integer', 'exists:branches,id'],
             'period_start' => ['required', 'date'],
             'period_end' => ['required', 'date', 'after_or_equal:period_start'],
-            // تاسك 232: تاريخ الصرف — اليوم أو قبله، لا قبل بداية الفترة. بلا قيمة = الآن.
+            // Task 232: the payment date — today or earlier, not before the period starts. No value
+            // = now.
             'paid_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:period_start'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

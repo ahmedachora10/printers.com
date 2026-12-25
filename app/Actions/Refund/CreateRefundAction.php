@@ -21,26 +21,24 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Records a refund against a product or service invoice. All side effects are
- * applied atomically:
- *  - product refunds may return stock to inventory (return_in movements), and
- *    service refunds may likewise return the materials their services drew out
- *    of it — كلاهما اختياري ومرة واحدة لكل فاتورة;
- *  - service refunds bring the employee's commission down to its share of what
- *    is still collected (task 191) — *unpaid* commission only, by inserting
- *    negative offsetting rows in the immutable commission ledger;
- *  - both types unwind the invoice's loyalty effect by the same refunded
- *    fraction (earned points clawed back, redeemed points returned, cumulative
- *    spend rolled back);
- *  - and when the refund exhausts everything that was collected on the invoice,
- *    the invoice itself is sealed as RETURNED and its coupon capacity released.
+ * Records a refund against a product or service invoice. All side effects are applied atomically:
+ *  - product refunds may return stock to inventory (return_in movements), and service refunds may
+ *    likewise return the materials their services drew out of it — both optional and once per
+ *    invoice;
+ *  - service refunds bring the employee's commission down to its share of what is still collected
+ *    (task 191) — *unpaid* commission only, by inserting negative offsetting rows in the immutable
+ *    commission ledger;
+ *  - both types unwind the invoice's loyalty effect by the same refunded fraction (earned points
+ *    clawed back, redeemed points returned, cumulative spend rolled back);
+ *  - and when the refund exhausts everything that was collected on the invoice, the invoice itself
+ *    is sealed as RETURNED and its coupon capacity released.
  *
- * سقفُ المرتجع هو ما حُصِّل من الفاتورة لا إجماليُّها: لا يُردُّ نقداً مالٌ لم
- * يُقبض. والحالة لا تنقلب إلا عند استنفاد ذلك السقف — المرتجع الجزئي يترك
- * الفاتورة قائمةً محتسبةً في المبيعات، وصفُّ مرتجعه وحده هو ما يُطرح منها في
- * التقارير. لو قلبناها بأوّل مرتجع جزئي لسقطت الفاتورة كلُّها من الإيراد
- * (InvoiceStatusEnum::excludedFromRevenue) ولسقط معها صفُّ مرتجعها من الخصم
- * (DailyReportController::refundsDaily) فيضيع الفرق بينهما.
+ * The refund ceiling is what was collected on the invoice, not its total: money that was never
+ * received is not refunded in cash. The status only flips once that ceiling is exhausted — a
+ * partial refund leaves the invoice standing and counted in sales, and its refund row alone is what
+ * the reports subtract. Flipping it at the first partial refund would drop the whole invoice from
+ * revenue (InvoiceStatusEnum::excludedFromRevenue) and drop its refund row from the deduction with
+ * it (DailyReportController::refundsDaily), losing the difference between them.
  */
 class CreateRefundAction
 {
@@ -92,10 +90,10 @@ class CreateRefundAction
                 ->where('invoice_id', $invoice->id)
                 ->sum('amount');
 
-            // ما حُصِّل فعلاً هو سقف ما يُردّ — لا إجماليُّ الفاتورة. الفاتورة
-            // المسدَّدة عند البيع محصَّلها إجماليُّها، والمدفوعة جزئياً مجموعُ
-            // دفعاتها، والآجلة صفر: ردُّ نقدٍ لم يُقبض كان يُنقص المحصَّل في
-            // التقرير اليومي بمالٍ لم يدخل الصندوق أصلاً.
+            // What was actually collected is the refund ceiling — not the invoice total. An invoice
+            // paid at the sale has collected its total, a partially paid one the sum of its
+            // payments, and a due one zero: refunding cash that was never received used to reduce
+            // the daily report's collections by money that never entered the drawer.
             $collected = $invoice->paidAmount();
 
             if ($collected <= 0) {
@@ -112,9 +110,10 @@ class CreateRefundAction
                 ]);
             }
 
-            // عكسُ المخزون اختياري في النوعين: فاتورةُ المنتجات تعيد بضاعتها،
-            // وفاتورةُ الخدمات تعيد خاماتها. والإرجاع كامل لا بالنسبة — المرتجع
-            // الجزئي مبلغٌ لا مادة، ونصفُ بنرٍ مطبوع لا يعود نصفَ مترٍ من الفينيل.
+            // Reversing stock is optional for both types: a product invoice returns its goods, a
+            // service invoice its materials. The return is whole, not proportional — a partial
+            // refund is an amount, not material, and half a printed banner does not come back as
+            // half a meter of vinyl.
             $reverseStock = (bool) ($data['reverse_stock'] ?? false);
 
             if ($reverseStock) {
@@ -131,10 +130,10 @@ class CreateRefundAction
                 }
             }
 
-            // تاسك 93: كم من هذا المبلغ ردٌّ لقيمة التوصيل؟ قرارُ المحاسب لكل
-            // حالة — السائق قد يكون ذهب وتكبّد الوقود، وقد يكون الطلب لم يُشحن.
-            // ما زاد على ما بقي من رسم الشحن غير مردود يُقصّ، فلا يُردّ الشحن
-            // مرّتين بمرتجعَين جزئيين.
+            // Task 93: how much of this amount refunds the delivery fee? The accountant decides
+            // case by case — the driver may have gone out and burned fuel, or the order may never
+            // have shipped. Anything above what is still unrefunded of the shipping fee is clamped,
+            // so shipping is not refunded twice through two partial refunds.
             $shippingRefunded = $this->resolveShippingRefunded($invoice, $type, $data, $amount);
 
             $refund = Refund::create([
@@ -154,35 +153,37 @@ class CreateRefundAction
 
             if ($reverseStock) {
                 if ($invoice instanceof ServiceInvoice) {
-                    // فاتورةٌ لم تُعتمد لم تُخصم خاماتها أصلاً، وفاتورةٌ سبق أن
-                    // أُعيدت خاماتها لا تُعاد مرتين — الدالة تكتشف الحالتين من
-                    // حركات الفاتورة نفسها، فلا حارس إضافي هنا.
+                    // An unapproved invoice never had its materials deducted, and one whose
+                    // materials were already returned is not returned twice — the function detects
+                    // both from the invoice's own movements, so no extra guard here.
                     $this->consumeMaterials->restore($invoice, (int) $actor->id);
                 } else {
                     $this->reverseStock($invoice, $refund, $actor);
                 }
             }
 
-            // تاسك 191: صافي المحصَّل نزل، فتنزل العمولة إلى نسبته — من غير المصروف وحده.
-            // تاسك 217: ومندوب فاتورة المنتجات (الخدمات يمرّ به syncCommissionLedger).
+            // Task 191: net collection went down, so commission drops to its ratio — from the
+            // unpaid part only. Task 217: and a product invoice's agent (for services
+            // syncCommissionLedger covers it).
             $invoice instanceof ServiceInvoice
                 ? $this->syncCommissionLedger($invoice, now())
                 : $this->syncAgentCommission->handle($invoice, now());
 
-            // النقاط والإنفاق التراكمي يُفكّان بعد كتابة صفّ المرتجع، لأن الحساب
-            // يقوم على مجموع ما استُرجع على الفاتورة شاملاً هذه الدفعة.
+            // Points and cumulative spend are unwound after the refund row is written, because the
+            // computation is based on everything refunded on the invoice including this one.
             $this->reverseLoyalty->handle($invoice, $amount, $shippingRefunded);
 
-            // استُرجع كل ما حُصِّل: الفاتورة مرتجعة. تسقط من الإيراد ومن العمولة
-            // المستحقة (ExcludeReturnedCommission)، ولا مطالبة على العميل
-            // بباقيها، وتُردّ سعة كوبونها. المرتجع الجزئي لا يبلغ هذا الحدّ
-            // فتبقى حالته كما هي.
+            // Everything collected was refunded: the invoice is returned. It drops out of revenue
+            // and due commission (ExcludeReturnedCommission), the customer owes nothing of its
+            // remainder, and its coupon capacity is given back. A partial refund does not get this
+            // far, so its status stays as is.
             if (round($alreadyRefunded + $amount, 2) >= round($collected, 2)) {
                 ReleaseCouponCapacity::apply($invoice);
                 $invoice->update(['status' => InvoiceStatusEnum::RETURNED]);
             }
 
-            // تاسك 203: المرتجع يُطرح من محقَّق الحوافز في شهر تسجيله.
+            // Task 203: the refund is subtracted from the incentive achieved amount in the month it
+            // was recorded.
             if ($invoice instanceof ServiceInvoice) {
                 $this->recalculateIncentive->refreshForInvoice($invoice);
             }
@@ -192,15 +193,16 @@ class CreateRefundAction
     }
 
     /**
-     * تاسك 93 — كم من مبلغ هذا المرتجع ردٌّ لقيمة التوصيل.
+     * Task 93 — how much of this refund's amount refunds the delivery fee.
      *
-     * قرارُ المحاسب صريحٌ في الطلب (`refund_shipping`)، ويُكتب على صفّ المرتجع
-     * ليُقرأ لاحقاً في الولاء والتقارير — ولا يُستنتج نسبياً من المبلغ، فالاستنتاج
-     * يخالف قراره في كل مرّة: إمّا يطرح من إنفاق العميل شحناً لم يُردّ، أو يُبقي
-     * فيه شحناً رُدّ.
+     * The accountant's decision is explicit in the request (`refund_shipping`) and written on the
+     * refund row to be read later by loyalty and the reports — never inferred proportionally from
+     * the amount, since inference contradicts the decision every time: it either subtracts
+     * unrefunded shipping from the customer's spend, or leaves refunded shipping in it.
      *
-     * وسقفان يحرسانه: ما بقي من رسم الشحن غير مردود (فلا يُردّ مرّتين بمرتجعَين
-     * جزئيين)، ومبلغُ هذا المرتجع نفسه (فالشحن جزءٌ منه لا إضافةٌ عليه).
+     * Two ceilings guard it: what is still unrefunded of the shipping fee (so it is not refunded
+     * twice through two partial refunds), and the amount of this refund itself (shipping is a part
+     * of it, not an addition).
      *
      * @param  array<string, mixed>  $data
      */

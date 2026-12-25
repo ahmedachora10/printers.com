@@ -23,10 +23,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 285 — مدير النظام ومدير الفرع يعدّلان فاتورةً عليها مرتجعٌ جزئي: يبقى أثر
- * المرتجع كما كان على النقاط والإنفاق والعمولة.
+ * Task 285 — the super admin and the branch manager edit an invoice that has a partial refund: the
+ * refund's effect on points, spend and commission stays as it was.
  *
- * الفاتورة: 10 × 11.50 = 115 شاملة الضريبة، صافيها 100 ⇒ 100 نقطة.
+ * The invoice: 10 × 11.50 = 115 including VAT, its net 100 ⇒ 100 points.
  */
 beforeEach(function () {
     $this->withoutVite();
@@ -91,7 +91,8 @@ beforeEach(function () {
         return Refund::latest('id')->firstOrFail();
     };
 
-    // فاتورة خدمات ينشئها الموظف آجلة ثم يعتمدها مدير الفرع، فتُكتب عمولتها ونقاطها.
+    // A service invoice the employee creates as due and the branch manager then approves, so its
+    // commission and points are written.
     $this->approvedServiceInvoice = function (?int $customerId): ServiceInvoice {
         $template = ServiceTemplate::factory()->create();
         BranchService::create([
@@ -133,7 +134,7 @@ function editRefunded(ProductInvoice|ServiceInvoice $invoice, float $unitPrice =
     ]);
 }
 
-/** [النقاط، الإنفاق] في حساب العميل. */
+/** [points, spend] in the customer's account. */
 function loyaltyOf(Customer $customer): array
 {
     return [(int) account($customer)->points_balance, (float) account($customer)->cumulative_spend];
@@ -141,7 +142,8 @@ function loyaltyOf(Customer $customer): array
 
 it('leaves everything as it was when a half-refunded invoice is saved unchanged', function (string $type) {
     if ($type === 'service') {
-        // فاتورة الخدمات وحدها في حساب العميل: حدّ الصفر يفضح طرح الإنفاق مرتين.
+        // The service invoice alone in the customer's account: the zero limit exposes subtracting
+        // the spend twice.
         $this->customer = Customer::factory()->create([
             'branch_id' => $this->branch->id, 'customer_type' => 'individual', 'agent_id' => null,
             'points_balance' => 0, 'cumulative_spend' => 0, 'tier' => CustomerTierEnum::None,
@@ -154,7 +156,7 @@ it('leaves everything as it was when a half-refunded invoice is saved unchanged'
     $stock = (float) $this->product->fresh()->current_stock;
     expect(loyaltyOf($this->customer))->toBe([50, 57.5]);
 
-    // مرتين: التعديل الثاني يعكس ما كتبه الأول.
+    // Twice: the second edit reverses what the first wrote.
     foreach ([1, 2] as $ignored) {
         editRefunded($this->invoice->fresh())->assertSessionHasNoErrors()->assertRedirect();
 
@@ -163,11 +165,11 @@ it('leaves everything as it was when a half-refunded invoice is saved unchanged'
             ->and((float) $this->product->fresh()->current_stock)->toBe($stock);
     }
 
-    // المضاعفة: 230 رُدّ منها 57.50 ⇒ 200 نقطة تُسحب ربعها.
+    // Doubling: 230 of which 57.50 was refunded ⇒ 200 points of which a quarter is withdrawn.
     editRefunded($this->invoice->fresh(), 23)->assertSessionHasNoErrors();
     expect(loyaltyOf($this->customer))->toBe([150, 172.5]);
 
-    // والتراجع عن المرتجع بعد التعديل يعيد الباقي كله.
+    // And undoing the refund after the edit gives back the whole remainder.
     $this->delete(route('refunds.destroy', $refund), ['reason' => 'خطأ'])->assertSessionHasNoErrors();
     expect(loyaltyOf($this->customer))->toBe([200, 230.0]);
 })->with(['product', 'service']);
@@ -192,10 +194,11 @@ it('keeps the redeemed points right through a partial refund and an edit', funct
     editRefunded($this->invoice->fresh(), 11.5, ['redeem_points' => 200])->assertSessionHasNoErrors();
     expect(loyaltyOf($this->customer))->toBe($after);
 
-    // بلا استبدال: تعود المئتان كاملةً مرة واحدة، ولا يبقى إلا نصيب المرتجع من المكتسب.
+    // Without redemption: the two hundred come back whole, once, and only the refund's share of the
+    // earned points remains.
     editRefunded($this->invoice->fresh())->assertSessionHasNoErrors();
     $fraction = round($total / 2, 2) / 115;
-    // 1000 رصيدٌ صُحِّح يدوياً يشمل نقاط الفاتورة المئة.
+    // 1000 is a manually corrected balance that includes the invoice's hundred points.
     expect(loyaltyOf($this->customer)[0])->toBe(900 + 100 - (int) floor(100 * $fraction));
 });
 

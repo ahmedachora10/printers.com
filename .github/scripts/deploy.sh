@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# يستدعي مسار /deploy على خادم الإنتاج ويترجم نتيجته إلى رمز خروج.
+# Calls the /deploy route on the production server and translates its result into an exit code.
 #
-# الخادم يبدأ البثّ قبل أن يبدأ النشر، فترويسة 200 لا تعني نجاحاً. الحكم
-# للعلامة الختامية التي يكتبها app:deploy في آخر سطر.
+# The server starts streaming before the deployment starts, so a 200 header does not mean success.
+# The verdict is the closing marker app:deploy writes on the last line.
 
 set -uo pipefail
 
@@ -48,7 +48,8 @@ if [ "$status" != "200" ]; then
     exit 1
 fi
 
-# العلامة في آخر المخرجات، فلا نفتّش المخرجات كلّها كي لا يخدعنا نصٌّ مقتبس.
+# The marker sits at the end of the output, so do not search all of it: a quoted text must not fool
+# us.
 tail=$(tail -c 512 "$log")
 
 if [[ "$tail" == *"== اكتمل النشر =="* ]]; then

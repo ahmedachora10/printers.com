@@ -23,8 +23,8 @@ class DeliveryZoneResource extends JsonResource
             ],
             'fromKm' => $this->from_km !== null ? (float) $this->from_km : null,
             'toKm' => $this->to_km !== null ? (float) $this->to_km : null,
-            // المدى مكتوبٌ للقراءة، يُشتقّ في الخادم مرّةً واحدة فلا تتضارب
-            // صياغتُه بين شاشة الإدارة ومنتقي نقطة البيع وبيان التوصيل.
+            // The range written for reading, derived once on the server so its wording does not
+            // differ between the management screen, the POS picker and the delivery statement.
             'rangeLabel' => $this->rangeLabel(),
             'price' => (float) $this->price,
             'sortOrder' => $this->sort_order,

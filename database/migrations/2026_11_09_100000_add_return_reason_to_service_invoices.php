@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 225 — سبب الاسترجاع على الفاتورة نفسها: الآجلة لا تُنشئ مرتجعاً يحمله،
- * فكان يضيع.
+ * Task 225 — the return reason on the invoice itself: a due one creates no refund to carry it, so
+ * it used to be lost.
  */
 return new class extends Migration
 {

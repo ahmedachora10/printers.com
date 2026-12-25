@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 118: الخدمة الافتراضية الثابتة في شاشة الفاتورة السريعة — تفضيلٌ
-     * شخصيّ للموظف، يُحدَّد تلقائياً كلما فُتحت الشاشة.
+     * Task 118: the fixed default service on the quick invoice screen — an employee's personal
+     * preference, selected automatically whenever the screen opens.
      */
     public function up(): void
     {

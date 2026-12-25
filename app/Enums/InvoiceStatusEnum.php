@@ -22,8 +22,8 @@ enum InvoiceStatusEnum: string
     }
 
     /**
-     * الفاتورة التي ما زالت تقبل دفعة جديدة: آجلة أو مدفوعة جزئياً. المدفوعة
-     * بالكامل والملغاة والمرتجعة لا يُسجَّل عليها تحصيل.
+     * An invoice that still accepts a new payment: due or partially paid. Fully paid, cancelled and
+     * returned ones take no collection.
      */
     public function acceptsPayment(): bool
     {
@@ -36,11 +36,11 @@ enum InvoiceStatusEnum: string
     }
 
     /**
-     * هل تُطبع الفاتورة مستنداً ضريبياً (لا عرض سعر)؟ العربون يُعتبر سداداً: بمجرد
-     * قبض دفعة تصير الفاتورة ضريبيةً فتحمل الرقم الضريبي للفرع ورمز ZATCA على
-     * كامل قيمتها. الآجلة التي لم يُقبض منها شيء تبقى عرض سعر.
+     * Does the invoice print as a tax document (not a quotation)? A deposit counts as payment: once
+     * any payment is received it becomes a tax invoice carrying the branch's tax number and the
+     * ZATCA code for its full value. A due one with nothing received stays a quotation.
      *
-     * هذا هو الاشتقاق الوحيد على الخادم؛ يقابله invoiceDocument() في الواجهة.
+     * This is the only derivation on the server; its counterpart in the UI is invoiceDocument().
      */
     public function isTaxDocument(): bool
     {
@@ -54,14 +54,14 @@ enum InvoiceStatusEnum: string
     }
 
     /**
-     * الحالات المعتمَدة من المحاسب، وهي وحدها ما يُحتسب مبيعاتٍ في التقارير:
-     * المدفوعة والمدفوعة جزئياً. الفاتورة الآجلة أنشأها الموظف ولم يعتمدها أحد
-     * بعد، فلا تدخل المبيعات وإن كانت قائمة — إدراجها فور الإنشاء كان يُظهر في
-     * التقرير اليومي مبيعاتٍ لم يقرّها المحاسب. والملغاة والمرتجعة خارجتان أصلاً
-     * (انظر excludedFromRevenue).
+     * The statuses approved by the accountant, the only ones counted as sales in the reports: paid
+     * and partially paid. A due invoice was created by the employee and approved by no one yet, so
+     * it does not enter sales even though it stands — including it on creation used to show sales
+     * in the daily report the accountant had not confirmed. Cancelled and returned ones are out
+     * anyway (see excludedFromRevenue).
      *
-     * هي عمداً نفس مجموعة isTaxDocument(): ما يُطبع فاتورةً ضريبية هو ما يُحتسب
-     * بيعاً، وقبضُ العربون هو لحظة الاعتماد في الحالتين.
+     * It is deliberately the same set as isTaxDocument(): what prints as a tax invoice is what
+     * counts as a sale, and receiving the deposit is the moment of approval in both cases.
      *
      * @return array<int, string>
      */
@@ -71,9 +71,10 @@ enum InvoiceStatusEnum: string
     }
 
     /**
-     * الحالات التي لا تُحتسب مبيعاتٍ ولا تحصيلاً: الملغاة لم تصر بيعاً قط،
-     * والمرتجعة اعتُمدت ثم أُعيدت فبطل أثرها. مصدرٌ واحد لكل التقارير حتى لا
-     * تتفرّع القاعدة مرة أخرى — نسيان «المرتجعة» هو ما ضخّم التقرير اليومي.
+     * The statuses that count neither as sales nor as collections: a cancelled one never became a
+     * sale, and a returned one was approved then given back, voiding its effect. One source for all
+     * reports so the rule does not fork again — forgetting "returned" is what inflated the daily
+     * report.
      *
      * @return array<int, string>
      */

@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 146 — نوع بطاقة (مدى، فيزا، ماستر كارد…).
- * تاسك 243 — «يكون لكل فرع بطاقات خاصة به»: فرعٌ أو عدّة فروع، وبلا فروع = عام.
+ * Task 146 — a card type (mada, Visa, Mastercard…). Task 243 — "each branch has its own cards": one
+ * branch or several, and no branches = general.
  */
 class CardType extends Model
 {
@@ -18,7 +18,8 @@ class CardType extends Model
     protected $fillable = ['name'];
 
     /**
-     * فروع المطابقات التي سجّلت مبالغ لهذا النوع — فلا يُحصر خارجها.
+     * The branches of the reconciliations that recorded amounts for this type — so it cannot be
+     * restricted to exclude them.
      *
      * @return list<int>
      */

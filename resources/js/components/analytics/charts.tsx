@@ -121,7 +121,10 @@ export function PointsMonthlyChart({ data }: { data: AnalyticsPointsMonth[] }) {
     );
 }
 
-/** تاسك 114 — «أكثر الأوقات مبيعاً»: ٢٤ عموداً بساعة إنشاء الفاتورة، والعدد في التلميح. */
+/**
+ * Task 114 — "busiest selling times": 24 bars by the invoice's creation hour, with the count in the
+ * tooltip.
+ */
 export function HourlySalesChart({ data }: { data: AnalyticsHourRow[] }) {
     if (!data.some((d) => d.count > 0)) return <EmptyState />;
 

@@ -77,8 +77,9 @@ class PurchaseRequest extends Model
     }
 
     /**
-     * حركات المخزون التي وُلدت من اعتماد هذا الطلب (تاسك 68). `reference_id`
-     * معرِّفٌ داخل جدوله لا عبره، فالنوع شرطٌ لازم لا تحسيناً.
+     * The stock movements born from approving this request (Task 68). `reference_id` is an id
+     * within its table, not across tables, so the type is a necessary condition rather than an
+     * optimization.
      *
      * @return HasMany<StockMovement, $this>
      */
@@ -90,10 +91,9 @@ class PurchaseRequest extends Model
     }
 
     /**
-     * تاسك 68: a request whose approval already fed the stock never walks the
-     * purchase-order path as well — the same quantity would land in the
-     * insert-only ledger twice, and no row there can be taken back. Requests
-     * approved before that change carry no seal, so they still convert.
+     * Task 68: a request whose approval already fed the stock never walks the purchase-order path
+     * as well — the same quantity would land in the insert-only ledger twice, and no row there can
+     * be taken back. Requests approved before that change carry no seal, so they still convert.
      */
     public function canConvert(): bool
     {
@@ -101,9 +101,9 @@ class PurchaseRequest extends Model
     }
 
     /**
-     * Estimated total of the request (lines with no estimate count as zero).
-     * تاسك 89: القيمة المعتمدة تسبق المطلوبة حين اتُّخذ القرار — ما يُدفع فعلاً
-     * هو ما استقرّ عليه المعتمِد، لا ما قدّره مقدّم الطلب.
+     * Estimated total of the request (lines with no estimate count as zero). Task 89: the approved
+     * value takes precedence over the requested one once the decision is made — what is actually
+     * paid is what the approver settled on, not what the requester estimated.
      */
     public function estimatedTotal(): float
     {
@@ -114,9 +114,8 @@ class PurchaseRequest extends Model
 
     /**
      * Narrows the query to what the given user is allowed to see, mirroring
-     * PurchaseRequestPolicy::view: super-admin sees everything, a branch admin
-     * or accountant their own branch (تاسك 108), and an employee only their own
-     * requests.
+     * PurchaseRequestPolicy::view: super-admin sees everything, a branch admin or accountant their
+     * own branch (Task 108), and an employee only their own requests.
      *
      * @param  Builder<$this>  $query
      * @return Builder<$this>

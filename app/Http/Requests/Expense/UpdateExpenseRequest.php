@@ -22,23 +22,25 @@ class UpdateExpenseRequest extends FormRequest
         $branchId = $expense->branch_id;
 
         return [
-            // تاسك 198: سائق التسوية يتغيّر ولا يُفرَّغ (فيبقى المصروف تسويةً)، ولا يُضاف لمصروفٍ عادي.
+            // Task 198: a settlement's driver can be changed but not cleared (so the expense stays
+            // a settlement), and is not added to an ordinary expense.
             'delivery_provider_id' => $expense->delivery_provider_id === null ? ['prohibited'] : ['required', 'integer',
                 Rule::exists('delivery_providers', 'id')->where('branch_id', $branchId)
                     ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $expense->delivery_provider_id))],
             'expense_category_id' => self::categoryRule($branchId),
             'qty' => ['required', 'numeric', 'min:0.01'],
             'unit_price' => ['required', 'numeric', 'min:0'],
-            // تاسك 110: إلزاميّ — النقدي وحده يُطرح من «المتبقي من النقد».
+            // Task 110: mandatory — only cash is subtracted from "remaining cash".
             'paid_from' => ['required', Rule::enum(ExpenseSourceEnum::class)],
             'supplier_name' => ['nullable', 'string', 'max:255'],
             'receipt_reference' => ['nullable', 'string', 'max:255'],
             'comment' => ['nullable', 'string', 'max:1000'],
             ...$this->linkRules($branchId),
-            // تاسك 187: مرفقاتٌ قائمة يحذفها المستخدم من النافذة.
+            // Task 187: existing attachments the user removes in the dialog.
             'remove_attachment_ids' => ['nullable', 'array'],
             'remove_attachment_ids.*' => ['integer'],
-            // تاسك 135: المحاسب لا ينقل مصروفاً إلى تاريخٍ قديم — تاريخه الحالي يبقى مقبولاً.
+            // Task 135: the accountant does not move an expense to a past date — its current date
+            // remains acceptable.
             'date' => ['required', 'date', Rule::when(
                 ! StoreExpenseRequest::canBackdate() && $this->input('date') !== $this->route('expense')->date?->toDateString(),
                 ['after_or_equal:today'],

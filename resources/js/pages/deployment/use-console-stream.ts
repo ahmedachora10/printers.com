@@ -7,12 +7,12 @@ function readCookie(name: string): string {
 }
 
 /**
- * قراءة مخرجات أمرٍ طويل من الخادم سطراً سطراً.
+ * Reads the output of a long command from the server line by line.
  *
- * يشترك فيه بابان — النشر الكامل والأوامر المفردة — وفيه تفصيلتان لا تُنسيان:
- * ترويسة Accept تبدأ بـ application/json وإلا عاد خطأ التحقّق صفحةً كاملة،
- * وما ليس نوعه text/plain ليس مخرجات فلا يُدفع إلى الصندوق (إعادةُ توجيهٍ
- * يتبعها fetch تعود 200 وتبدو نجاحاً).
+ * Shared by two doors — the full deployment and the single commands — with two details not to
+ * forget: the Accept header starts with application/json or a validation error comes back as a full
+ * page, and whatever is not of type text/plain is not output, so it is not pushed to the box (a
+ * redirect followed by fetch comes back 200 and looks like success).
  */
 export function useConsoleStream() {
     const [output, setOutput] = useState('');
@@ -22,12 +22,12 @@ export function useConsoleStream() {
 
     const consoleRef = useRef<HTMLPreElement>(null);
 
-    // المخرجات تُلاحَق إلى آخرها ما دامت تُكتب.
+    // The output is followed to its end as long as it is being written.
     useEffect(() => {
         consoleRef.current?.scrollTo({ top: consoleRef.current.scrollHeight });
     }, [output]);
 
-    // إغلاق التبويب أثناء التنفيذ لا يُوقفه على الخادم، لكنه يُعمي صاحبه عنه.
+    // Closing the tab during execution does not stop it on the server, but blinds its owner to it.
     useEffect(() => {
         if (!running) {
             return;
@@ -89,7 +89,8 @@ export function useConsoleStream() {
                 setOutput(text);
             }
 
-            // ترويسة الردّ سبقت التنفيذ كلَّه، فالحكم من السطر الختامي وحده.
+            // The response headers preceded the whole execution, so the verdict comes from the
+            // closing line alone.
             setResult(text.includes('== اكتمل النشر ==') ? 'success' : 'failure');
         } catch (error) {
             setErrors([error instanceof Error ? error.message : 'انقطع الاتصال بالخادم.']);

@@ -4,7 +4,7 @@ namespace App\Http\Requests\Incentive;
 
 use Illuminate\Validation\Rule;
 
-/** قواعد الإنشاء نفسها، والتفرّد يتجاهل الخطة المعدَّلة. */
+/** The creation rules themselves, with uniqueness ignoring the edited plan. */
 class UpdateIncentivePlanRequest extends StoreIncentivePlanRequest
 {
     /** @return array<string, mixed> */

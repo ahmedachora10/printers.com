@@ -87,9 +87,9 @@ Route::match(['get', 'post'], 'deploy', DeployController::class)
     ->middleware('throttle:5,1')
     ->name('deploy');
 
-// شاشة النشر — خارج بوابة الدخول عمداً: يفتحها السوبر أدمن بدوره، أو حاملُ
-// DEPLOY_TOKEN بمفتاحه ولو لم يكن له حسابٌ أصلاً (DeployAccess). وتبقى 404
-// للجميع ما لم يُرفع DEPLOY_UI_ENABLED.
+// The deployment screen — deliberately outside the login gate: opened by the super admin by their
+// role, or by a DEPLOY_TOKEN holder with their key even without any account (DeployAccess). It
+// stays 404 for everyone unless DEPLOY_UI_ENABLED is raised.
 Route::middleware(EnsureDeployUiEnabled::class)->group(function () {
     Route::get('deployment', [DeploymentController::class, 'index'])->name('deployment.index');
     Route::post('deployment/unlock', [DeploymentController::class, 'unlock'])
@@ -97,11 +97,11 @@ Route::middleware(EnsureDeployUiEnabled::class)->group(function () {
         ->name('deployment.unlock');
     Route::delete('deployment/unlock', [DeploymentController::class, 'lock'])->name('deployment.lock');
 
-    // الأوامر المفردة — قائمةٌ مغلقة في DeployTasks، تشترك مع النشر في القفل.
+    // The single commands — a closed list in DeployTasks, sharing the lock with the deployment.
     Route::get('deployment/commands', [DeploymentTaskController::class, 'index'])->name('deployment.commands');
     Route::post('deployment/commands/run', [DeploymentTaskController::class, 'run'])->name('deployment.commands.run');
 
-    // يُدفق مخرجاته، فيُستدعى بـ fetch من الشاشة لا بزيارة Inertia.
+    // It streams its output, so it is called with fetch from the screen, not by an Inertia visit.
     Route::post('deployment/run', [DeploymentController::class, 'run'])->name('deployment.run');
 });
 
@@ -111,7 +111,7 @@ Route::get('catalogue', [CatalogueController::class, 'index'])->name('catalogue.
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // تاسك 275: إعداد أعمدة الجداول للمستخدم نفسه.
+    // Task 275: the user's own table columns setting.
     Route::post('table-columns', TableColumnsController::class)->name('table-columns.save');
 
     // In-app notifications (available to every authenticated role).
@@ -130,12 +130,14 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('role:super-admin')->group(function () {
-        // وحدات القياس عامة لكل الفروع — يديرها السوبر أدمن من نافذة في شاشة المنتجات.
+        // Measuring units are general for every branch — managed by the super admin from a dialog
+        // on the products screen.
         Route::resource('product-units', ProductUnitController::class)
             ->only(['store', 'update', 'destroy'])
             ->parameters(['product-units' => 'productUnit']);
 
-        // تاسك 244: الإضافة لمدير الفرع أيضاً — في مجموعة branch-admin|super-admin أدناه.
+        // Task 244: adding is for the branch manager too — in the branch-admin|super-admin group
+        // below.
         Route::resource('cities', CityController::class)->except('store');
         Route::patch('cities/{city}/toggle-status', [CityController::class, 'toggleStatus'])
             ->name('cities.toggle-status');
@@ -151,7 +153,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('service-templates/{serviceTemplate}/duplicate', [ServiceTemplateController::class, 'duplicate'])
             ->name('service-templates.duplicate');
 
-        // ربط/تعديل/فصل القالب على عدّة فروع دفعةً واحدة.
+        // Linking/editing/unlinking the template on several branches at once.
         Route::post('service-templates/{serviceTemplate}/branches/bulk', [BranchServiceController::class, 'bulkUpsert'])
             ->name('service-templates.branches.bulk-upsert');
         Route::delete('service-templates/{serviceTemplate}/branches/bulk', [BranchServiceController::class, 'bulkDestroy'])
@@ -161,15 +163,14 @@ Route::middleware(['auth'])->group(function () {
             ->except(['create', 'edit', 'store']);
     });
 
-    // M20 + تاسك 47 — every branch builds its own catalogue. The whole module
-    // is open to the branch admin, and ownership (not the route) is what
-    // confines them: the policies let them touch only the rows their branch
-    // wrote, and the Form Requests pin `branch_id` to their branch so a
-    // hand-rolled request cannot reach into the shared catalogue or another
-    // branch.
+    // M20 + Task 47 — every branch builds its own catalogue. The whole module is open to the branch
+    // admin, and ownership (not the route) is what confines them: the policies let them touch only
+    // the rows their branch wrote, and the Form Requests pin `branch_id` to their branch so a
+    // hand-rolled request cannot reach into the shared catalogue or another branch.
     Route::middleware('role:branch-admin|super-admin')->group(function () {
 
-        // تاسك 244: مدير الفرع يضيف مدينةً ناقصة من «بيانات الفرع» (CityPolicy::create).
+        // Task 244: the branch manager adds a missing city from the branch data tab
+        // (CityPolicy::create).
         Route::post('cities', [CityController::class, 'store'])->name('cities.store');
 
         Route::resource('payment-methods', PaymentMethodController::class)
@@ -178,13 +179,14 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('payment-methods/{paymentMethod}/toggle-status', [PaymentMethodController::class, 'toggleStatus'])
             ->name('payment-methods.toggle-status');
 
-        // تاسك 187 — حسابات الشركة البنكية لكل فرع.
+        // Task 187 — the company's bank accounts per branch.
         Route::resource('bank-accounts', BankAccountController::class)
             ->parameters(['bank-accounts' => 'bankAccount'])
             ->only(['store', 'update', 'destroy']);
 
-        // تاسك 146 — أجهزة الشبكة (مدير الفرع لفرعه)؛ وأنواع البطاقات — تاسك 243: مدير الفرع لفرعه
-        // (CardTypePolicy)، والعامة والمشتركة للمدير العام.
+        // Task 146 — network devices (a branch manager for their branch); and card types — Task
+        // 243: a branch manager for their branch (CardTypePolicy), with the general and shared ones
+        // for the super admin.
         Route::resource('network-devices', NetworkDeviceController::class)
             ->parameters(['network-devices' => 'networkDevice'])
             ->only(['store', 'update', 'destroy']);
@@ -231,9 +233,10 @@ Route::middleware(['auth'])->group(function () {
         });
     });
 
-    // تاسك 125 — «مراجع الحسابات»: يطّلع ولا يلمس. شاشاته هنا وحدها، مفصولةً عن
-    // مجموعاتها الأصلية المختلطة بالتصدير والطباعة والاعتماد — فكل ما لم يُنقل
-    // إلى هاتين المجموعتين ممنوعٌ عليه بالميدلوير دون استثناءٍ في أي متحكّم.
+    // Task 125 — the "auditor": views and does not touch. Their screens are here alone, separated
+    // from their original groups, which are mixed with exporting, printing and approving — so
+    // whatever was not moved to these two groups is forbidden to them by the middleware, with no
+    // exception in any controller.
     Route::middleware('role:branch-admin|super-admin|accountant|employee|auditor')->group(function () {
         // Read-only in-app price list over the same catalogue tree as the
         // public M19 page — staff reference it while quoting a customer.
@@ -244,25 +247,26 @@ Route::middleware(['auth'])->group(function () {
         Route::get('invoices/{type}/{id}', [InvoiceController::class, 'show'])
             ->whereIn('type', ['product', 'service'])->whereNumber('id')->name('invoices.show');
 
-        // تاسك 254: والموظف صاحب الفاتورة يفتح مرفقات مصروفاتها — السياسة (viewAttachment) تحصره.
+        // Task 254: and the employee owning the invoice opens its expenses' attachments — the
+        // policy (viewAttachment) confines them.
         Route::get('expenses/{expense}/attachment/{media}', [ExpenseController::class, 'attachment'])->name('expenses.attachment');
     });
 
-    // Employee commission report (M18): managers see their branch; employees
-    // see only their own rows — scoping is enforced in the controller.
-    // تاسك 189: المحاسب خارجه بطلب العميل.
+    // Employee commission report (M18): managers see their branch; employees see only their own
+    // rows — scoping is enforced in the controller. Task 189: the accountant is outside it at the
+    // client's request.
     Route::get('reports/commissions', [CommissionReportController::class, 'index'])
         ->middleware('role:branch-admin|super-admin|employee|auditor')
         ->name('reports.commissions');
 
     Route::middleware('role:branch-admin|super-admin|accountant|auditor')->group(function () {
         Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
-        // تاسك 135 — طلبات استرجاع الموظفين (تبويب في «المرتجعات»).
+        // Task 135 — employees' return requests (a tab in refunds).
         Route::get('refunds/requests', [InvoiceReturnRequestController::class, 'index'])->name('refunds.requests.index');
         Route::get('refunds/{refund}/receipt', [RefundController::class, 'receipt'])->whereNumber('refund')->name('refunds.receipt');
 
-        // تاسك 93 — كشف توصيلات اليوم: متابعةٌ تشغيلية قراءةً فقط.
-        // تاسك 127: والمحاسب منها، والسياسة (`viewDeliveries`) هي الحارس الفعلي.
+        // Task 93 — today's deliveries statement: read-only operational follow-up. Task 127: with
+        // the accountant included, and the policy (`viewDeliveries`) is the actual guard.
         Route::get('shipping/deliveries', [DeliveryLogController::class, 'index'])
             ->name('shipping.deliveries');
 
@@ -280,20 +284,22 @@ Route::middleware(['auth'])->group(function () {
         Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
     });
 
-    // تقرير الحوافز والخصومات: جمهور شاشة الحوافز نفسها — الإدارة — لا المحاسب:
-    // أرقام الرواتب ليست من شأنه. ومراجع الحسابات يطّلع عليه (تاسك 125).
+    // The incentives and deductions report: the incentives screen's own audience — management — not
+    // the accountant: salary figures are none of their business. The auditor may view it (Task
+    // 125).
     Route::middleware('role:branch-admin|super-admin|auditor')->group(function () {
         Route::get('reports/incentives', [IncentiveReportController::class, 'index'])
             ->name('reports.incentives');
-        // تاسك 189: عمولات المناديب كذلك — المحاسب خارجها بطلب العميل.
+        // Task 189: agent commissions as well — the accountant is outside them at the client's
+        // request.
         Route::get('reports/agent-commissions', [AgentCommissionReportController::class, 'index'])
             ->name('reports.agent-commissions');
     });
 
     Route::middleware('role:branch-admin|super-admin|accountant')->group(function () {
-        // تاسك 111 — تسوية أجر السائق لكل طلب. تاسك 152: والمحاسب منها،
-        // والسياسة (`settle`) تحصرها في فرعه.
-        // تاسك 170: لكل طلب توصيل لا لكل فاتورة.
+        // Task 111 — settling the driver's wage per delivery. Task 152: with the accountant
+        // included, and the policy (`settle`) confines it to their branch. Task 170: per delivery,
+        // not per invoice.
         Route::post('shipping/deliveries/{shipment}/settle', [DeliverySettlementController::class, 'store'])
             ->name('shipping.deliveries.settle');
         Route::delete('shipping/settlements/{expense}', [DeliverySettlementController::class, 'destroy'])
@@ -308,7 +314,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('inventory/stock-movements', [StockMovementController::class, 'index'])
             ->name('inventory.stock-movements.index');
 
-        // النقل بين الفروع — مدير الفرع ومحاسبه في كل طرف، ومدير النظام يطّلع (StockTransferPolicy).
+        // Transfers between branches — each party's branch manager and accountant, and the super
+        // admin may view (StockTransferPolicy).
         Route::controller(StockTransferController::class)->prefix('inventory/stock-transfers')->name('inventory.stock-transfers.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
@@ -335,7 +342,8 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('refunds/lookup', [RefundController::class, 'lookup'])->name('refunds.lookup');
         Route::post('refunds', [RefundController::class, 'store'])->name('refunds.store');
-        // عاجل — تعديل مرتجع أو التراجع عنه (RefundPolicy::revise: مدير النظام ومدير الفرع).
+        // Urgent — editing or undoing a refund (RefundPolicy::revise: the super admin and the
+        // branch manager).
         Route::patch('refunds/{refund}', [RefundController::class, 'update'])->whereNumber('refund')->name('refunds.update');
         Route::delete('refunds/{refund}', [RefundController::class, 'destroy'])->whereNumber('refund')->name('refunds.destroy');
         Route::post('refunds/requests/{returnRequest}/approve', [InvoiceReturnRequestController::class, 'approve'])->name('refunds.requests.approve');
@@ -351,7 +359,7 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('expenses', ExpenseController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
-        // تاسك 121 — مطابقة الحسابات.
+        // Task 121 — account reconciliation.
         Route::get('finance/reconciliation', [AccountReconciliationController::class, 'index'])->name('finance.reconciliation.index');
         Route::post('finance/reconciliation', [AccountReconciliationController::class, 'store'])->name('finance.reconciliation.store');
         Route::post('finance/reconciliation/{reconciliation}/approve', [AccountReconciliationController::class, 'approve'])->name('finance.reconciliation.approve');
@@ -362,7 +370,7 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('pos')->name('pos.')->group(function () {
             Route::get('service', [ServiceInvoiceController::class, 'create'])->name('service.create');
             Route::post('service', [ServiceInvoiceController::class, 'store'])->name('service.store');
-            // تاسك 118: الفاتورة السريعة — تُرسل إلى service.store نفسه.
+            // Task 118: the quick invoice — sent to service.store itself.
             Route::get('service/quick', [ServiceInvoiceController::class, 'quick'])->name('service.quick');
             Route::post('service/quick/default/{branchService}', [FavoriteServiceController::class, 'toggleQuickDefault'])
                 ->name('service.quick.default');
@@ -371,15 +379,15 @@ Route::middleware(['auth'])->group(function () {
             // cancels or refunds instead — and ServiceInvoicePolicy says so per invoice.
             Route::post('service/{invoice}/return', [ServiceInvoiceController::class, 'returnInvoice'])->name('service.return');
 
-            // تاسك 76: تبديل تفضيل خدمة — للمستخدم الحالي وحده، والفرع يُفحص
-            // في المتحكّم لا في المسار.
+            // Task 76: toggling a service favorite — for the current user alone, and the branch is
+            // checked in the controller, not the route.
             Route::post('service/favorites/{branchService}', [FavoriteServiceController::class, 'toggle'])
                 ->name('service.favorites.toggle');
         });
     });
 
-    // عروض الأسعار — مستقلة عن الفواتير، لا تدخل مبيعاً ولا عمولة. الإدخال
-    // والطباعة على شاشتي نقطة البيع نفسها؛ الحارس الدقيق في QuotationPolicy.
+    // Quotations — independent of invoices, entering neither sales nor commission. Entry and
+    // printing are on the POS's own two screens; the precise guard is in QuotationPolicy.
     Route::get('quotations', [QuotationController::class, 'index'])
         ->middleware('role:super-admin|branch-admin|accountant|employee|auditor')
         ->name('quotations.index');
@@ -405,7 +413,7 @@ Route::middleware(['auth'])->group(function () {
         });
     });
 
-    // تعديل فاتورة منتجات — مدير الفرع ومدير النظام؛ الحارس الكامل في
+    // Editing a product invoice — the branch manager and the super admin; the full guard is in
     // ProductInvoicePolicy::update.
     Route::middleware('role:branch-admin|super-admin')->group(function () {
         Route::prefix('pos')->name('pos.')->group(function () {
@@ -414,10 +422,11 @@ Route::middleware(['auth'])->group(function () {
         });
     });
 
-    // تاسك 70: تعديل فاتورة خدمة معلّقة — صاحبُها الموظف، أو مدير الفرع يصحّح
-    // تكلفة الخامات قبل الاعتماد. والمحاسب خارج الباب: يصحّح بيانات العميل
-    // ويحدّد طريقة الدفع من مساريهما وحدهما، لا خدمةً ولا سعراً. الصلاحية
-    // النهائية تبقى لـServiceInvoicePolicy::update لا للميدلوير.
+    // Task 70: editing a pending service invoice — its owning employee, or a branch manager
+    // correcting the materials cost before approval. The accountant is outside this door: they
+    // correct the customer's data and set the payment method from their two routes alone, neither a
+    // service nor a price. The final permission stays with ServiceInvoicePolicy::update, not the
+    // middleware.
     Route::middleware('role:branch-admin|super-admin|employee')->group(function () {
         Route::prefix('pos')->name('pos.')->group(function () {
             Route::get('service/{invoice}/edit', [ServiceInvoiceController::class, 'edit'])->name('service.edit');
@@ -438,23 +447,25 @@ Route::middleware(['auth'])->group(function () {
                 ->scopeBindings()->name('shipment-requests.reject');
         });
 
-        // طريقة الدفع — على الفاتورة أو على دفعةٍ منها، لكلا النوعين، قبل الاعتماد
-        // وبعده (تاسك 99). من يملكها يُقرَّر لكل فاتورة في changePaymentMethod.
+        // The payment method — on the invoice or on one of its payments, for both types, before
+        // approval and after (Task 99). Who may change it is decided per invoice in
+        // changePaymentMethod.
         Route::patch('invoices/{type}/{id}/payment-method', [InvoicePaymentMethodController::class, 'update'])
             ->whereIn('type', ['product', 'service'])->whereNumber('id')
             ->name('invoices.update-payment-method');
         Route::patch('invoice-payments/{payment}/payment-method', [InvoicePaymentMethodController::class, 'update'])
             ->name('invoice-payments.update-payment-method');
 
-        // دفعات الفاتورة (عربون + دفعات لاحقة) — لكلا نوعي الفواتير. من يعتمد
-        // الفاتورة هو من يسجّل تحصيلها؛ التحقق النهائي في InvoicePaymentController.
+        // Invoice payments (a deposit + later payments) — for both invoice types. Whoever approves
+        // the invoice is who records its collection; the final check is in
+        // InvoicePaymentController.
         Route::post('invoices/{type}/{id}/payments', [InvoicePaymentController::class, 'store'])
             ->whereIn('type', ['product', 'service'])->whereNumber('id')
             ->name('invoices.payments.store');
     });
 
-    // خصمٌ إضافي على فاتورة لم يكتمل سدادها: من يحصّل، والموظف على فاتورته —
-    // التحقق الفعلي في policy discount().
+    // An extra discount on an invoice whose settlement is not complete: whoever collects, and the
+    // employee on their own invoice — the actual check is in the policy's discount().
     Route::post('invoices/{type}/{id}/discount', [InvoicePaymentController::class, 'discount'])
         ->middleware('role:branch-admin|super-admin|accountant|employee')
         ->whereIn('type', ['product', 'service'])->whereNumber('id')
@@ -467,20 +478,22 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('invoices/service/{invoice}/customer', [ServiceInvoiceController::class, 'updateCustomer'])
             ->name('invoices.service.update-customer');
 
-        // «تم تسليم العمل» (تاسك 31): يختمه مَن يسلّم العمل للعميل عند الطاولة —
-        // صاحب الفاتورة أو مدير الفرع أو المحاسب. القرار لكل فاتورة على حدة في
-        // ServiceInvoicePolicy::deliver، لا على الميدلوير وحده.
+        // "Work delivered" (Task 31): stamped by whoever hands the work to the customer at the
+        // counter — the invoice owner, the branch manager or the accountant. The decision is per
+        // invoice in ServiceInvoicePolicy::deliver, not on the middleware alone.
         Route::post('invoices/service/{invoice}/deliver', [ServiceInvoiceController::class, 'deliver'])
             ->name('invoices.service.deliver');
 
-        // توصيلٌ بعد اعتماد الفاتورة: يطلبه الجميع، ويعتمده المحاسب (المجموعة أدناه).
+        // Delivery after the invoice is approved: requested by everyone, and approved by the
+        // accountant (the group below).
         Route::post('invoices/service/{invoice}/shipment-requests', [ShipmentRequestController::class, 'store'])
             ->name('invoices.service.shipment-requests.store');
     });
 
-    // ⚠️ يبقيان في متناول المحاسب بعد تاسك 40: نقطة بيع المنتجات تحتاج البحث عن
-    // عميل وقراءة رصيده لربطه بفاتورة آجلة. ويجب أن يسبقا Route::resource أدناه
-    // وإلا التقط customers/{customer} المسارَ الثابت وحاول ربطه كمعرّف.
+    // ⚠️ These two stay within the accountant's reach after Task 40: the product POS needs to
+    // search for a customer and read their balance to link them to a due invoice. They must come
+    // before the Route::resource below, or customers/{customer} would capture the fixed route and
+    // try to bind it as an id.
     Route::middleware('role:branch-admin|super-admin|accountant|employee')->group(function () {
         Route::get('pos/customers/search', [CustomerController::class, 'posSearch'])
             ->name('pos.customers.search');
@@ -488,18 +501,20 @@ Route::middleware(['auth'])->group(function () {
             ->name('customers.outstanding-balance');
     });
 
-    // «حوافزي وحسوماتي»: وجه الموظف من شاشة الحوافز المغلقة على الإدارة. قراءةٌ
-    // لصفوفه هو وحدها — المتحكّم لا يقرأ معرِّفاً من الطلب أصلاً.
+    // "My incentives and deductions": the employee's side of the incentives screen that is closed
+    // to all but management. Reading their own rows alone — the controller does not read an id from
+    // the request at all.
     Route::middleware('role:employee')->group(function () {
-        // تاسك 157: طلب مصروف من صفحة الفاتورة، يقبله المحاسب.
+        // Task 157: an expense request from the invoice page, accepted by the accountant.
         Route::post('expenses/request', [ExpenseController::class, 'request'])->name('expenses.request');
         Route::get('my-incentives', [MyIncentiveController::class, 'index'])
             ->name('my-incentives.index');
     });
 
-    // سجلّ العملاء: مدير الفرع والسوبر أدمن والموظف (الموظف يسجّل عميل فاتورته).
-    // المحاسب خارجه بقرار العميل (تاسك 40) — ولا يزال يبحث عن العميل داخل نقطة
-    // البيع، ويرى اسمه على الفاتورة التي يحصّلها.
+    // The customer registry: the branch manager, the super admin and the employee (the employee
+    // registers their invoice's customer). The accountant is outside it by the client's decision
+    // (Task 40) — they still search for a customer inside the POS, and see their name on the
+    // invoice they collect.
     Route::middleware('role:branch-admin|super-admin|employee')->group(function () {
         Route::get('customers/export', [CustomerController::class, 'export'])
             ->name('customers.export');
@@ -508,7 +523,8 @@ Route::middleware(['auth'])->group(function () {
             ->name('customers.merge');
         Route::patch('customers/{customer}/toggle-status', [CustomerController::class, 'toggleStatus'])
             ->name('customers.toggle-status');
-        // التنزيل اليدوي لمستوى الولاء: المحرّك يرقّي ولا ينزّل، فهذا منفذه الوحيد.
+        // The manual loyalty tier downgrade: the engine upgrades and does not downgrade, so this is
+        // its only outlet.
         Route::patch('customers/{customer}/tier', [CustomerController::class, 'overrideTier'])
             ->name('customers.override-tier');
 
@@ -522,28 +538,29 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('invoices')->name('invoices.')->group(function () {
             Route::get('{type}/{id}/print', [InvoiceController::class, 'print'])
                 ->whereIn('type', ['product', 'service'])->whereNumber('id')->name('print');
-            // تاسك 150 — «إشعار مرتجع» لكل صفّ مرتجع (الجزئي خاصةً: لا ورقة له غيرها).
+            // Task 150 — a refund note for each refund row (partial ones in particular: they have
+            // no other sheet).
             Route::get('{type}/{id}/refunds/{refund}/print', [InvoiceController::class, 'printRefund'])
                 ->whereIn('type', ['product', 'service'])->whereNumber('id')->whereNumber('refund')->name('refund-print');
             Route::get('{type}/{id}/receipt', [InvoiceReceiptController::class, 'show'])
                 ->whereIn('type', ['product', 'service'])->whereNumber('id')->name('receipt');
 
-            // تاسك 93 — بيان التوصيل: ورقة السائق. على فواتير الخدمات وحدها
-            // (لا شحن على المنتجات في هذه المرحلة)، وفي هذه المجموعة لا في
-            // مجموعة نقطة البيع كي يبلغها المحاسب أيضاً.
-            // تاسك 170: بيانٌ لكل طلب توصيل، والطلب من الفاتورة نفسها.
+            // Task 93 — the delivery note: the driver's sheet. On service invoices alone (no
+            // shipping on products at this stage), and in this group rather than the POS group so
+            // the accountant can reach it too. Task 170: a note per delivery, with the delivery
+            // from the invoice itself.
             Route::get('service/{invoice}/delivery-note/{shipment}', [ServiceInvoiceController::class, 'deliveryNote'])
                 ->whereNumber(['invoice', 'shipment'])->scopeBindings()->name('service.delivery-note');
 
-            // تاسك 95: الملاحظة الداخلية تُصحَّح بعد الاعتماد — تعليمات تنفيذٍ
-            // لا رقمٌ مالي. من يملك تعديلها يُقرَّر داخل المتحكّم لكل فاتورة.
-            // فاتورة الخدمات تركتها إلى المحادثة الداخلية (تاسك 100).
+            // Task 95: the internal note is corrected after approval — execution instructions, not
+            // a financial figure. Who may edit it is decided in the controller per invoice. Service
+            // invoices left it for the internal thread (Task 100).
             Route::patch('{type}/{id}/internal-notes', [InvoiceController::class, 'updateInternalNotes'])
                 ->whereIn('type', ['product'])->whereNumber('id')->name('internal-notes');
 
-            // تاسك 100 — المحادثة الداخلية على فاتورة الخدمات. الصلاحيات في
-            // ServiceInvoicePolicy (viewMessages / postMessage / moderateMessages).
-            // تاسك 209 — الملاحظات وحدها، من كل الفواتير، في قائمة واحدة.
+            // Task 100 — the internal thread on a service invoice. The permissions are in
+            // ServiceInvoicePolicy (viewMessages / postMessage / moderateMessages). Task 209 — the
+            // notes alone, from all invoices, in a single list.
             Route::get('messages', [InvoiceMessageController::class, 'index'])->name('messages.index');
             Route::post('service/{invoice}/messages', [InvoiceMessageController::class, 'store'])
                 ->whereNumber('invoice')->name('messages.store');
@@ -556,16 +573,18 @@ Route::middleware(['auth'])->group(function () {
             Route::get('messages/{message}/attachments/{media}', [InvoiceMessageController::class, 'attachment'])
                 ->name('messages.attachment');
 
-            // إيصال دفعة بعينها — الصلاحية مأخوذة من الفاتورة الأم داخل المتحكِّم.
+            // A specific payment's receipt — the permission is taken from the parent invoice inside
+            // the controller.
             Route::get('payments/{payment}/receipt', [InvoiceReceiptController::class, 'payment'])
                 ->name('payments.receipt');
-            // تاسك 229: حذف إيصالٍ بعينه (فاتورة/دفعة/مرتجع) — الدور والصلاحية في المتحكّم.
+            // Task 229: deleting a specific receipt (invoice/payment/refund) — the role and
+            // permission are in the controller.
             Route::delete('receipts/{media}', [InvoiceReceiptController::class, 'destroy'])
                 ->whereNumber('media')->name('receipts.destroy');
         });
 
         Route::get('reports/commissions/export', [CommissionReportController::class, 'export'])
-            ->middleware('role:branch-admin|super-admin|employee') // تاسك 189: بلا المحاسب.
+            ->middleware('role:branch-admin|super-admin|employee') // Task 189: without the accountant.
             ->name('reports.commissions.export');
 
         // Internal purchase requests: employees and accountants raise them, the
@@ -591,11 +610,11 @@ Route::middleware(['auth'])->group(function () {
             ->name('reports.sales.export');
         Route::get('reports/sales/receipts', [SalesReportController::class, 'receipts'])
             ->name('reports.sales.receipts');
-        // ZIP كبير بُني في الطابور (إيصالات المبيعات أو مرفقات المصروفات).
+        // A large ZIP built in the queue (sales receipts or expense attachments).
         Route::get('downloads/zips/{uuid}', [MediaZipController::class, 'show'])
             ->whereUuid('uuid')
             ->name('media-zips.show');
-        // تاسك 122: ملف موازنة الشبكة ليومٍ وفرع.
+        // Task 122: the network balancing file for a day and branch.
         Route::post('reports/sales/settlement-file', [SettlementFileController::class, 'store'])
             ->name('reports.sales.settlement-file.store');
         Route::get('reports/sales/settlement-file/{reconciliation}', [SettlementFileController::class, 'show'])
@@ -611,17 +630,17 @@ Route::middleware(['auth'])->group(function () {
             ->name('reports.network.export');
     });
 
-    // صرف عمولات المناديب — المحاسب هو من يصرف (تاسك 41)، بينما بيانات المندوب
-    // نفسها خارج نطاقه تماماً (تاسك 40). التحقق النهائي لكل مندوب على حدة يقع
-    // في المتحكِّم عبر AgentPolicy::pay، لا على الميدلوير وحده.
+    // Paying agent commissions — the accountant is the one who pays (Task 41), while the agent's
+    // own data is entirely outside their scope (Task 40). The final check for each agent happens in
+    // the controller through AgentPolicy::pay, not on the middleware alone.
     Route::middleware('role:branch-admin|super-admin|accountant')->group(function () {
         Route::resource('agent-payments', AgentPaymentController::class)
             ->only(['index', 'store']);
     });
 
-    // تاسك 86: مرفقات ملفّ الموظف. خارج بوّابة الأدوار عمداً — الموظف يقرأ
-    // مرفقات ملفّه هو — والصلاحية كلّها في UserPolicy: من يديره يرفع ويحذف،
-    // وهو يطّلع فقط.
+    // Task 86: the employee file's attachments. Deliberately outside the roles gate — the employee
+    // reads their own file's attachments — and the whole permission is in UserPolicy: whoever
+    // manages them uploads and deletes, and they only view.
     Route::prefix('users/{user}/attachments')->name('users.attachments.')->group(function () {
         Route::get('/', [UserAttachmentController::class, 'index'])->name('index');
         Route::post('/', [UserAttachmentController::class, 'store'])->name('store');
@@ -630,7 +649,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('role:branch-admin|super-admin')->group(function () {
-        // بيانات المناديب لمدير الفرع وحده — نُزعت من المحاسب في تاسك 40.
+        // Agent data is for the branch manager alone — taken from the accountant in Task 40.
         Route::resource('agents', AgentController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
@@ -650,7 +669,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('users/{user}/impersonate', [ImpersonationController::class, 'start'])
             ->name('users.impersonate');
 
-        // تاسك 115: سجلّ حركة العمليات — جدولٌ عامّ وخطٌّ زمنيّ لمستخدمٍ واحد.
+        // Task 115: the operations log — a general table and a timeline for a single user.
         Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
         Route::get('users/{user}/activity', [ActivityLogController::class, 'forUser'])->name('users.activity');
 
@@ -661,8 +680,9 @@ Route::middleware(['auth'])->group(function () {
         Route::put('app-settings/payment-methods', [AppSettingController::class, 'updatePaymentMethods'])->name('app-settings.update-payment-methods');
         Route::put('app-settings/loyalty', [AppSettingController::class, 'updateLoyalty'])->name('app-settings.update-loyalty');
 
-        // تاسك 45: مدير الفرع ينشئ خدمة جديدة (مملوكة لفرعه) من شاشة خدمات
-        // الفرع دون الرجوع للأدمن؛ والسوبر أدمن يصلها من شاشته وينشئ بها عامة.
+        // Task 45: the branch manager creates a new service (owned by their branch) from the branch
+        // services screen without going back to the admin; and the super admin reaches it from
+        // their screen and creates a general one with it.
         Route::post('service-templates', [ServiceTemplateController::class, 'store'])
             ->name('service-templates.store');
 
@@ -671,27 +691,31 @@ Route::middleware(['auth'])->group(function () {
         Route::put('branch-services/{branchService}/agent-commissions', [BranchServiceController::class, 'updateAgentCommissions'])
             ->name('branch-services.agent-commissions.update');
 
-        // تاسك 50: خامات المخزون التي تستهلكها الخدمة — تُخصم عند اعتماد الفاتورة.
+        // Task 50: the stock materials the service consumes — deducted when the invoice is
+        // approved.
         Route::put('branch-services/{branchService}/materials', [BranchServiceController::class, 'updateMaterials'])
             ->name('branch-services.materials.update');
-        // تصدير/استيراد خدمات الفرع (ورقتان: الخدمات وعمولات الموظفين). تُسجَّل
-        // قبل الـresource على سنّة تاسك 72، فلا يبتلع مسارُ موردٍ لاحقٌ مساراتِها.
+        // Exporting/importing branch services (two sheets: services and employee commissions).
+        // Registered before the resource, following Task 72, so no later resource route swallows
+        // theirs.
         Route::controller(BranchServiceController::class)->group(function () {
             Route::get('branch-services/export', 'export')->name('branch-services.export');
             Route::get('branch-services/import/template', 'importTemplate')->name('branch-services.import.template');
             Route::post('branch-services/import/preview', 'importPreview')->name('branch-services.import.preview');
             Route::post('branch-services/import', 'import')->name('branch-services.import');
-            // «تحويل إلى منتجات» — صفٌّ لكل خدمة، الصف نفسه يصير المنتج المربوط.
+            // "Convert to products" — a row per service, and the row itself becomes the linked
+            // product.
             Route::post('branch-services/convert-to-products', 'convertToProducts')->name('branch-services.convert-to-products');
-            // إعدادات البيع للمنتج المربوط من شاشة المنتجات (حدود السعر، أقصى خصم، أمثلة الملاحظات).
+            // The linked product's sale settings from the products screen (price limits, maximum
+            // discount, note examples).
             Route::patch('branch-services/{branchService}/sale-settings', 'updateSaleSettings')->name('branch-services.sale-settings.update');
         });
 
         Route::resource('branch-services', BranchServiceController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
-        // تاسك 72: تصدير/استيراد Excel — تُسجَّل قبل الـresource كي لا يبتلع
-        // `product-categories/{productCategory}` مساراتِها.
+        // Task 72: Excel export/import — registered before the resource so
+        // `product-categories/{productCategory}` does not swallow its routes.
         Route::controller(ProductCategoryController::class)->group(function () {
             Route::get('product-categories/export', 'export')->name('product-categories.export');
             Route::get('product-categories/import/template', 'importTemplate')->name('product-categories.import.template');
@@ -712,8 +736,8 @@ Route::middleware(['auth'])->group(function () {
             ->parameters(['expense-categories' => 'expenseCategory'])
             ->only(['index', 'store', 'update', 'destroy']);
 
-        // تاسك 93 — التوصيل: شاشةٌ واحدة بتبويبين، ومورِدان يكتب كلٌّ منهما
-        // في جدوله. `toggle-status` قبل الـresource وإلا التقطه `{id}`.
+        // Task 93 — delivery: a single screen with two tabs, and two resources each writing to its
+        // table. `toggle-status` comes before the resource, or `{id}` would capture it.
         Route::get('shipping', [ShippingController::class, 'index'])->name('shipping.index');
 
         Route::patch('delivery-providers/{deliveryProvider}/toggle-status', [DeliveryProviderController::class, 'toggleStatus'])
@@ -745,27 +769,29 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('incentives/{incentive_plan}', [IncentiveController::class, 'destroy'])->name('incentives.destroy');
         Route::post('incentives/{incentive_plan}/pay', [IncentiveController::class, 'pay'])->name('incentives.pay');
 
-        // تاسك 74: حسومات الموظفين — بند مستقل تحت الحوافز، في المجموعة نفسها:
-        // «للإدارة صلاحية تطبيق الخصم» يحقّقها role:branch-admin|super-admin.
+        // Task 74: employee deductions — a separate item below incentives, in the same group:
+        // "management has the permission to apply a deduction" is fulfilled by
+        // role:branch-admin|super-admin.
         Route::post('employee-deductions', [EmployeeDeductionController::class, 'store'])
             ->name('employee-deductions.store');
-        // تاسك 253: «+ سبب جديد» في نافذة الحسم.
+        // Task 253: "+ new reason" in the deduction dialog.
         Route::post('deduction-reasons', [EmployeeDeductionController::class, 'storeReason'])
             ->name('deduction-reasons.store');
-        // تاسك 126 — «إضافة زر التعديل عند تسجيل حسم».
+        // Task 126 — "add an edit button when recording a deduction".
         Route::patch('employee-deductions/{employee_deduction}', [EmployeeDeductionController::class, 'update'])
             ->name('employee-deductions.update');
         Route::delete('employee-deductions/{employee_deduction}', [EmployeeDeductionController::class, 'destroy'])
             ->name('employee-deductions.destroy');
 
-        // تقرير الحوافز والخصومات — تصديره للإدارة وحدها، وصفحته أعلاه.
+        // The incentives and deductions report — its export is for management alone, and its page
+        // is above.
         Route::get('reports/incentives/export', [IncentiveReportController::class, 'export'])
             ->name('reports.incentives.export');
         Route::get('reports/agent-commissions/export', [AgentCommissionReportController::class, 'export'])
             ->name('reports.agent-commissions.export');
 
         Route::prefix('inventory')->name('inventory.')->group(function () {
-            // تاسك 72: تصدير/استيراد Excel — قبل الـresource لنفس سبب الفئات.
+            // Task 72: Excel export/import — before the resource for the same reason as categories.
             Route::controller(ProductController::class)->group(function () {
                 Route::get('products/export', 'export')->name('products.export');
                 Route::get('products/import/template', 'importTemplate')->name('products.import.template');
@@ -787,7 +813,7 @@ Route::middleware(['auth'])->group(function () {
             Route::resource('products', ProductController::class)
                 ->only(['index', 'store', 'update', 'destroy']);
 
-            // البطاقات الرئيسية — الإنشاء عبر products.store.
+            // Master cards — created through products.store.
             Route::controller(ProductMasterController::class)->prefix('product-masters')->name('product-masters.')->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::put('{productMaster}', 'update')->name('update');

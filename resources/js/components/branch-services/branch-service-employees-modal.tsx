@@ -9,14 +9,14 @@ import { useEffect, useState } from 'react';
 export interface BranchEmployee {
     id: number;
     name: string;
-    /** عمولته الأساسية (users.base_commission_pct) — تاسك 277. */
+    /** Their base commission (users.base_commission_pct) — Task 277. */
     baseCommissionPct?: number;
 }
 
 export interface EmployeeCommission {
     userId: number;
     commissionPct: number;
-    /** مبلغٌ ثابت للوحدة بدل النسبة — null = نسبة */
+    /** A fixed amount per unit instead of the percentage — null = percentage */
     commissionAmount?: number | null;
 }
 
@@ -40,7 +40,7 @@ function buildRates(employees: BranchEmployee[], current: EmployeeCommission[]):
 
 export default function BranchServiceEmployeesModal({ open, onOpenChange, branchServiceId, serviceName, employees, current }: Props) {
     const [rates, setRates] = useState<RateMap>(() => buildRates(employees, current));
-    // تاسك 277: تعديلٌ جماعي — قيمةٌ واحدة (نسبة أو مبلغ) للموظفين المحدَّدين.
+    // Task 277: bulk edit — a single value (percentage or amount) for the selected employees.
     const [selected, setSelected] = useState<number[]>([]);
     const [bulk, setBulk] = useState<RateValue>(rateFrom(null, null));
     const { transform, put, processing } = useForm({});
@@ -53,7 +53,7 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
         }
     }, [open, branchServiceId, employees, current]);
 
-    // الفارغ وحده يأخذ الأساسية — ما كُتب يدوياً لا يُمسّ.
+    // Only an empty one takes the base — what was typed by hand is not touched.
     const fillBase = () =>
         setRates((p) => ({
             ...p,

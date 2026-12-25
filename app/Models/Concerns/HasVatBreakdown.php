@@ -3,35 +3,35 @@
 namespace App\Models\Concerns;
 
 /**
- * أسعار نقطة البيع شاملةٌ للضريبة (تاسك 37): الإجمالي هو ما يدفعه العميل،
- * والضريبة جزءٌ منه لا إضافةٌ عليه. فالصافي يُشتقّ بالطرح دائماً — لا بقسمة
- * الإجمالي على النسبة — كي يبقى متطابقاً مع ما خُزّن في vat_amount.
+ * POS prices include VAT (Task 37): the total is what the customer pays, and VAT is a part of it,
+ * not an addition to it. So the net is always derived by subtraction — not by dividing the total by
+ * the rate — to stay identical to what was stored in vat_amount.
  */
 trait HasVatBreakdown
 {
-    /** قيمة الفاتورة صافيةً من ضريبة القيمة المضافة. */
+    /** The invoice's value net of VAT. */
     public function netAmount(): float
     {
         return round((float) $this->total_amount - (float) $this->vat_amount, 2);
     }
 
-    /** رسم التوصيل إن كان لهذا النوع رسم؛ فاتورة المنتجات بلا عمود فتقرأ صفراً. */
+    /** The delivery fee if this type has one; a product invoice has no column, so it reads as zero. */
     public function shippingFee(): float
     {
         return round((float) ($this->shipping_fee ?? 0), 2);
     }
 
     /**
-     * قيمة **البيع** صافيةً من الضريبة ومن رسم التوصيل — أساس نقاط الولاء
-     * والإنفاق التراكمي (تاسك 93).
+     * The **sale's** value net of VAT and of the delivery fee — the basis for loyalty points and
+     * cumulative spend (Task 93).
      *
-     * مالُ الشحن ليس بيعاً يُكافأ عليه: لا يكسب العميل نقاطاً على أجرة السائق
-     * ولا تقرّبه من الفئة الذهبية.
+     * Shipping money is not a rewardable sale: the customer earns no points on the driver's wage,
+     * nor does it bring them closer to the gold tier.
      *
-     * الاشتقاق هو معادلة `$servicesNet` في `CalculateServiceInvoiceAction`
-     * حرفياً — القسمة على النسبة بعد طرح الشحن — فلا ينحرف عنها بقرش. وعلى
-     * فاتورةٍ بلا شحن يساوي `netAmount()` تماماً، فالفواتير القائمة كلّها تُقرأ
-     * كما كانت.
+     * The derivation is literally the `$servicesNet` equation in `CalculateServiceInvoiceAction` —
+     * dividing by the rate after subtracting shipping — so it does not drift from it by a cent. On
+     * an invoice without shipping it equals `netAmount()` exactly, so all existing invoices read as
+     * they did.
      */
     public function salesNetAmount(): float
     {

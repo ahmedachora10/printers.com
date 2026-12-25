@@ -18,9 +18,10 @@ enum ServicePricingTypeEnum: string
     }
 
     /**
-     * تسعيرٌ يقيس مقاساً لا يعدّ قطعاً — فسعره سعرُ وحدة قياس (تاسك 55 و80)،
-     * وتكلفة خامته للوحدة نفسها (تاسك 63)، وحدّاه يقيسانها (تاسك 64).
-     * والفرق بين الحالتين بُعدٌ واحد: المربع يضرب مقاسين والطولي يقيس مقاساً.
+     * A pricing that measures dimensions rather than counting pieces — so its price is per unit of
+     * measure (Tasks 55 and 80), its material cost is per the same unit (Task 63), and its limits
+     * measure it (Task 64). The two cases differ by one dimension: square multiplies two sizes,
+     * linear measures one.
      */
     public function isMeasured(): bool
     {
@@ -28,8 +29,8 @@ enum ServicePricingTypeEnum: string
     }
 
     /**
-     * نوع التسعير من نصٍّ في ورقة Excel — التسمية العربية أو قيمة الـenum نفسها.
-     * null حين لا يقابل النصُّ نوعاً.
+     * The pricing type from a text in an Excel sheet — the Arabic label or the enum value itself.
+     * null when the text matches no type.
      */
     public static function fromLabel(string $raw): ?self
     {
@@ -38,13 +39,13 @@ enum ServicePricingTypeEnum: string
         return match ($raw) {
             'بالوحدة', 'وحدة', 'بالقطعة', 'قطعة' => self::Unit,
             'بالمتر المربع', 'المتر المربع', 'متر مربع' => self::Sqm,
-            // تاسك 80: وحدة القياس الثالثة — بُعدٌ واحد لا بُعدان.
+            // Task 80: the third unit of measure — one dimension, not two.
             'بالمتر الطولي', 'المتر الطولي', 'متر طولي', 'طولي' => self::Linear,
             default => self::tryFrom(mb_strtolower($raw)),
         };
     }
 
-    /** لاحقة وحدة القياس كما تُكتب بجانب رقم — «م²» أو «م» أو لا شيء. */
+    /** The unit suffix as written next to a number — square meter, meter, or nothing. */
     public function unitSuffix(): string
     {
         return match ($this) {

@@ -13,10 +13,10 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
- * تاسك 93 — شريحة سعر توصيل: حيٌّ باسمه أو مدىً بالكيلومترات.
+ * Task 93 — a delivery price zone: a named district or a range in kilometers.
  *
- * سعرُ الشريحة — كسائر أسعار النظام (تاسك 37) — **شاملٌ لضريبة القيمة المضافة**:
- * يُكتب كما يُقرأ على الفاتورة، وتُستخرج الضريبة من داخله لا تُضاف فوقه.
+ * The zone's price — like every price in the system (Task 37) — **includes VAT**: it is written as
+ * read on the invoice, and VAT is extracted from within it, not added on top.
  */
 class DeliveryZone extends Model
 {
@@ -48,21 +48,22 @@ class DeliveryZone extends Model
     }
 
     /**
-     * ترتيب العرض في المنتقي وفي شاشة الإدارة: الأحياء أولاً لأنها الطريق
-     * الأغلب عملياً، ثم شرائح المسافة مرتّبةً تصاعدياً بحدّها الأدنى.
+     * The display order in the picker and on the management screen: districts first since they are
+     * the most common route in practice, then distance zones in ascending order of their lower
+     * bound.
      *
      * @param  Builder<DeliveryZone>  $query
      */
     public function scopeOrdered($query)
     {
         return $query
-            ->orderBy('type')          // 'area' قبل 'distance' أبجدياً — وهو المقصود
+            ->orderBy('type')          // 'area' comes before 'distance' alphabetically — which is what we want
             ->orderBy('sort_order')
             ->orderByRaw('COALESCE(from_km, 0)')
             ->orderBy('name');
     }
 
-    /** المدى مكتوبٌ للقراءة: «0 – 5 كم» أو «أكثر من 20 كم». */
+    /** The range written for reading: "0 – 5 km" or "more than 20 km". */
     public function rangeLabel(): ?string
     {
         if ($this->type !== DeliveryZoneTypeEnum::Distance) {
@@ -81,11 +82,11 @@ class DeliveryZone extends Model
     }
 
     /**
-     * هل تشمل هذه الشريحة مسافةً بعينها؟ الحدّ الأدنى شامل والأعلى غير شامل
-     * (`from <= d < to`) حتى لا تقع المسافة 5 في شريحتين معاً؛ والشريحة
-     * المفتوحة (`to_km === null`) تشمل كل ما فوق حدّها.
+     * Does this zone cover a given distance? The lower bound is inclusive and the upper is
+     * exclusive (`from <= d < to`) so that distance 5 does not fall in two zones at once; an open
+     * zone (`to_km === null`) covers everything above its bound.
      *
-     * صفّ الحيّ لا يُقاس بمسافة أبداً فيردّ `false` دائماً.
+     * A district row is never measured by distance, so it always returns `false`.
      */
     public function coversDistance(float $km): bool
     {
@@ -106,8 +107,8 @@ class DeliveryZone extends Model
     }
 
     /**
-     * شرائح أسعار التوصيل النشطة في الفرع، مرتّبةً: الأحياء أولاً ثم المسافات
-     * — والأحياء أولاً لأنها الطريق الأغلب في نقطة البيع.
+     * The branch's active delivery price zones, sorted: districts first, then distances — districts
+     * first since they are the most common route in the POS.
      *
      * @return Collection<int, array<string, mixed>>
      */

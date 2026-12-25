@@ -69,7 +69,7 @@ function reportProduct(float $openingStock, float $costPrice = 4.00): Product
     return $product->refresh();
 }
 
-/** فاتورة معتمَدة تستهلك خامتها من المخزون. */
+/** An approved invoice consumes its material from stock. */
 function reportInvoice(BranchService $service, int $qty = 3): ServiceInvoice
 {
     test()->actingAs(test()->employee)
@@ -94,7 +94,7 @@ function reportInvoice(BranchService $service, int $qty = 3): ServiceInvoice
     return $invoice->refresh();
 }
 
-/** بيع مباشر: المحاسب يبيع الخامة نفسها بفاتورة منتجات. */
+/** A direct sale: the accountant sells the same material on a product invoice. */
 function reportProductInvoice(Product $product, float $qty = 5, string $status = 'paid'): ProductInvoice
 {
     test()->actingAs(test()->accountant)
@@ -150,8 +150,8 @@ describe('تقرير استهلاك الخامات', function () {
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('reports/materials/index')
-                // 2 × 3 = 6 وحدات بسعر تكلفة 4.00
-                // Inertia يشحن العدد الصحيح بلا كسر، وwhere يقارن بالهوية — فالمتوقَّع int.
+                // 2 × 3 = 6 units at a cost price of 4.00. Inertia ships a whole number without a
+                // fraction, and where compares by identity — so what is expected is an int.
                 ->where('totals.netQty', 6)
                 ->where('totals.netCost', 24)
                 ->where('totals.productCount', 1)
@@ -214,7 +214,7 @@ describe('تقرير استهلاك الخامات', function () {
 
         reportInvoice($service, 2);
 
-        // سعر التكلفة تغيّر بعد البيع — التقرير يقرأ ما حُفظ على الحركة.
+        // The cost price changed after the sale — the report reads what was saved on the movement.
         $product->update(['cost_price' => 99.00]);
 
         $this->actingAs($this->branchAdmin)
@@ -254,7 +254,7 @@ describe('تقرير استهلاك الخامات', function () {
             ->get(route('reports.materials'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                // 5 وحدات بسعر تكلفة 4.00
+                // 5 units at a cost price of 4.00
                 ->where('totals.netQty', 5)
                 ->where('totals.netCost', 20)
                 ->where('totals.invoiceCount', 1)
@@ -315,7 +315,7 @@ describe('تقرير استهلاك الخامات', function () {
             ->get(route('reports.materials'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                // خامتان في جدول الخامات، وصفٌّ واحد في جدول المصادر.
+                // Two materials in the materials table, and one row in the sources table.
                 ->has('byProduct', 2)
                 ->has('byService', 1)
                 ->where('byService.0.name', 'بيع مباشر')
@@ -334,8 +334,9 @@ describe('تقرير استهلاك الخامات', function () {
             'qty_per_unit' => 2,
         ]);
 
-        // فاتورة خدمة أولاً، فتحمل الرقم 1 في جدولها — ثم فاتورة منتجات تحمل
-        // الرقم 1 في جدولها هي. الوصلُ غير المشروط بالنوع كان يخلط بينهما.
+        // A service invoice first, so it carries number 1 in its table — then a product invoice
+        // carrying number 1 in its own table. The join not conditioned on the type used to mix the
+        // two up.
         reportInvoice($service, 2);
         $sold = reportProduct(100, 4.00);
         $productInvoice = reportProductInvoice($sold, 3);

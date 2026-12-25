@@ -5,9 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تكلفة الخامات الافتراضية للخدمة: المواد التي يستهلكها المركز لتنفيذها (ورق،
- * فينيل، حبر…). المبلغ للوحدة الواحدة، ويُعبَّأ تلقائياً في نقطة البيع حيث يبقى
- * قابلاً للتعديل. لا علاقة له بـ is_tahazir — ذاك تصنيف للعمولة لا يخصم شيئاً.
+ * The service's default materials cost: what the center consumes to carry it out (paper, vinyl,
+ * ink…). The amount is per unit, and is filled in automatically in the POS, where it stays
+ * editable. It has nothing to do with is_tahazir — that is a commission classification that deducts
+ * nothing.
  */
 return new class extends Migration
 {

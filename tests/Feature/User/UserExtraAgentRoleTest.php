@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** A staff member may also be an agent (مندوب): the staff role stays the main one. */
+/** A staff member may also be an agent: the staff role stays the main one. */
 beforeEach(function () {
     $this->withoutVite();
     $this->seed(RolesAndPermissionsSeeder::class);

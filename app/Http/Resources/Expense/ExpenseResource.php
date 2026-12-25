@@ -37,15 +37,17 @@ class ExpenseResource extends JsonResource
             'unitPrice' => (float) $this->unit_price,
             'total' => (float) $this->total,
             'paidFrom' => $this->paid_from->value,
-            // تاسك 187: الحساب الذي خرج منه التحويل — القديم بلا حساب.
+            // Task 187: the account the transfer came from — old ones have none.
             'bankAccountId' => $this->bank_account_id,
             'bankAccountName' => $this->bankAccount?->label(),
             'supplierName' => $this->supplier_name,
-            // تاسك 198: غير null = مصروف تسوية توصيل — سائقه قابلٌ للتغيير وربطه ثابت.
+            // Task 198: non-null = a delivery settlement expense — its driver can be changed and
+            // its link is fixed.
             'deliveryProviderId' => $this->delivery_provider_id,
             'receiptReference' => $this->receipt_reference,
             'comment' => $this->comment,
-            // تاسك 112/187: المرفقات عبر مسارٍ مفوَّض لا رابطٍ عام، والفواتير المربوطة بحصصها.
+            // Task 112/187: attachments through an authorized route rather than a public link, and
+            // linked invoices with their shares.
             'attachments' => self::attachmentLinks($this->resource),
             'invoices' => $this->invoices->map(fn (ServiceInvoice $invoice) => [
                 'id' => $invoice->id,
@@ -55,10 +57,10 @@ class ExpenseResource extends JsonResource
             'date' => $this->date->format('Y-m-d'),
             'dateLabel' => $this->date->format('d/m/Y'),
             'userName' => $this->user?->name,
-            // تاسك 113: الاعتماد وما تسمح به السياسة لهذا المستخدم على هذا الصفّ.
+            // Task 113: approval, and what the policy allows this user on this row.
             'approvedAt' => $this->approved_at?->format('d/m/Y H:i'),
             'approvedByName' => $this->approvedBy?->name,
-            // تاسك 157: طلب موظف — ينتظر قبول المحاسب قبل أن يُحسب.
+            // Task 157: an employee request — awaits the accountant's acceptance before it counts.
             'requestedByName' => $this->requestedBy?->name,
             'pendingRequest' => $this->isPendingRequest(),
             'canAccept' => $request->user()->can('accept', $this->resource),
@@ -66,14 +68,14 @@ class ExpenseResource extends JsonResource
             'canUnapprove' => $request->user()->can('unapprove', $this->resource),
             'canUpdate' => $request->user()->can('update', $this->resource),
             'canDelete' => $request->user()->can('delete', $this->resource),
-            // تعديلات ما بعد الاعتماد: القديم ⇒ الجديد للحقول المتغيّرة، من ومتى.
+            // Post-approval edits: old ⇒ new for the changed fields, by whom and when.
             'history' => $history->isEmpty() ? [] : $this->readableHistory($history),
             'createdAt' => $this->created_at?->format('d/m/Y H:i'),
         ];
     }
 
     /**
-     * يقرؤه أيضاً «مصروفات مرتبطة» في الفاتورة (InvoiceResource).
+     * Also read by "linked expenses" on the invoice (InvoiceResource).
      *
      * @return list<array{id: int, name: string, url: string}>
      */
@@ -87,11 +89,11 @@ class ExpenseResource extends JsonResource
     }
 
     /**
-     * سجلّ ما بعد الاعتماد بقيمٍ مقروءة: اسم الفئة ورقم الفاتورة بدل معرّفيهما،
-     * ومصدر الدفع والتاريخ بصيغتهما المعروضة.
+     * The post-approval log with readable values: the category's name and invoice's number instead
+     * of their ids, and the payment source and date in display format.
      *
-     * ponytail: ثلاثة استعلامات لكل صفٍّ له سجلّ — نادرٌ (معتمدٌ ثم عُدّل) وفي صفحة من 15؛
-     * يُجمع على مستوى الصفحة إن صار شائعاً.
+     * ponytail: three queries per row that has a log — rare (approved then edited) on a page of 15;
+     * batch at page level if it becomes common.
      *
      * @return list<array<string, mixed>>
      */
@@ -102,11 +104,12 @@ class ExpenseResource extends JsonResource
         $accounts = BankAccount::withTrashed()->whereKey($values->pluck('bank_account_id')->filter()->unique())->get()->keyBy('id');
         $invoices = ServiceInvoice::whereKey($values->pluck('service_invoice_id')->filter()->unique())->pluck('invoice_number', 'id');
 
-        // تاسك 198: تغيير السائق يظهر في «المورّد» (اسمه) — معرّفه تكرارٌ بلا معنى للقارئ.
+        // Task 198: a driver change shows in "supplier" (the name) — the id is a repetition
+        // meaningless to the reader.
         $readable = fn (array $fields) => collect($fields)->except('delivery_provider_id')->map(fn ($value, $field) => match (true) {
             $value === null => null,
             $field === 'expense_category_id' => $categories[$value] ?? $value,
-            // قبل تاسك 187 كان الربط عموداً واحداً، فالسجلّ القديم يحمله.
+            // Before Task 187 the link was a single column, so the old log carries it.
             $field === 'service_invoice_id' => $invoices[$value] ?? $value,
             $field === 'bank_account_id' => $accounts->get($value)?->label() ?? $value,
             $field === 'paid_from' => ExpenseSourceEnum::tryFrom($value)?->label() ?? $value,

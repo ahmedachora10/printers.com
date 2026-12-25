@@ -13,9 +13,9 @@ use Illuminate\Http\UploadedFile;
 uses(RefreshDatabase::class);
 
 /**
- * دليل مستقل لكل فرع: the super admin creates a category for several branches
- * at once (one independent copy each) and copies one branch's own catalogue
- * into another — merged by name, nothing deleted, general parents reused.
+ * An independent catalogue per branch: the super admin creates a category for several branches at
+ * once (one independent copy each) and copies one branch's own catalogue into another — merged by
+ * name, nothing deleted, general parents reused.
  */
 beforeEach(function () {
     $this->withoutVite();

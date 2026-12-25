@@ -5,23 +5,26 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 93 — قرار المحاسب في ردّ قيمة التوصيل، مكتوباً على المرتجع نفسه.
+ * Task 93 — the accountant's decision on refunding the delivery value, written on the refund
+ * itself.
  *
- * العميل حسم أن الردّ **قرارُ المحاسب في كل حالة**: السائق قد يكون ذهب وتكبّد
- * الوقود، وقد يكون الطلب لم يُشحن أصلاً.
+ * The client settled that the refund is **the accountant's decision in each case**: the driver may
+ * have gone and paid for fuel, or the order may not have been shipped at all.
  *
- * ولا يكفي استنتاج حصّة الشحن نسبياً من مبلغ المرتجع: الاستنتاج يخالف قرار
- * المحاسب في كل مرّة — فإمّا يطرح من الإنفاق التراكمي شحناً لم يُردّ، أو يُبقي
- * فيه شحناً رُدّ. القرار يُكتب صراحةً ويُقرأ صراحةً.
+ * Inferring the shipping share proportionally from the refund amount is not enough: the inference
+ * contradicts the accountant's decision every time — either it subtracts from cumulative spend
+ * shipping that was not refunded, or it keeps in it shipping that was. The decision is written
+ * explicitly and read explicitly.
  *
- * الافتراضيّ صفر، فكل مرتجع قائم يبقى كما هو.
+ * The default is zero, so every existing refund stays as it is.
  */
 return new class extends Migration
 {
     public function up(): void
     {
         Schema::table('refunds', function (Blueprint $table) {
-            // كم من `amount` كان ردّاً لقيمة التوصيل — جزءٌ منه لا إضافةٌ عليه.
+            // How much of `amount` was a refund of the delivery value — a part of it, not an
+            // addition to it.
             $table->decimal('shipping_refunded', 12, 2)->default(0)->after('amount');
         });
     }

@@ -3,8 +3,8 @@ import { formatCurrency } from '@/lib/utils';
 import { Fragment, type ReactNode } from 'react';
 
 /**
- * «شريحة حتى 10: 8.00 ر.س» تحت السطر — وعند تمرير الماوس كل الشرائح والمبلوغة
- * معلَّمة (تاسك 279). title المتصفح يكفي: لا مكوّن تلميحٍ لنصٍّ للقراءة.
+ * "Tier up to 10: 8.00 SAR" under the line — and on hover all the tiers, with the reached one
+ * marked (Task 279). The browser's title is enough: no tooltip component for read-only text.
  */
 export function priceTierMeta(tiers: PriceTier[] | null | undefined, quantity: number): ReactNode {
     const tier = tierFor(tiers, quantity);
@@ -20,7 +20,7 @@ export function priceTierMeta(tiers: PriceTier[] | null | undefined, quantity: n
     );
 }
 
-/** أجزاء سطر الوصف بفاصل «•» — الفارغ منها يسقط. */
+/** The parts of the description line separated by "•" — empty ones are dropped. */
 export function joinMeta(parts: ReactNode[]): ReactNode {
     return parts.filter(Boolean).map((part, i) => (
         <Fragment key={i}>

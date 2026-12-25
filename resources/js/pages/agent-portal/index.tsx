@@ -46,11 +46,14 @@ interface InvoiceRow {
     rebate: number;
     lineCommission: number;
     discount: number;
-    /** rebate + lineCommission في الفترة. */
+    /** rebate + lineCommission in the period. */
     amount: number;
-    /** تاسك 235: المختوم منه بدفعة مندوب — صفرٌ = معلقة، أقلّ من amount = مستلمة جزئياً. */
+    /**
+     * Task 235: how much of it is stamped with an agent payout — zero = pending, less than amount =
+     * partially received.
+     */
     paidAmount: number;
-    /** آخر تحصيلٍ في الفترة (تاسك 217). */
+    /** The last collection in the period (Task 217). */
     date: string;
 }
 
@@ -100,7 +103,8 @@ export default function AgentPortalIndex({ agent, summary, recentInvoices, payme
     const hasDiscount = agent.branches.some((b) => b.discountMode === 'discount');
     // Per-line commissions can accrue to any agent, whatever their invoice-level mode.
     const hasLineCommission = recentInvoices.some((i) => i.lineCommission > 0);
-    // تاسك 235: مندوب «خصم على الفاتورة» قد تكون له عمولة بنود — فيرى عمولته وما استلمه ودفعاته.
+    // Task 235: an agent on a discount on the invoice may have line commissions — so they see their
+    // commission, what they received and their payouts.
     const hasCommission = isRebate || summary.rebateEarned > 0 || payments.length > 0;
 
     const invoiceColumns = useMemo<ColumnDef<InvoiceRow>[]>(
@@ -156,7 +160,8 @@ export default function AgentPortalIndex({ agent, summary, recentInvoices, payme
                               i.amount <= 0 ? (
                                   <span className="text-muted-foreground">—</span>
                               ) : i.paidAmount >= i.amount ? (
-                                  // «مستلمة» لا «مدفوعة»: المندوب يقرأ الحالة من طرفه هو (تاسك 41).
+                                  // "Received", not "paid": the agent reads the status from their
+                                  // own side (Task 41).
                                   <Badge variant="secondary">مستلمة</Badge>
                               ) : i.paidAmount > 0 ? (
                                   <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">

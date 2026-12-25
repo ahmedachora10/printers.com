@@ -8,13 +8,16 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ربط/تعديل قالبٍ على عدّة فروع دفعةً واحدة. الفرع المربوط تُكتب فيه أعمدة
- * المجموعات المختارة وحدها ويبقى غيرها على قيمه؛ وغير المربوط يُربط بالقيم
- * كاملة (المجموعات غير المختارة تصل منسوخة من فرع المصدر في الواجهة).
+ * Attach/update a template on several branches at once. An already attached branch gets only the
+ * columns of the selected groups and keeps its other values; an unattached one is attached with the
+ * full values (unselected groups arrive copied from the source branch in the UI).
  */
 class BulkUpsertBranchServicesAction
 {
-    /** مجموعات تُطبَّق معاً كي لا يُنتج الدمجُ أرضيةً فوق السقف أو تسعيراً بلا سعر. */
+    /**
+     * Groups applied together, so that merging never yields a floor above the ceiling or a pricing
+     * type without a price.
+     */
     public const GROUPS = [
         'base_commission_pct' => ['base_commission_pct'],
         'max_discount_pct' => ['max_discount_pct'],

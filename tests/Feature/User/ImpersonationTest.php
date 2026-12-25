@@ -62,7 +62,7 @@ describe('User Impersonation', function () {
         $this->assertAuthenticatedAs($this->branchAdmin->fresh());
     });
 
-    // تاسك 129 — «إضافة زر الدخول المباشر من الأدمن لمدير الفرع».
+    // Task 129 — "adding a button for the admin to log in directly as the branch manager".
     it('lets a super-admin impersonate a branch-admin', function () {
         $this->actingAs($this->superAdmin)
             ->post(route('users.impersonate', $this->branchAdmin))

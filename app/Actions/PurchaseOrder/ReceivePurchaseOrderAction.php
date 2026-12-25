@@ -52,8 +52,8 @@ class ReceivePurchaseOrderAction
                     ]);
                 }
 
-                // الكمية بوحدة الشراء (كرتون)، والمخزون بوحدة المنتج (قطعة):
-                // تُضرب في معامل السطر وتُقسم التكلفة عليه.
+                // The quantity is in the purchase unit (carton) and stock in the product's unit
+                // (piece): it is multiplied by the line's factor and the cost divided by it.
                 $factor = $line->unit_factor > 0 ? $line->unit_factor : 1.0;
 
                 $this->recordStockMovement->handle(

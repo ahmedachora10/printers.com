@@ -21,7 +21,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** حمولة فاتورة آجلة بسطرٍ واحد بـ100 ر.س، مع ما يُضاف إليها من توصيل. */
+/**
+ * The payload of a due invoice with a single line of 100 SAR, with whatever delivery is added to
+ * it.
+ */
 function shippingPayload(array $overrides = []): array
 {
     return array_merge([
@@ -78,7 +81,8 @@ describe('Shipping fee on the service invoice', function () {
         $this->actingAs($this->employee);
     });
 
-    // ── جوهر البند: العمولة بعد خصم قيمة التوصيل ──────────────────
+    // ── The heart of the item: the commission after subtracting the delivery fee
+    // ──────────────────
 
     it('adds the fee to the total the customer pays', function () {
         $this->post(route('pos.service.store'), shippingPayload([
@@ -87,8 +91,8 @@ describe('Shipping fee on the service invoice', function () {
 
         $invoice = ServiceInvoice::firstOrFail();
 
-        // خدماتٌ بـ100 + توصيلٌ بـ20 = 120 يدفعها العميل. والضريبة تُستخرج من
-        // داخل الإجمالي كلّه: 120 ÷ 1.15 = 104.35، فالضريبة 15.65.
+        // Services of 100 + a delivery of 20 = 120 the customer pays. The VAT is extracted from
+        // inside the whole total: 120 ÷ 1.15 = 104.35, so the VAT is 15.65.
         expect((float) $invoice->shipping_fee)->toEqual(20.00)
             ->and((float) $invoice->subtotal)->toEqual(100.00)
             ->and((float) $invoice->total_amount)->toEqual(120.00)
@@ -96,7 +100,7 @@ describe('Shipping fee on the service invoice', function () {
     });
 
     it('leaves every commission figure untouched when the fee is raised', function () {
-        // نفس الفاتورة مرّتين: بلا توصيل ثم بتوصيلٍ بـ20.
+        // The same invoice twice: without a delivery, then with a delivery of 20.
         $this->post(route('pos.service.store'), shippingPayload())->assertRedirect();
         $without = ServiceInvoice::latest('id')->firstOrFail();
 
@@ -105,14 +109,14 @@ describe('Shipping fee on the service invoice', function () {
         ]))->assertRedirect();
         $with = ServiceInvoice::latest('id')->firstOrFail();
 
-        // هذا نصّ العميل بالأحمر: «احتساب العمولات بعد خصم قيمة التوصيل».
-        // 100 ÷ 1.15 = 86.96 × 50% = 43.48 — في الحالتين سواء.
+        // This is the client's text in red: "computing commissions after subtracting the delivery
+        // fee". 100 ÷ 1.15 = 86.96 × 50% = 43.48 — the same in both cases.
         expect((float) $with->employee_commission)->toEqual(43.48)
             ->and((float) $with->employee_commission)->toEqual((float) $without->employee_commission)
             ->and((float) $with->lines()->firstOrFail()->commission_amount)
             ->toEqual((float) $without->lines()->firstOrFail()->commission_amount);
 
-        // ويرتفع الإجمالي وحده بعشرين بالضبط.
+        // And the total alone rises by exactly twenty.
         expect((float) $with->total_amount - (float) $without->total_amount)->toEqual(20.00);
     });
 
@@ -136,8 +140,8 @@ describe('Shipping fee on the service invoice', function () {
 
         $invoice = ServiceInvoice::firstOrFail();
 
-        // الريبيت 10% من صافي الخدمات (86.96) = 8.70 — لا من 104.35.
-        // ريبيتٌ على أجرة السائق ليس عمولةَ مندوب.
+        // The rebate is 10% of the services' net (86.96) = 8.70 — not of 104.35. A rebate on the
+        // driver's wage is not an agent's commission.
         expect((float) $invoice->invoiceAgents()->firstOrFail()->rebate_amount)->toEqual(8.70);
     });
 
@@ -156,8 +160,8 @@ describe('Shipping fee on the service invoice', function () {
             'tier' => CustomerTierEnum::None,
         ]);
 
-        // الموظف لا ينشئ إلا فاتورةً آجلة، والنقاط لا تُكتسب إلا على مدفوعة —
-        // فيرفعها المراجع مباشرةً مسدَّدة.
+        // The employee creates only due invoices, and points are earned only on a paid one — so the
+        // reviewer raises it directly as settled.
         $this->actingAs($this->branchAdmin)
             ->post(route('pos.service.store'), shippingPayload([
                 'status' => 'paid',
@@ -167,20 +171,20 @@ describe('Shipping fee on the service invoice', function () {
 
         $customer->refresh();
 
-        // النقاط على صافي الخدمات: floor(86.96) = 86، لا floor(104.35) = 104.
-        // والإنفاق التراكمي على الخدمات شاملةً ضريبتها: 100 لا 120.
+        // Points on the services' net: floor(86.96) = 86, not floor(104.35) = 104. And cumulative
+        // spend on the services including their VAT: 100, not 120.
         expect(account($customer)->points_balance)->toBe(86)
             ->and((float) account($customer)->cumulative_spend)->toEqual(100.00);
     });
 
-    // ── من يملك تعديل القيمة ──────────────────────────────────────
+    // ── Who may change the fee ──────────────────────────────────────
 
     it('ignores a fee an employee types and uses the zone price', function () {
         $this->post(route('pos.service.store'), shippingPayload([
             'shipments' => [['provider_id' => $this->provider->id, 'zone_id' => $this->zone->id, 'fee' => 5]],
         ]))->assertRedirect();
 
-        // سعر الشريحة هو الحاكم: الموظف لا يُخفّض على العميل شيئاً.
+        // The zone's price governs: the employee gives the customer no reduction.
         expect((float) ServiceInvoice::firstOrFail()->shipping_fee)->toEqual(20.00);
     });
 
@@ -193,7 +197,7 @@ describe('Shipping fee on the service invoice', function () {
         expect((float) ServiceInvoice::firstOrFail()->shipping_fee)->toEqual(35.00);
     });
 
-    // ── التوصيل المجّاني ──────────────────────────────────────────
+    // ── The free delivery ──────────────────────────────────────────
 
     it('records a free delivery with the driver still named', function () {
         $free = DeliveryZone::factory()->create([
@@ -223,7 +227,7 @@ describe('Shipping fee on the service invoice', function () {
             ->and((float) $invoice->total_amount)->toEqual(100.00);
     });
 
-    // ── حدود الفرع ────────────────────────────────────────────────
+    // ── The branch boundaries ────────────────────────────────────────────────
 
     it('refuses a provider from another branch', function () {
         $foreign = DeliveryProvider::factory()->create();
@@ -241,7 +245,7 @@ describe('Shipping fee on the service invoice', function () {
         ]))->assertSessionHasErrors('shipments.0.zone_id');
     });
 
-    // ── دفتر العناوين ─────────────────────────────────────────────
+    // ── The address book ─────────────────────────────────────────────
 
     it('adds a new address to the customer book without wiping the old one', function () {
         $customer = Customer::factory()->create(['branch_id' => $this->branch->id]);
@@ -260,7 +264,7 @@ describe('Shipping fee on the service invoice', function () {
 
         $customer->refresh();
 
-        // عنوانان لا واحد، والافتراضيّ لم يتغيّر.
+        // Two addresses, not one, and the default did not change.
         expect($customer->addresses)->toHaveCount(2)
             ->and($home->refresh()->is_default)->toBeTrue()
             ->and($customer->addresses->firstWhere('label', 'المكتب')->is_default)->toBeFalse();

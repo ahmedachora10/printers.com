@@ -3,11 +3,11 @@
 namespace App\Enums;
 
 /**
- * تاسك 93 — نوع مزوّد التوصيل: سائقٌ فرد أم شركة توصيل.
+ * Task 93 — the delivery provider type: an individual driver or a delivery company.
  *
- * التسمية `Delivery*` هنا آمنة لأنها على كيانٍ جديد مستقل، بخلاف أعمدة الفاتورة
- * التي تُسمّى `shipping_*` — فـ`delivery_at` و`DeliveryStatusEnum` محجوزتان
- * لموعد **تسليم العمل** للعميل (تاسك 31)، لا لشحنه إليه.
+ * The `Delivery*` naming is safe here because it is on a new separate entity, unlike the invoice
+ * columns, which are named `shipping_*` — `delivery_at` and `DeliveryStatusEnum` are taken by the
+ * date of **handing the work over** to the customer (Task 31), not shipping it to them.
  */
 enum DeliveryProviderTypeEnum: string
 {

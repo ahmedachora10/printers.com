@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** خدمة فرعٍ بشروط خاماتٍ مُعطاة، وللموظف عليها نسبة 50%. */
+/** A branch service with the given materials terms, on which the employee has a 50% rate. */
 function openMaterialsService(array $attrs = []): BranchService
 {
     $template = ServiceTemplate::factory()->create();
@@ -40,7 +40,7 @@ function openMaterialsService(array $attrs = []): BranchService
     return $service;
 }
 
-/** فاتورة معلّقة من سطرٍ واحد على الخدمة المُعطاة. */
+/** A pending invoice of a single line on the given service. */
 function openMaterialsPayload(BranchService $service, array $lineAttrs = []): array
 {
     return [
@@ -56,10 +56,11 @@ function openMaterialsPayload(BranchService $service, array $lineAttrs = []): ar
 }
 
 /**
- * تاسك 77: خدمةٌ «لها خامات» وتكلفتها صفر = التكلفة تُحدَّد وقت البيع، فيكتبها
- * الموظف في الفاتورة. والرقم اختياري: كان مُلزَماً موجباً فيُردّ الحفظ بدونه،
- * فصار الصفر مقبولاً بطلب العميل — خدمةٌ تخرج بلا خامة أمرٌ واقع — ويُنبَّه
- * عليه في الشاشة بلا منع. وما عدا ذلك يبقى منع تاسك 54 على حاله حرفياً.
+ * Task 77: a service that "has materials" with a zero cost = the cost is set at sale time, so the
+ * employee types it on the invoice. The figure is optional: it used to be required to be positive
+ * and saving was refused without it, and zero became acceptable at the client's request — a service
+ * going out without material is a fact of life — and the screen warns about it without blocking.
+ * Other than that, the Task 54 block stays exactly as it was.
  */
 describe('Employee-authored materials cost', function () {
     beforeEach(function () {
@@ -83,7 +84,7 @@ describe('Employee-authored materials cost', function () {
 
         $line = ServiceInvoice::firstOrFail()->lines()->firstOrFail();
 
-        // 200 ÷ 1.15 = 173.91 → − 45 خامات = 128.91 → × 50% = 64.46
+        // 200 ÷ 1.15 = 173.91 → − 45 materials = 128.91 → × 50% = 64.46
         expect((float) $line->materials_cost)->toEqual(45.00)
             ->and((float) $line->materials_total)->toEqual(45.00)
             ->and((float) $line->commission_amount)->toEqual(64.46);
@@ -97,7 +98,8 @@ describe('Employee-authored materials cost', function () {
             'materials_cost' => 45,
         ]))->assertRedirect();
 
-        // تاسك 54 لم ينكسر: الرقم من تعريف الخدمة والمرسَل مُهمَل.
+        // Task 54 did not break: the figure is from the service definition and what was sent is
+        // ignored.
         expect((float) ServiceInvoice::firstOrFail()->lines()->firstOrFail()->materials_cost)->toEqual(20.00);
     });
 
@@ -114,8 +116,9 @@ describe('Employee-authored materials cost', function () {
     it('accepts a zero cost from the employee', function () {
         $service = openMaterialsService(['has_materials' => true, 'materials_cost' => 0]);
 
-        // الصفر مقبول: خدمةٌ خرجت بلا خامة في هذه الفاتورة. أثره معلوم ومقصود —
-        // لا خصم من أساس العمولة: 200 ÷ 1.15 = 173.91 × 50% = 86.96.
+        // Zero is accepted: a service that went out without material on this invoice. Its effect is
+        // known and intended — no deduction from the commission base: 200 ÷ 1.15 = 173.91 × 50% =
+        // 86.96.
         $this->post(route('pos.service.store'), openMaterialsPayload($service, ['unit_price' => 200]))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
@@ -130,8 +133,8 @@ describe('Employee-authored materials cost', function () {
     it('drops the materials floor with the cost left at zero', function () {
         $service = openMaterialsService(['has_materials' => true, 'materials_cost' => 0]);
 
-        // بتكلفة 100 كانت الأرضية 115.00 فيُرفض سعر 110 (الاختبار التالي)؛
-        // وبصفرٍ مكتوبٍ صراحةً لا أرضية من الخامات، فيمرّ السعر نفسه.
+        // With a cost of 100 the floor was 115.00, so a price of 110 is refused (the next test);
+        // with an explicitly typed zero there is no floor from materials, so the same price passes.
         $this->post(route('pos.service.store'), openMaterialsPayload($service, [
             'unit_price' => 110,
             'materials_cost' => 0,
@@ -143,14 +146,14 @@ describe('Employee-authored materials cost', function () {
     it('lets the price floor follow the typed figure', function () {
         $service = openMaterialsService(['has_materials' => true, 'materials_cost' => 0]);
 
-        // أرضية السعر = تكلفة الخامة شاملةً الضريبة: 100 × 1.15 = 115.00،
-        // فبيعٌ بـ110 يُرفض بالرقم الذي كتبه الموظف نفسه.
+        // Price floor = the material cost including VAT: 100 × 1.15 = 115.00, so selling at 110 is
+        // refused by the very figure the employee typed.
         $this->post(route('pos.service.store'), openMaterialsPayload($service, [
             'unit_price' => 110,
             'materials_cost' => 100,
         ]))->assertSessionHasErrors('lines');
 
-        // وبتكلفة 50 تنزل الأرضية إلى 57.50 فيمرّ السعر نفسه.
+        // With a cost of 50 the floor drops to 57.50, so the same price passes.
         $this->post(route('pos.service.store'), openMaterialsPayload($service, [
             'unit_price' => 110,
             'materials_cost' => 50,
@@ -195,7 +198,8 @@ describe('Employee-authored materials cost', function () {
         $branchAdmin->addRole(Roles::BRANCH_ADMIN->value);
         $this->branch->update(['owner_id' => $branchAdmin->id]);
 
-        // من يملك تعديل الخامات ليس عليه المنع أصلاً، فلا يلزمه رقم موجب.
+        // Whoever may edit materials is not under the block at all, so they need no positive
+        // figure.
         $this->actingAs($branchAdmin)
             ->post(route('pos.service.store'), openMaterialsPayload($service, ['has_materials' => false]))
             ->assertRedirect();

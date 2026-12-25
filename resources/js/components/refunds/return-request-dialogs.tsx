@@ -13,8 +13,9 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 /**
- * نافذتا اعتماد طلب الاسترجاع ورفضه (تاسك 135) — من صفحة الطلبات ومن الفاتورة نفسها (تاسك 185).
- * `approving`/`rejecting` يفتحان النافذة المقابلة؛ `onClose` يُغلقهما.
+ * The dialogs for approving and rejecting a return request (Task 135) — from the requests page and
+ * from the invoice itself (Task 185). `approving`/`rejecting` open the corresponding dialog;
+ * `onClose` closes them.
  */
 export default function ReturnRequestDialogs({
     approving,
@@ -24,13 +25,13 @@ export default function ReturnRequestDialogs({
 }: {
     approving: ReturnRequestItem | null;
     rejecting: ReturnRequestItem | null;
-    /** طرق الردّ في فرع الطلب المعتمَد */
+    /** The refund methods in the approved request's branch */
     paymentMethods: PaymentMethodOption[];
     onClose: () => void;
 }) {
     const [methodId, setMethodId] = useState('');
     const [receipts, setReceipts] = useState<File[]>([]);
-    // null = لم يُعدَّل بعد ⇒ كامل المبلغ القابل للردّ.
+    // null = not edited yet ⇒ the full refundable amount.
     const [amount, setAmount] = useState<string | null>(null);
     const [rejectionReason, setRejectionReason] = useState('');
     const [processing, setProcessing] = useState(false);
@@ -62,7 +63,8 @@ export default function ReturnRequestDialogs({
     const amountValue = Number(amountText);
     const amountValid = !needsMethod || (amountValue > 0 && amountValue <= refundable);
     const isPartial = needsMethod && amountValid && amountValue < refundable;
-    // تاسك 213: الردّ بطريقةٍ تشترط مرفقاً (تحويل) ⇒ إيصال التحويل إلزامي.
+    // Task 213: refunding by a method that requires an attachment (a transfer) ⇒ the transfer
+    // receipt is mandatory.
     const needsReceipt = needsMethod && paymentMethods.find((m) => String(m.id) === methodId)?.requiresAttachment === true;
 
     return (

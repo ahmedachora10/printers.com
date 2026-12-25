@@ -1,6 +1,6 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-/** تاسك 168 — «الاسم» = ترتيب الخادم كما وصل؛ «الأعلى/الأقل» بقيمة العمولة. */
+/** Task 168 — "name" = the server's order as it arrived; "highest/lowest" by commission value. */
 export type AmountSort = 'name' | 'desc' | 'asc';
 
 export function sortByAmount<T>(rows: T[], sort: AmountSort, amount: (row: T) => number): T[] {

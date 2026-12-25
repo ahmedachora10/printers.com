@@ -5,21 +5,22 @@ namespace App\Support;
 use Illuminate\Http\Request;
 
 /**
- * من يُؤذن له في شاشة النشر: السوبر أدمن بحكم دوره، أو من فتحها بالمفتاح.
+ * Who is allowed on the deployment screen: the super admin by virtue of their role, or whoever
+ * unlocked it with the key.
  *
- * المفتاح هو DEPLOY_TOKEN نفسه الذي يفتح مسار ‎/deploy‎، فلا سلطةَ جديدة هنا
- * — من يملكه يملك النشر أصلاً — وإنما بابٌ أيسر إليه لمن ليس مديراً عاماً،
- * كالمطوّر الذي يُصلح على عجل. والفتح يُخزَّن في الجلسة لا في رابط، فلا يبقى
- * المفتاح في تاريخ المتصفّح ولا في سجلّات الوسطاء.
+ * The key is the same DEPLOY_TOKEN that opens the /deploy route, so there is no new authority here
+ * — whoever has it can already deploy — only an easier door to it for someone who is not a super
+ * admin, like a developer making an urgent fix. The unlock is stored in the session rather than in
+ * a link, so the key stays neither in the browser history nor in intermediaries' logs.
  *
- * وراية DEPLOY_UI_ENABLED فوق هذا كله: إن كانت مطفأة فالمسار معدومٌ للجميع،
- * حاملَ المفتاح ومديرَ النظام سواء.
+ * The DEPLOY_UI_ENABLED flag is above all this: if it is off, the route does not exist for anyone,
+ * key holder and super admin alike.
  */
 class DeployAccess
 {
     public const SESSION_KEY = 'deploy_unlocked';
 
-    /** ختمُ آخر استعمالٍ للفتح، به تُقاس مدّة السكون. */
+    /** The stamp of the unlock's last use, by which the idle time is measured. */
     public const SESSION_TOUCHED_KEY = 'deploy_unlocked_at';
 
     public static function granted(Request $request): bool
@@ -33,12 +34,12 @@ class DeployAccess
     }
 
     /**
-     * الفتح بالمفتاح لا يدوم دوامَ الجلسة: من فتح على متصفّحٍ مشترَك ثم انصرف
-     * كان يترك باب الخادم مفتوحاً خلفه ما دامت الجلسة حيّة. فيُقاس السكون،
-     * وكلُّ طلبٍ مأذونٍ يُجدّد الختم، فلا يُقطع على أحدٍ عملٌ جارٍ ولا تبقى
-     * جلسةٌ متروكة مفتوحة.
+     * The unlock by key does not last as long as the session: whoever unlocked on a shared browser
+     * and left used to leave the server's door open behind them for as long as the session lived.
+     * So idleness is measured, and every authorized request renews the stamp, so no one's ongoing
+     * work is cut off and no abandoned session stays open.
      *
-     * والسوبر أدمن خارج هذا كلّه: إذنه دوره لا مفتاحُه.
+     * The super admin is outside all this: their permission is their role, not a key.
      */
     public static function unlockedBySession(Request $request): bool
     {
@@ -58,8 +59,8 @@ class DeployAccess
     }
 
     /**
-     * لا مفتاح مضبوط = لا فتح بالمفتاح. بدون هذا الشرط يُطابق hash_equals
-     * فراغاً بفراغ، فينفتح الباب لمن لم يُعطَ شيئاً.
+     * No key configured = no unlocking by key. Without this condition hash_equals would match empty
+     * with empty, opening the door to someone who was given nothing.
      */
     public static function configured(): bool
     {
@@ -67,9 +68,10 @@ class DeployAccess
     }
 
     /**
-     * أيُكشف للطارق أنّ الخادم بلا مفتاحٍ أصلاً؟ الكشف عونٌ للمدير يُشخّص به
-     * إعداده، وهو لمن يجسّ الأبواب خبرٌ نافع. فيُقصر على من دخل بحساب، ويُعرض
-     * على الزائر المجهول نموذجُ المفتاح دائماً كأنّ ثمّة مفتاحاً.
+     * Is it revealed to whoever knocks that the server has no key at all? Revealing it helps the
+     * manager diagnose their setup, and to someone probing doors it is useful news. So it is
+     * limited to those signed in, and an anonymous visitor is always shown the key form as if there
+     * were a key.
      */
     public static function revealsConfiguration(Request $request): bool
     {
@@ -86,7 +88,7 @@ class DeployAccess
         $request->session()->put(self::SESSION_KEY, true);
         $request->session()->put(self::SESSION_TOUCHED_KEY, now()->getTimestamp());
 
-        // ترقيةُ إذنٍ داخل جلسةٍ قائمة تستحقّ معرّفاً جديداً.
+        // A privilege upgrade within an existing session deserves a new id.
         $request->session()->regenerate();
     }
 
@@ -96,8 +98,8 @@ class DeployAccess
     }
 
     /**
-     * فتحٌ بلا ختمٍ زمني — جلسةٌ سبقت هذا الشرط — يُعدّ منتهياً: الأمان في
-     * إعادة السؤال لا في افتراض الحداثة.
+     * An unlock without a timestamp — a session from before this condition — counts as expired:
+     * safety lies in asking again, not in assuming it is recent.
      */
     private static function idleTooLong(Request $request): bool
     {

@@ -5,7 +5,10 @@ export interface PurchaseOrderLine {
     productId: number;
     productName: string | null;
     sku: string | null;
-    /** وحدة الشراء (كرتون) أو وحدة المنتج، ومعاملها: كم وحدةَ مخزونٍ فيها */
+    /**
+     * The purchase unit (carton) or the product's unit, and its factor: how many stock units it
+     * holds
+     */
     unitName: string | null;
     unitFactor: number;
     orderedQty: number;

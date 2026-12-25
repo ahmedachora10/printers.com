@@ -56,8 +56,9 @@ class RefundController extends Controller
 
     public function store(StoreRefundRequest $request, CreateRefundAction $action): RedirectResponse
     {
-        // الصلاحية تُفحص على الفاتورة المقصودة لا على الشاشة: المحاسب ممنوع من
-        // مرتجع فاتورة معتمدة (تاسك 42)، فيُردّ بـ 403 هنا لا بإخفاء الزر وحده.
+        // The permission is checked on the targeted invoice, not the screen: the accountant may not
+        // refund an approved invoice (Task 42), so they get a 403 here rather than just a hidden
+        // button.
         Gate::authorize('create', [Refund::class, $this->refundTarget($request)]);
 
         $refund = $action->handle($request->validated(), $request->user());
@@ -72,7 +73,7 @@ class RefundController extends Controller
         return back(fallback: route('refunds.index'))->with('success', 'تم تسجيل المرتجع بنجاح');
     }
 
-    /** عاجل: تعديل مبلغ المرتجع وطريقة ردّه — لمدير النظام ومدير الفرع. */
+    /** Urgent: edit a refund's amount and method — for super admins and branch managers. */
     public function update(ReviseRefundRequest $request, Refund $refund, ReviseRefundAction $action): RedirectResponse
     {
         Gate::authorize('revise', $refund);
@@ -82,7 +83,7 @@ class RefundController extends Controller
         return back(fallback: route('refunds.index'))->with('success', 'تم تعديل المرتجع وإعادة احتساب الفاتورة.');
     }
 
-    /** عاجل: التراجع عن المرتجع وإعادة الفاتورة إلى حالتها السابقة. */
+    /** Urgent: undo a refund and put the invoice back to its previous status. */
     public function destroy(ReviseRefundRequest $request, Refund $refund, ReviseRefundAction $action): RedirectResponse
     {
         Gate::authorize('revise', $refund);
@@ -92,7 +93,7 @@ class RefundController extends Controller
         return back(fallback: route('refunds.index'))->with('success', 'تم التراجع عن المرتجع وإعادة الفاتورة إلى حالتها السابقة.');
     }
 
-    /** تاسك 213: إيصال تحويل المرتجع — من القرص الخاص، لمن يرى المرتجع. */
+    /** Task 213: the refund's transfer receipt — from private storage, for whoever sees the refund. */
     public function receipt(Refund $refund, Request $request): SymfonyResponse
     {
         Gate::authorize('view', $refund);
@@ -144,8 +145,9 @@ class RefundController extends Controller
 
             $total = (float) $invoice->total_amount;
 
-            // القابل للإرجاع يُقاس على ما حُصِّل لا على الإجمالي — نفس سقف
-            // CreateRefundAction، حتى لا تعرض الشاشة مبلغاً يرفضه الخادم.
+            // The refundable amount is measured on what was collected, not the total — the same
+            // ceiling as CreateRefundAction, so the screen does not offer an amount the server
+            // would refuse.
             $collected = $invoice->paidAmount();
 
             if (round($collected - $alreadyRefunded, 2) <= 0) {
@@ -160,8 +162,8 @@ class RefundController extends Controller
             $hasProducts = $type === InvoiceTypeEnum::PRODUCT
                 && $invoice->lines()->whereNotNull('product_id')->exists();
 
-            // خاماتُ فاتورة الخدمة قابلةٌ للإرجاع متى كانت قد خُصمت فعلاً — أي
-            // متى اعتُمدت الفاتورة وكتبت حركات صرفها.
+            // A service invoice's materials are returnable once they were actually deducted — i.e.
+            // once the invoice was approved and wrote its issue movements.
             $hasMaterials = $type === InvoiceTypeEnum::SERVICE && StockMovement::query()
                 ->where('reference_type', ServiceInvoice::class)
                 ->where('reference_id', $invoice->id)
@@ -174,7 +176,8 @@ class RefundController extends Controller
                 ->where('stock_reversed', true)
                 ->exists();
 
-            // أو أن خاماتها أُعيدت من مسار الاسترجاع قبل أن يمرّ أي مرتجع.
+            // Or its materials were already returned through the return path before any refund went
+            // through.
             if ($hasMaterials && ! $stockReversed) {
                 $stockReversed = StockMovement::query()
                     ->where('reference_type', ServiceInvoice::class)
@@ -199,7 +202,7 @@ class RefundController extends Controller
                     'hasProducts' => $hasProducts,
                     'hasMaterials' => $hasMaterials,
                     'stockReversed' => $stockReversed,
-                    // تاسك 131: طرق فرع الفاتورة لاختيار طريقة ردّ المبلغ.
+                    // Task 131: the invoice branch's methods, to choose how the amount is refunded.
                     'paymentMethods' => $invoice->branch?->enabledPaymentMethods()
                         ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name, 'requiresAttachment' => (bool) $m->requires_attachment]) ?? [],
                 ],
@@ -210,8 +213,8 @@ class RefundController extends Controller
     }
 
     /**
-     * الفاتورة التي يُطلب المرتجع عليها، لتُفحص الصلاحية على حالتها. تُعاد null
-     * إن لم تُعثر — عندها تتكفّل قواعد التحقق في الـ Action بالرفض.
+     * The invoice being refunded, so the permission is checked against its status. Returns null if
+     * not found — the Action's validation rules then take care of refusing.
      */
     private function refundTarget(StoreRefundRequest $request): ProductInvoice|ServiceInvoice|null
     {

@@ -100,8 +100,8 @@ describe('Materials cost (الخامات) before commission', function () {
         $invoice = ServiceInvoice::firstOrFail();
         $line = $invoice->lines()->firstOrFail();
 
-        // 100 ÷ 1.15 = 86.96 → − 20 خامات = 66.96 → × 50% = 33.48
-        // (the client's 33.47 truncates the fraction; this project rounds).
+        // 100 ÷ 1.15 = 86.96 → − 20 materials = 66.96 → × 50% = 33.48 (the client's 33.47 truncates
+        // the fraction; this project rounds).
         expect((float) $line->materials_cost)->toEqual(20.00)
             ->and((float) $line->materials_total)->toEqual(20.00)
             ->and((float) $line->commission_amount)->toEqual(33.48)
@@ -115,7 +115,7 @@ describe('Materials cost (الخامات) before commission', function () {
 
         $invoice = ServiceInvoice::firstOrFail();
 
-        // السعر شامل الضريبة: 100 يدفعها العميل، صافيها 86.96 وضريبتها 13.04
+        // The price includes VAT: 100 the customer pays, its net 86.96 and its VAT 13.04
         expect((float) $invoice->subtotal)->toEqual(100.00)
             ->and((float) $invoice->vat_amount)->toEqual(13.04)
             ->and((float) $invoice->total_amount)->toEqual(100.00);
@@ -146,7 +146,7 @@ describe('Materials cost (الخامات) before commission', function () {
             ->and((float) $line->commission_amount)->toEqual(100.44);
     });
 
-    // ---- تاسك 63: the cost unit follows the service's pricing type ---------
+    // ---- Task 63: the cost unit follows the service's pricing type ---------
 
     it("matches the client's sqm example: 10 per m² on 100×70 cm costs 7, not 10", function () {
         $service = materialsService([
@@ -170,7 +170,7 @@ describe('Materials cost (الخامات) before commission', function () {
 
         $line = ServiceInvoice::firstOrFail()->lines()->firstOrFail();
 
-        // المساحة 0.70 م² × 10 ر.س للمتر = 7.00 — لا 10 كما كان قبل التاسك 63.
+        // The area 0.70 m² × 10 SAR per meter = 7.00 — not 10 as it was before Task 63.
         expect((float) $line->materials_cost)->toEqual(10.00)
             ->and((float) $line->materials_total)->toEqual(7.00);
     });
@@ -196,7 +196,7 @@ describe('Materials cost (الخامات) before commission', function () {
             'height_cm' => 70,
         ]))->assertRedirect();
 
-        // 3 قطع × 0.70 م² = 2.10 م² × 10 = 21.00
+        // 3 pieces × 0.70 m² = 2.10 m² × 10 = 21.00
         expect((float) ServiceInvoice::firstOrFail()->lines()->firstOrFail()->materials_total)->toEqual(21.00);
     });
 
@@ -222,8 +222,9 @@ describe('Materials cost (الخامات) before commission', function () {
 
         $line = ServiceInvoice::firstOrFail()->lines()->firstOrFail();
 
-        // السطر 0.70 م² × 100 = 70.00 شاملة ← 60.87 صافية − 7.00 خامات = 53.87 × 50% = 26.94
-        // (وبالمبلغ الثابت القديم 10 لكان الأساس 50.87 والعمولة 25.44).
+        // The line 0.70 m² × 100 = 70.00 inclusive ← 60.87 net − 7.00 materials = 53.87 × 50% =
+        // 26.94 (with the old fixed amount of 10 the base would have been 50.87 and the commission
+        // 25.44).
         expect((float) $line->subtotal)->toEqual(70.00)
             ->and((float) $line->commission_amount)->toEqual(26.94);
     });
@@ -241,9 +242,10 @@ describe('Materials cost (الخامات) before commission', function () {
     it('clamps at zero rather than paying a negative commission', function () {
         $this->service->update(['has_materials' => true, 'materials_cost' => 500]);
 
-        // مرفوعة من مدير الفرع: أرضية السعر (تاسك 65) تمنع الموظف من بيعٍ تحت
-        // تكلفة الخامة أصلاً، فلا يبلغ هذا القصّ إلا من لا تلزمه الأرضية — أو
-        // فاتورةٌ قديمة قبلها. والعمولة تُحسب لصاحب الفاتورة أياً كان دوره.
+        // Raised by the branch manager: the price floor (Task 65) bars the employee from selling
+        // below the material cost at all, so this clamp is reached only by whoever the floor does
+        // not bind — or by an old invoice from before it. The commission is computed for the
+        // invoice owner whatever their role.
         $this->actingAs($this->branchAdmin)
             ->post(route('pos.service.store'), materialsPayload())
             ->assertRedirect();
@@ -266,7 +268,7 @@ describe('Materials cost (الخامات) before commission', function () {
         expect(ServiceInvoice::count())->toBe(0);
     });
 
-    // ---- تاسك 54: the employee reads the cost, never writes it -------------
+    // ---- Task 54: the employee reads the cost, never writes it -------------
 
     it('falls back to the service default when the POS sends no amount', function () {
         $this->service->update(['has_materials' => true, 'materials_cost' => 20]);
@@ -323,7 +325,7 @@ describe('Materials cost (الخامات) before commission', function () {
             ->and((float) $line->commission_amount)->toEqual(43.48);
     });
 
-    // ---- تاسك 54: the branch admin still prices freely ---------------------
+    // ---- Task 54: the branch admin still prices freely ---------------------
 
     it('lets a branch admin override the service default from the POS', function () {
         $this->service->update(['has_materials' => true, 'materials_cost' => 20]);

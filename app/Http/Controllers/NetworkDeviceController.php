@@ -9,8 +9,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * تاسك 146 — أجهزة الشبكة (تبويب في الإعدادات). الحذف ناعم: صفوف المطابقة
- * القديمة تبقى تشير إلى الجهاز ويقرؤها التقرير.
+ * Task 146 — network devices (a settings tab). Deletion is soft: old reconciliation rows keep
+ * pointing at the device and the report reads it.
  */
 class NetworkDeviceController extends Controller
 {

@@ -6,10 +6,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 251 — أكثر من صاحب عمولة للسطر الواحد. أعمدة agent_* الأربعة على
- * service_invoice_lines (مندوبٌ واحد) تنتقل إلى صفوف هذا الجدول، صفٌّ لكل مندوب،
- * ثم تُحذف: مصدرٌ واحد للحقيقة. ولقطات عروض الأسعار (quotations.data) تتحوّل إلى
- * الشكل نفسه. التجميع في service_invoice_agent.line_commission_amount لا يتغيّر.
+ * Task 251 — more than one commission owner per line. The four agent_* columns on
+ * service_invoice_lines (one agent) move to rows in this table, a row per agent, and are then
+ * dropped: a single source of truth. The quotation snapshots (quotations.data) turn into the same
+ * shape. The aggregation in service_invoice_agent.line_commission_amount does not change.
  */
 return new class extends Migration
 {
@@ -17,8 +17,8 @@ return new class extends Migration
 
     public function up(): void
     {
-        // تشغيلٌ سابق فشل في منتصفه على MySQL (DDL بلا معاملات) يترك الجدول —
-        // والأعمدة المصدر ما زالت سليمة، فيُعاد من الصفر.
+        // An earlier run that failed midway on MySQL (DDL without transactions) leaves the table
+        // behind — and the source columns are still intact, so it is redone from scratch.
         Schema::dropIfExists('service_invoice_line_agents');
 
         Schema::create('service_invoice_line_agents', function (Blueprint $table) {
@@ -30,7 +30,7 @@ return new class extends Migration
             $table->decimal('commission_amount', 12, 2)->default(0);
             $table->timestamps();
 
-            // الاسم التلقائي 67 حرفاً يتجاوز حدّ MySQL (64).
+            // The automatic name is 67 characters, over MySQL's limit (64).
             $table->unique(['service_invoice_line_id', 'agent_id'], 'service_invoice_line_agents_line_agent_unique');
         });
 
@@ -72,7 +72,7 @@ return new class extends Migration
             $table->decimal('agent_commission_amount', 12, 2)->default(0)->after('agent_commission_value');
         });
 
-        // السطر القديم يحمل مندوباً واحداً: الأول منهم يعود، والباقون يضيعون.
+        // The old line holds one agent: the first of them comes back, and the rest are lost.
         foreach (DB::table('service_invoice_line_agents')->orderBy('id')->get()->unique('service_invoice_line_id') as $row) {
             DB::table('service_invoice_lines')->where('id', $row->service_invoice_line_id)->update([
                 'agent_id' => $row->agent_id,

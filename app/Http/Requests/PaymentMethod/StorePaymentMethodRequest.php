@@ -7,8 +7,9 @@ use App\Models\PaymentMethod;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * إنشاء طريقة الدفع وتعديلها (تاسك 59/242): مدير الفرع لفرعه وحده؛ السوبر أدمن فرعٌ أو
- * عدّة فروع أو عامة. الحصر يُرفض إن استُعملت الطريقة في فرعٍ خارج النطاق الجديد.
+ * Creating and editing a payment method (Tasks 59/242): a branch manager for their branch alone;
+ * the super admin for one branch, several, or general. Narrowing is refused if the method was used
+ * in a branch outside the new scope.
  */
 class StorePaymentMethodRequest extends FormRequest
 {

@@ -44,14 +44,15 @@ function salesInvoice(int $branchId, int $userId, float $total, ?int $year = nul
         'paid_at' => $date,
     ]);
 
-    // created_at ليس قابلاً للإسناد الجماعي — يُثبَّت هنا وإلا وقعت كل فاتورة في الشهر الجاري.
+    // created_at is not mass assignable — it is pinned here, or every invoice would fall in the
+    // current month.
     $invoice->created_at = $date;
     $invoice->save();
 
     return $invoice;
 }
 
-/** تاسك 160 — خطة الشهر الجاري بهدف 1000، والباقي من $overrides. */
+/** Task 160 — a plan for the current month with a target of 1000, and the rest from $overrides. */
 function monthPlan(User $employee, array $overrides): IncentivePlan
 {
     return IncentivePlan::create([
@@ -92,7 +93,7 @@ describe('Incentives', function () {
         $this->employee->addRole(Roles::EMPLOYEE->value);
     });
 
-    // تاسك 160 — المحقَّق عند الاعتماد، صافياً من المرتجعات.
+    // Task 160 — the achieved amount on approval, net of refunds.
     it('counts a sale only once approved, net of refunds, and drops it when fully returned', function () {
         $plan = monthPlan($this->employee, ['achieved_amount' => 0, 'status' => IncentivePlanStatusEnum::Active]);
 
@@ -112,7 +113,8 @@ describe('Incentives', function () {
             ->and((float) $plan->fresh()->achieved_amount)->toBe(0.0);
     });
 
-    // المساعد يُحتسب له مبلغ حصته ويُطرح من صاحب الفاتورة، والمرتجع الجزئي عليهما بالنسبة.
+    // The helper is credited with their share's amount and it is subtracted from the invoice owner,
+    // and a partial refund falls on both proportionally.
     it('splits an invoice between its owner and helper by the helper share', function () {
         $helper = User::factory()->create(['branch_id' => $this->branch->id]);
         $helper->addRole(Roles::EMPLOYEE->value);
@@ -143,7 +145,7 @@ describe('Incentives', function () {
             ->and((float) $helperPlan->fresh()->achieved_amount)->toBe(207.0);
     });
 
-    // تاسك 201 — مثال العميل: 1000 على دفعتين، كلٌّ بقدرها في شهرها.
+    // Task 201 — the client's example: 1000 in two payments, each by its amount in its month.
     it('counts each partial payment in the month it was collected', function () {
         $this->travelTo('2026-10-29 12:00:00');
         $october = monthPlan($this->employee, ['period_year' => 2026, 'period_month' => 10, 'target_amount' => 10000]);
@@ -165,7 +167,8 @@ describe('Incentives', function () {
             ->and((float) $november->fresh()->achieved_amount)->toBe(500.0);
     });
 
-    // تاسك 203 — مثال العميل: فاتورة سبتمبر تُلغى في أكتوبر فتُخصم من أكتوبر وحده.
+    // Task 203 — the client's example: a September invoice cancelled in October is deducted from
+    // October alone.
     it('deducts a later return from the month it was recorded, leaving the closed month intact', function () {
         $this->travelTo('2026-10-10 12:00:00');
         $september = monthPlan($this->employee, ['period_year' => 2026, 'period_month' => 9, 'achieved_amount' => 1000, 'status' => IncentivePlanStatusEnum::Achieved]);
@@ -324,7 +327,10 @@ describe('Incentives', function () {
         expect($plan->fresh()->status)->toBe(IncentivePlanStatusEnum::Paid);
     });
 
-    /** تاسك 252: الصارف يحدّد تاريخ الصرف — لا في المستقبل ولا قبل شهر الخطة. */
+    /**
+     * Task 252: whoever pays out sets the payout date — not in the future nor before the plan's
+     * month.
+     */
     it('records the payment date the payer picks, within the plan month and today', function () {
         $this->travelTo(now()->startOfMonth()->addDays(14)->setTime(10, 0));
         salesInvoice($this->branch->id, $this->employee->id, 1200, now()->year, now()->month);
@@ -354,9 +360,10 @@ describe('Incentives', function () {
     });
 
     /**
-     * تاسك 73: النسبة تُقاس على **الهدف** لا على المبيعات المحقّقة. مثال العميل
-     * حرفياً: هدف 20,000 بنسبة 10% يستحق 2,000 عند بلوغ الهدف — ويبقى 2,000
-     * لمن تجاوزه، فالمكافأة مقابل بلوغ هدفٍ متفق عليه لا عمولة على المبيعات.
+     * Task 73: the percentage is measured on the **target**, not on the achieved sales. The
+     * client's example to the letter: a target of 20,000 at 10% earns 2,000 on reaching the target
+     * — and it stays 2,000 for whoever exceeds it, as the bonus is for reaching an agreed target,
+     * not a commission on sales.
      */
     it('computes a percentage bonus from the target, whatever the sales were', function (float $achieved) {
         salesInvoice($this->branch->id, $this->employee->id, $achieved, now()->year, now()->month);
@@ -484,13 +491,15 @@ describe('Incentives', function () {
             ->assertInertia(fn ($page) => $page
                 ->has('plans.data', 1)
                 ->where('plans.data.0.userId', $this->employee->id)
-                // الحسم على الزميل يسقط مع خطته — المرشِّح واحدٌ للجدولين.
+                // The colleague's deduction drops out with their plan — a single filter for both
+                // tables.
                 ->has('deductions.data', 0)
                 ->where('deductionsTotal', 0));
     });
 
     /**
-     * الخطة شهرٌ لا يوم: مدىً يلامس أيَّ يومٍ من الشهر يُدخلها، ومدىً خارجه يُسقطها.
+     * The plan is a month, not a day: a range touching any day of the month includes it, and a
+     * range outside it drops it.
      */
     it('filters plans by the months a date range touches', function () {
         $last = now()->subMonthNoOverflow();
@@ -551,7 +560,7 @@ describe('Incentives', function () {
                 ->where('deductionsTotal', 100));
     });
 
-    // ── تاسك 105: شرائح متعددة ─────────────────────────────────────
+    // ── Task 105: multiple tiers ─────────────────────────────────────
 
     describe('tiers', function () {
         $tieredPlan = function (int $year, int $month, array $tiers = [['threshold' => 2000, 'value' => 2], ['threshold' => 1000, 'value' => 1]]): IncentivePlan {
@@ -572,7 +581,7 @@ describe('Incentives', function () {
 
             $plan = $tieredPlan($last->year, $last->month);
 
-            // الإدخال غير مرتّب؛ النموذج يرتّب، وأدنى شريحة هي «الهدف».
+            // The input is unordered; the model orders it, and the lowest tier is the "target".
             expect((float) $plan->target_amount)->toBe(1000.0)
                 ->and((float) $plan->bonus_value)->toBe(1.0)
                 ->and($plan->reachedTier()['number'])->toBe(2)
@@ -669,7 +678,8 @@ describe('Incentives', function () {
                     ->and($payment->tier_number)->toBe(2);
             });
 
-            // مثال العميل (8-11.pdf صفحة 4): 100 / 300 / 600 ⇒ بلوغ الثالثة = 600 لا 1,000.
+            // The client's example (8-11.pdf page 4): 100 / 300 / 600 ⇒ reaching the third = 600,
+            // not 1,000.
             $fixedPlan = function (): IncentivePlan {
                 test()->post(route('incentives.store'), [
                     'user_id' => test()->employee->id,
@@ -698,7 +708,8 @@ describe('Incentives', function () {
             it('does not claw back a plan stacked before task 230, and nets it from the next tier', function () use ($fixedPlan) {
                 salesInvoice($this->branch->id, $this->employee->id, 15072.70, now()->year, now()->month);
                 $plan = $fixedPlan();
-                // صورة العميل: صُرفت الأولى والثانية كاملتين بقاعدة 214 = 400.
+                // The client's picture: the first and second were paid in full under the Task 214
+                // rule = 400.
                 BonusPayment::factory()->create(['incentive_plan_id' => $plan->id, 'tier_number' => 1, 'amount' => 100]);
                 BonusPayment::factory()->create(['incentive_plan_id' => $plan->id, 'tier_number' => 2, 'amount' => 300]);
 

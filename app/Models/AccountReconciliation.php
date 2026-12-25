@@ -11,20 +11,20 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * مطابقة الحسابات ليومٍ وفرع (تاسكا 121 و122).
+ * Account reconciliation for one day and branch (Tasks 121 and 122).
  *
- * أرقام النظام (system_net، auto_total، auto_breakdown) null حتى الاعتماد —
- * تُحسب حيّةً قبله وتُجمَّد عنده. الحالة مشتقّةٌ من الفرق.
+ * The system figures (system_net, auto_total, auto_breakdown) are null until approval — computed
+ * live before it and frozen at it. The status is derived from the difference.
  */
 class AccountReconciliation extends Model implements HasMedia
 {
     use InteractsWithMedia, SoftDeletes;
 
-    /** تاسك 122 — ملف موازنة أجهزة الشبكة، على القرص الخاص. */
+    /** Task 122 — the network devices' balancing file, on the private disk. */
     public const SETTLEMENT_FILE = 'settlement_file';
 
-    // `date` بلا cast عمداً: يبقى نصَّ Y-m-d، فيطابق firstOrCreate الصفَّ القائم
-    // على SQLite (cast التاريخ يكتب وقتاً فيكسر القيد الفريد).
+    // `date` deliberately has no cast: it stays a Y-m-d string, so firstOrCreate matches the
+    // existing row on SQLite (a date cast writes a time and breaks the unique constraint).
     protected $fillable = [
         'branch_id', 'date', 'created_by',
         'system_net', 'auto_total', 'auto_breakdown', 'devices_total', 'notes',
@@ -42,7 +42,7 @@ class AccountReconciliation extends Model implements HasMedia
 
     public function devices(): HasMany
     {
-        // تاسك 156: بترتيب الحفظ — الواجهة تعيد بناء الكتل منه.
+        // Task 156: in saving order — the UI rebuilds the blocks from it.
         return $this->hasMany(AccountReconciliationDevice::class)->orderBy('id');
     }
 

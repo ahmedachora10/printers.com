@@ -22,7 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** خدمة فرع، بالقطعة أو بالمتر المربع. */
+/** A branch service, by the piece or by the square meter. */
 function stockService(array $attrs = []): BranchService
 {
     $template = ServiceTemplate::factory()->create();
@@ -50,7 +50,7 @@ function stockService(array $attrs = []): BranchService
     return $service;
 }
 
-/** منتج في مخزون الفرع برصيد افتتاحي. */
+/** A product in the branch's stock with an opening balance. */
 function stockProduct(float $openingStock, array $attrs = []): Product
 {
     $product = Product::factory()->create(array_merge([
@@ -74,7 +74,7 @@ function stockProduct(float $openingStock, array $attrs = []): Product
     return $product->refresh();
 }
 
-/** ربط منتج بخدمة كخامة تُستهلك بكمية محدّدة لكل وحدة. */
+/** Linking a product to a service as a material consumed at a set quantity per unit. */
 function linkMaterial(BranchService $service, Product $product, float $qtyPerUnit, float $wastePct = 0): BranchServiceMaterial
 {
     return BranchServiceMaterial::create([
@@ -85,7 +85,7 @@ function linkMaterial(BranchService $service, Product $product, float $qtyPerUni
     ]);
 }
 
-/** فاتورة خدمة آجلة من سطر واحد. */
+/** A due service invoice of a single line. */
 function stockPayload(BranchService $service, array $lineAttrs = [], array $overrides = []): array
 {
     return array_merge([
@@ -130,7 +130,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         $this->actingAs($this->employee);
     });
 
-    // ---- الخصم عند الاعتماد لا عند الإنشاء --------------------------------
+    // ---- Deducted on approval, not on creation --------------------------------
 
     it('draws nothing while the invoice is still due', function () {
         $service = stockService();
@@ -151,7 +151,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         $this->post(route('pos.service.store'), stockPayload($service, ['qty' => 3]))->assertRedirect();
         approveStockInvoice(ServiceInvoice::firstOrFail());
 
-        // 2 لكل قطعة × 3 قطع = 6
+        // 2 per piece × 3 pieces = 6
         expect($product->refresh()->current_stock)->toEqual(94.0);
 
         $movement = StockMovement::where('type', StockMovementTypeEnum::SALE_OUT)->firstOrFail();
@@ -191,7 +191,8 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         $product = stockProduct(100);
         linkMaterial($service, $product, 2);
 
-        // مدير الفرع وحده يُنشئ فاتورة مدفوعة — الموظف مقيَّد بالآجلة (تاسك M12).
+        // Only the branch manager creates a paid invoice — the employee is confined to due ones
+        // (Task M12).
         UserService::create([
             'user_id' => $this->branchAdmin->id,
             'branch_service_id' => $service->id,
@@ -205,7 +206,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         expect($product->refresh()->current_stock)->toEqual(96.0);
     });
 
-    // ---- الخدمة المسعّرة بالمتر المربع تستهلك بالمساحة --------------------
+    // ---- A service priced by the square meter consumes by area --------------------
 
     it('consumes a sqm service by area, not by piece count', function () {
         $service = stockService([
@@ -213,7 +214,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
             'price_per_sqm' => 50,
         ]);
         $vinyl = stockProduct(100, ['pricing_type' => 'sqm']);
-        linkMaterial($service, $vinyl, 1); // متر فينيل لكل متر مبيع
+        linkMaterial($service, $vinyl, 1); // A meter of vinyl for every meter sold
 
         $this->post(route('pos.service.store'), stockPayload($service, [
             'payment_method_id' => paymentMethodId(),
@@ -225,11 +226,11 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
 
         approveStockInvoice(ServiceInvoice::firstOrFail());
 
-        // (100/100) × (50/100) = 0.5 م² للقطعة × قطعتين = 1 م²
+        // (100/100) × (50/100) = 0.5 m² per piece × two pieces = 1 m²
         expect($vinyl->refresh()->current_stock)->toEqual(99.0);
     });
 
-    // ---- الإرجاع يعيد ما خُصم ---------------------------------------------
+    // ---- A return gives back what was deducted ---------------------------------------------
 
     it('puts the materials back when the invoice is returned', function () {
         $service = stockService();
@@ -242,12 +243,12 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
 
         expect($product->refresh()->current_stock)->toEqual(94.0);
 
-        // الاسترجاع صلاحية الموظف صاحب الفاتورة وحده (ServiceInvoicePolicy).
+        // Returning is for the employee owning the invoice alone (ServiceInvoicePolicy).
         returnServiceInvoice($invoice, ['reason' => 'اختبار'])->assertSessionHasNoErrors();
 
         expect($product->refresh()->current_stock)->toEqual(100.0);
 
-        // الحركتان محفوظتان — السجلّ إدراج فقط ولا يُصحَّح بالحذف.
+        // Both movements are kept — the log is insert-only and is not corrected by deleting.
         expect(StockMovement::where('reference_type', ServiceInvoice::class)->count())->toBe(2)
             ->and(StockMovement::where('type', StockMovementTypeEnum::RETURN_IN)->count())->toBe(1);
     });
@@ -261,10 +262,11 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         $invoice = ServiceInvoice::firstOrFail();
         approveStockInvoice($invoice);
 
-        // تغيّر تعريف الخامة بعد البيع — الإرجاع يقرأ الحركات لا التعريف.
+        // The material's definition changed after the sale — the return reads the movements, not
+        // the definition.
         $material->update(['qty_per_unit' => 10]);
 
-        // الاسترجاع صلاحية الموظف صاحب الفاتورة وحده (ServiceInvoicePolicy).
+        // Returning is for the employee owning the invoice alone (ServiceInvoicePolicy).
         returnServiceInvoice($invoice, ['reason' => 'اختبار'])->assertSessionHasNoErrors();
 
         expect($product->refresh()->current_stock)->toEqual(100.0);
@@ -278,14 +280,14 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         $this->post(route('pos.service.store'), stockPayload($service, ['qty' => 3]))->assertRedirect();
         $invoice = ServiceInvoice::firstOrFail();
 
-        // الاسترجاع صلاحية الموظف صاحب الفاتورة وحده (ServiceInvoicePolicy).
+        // Returning is for the employee owning the invoice alone (ServiceInvoicePolicy).
         returnServiceInvoice($invoice, ['reason' => 'اختبار'])->assertSessionHasNoErrors();
 
         expect($product->refresh()->current_stock)->toEqual(100.0)
             ->and(StockMovement::where('reference_type', ServiceInvoice::class)->count())->toBe(0);
     });
 
-    // ---- الرقم المحاسبي مستقلّ عن حركة المخزون ---------------------------
+    // ---- The accounting figure is independent of the stock movement ---------------------------
 
     it('leaves the accounting materials cost alone — it never doubles', function () {
         $service = stockService(['has_materials' => true, 'materials_cost' => 20]);
@@ -298,13 +300,14 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
 
         $line = $invoice->lines()->firstOrFail();
 
-        // المبلغ كما هو من تعريف الخدمة، وحركة المخزون منفصلة عنه تماماً.
+        // The amount is as it is in the service definition, and the stock movement is entirely
+        // separate from it.
         expect((float) $line->materials_cost)->toEqual(20.00)
             ->and((float) $line->materials_total)->toEqual(40.00)
             ->and($product->refresh()->current_stock)->toEqual(96.0);
     });
 
-    // ---- شاشة تعريف الخامات ------------------------------------------------
+    // ---- The materials definition screen ------------------------------------------------
 
     it('lets the branch admin set a service’s materials', function () {
         $service = stockService();
@@ -359,7 +362,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         ])->assertForbidden();
     });
 
-    // ---- نسبة الهالك ------------------------------------------------------
+    // ---- The waste percentage ------------------------------------------------------
 
     it('draws the waste on top of the recipe quantity', function () {
         $service = stockService();
@@ -369,7 +372,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         $this->post(route('pos.service.store'), stockPayload($service, ['qty' => 3]))->assertRedirect();
         approveStockInvoice(ServiceInvoice::firstOrFail());
 
-        // 2 × 3 = 6، زائد 10% هالكاً = 6.6
+        // 2 × 3 = 6, plus 10% waste = 6.6
         expect($product->refresh()->current_stock)->toEqual(93.4);
     });
 
@@ -413,7 +416,8 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
             ->assertSessionHasErrors('materials.0.waste_pct');
     });
 
-    // ---- عجز المخزون: تحذير وتأكيد لا منع ---------------------------------
+    // ---- Stock shortage: a warning and a confirmation, not a block
+    // ---------------------------------
 
     it('stops the first approval when stock cannot cover the materials', function () {
         $service = stockService();
@@ -427,7 +431,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
             ->patch(route('invoices.service.pay', payable($invoice)))
             ->assertSessionHasErrors('materials_shortage');
 
-        // لا شيء وقع: الفاتورة كما هي والمخزون كما هو.
+        // Nothing happened: the invoice is as it was and the stock is as it was.
         expect($invoice->refresh()->status->value)->toBe('due')
             ->and($product->refresh()->current_stock)->toEqual(5.0)
             ->and(StockMovement::where('type', StockMovementTypeEnum::SALE_OUT)->count())->toBe(0);
@@ -456,7 +460,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         linkMaterial($service, $product, 6);
         linkMaterial($other, $product, 6);
 
-        // كل سطر وحده مكفيّ (6 من 10)، ومجموعهما 12 ليس كذلك.
+        // Each line alone is covered (6 of 10), while their sum of 12 is not.
         $this->post(route('pos.service.store'), [
             'payment_method_id' => paymentMethodId(),
             'status' => 'due',
@@ -483,7 +487,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
             ->assertSessionHasNoErrors();
     });
 
-    // ---- نسبة الحركة إلى سطر الخدمة ---------------------------------------
+    // ---- Attributing the movement to the service line ---------------------------------------
 
     it('stamps the consuming service line on the movement', function () {
         $service = stockService();
@@ -501,12 +505,13 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
 
         returnServiceInvoice($invoice, ['reason' => 'اختبار'])->assertSessionHasNoErrors();
 
-        // حركة الإرجاع تحمل النسبة نفسها، فيتوازن التقرير على مستوى الخدمة.
+        // The return movement carries the same attribution, so the report balances at the service
+        // level.
         expect(StockMovement::where('type', StockMovementTypeEnum::RETURN_IN)->firstOrFail()->service_invoice_line_id)
             ->toBe($lineId);
     });
 
-    // ---- تاسك 276: فصل الأرصدة -----------------------------------------------
+    // ---- Task 276: separating the balances -----------------------------------------------
 
     it('reserves what an unpaid invoice will draw, shows it on both POS screens and releases it on approval (task 276)', function () {
         $service = stockService();
@@ -515,7 +520,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
 
         $this->post(route('pos.service.store'), stockPayload($service, ['qty' => 3]))->assertRedirect();
 
-        // 2 × 3 × 1.10 = 6.6 — صيغة الصرف نفسها.
+        // 2 × 3 × 1.10 = 6.6 — the same formula as the consumption.
         expect(app(ResolveReservedStockAction::class)->handle([$product->id])->all())->toBe([$product->id => 6.6]);
 
         $this->get(route('pos.service.create'))
@@ -539,7 +544,7 @@ describe('Service materials drawn from stock (تاسك 50 + شقّ المخزو�
         $this->post(route('inventory.stock-movements.store'), ['product_id' => $product->id, 'type' => 'damage_out', 'qty' => 5])
             ->assertSessionHasNoErrors();
 
-        // مرسلٌ ومتبقٍّ 6 كراتين × 12 = 72؛ المسودّة لا تُحسب.
+        // Sent with 6 cartons remaining × 12 = 72; a draft is not counted.
         $sent = PurchaseOrder::factory()->sent()->create(['branch_id' => $this->branch->id]);
         PurchaseOrderLine::factory()->create(['po_id' => $sent->id, 'product_id' => $product->id, 'ordered_qty' => 10, 'received_qty' => 4, 'unit_factor' => 12]);
         $draft = PurchaseOrder::factory()->create(['branch_id' => $this->branch->id]);

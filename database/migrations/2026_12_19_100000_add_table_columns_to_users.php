@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/** تاسك 275: ترتيب أعمدة الجداول وإخفاؤها لكل مستخدم — {table: {order: [], hidden: []}}. */
+/** Task 275: the order and hiding of table columns per user — {table: {order: [], hidden: []}}. */
 return new class extends Migration
 {
     public function up(): void

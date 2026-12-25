@@ -9,7 +9,7 @@ type Template = {
     name: string;
     width: number;
     height: number;
-    /** label: ملصقٌ لكل صفحة (طابعة حرارية) — a4: شبكة ملصقات على ورقة A4 */
+    /** label: one label per page (a thermal printer) — a4: a grid of labels on an A4 sheet */
     paper: 'label' | 'a4';
 };
 
@@ -18,7 +18,7 @@ interface Props {
     templates: Template[];
 }
 
-/** المقاسات التي سمّاها العميل (17/12)، والمخصّص يُحفظ قالباً. */
+/** The sizes the client named (17/12), and a custom one is saved as a template. */
 const PRESETS: Template[] = [
     { name: '40×25 مم', width: 40, height: 25, paper: 'label' },
     { name: '50×30 مم', width: 50, height: 30, paper: 'label' },
@@ -34,7 +34,10 @@ function Barcode({ value, height }: { value: string; height: number }) {
     return <svg ref={ref} className="h-auto max-w-full" />;
 }
 
-/** تاسك 273: طباعة باركود المنتجات المحدَّدة — حرارية أو A4، بنسخٍ لكل منتج. */
+/**
+ * Task 273: printing the selected products' barcodes — thermal or A4, with a number of copies per
+ * product.
+ */
 export default function ProductBarcodes({ products, templates }: Props) {
     const [t, setT] = useState<Template>(PRESETS[0]);
     const [copies, setCopies] = useState(1);

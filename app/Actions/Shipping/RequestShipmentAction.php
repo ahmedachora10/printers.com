@@ -11,10 +11,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * توصيلٌ يطلبه العميل بعد اعتماد فاتورته («كنت سآخذها بنفسي، أرسلوها»). يُحفظ
- * طلباً منتظراً لا يمسّ الفاتورة حتى يعتمده المحاسب (ApproveShipmentAction).
+ * A delivery the customer asks for after their invoice was approved ("I was going to pick it up,
+ * send it instead"). Saved as a pending request that does not touch the invoice until the
+ * accountant approves it (ApproveShipmentAction).
  *
- * القيمة تُحسم بقواعد نقطة البيع نفسها: الموظف يأخذ سعر الشريحة، والإدارة تكتب.
+ * The value is settled by the same POS rules: the employee gets the zone price, management types
+ * it.
  */
 class RequestShipmentAction
 {
@@ -22,12 +24,13 @@ class RequestShipmentAction
 
     public function __construct(private readonly CalculateServiceInvoiceAction $calculator) {}
 
-    /** @param array<string, mixed> $data طلبٌ واحد بحقول `shipments.*` */
+    /** @param array<string, mixed> $data One delivery with the `shipments.*` fields */
     public function handle(ServiceInvoice $invoice, array $data, User $actor): ServiceInvoiceShipment
     {
         $shipment = $this->calculator->resolveShipment($data, 'shipments.0', (int) $invoice->branch_id, $invoice->customer_id);
 
-        // كشف التوصيل والتسوية يدوران على السائق، فلا توصيل بلا سائق.
+        // The delivery log and settlement revolve around the driver, so there is no delivery
+        // without one.
         if ($shipment === null || $shipment['provider_id'] === null) {
             throw ValidationException::withMessages(['shipments.0.provider_id' => 'اختر السائق أو شركة التوصيل.']);
         }

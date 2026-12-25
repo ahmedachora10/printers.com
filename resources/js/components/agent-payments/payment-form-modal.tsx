@@ -18,14 +18,17 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     agent: AgentOutstanding | null;
-    /** تاسك 232: فلتر بطاقة المستحق — تبدأ منه الفترة، وتغييرها يعيد تحميل مستحقها. */
+    /**
+     * Task 232: the due card's filter — the period starts from it, and changing it reloads what is
+     * due for it.
+     */
     dueFrom: string;
     dueTo: string;
     onPeriodChange: (from: string, to: string) => void;
 }
 
 export default function PaymentFormModal({ open, onOpenChange, agent, dueFrom, dueTo, onPeriodChange }: Props) {
-    // النافذة تُركَّب من جديد لكل صفّ (key في الصفحة)، فالقيم الابتدائية تكفي.
+    // The dialog is remounted for each row (key on the page), so initial values are enough.
     const { data, setData, post, processing, errors, reset } = useForm({
         agent_id: agent?.id ?? 0,
         // The settlement covers one branch: an agent may work with several, and

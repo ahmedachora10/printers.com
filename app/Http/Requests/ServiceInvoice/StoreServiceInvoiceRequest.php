@@ -27,12 +27,13 @@ class StoreServiceInvoiceRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        // صاحب الفاتورة لا يكون مندوبها: لا يجمع عمولة الموظف وعمولة المندوب على البيعة نفسها.
+        // The invoice owner is not its agent: nobody earns both the employee and the agent
+        // commission on the same sale.
         $notSelf = Rule::notIn([$this->route('invoice')?->user_id ?? $this->user()?->id]);
 
-        // Employees may only raise DUE (معلق) invoices — an accountant or
-        // branch admin reviews them before they are marked paid. Higher roles
-        // can still settle invoices as PAID directly from the POS.
+        // Employees may only raise DUE (pending) invoices — an accountant or branch admin reviews
+        // them before they are marked paid. Higher roles can still settle invoices as PAID directly
+        // from the POS.
         $isEmployee = (bool) $this->user()?->roleName?->isEmployee();
 
         $allowedStatuses = $isEmployee
@@ -48,10 +49,11 @@ class StoreServiceInvoiceRequest extends FormRequest
             'walkin_tax_number' => ['nullable', 'string', 'digits:15'],
             'coupon_code' => ['nullable', 'string', 'max:100'],
             'redeem_points' => ['nullable', 'integer', 'min:0'],
-            // طريقة الدفع إلزامية على من يُغلق الفاتورة بنفسه — المحاسب ومدير
-            // الفرع — واختيارية على الموظف: فاتورته تُحفظ معلّقة، والمحاسب هو من
-            // يحدّد كيف حُصِّلت عند الاعتماد، والاعتماد نفسه لا يمرّ بلا طريقة.
-            // وما يختاره الموظف مع ذلك لا يُقبل إلا أن يكون طريقةً يراها فرعه.
+            // The payment method is mandatory for whoever closes the invoice themselves — the
+            // accountant and branch manager — and optional for the employee: their invoice is saved
+            // as pending, the accountant determines how it was collected at approval, and approval
+            // itself does not pass without a method. What the employee does choose is still
+            // accepted only if it is a method their branch can see.
             'payment_method_id' => [
                 $isEmployee ? 'nullable' : 'required',
                 'integer', Rule::in($this->enabledPaymentMethodIds()),
@@ -60,15 +62,17 @@ class StoreServiceInvoiceRequest extends FormRequest
             ...ServiceInvoice::receiptRules($this->paymentMethodRequiresAttachment()),
             'status' => ['required', Rule::in($allowedStatuses)],
             'print' => ['nullable', 'boolean'],
-            // تاسك 118: أُرسلت من الشاشة السريعة — فالرجوع إليها لا إلى الشاشة الكاملة.
+            // Task 118: sent from the quick screen — so return to it rather than the full screen.
             'quick' => ['nullable', 'boolean'],
-            // تحويل عرض سعر معتمد إلى فاتورة — الصلاحية والحالة تُفحصان في المتحكّم والإجراء.
+            // Converting an approved quotation to an invoice — permission and status are checked in
+            // the controller and the action.
             'quotation_id' => ['nullable', 'integer'],
-            // موعد تسليم العمل للعميل — اختياري، ولا يُقبل في الماضي.
+            // The date the work is due to the customer — optional, and not accepted in the past.
             'delivery_at' => ['nullable', 'date', 'after_or_equal:today'],
             // Invoice-level remark for the customer, printed under the lines.
             'notes' => ['nullable', 'string', 'max:1000'],
-            // تاسك 95: ملاحظة داخلية للموظفين والإدارة — لا تُطبع للعميل.
+            // Task 95: an internal note for employees and management — not printed for the
+            // customer.
             'internal_notes' => ['nullable', 'string', 'max:1000'],
             ...self::shipmentRules(),
             ...self::helperRules(),
@@ -80,10 +84,11 @@ class StoreServiceInvoiceRequest extends FormRequest
             'lines.*.discount_pct' => ['nullable', 'numeric', 'between:0,100'],
             'lines.*.width_cm' => ['nullable', 'numeric', 'min:1', 'max:99999'],
             'lines.*.height_cm' => ['nullable', 'numeric', 'min:1', 'max:99999'],
-            // تكلفة الخامات للوحدة الواحدة — داخلية، تُخصم من أساس عمولة الموظف.
+            // Materials cost per unit — internal, deducted from the employee's commission base.
             'lines.*.has_materials' => ['nullable', 'boolean'],
             'lines.*.materials_cost' => ['nullable', 'numeric', 'min:0'],
-            // تاسك 251: أصحاب العمولة على السطر، ولا يتكرّر أحدهم فيه (الحاسبة تفحصه).
+            // Task 251: the line's commission owners, none repeated within it (checked by the
+            // calculator).
             'lines.*.agents' => ['nullable', 'array'],
             'lines.*.agents.*.agent_id' => ['required', 'integer', 'exists:users,id', $notSelf],
             'lines.*.agents.*.commission_type' => ['required', Rule::enum(LineAgentCommissionTypeEnum::class)],
@@ -92,9 +97,9 @@ class StoreServiceInvoiceRequest extends FormRequest
     }
 
     /**
-     * تاسك 93، 170 — طلبات التوصيل، لكلٍّ سائقه وعنوانه وشريحته وقيمته. الرسم يُقبل
-     * من الإدارة وحدها، والوجود في الفرع يُتحقّق في CalculateServiceInvoiceAction.
-     * يشاركها UpdateServiceInvoiceRequest.
+     * Tasks 93, 170 — the deliveries, each with its driver, address, zone and value. The fee is
+     * accepted from management only, and existence in the branch is checked in
+     * CalculateServiceInvoiceAction. Shared with UpdateServiceInvoiceRequest.
      *
      * @return array<string, mixed>
      */
@@ -105,12 +110,12 @@ class StoreServiceInvoiceRequest extends FormRequest
             'shipments.*.id' => ['nullable', 'integer'],
             'shipments.*.provider_id' => ['nullable', 'integer', 'exists:delivery_providers,id'],
             'shipments.*.zone_id' => ['nullable', 'integer', 'exists:delivery_zones,id'],
-            // الصفر مسموح: التوصيل المجّاني يبقى معه اسم السائق مسجّلاً.
+            // Zero is allowed: free delivery still records the driver's name.
             'shipments.*.fee' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
             'shipments.*.distance_km' => ['nullable', 'numeric', 'min:0', 'max:9999'],
             'shipments.*.customer_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
             'shipments.*.address' => ['nullable', 'string', 'max:1000'],
-            // عنوانٌ جديد يُحفظ في دفتر العميل — إضافةً لا استبدالاً.
+            // A new address saved in the customer's book — added, not replacing.
             'shipments.*.save_address' => ['nullable', 'boolean'],
             'shipments.*.address_label' => ['nullable', 'string', 'max:100'],
             'shipments.*.location_url' => ['nullable', 'string', 'max:2048'],
@@ -118,8 +123,8 @@ class StoreServiceInvoiceRequest extends FormRequest
     }
 
     /**
-     * المساعدون في الفاتورة — الفرع وصاحب الفاتورة وسقف الحصص يُحسم في
-     * CalculateServiceInvoiceAction. يشاركها UpdateServiceInvoiceRequest.
+     * The invoice's helpers — branch, invoice owner and share ceiling are settled in
+     * CalculateServiceInvoiceAction. Shared with UpdateServiceInvoiceRequest.
      *
      * @return array<string, mixed>
      */

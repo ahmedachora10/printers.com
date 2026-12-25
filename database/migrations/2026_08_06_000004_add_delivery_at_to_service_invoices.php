@@ -5,9 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * موعد تسليم العمل للعميل: تاريخ ووقت اختياريان يُلتقطان عند إصدار فاتورة الخدمة،
- * فتعرف قائمة الفواتير ما تأخّر عن موعده وما يُسلَّم اليوم، ويُذكَّر الموظف صاحب
- * الفاتورة قبل الموعد بيوم. خاص بفواتير الخدمات — بيع المنتجات تسليمه فوري.
+ * The date the work is due to the customer: an optional date and time captured when the service
+ * invoice is issued, so the invoice list knows what is overdue and what is delivered today, and the
+ * employee owning the invoice is reminded a day before. For service invoices only — a product sale
+ * is delivered immediately.
  */
 return new class extends Migration
 {
@@ -15,7 +16,8 @@ return new class extends Migration
     {
         Schema::table('service_invoices', function (Blueprint $table) {
             $table->timestamp('delivery_at')->nullable()->after('notes');
-            // القائمة تُرشَّح بـ «تسليم اليوم / متأخر» وأمر التذكير يمسح يوماً واحداً.
+            // The list is filtered by "due today / overdue", and the reminder command scans a
+            // single day.
             $table->index('delivery_at');
         });
     }

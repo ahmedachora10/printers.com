@@ -18,8 +18,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * عروض الأسعار: القائمة والحفظ وتسجيل ردّ العميل. شاشة الإدخال والطباعة هما
- * شاشتا نقطة البيع نفسها (`quotation()` و`quotationPrint()` في متحكّمَي الفواتير).
+ * Quotations: listing, saving and recording the customer's answer. The entry and print screens are
+ * the POS screens themselves (`quotation()` and `quotationPrint()` in the two invoice controllers).
  */
 class QuotationController extends Controller
 {
@@ -56,7 +56,8 @@ class QuotationController extends Controller
                 'customerName' => $q->customer?->full_name,
                 'customerPhone' => $q->customer?->phone,
                 'employeeName' => $q->user?->name,
-                // اسم الفرع لمدير النظام وحده — غيره يرى فرعه فقط.
+                // The branch name is for the super admin only — everyone else sees just their own
+                // branch.
                 'branchName' => $user->roleName->isSuperAdmin() ? $q->branch?->name : null,
                 'totalAmount' => (float) $q->total_amount,
                 'rejectionReason' => $q->rejection_reason,
@@ -97,13 +98,13 @@ class QuotationController extends Controller
         return $this->saved($request, $quotation, "تم تحديث عرض السعر {$quotation->quotation_number}");
     }
 
-    /** أُرسل للعميل — ينتظر ردّه. */
+    /** Sent to the customer — awaiting their answer. */
     public function send(Quotation $quotation): RedirectResponse
     {
         return $this->transition($quotation, QuotationStatusEnum::PENDING, [QuotationStatusEnum::NEW]);
     }
 
-    /** وافق العميل على عرضٍ أُرسل له — صار قابلاً للتحويل إلى فاتورة. */
+    /** The customer accepted a quotation sent to them — it can now be converted to an invoice. */
     public function accept(Quotation $quotation): RedirectResponse
     {
         return $this->transition($quotation, QuotationStatusEnum::APPROVED, [QuotationStatusEnum::PENDING]);

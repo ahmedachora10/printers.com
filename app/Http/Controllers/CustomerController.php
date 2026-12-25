@@ -39,13 +39,14 @@ class CustomerController extends Controller
 
     private const HISTORY_PER_PAGE = 10;
 
-    /** فلاتر الشاشة التي يتبعها التصدير أيضاً — انظر Customer::scopeFilteredBy(). */
+    /** The screen filters the export follows as well — see Customer::scopeFilteredBy(). */
     private const LIST_FILTERS = ['search', 'tier', 'type', 'agent_id', 'has_outstanding'];
 
     /**
-     * ذاكرةُ وجودِ الجداول لهذا الطلب. الفحص يضرب sqlite_master (أو
-     * information_schema) في كل نداء، وصفحةُ العميل الواحدة تسأل عن جدولَي
-     * الفواتير مرتين — مرةً للملخّص المالي ومرةً للسجلّ — فيُحفظ الجواب.
+     * A memory of table existence for this request. The check hits sqlite_master (or
+     * information_schema) on every call, and a single customer page asks about the two invoice
+     * tables twice — once for the financial summary and once for the history — so the answer is
+     * kept.
      *
      * @var array<string, bool>
      */
@@ -127,11 +128,13 @@ class CustomerController extends Controller
     {
         Gate::authorize('view', $customer);
 
-        // معاملات كل فرعٍ لفرعه: موظف الفرع يرى حسابه وفواتيره هناك وحدها.
+        // Each branch's transactions are its own: a branch employee sees only the customer's
+        // account and invoices there.
         $branchId = $this->userBranch();
         $customer->load($this->accountsIn($branchId));
 
-        // مرشّحو الدمج من عملاء فروعه (فرع المستخدم وحده لغير السوبر أدمن).
+        // Merge candidates among the customers of their branches (the user's branch alone unless a
+        // super admin).
         $customers = Customer::select('id', 'full_name')
             ->whereHas('accounts', fn ($q) => $q->whereIn('branch_id', $customer->accounts->pluck('branch_id')))
             ->where('id', '<>', $customer->id)
@@ -168,7 +171,10 @@ class CustomerController extends Controller
         return to_route('customers.show', $customer)->with('success', 'تم تحديث بيانات العميل بنجاح');
     }
 
-    /** مدير الفرع يفصله عن فرعه؛ والسوبر أدمن يحذفه من كل الفروع. */
+    /**
+     * A branch manager detaches them from their branch; the super admin deletes them from all
+     * branches.
+     */
     public function destroy(Customer $customer, DeleteCustomerAction $action): RedirectResponse
     {
         Gate::authorize('delete', $customer);
@@ -220,7 +226,10 @@ class CustomerController extends Controller
         );
     }
 
-    /** النشاط لكل فرع: موظف الفرع يبدّل حسابه، والسوبر أدمن كل حساباته معاً. */
+    /**
+     * Activation is per branch: a branch employee toggles their branch's account, the super admin
+     * all accounts together.
+     */
     public function toggleStatus(Customer $customer): RedirectResponse
     {
         Gate::authorize('update', $customer);
@@ -234,8 +243,8 @@ class CustomerController extends Controller
     }
 
     /**
-     * تعديل مستوى الولاء يدوياً — ومعه تصحيحٌ اختياري للإنفاق التراكمي، وإلا
-     * أعاد أوّلُ اكتسابٍ ترقيةَ العميل إلى مستواه السابق.
+     * Manually override the loyalty tier — with an optional cumulative spend correction, or the
+     * first earning would put the customer back in their previous tier.
      */
     public function overrideTier(
         OverrideCustomerTierRequest $request,
@@ -253,22 +262,26 @@ class CustomerController extends Controller
             ->with('success', 'تم تحديث مستوى الولاء بنجاح');
     }
 
-    /** فرع المستخدم — أو null للسوبر أدمن: كل الفروع. */
+    /** The user's branch — or null for the super admin: all branches. */
     private function userBranch(): ?int
     {
         return Auth::user()->roleName->isSuperAdmin() ? null : Auth::user()->branchId;
     }
 
-    /** فرع قائمة العملاء وتصديرها: فرع المستخدم، أو ما اختاره السوبر أدمن من الفلتر. */
+    /**
+     * The branch of the customer list and its export: the user's branch, or the one the super admin
+     * chose in the filter.
+     */
     private function listBranch(Request $request): ?int
     {
         return $this->userBranch() ?? ($request->filled('branch_id') ? (int) $request->input('branch_id') : null);
     }
 
     /**
-     * الفرع الذي تُعدَّل حقوله (الائتمان، المندوب، الملاحظات، المستوى): فرع
-     * المستخدم، أو ما اختاره السوبر أدمن، أو فرع العميل الوحيد. ولعميل عدّة
-     * فروع بلا فرعٍ مختار: null — تُعدَّل الهوية وحدها ولا يُكتب حسابٌ بقيمٍ لم تُعرض.
+     * The branch whose fields are edited (credit, agent, notes, tier): the user's branch, or the
+     * one the super admin chose, or the customer's only branch. For a multi-branch customer with
+     * none chosen: null — only the identity is edited, and no account is written with values that
+     * were not shown.
      */
     private function editedBranch(Request $request, Customer $customer): ?int
     {
@@ -283,7 +296,7 @@ class CustomerController extends Controller
     }
 
     /**
-     * حسابات العميل في نطاق الطلب مع فروعها ومندوبيها.
+     * The customer's accounts within the request's scope, with their branches and agents.
      *
      * @return array<string, \Closure>
      */
@@ -404,12 +417,12 @@ class CustomerController extends Controller
     }
 
     /**
-     * سجلّ فواتير العميل من الجدولين معاً.
+     * The customer's invoice history from both tables together.
      *
-     * الدمج يجري في قاعدة البيانات لا في PHP: قراءةُ مئةٍ من كل جدول ثم فرزُها
-     * وقصُّها في الذاكرة كانت تُخفي ما وراء ذلك ولا سبيل إلى بلوغه. كل فرعٍ من
-     * الاتحاد يختار الأعمدة نفسها وبالترتيب نفسه — ومنها ثابتُ النوع — فينتظم
-     * الفرز والترقيم على المجموع.
+     * The merge happens in the database, not in PHP: reading a hundred from each table, then
+     * sorting and slicing in memory, used to hide everything beyond with no way to reach it. Each
+     * branch of the union selects the same columns in the same order — including the type constant
+     * — so sorting and pagination hold over the whole.
      *
      * @return array{data: list<mixed>, meta: array<string, int>}
      */
@@ -424,8 +437,9 @@ class CustomerController extends Controller
                 continue;
             }
 
-            // ثابتُ النوع يُكتب حرفياً لا بارتباط، فترتيب الارتباطات في الاتحاد
-            // لا يختلط — والقيمة من ثوابت الكود لا من المستخدم.
+            // The type constant is written literally rather than bound, so the order of the union's
+            // bindings does not get mixed up — and the value comes from code constants, not the
+            // user.
             $subQueries[] = DB::table($table)
                 ->where('customer_id', $customer->id)
                 ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
@@ -452,7 +466,7 @@ class CustomerController extends Controller
         return $this->pagedProp($paginator);
     }
 
-    /** فحصُ وجود جدول مرةً واحدة لكل طلب. */
+    /** Check a table's existence once per request. */
     private function hasTable(string $table): bool
     {
         return $this->tableExists[$table] ??= Schema::hasTable($table);

@@ -12,22 +12,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * تاسك 100 — رسالةٌ في المحادثة الداخلية لفاتورة خدمات: من شاشة الفاتورة، أو
- * من خانة «ملاحظات داخلية» في نقطة البيع (رسالةً أولى عند الإنشاء، وجديدةً
- * عند التعديل — لا استبدال).
+ * Task 100 — a message in a service invoice's internal thread: from the invoice screen, or from the
+ * "internal notes" field in the POS (the first message on creation, and a new one on edit — never a
+ * replacement).
  *
- * الإشارات لا تُخزَّن: «@الاسم» في النص للعرض، والرموز تُستهلك هنا — تُدخل
- * الموظفَ المُشار إليه مشاركاً في الخيط وتنبّه أصحابها.
+ * Mentions are not stored: "@name" in the text is for display, and the tokens are consumed here —
+ * they add the mentioned employee to the thread and notify their targets.
  *
- * تاسك 208: الرسالة الخاصة ($privateTo) تذهب لمن أُرسلت إليه وحده — هو وحده
- * يُنبَّه ويُدخل مشاركاً، والإشارات فيها لا أثر لها: لن يراها المُشار إليه.
+ * Task 208: a private message ($privateTo) goes only to its recipient — only they are notified and
+ * added as a participant, and mentions in it have no effect: the mentioned person will not see it.
  */
 class PostInvoiceMessageAction
 {
     /**
-     * @param  list<string>  $mentions  رموز `role:accountant` / `role:branch-admin` / `user:{id}`، مُتحقَّقٌ منها
+     * @param  list<string>  $mentions  Validated `role:accountant` / `role:branch-admin` / `user:{id}` tokens
      * @param  list<UploadedFile>  $attachments
-     * @param  string|null  $privateTo  رمزٌ واحد من الصيغة نفسها، مُتحقَّقٌ منه
+     * @param  string|null  $privateTo  One validated token of the same format
      */
     public function handle(ServiceInvoice $invoice, User $author, ?string $body, array $mentions = [], array $attachments = [], ?string $privateTo = null): InvoiceMessage
     {
@@ -35,7 +35,8 @@ class PostInvoiceMessageAction
         $mentions = $privateTo !== null ? [$privateTo] : $mentions;
 
         return DB::transaction(function () use ($invoice, $author, $body, $mentions, $attachments, $privateTo) {
-            // المؤلفون قبل هذه الرسالة وصاحب الفاتورة يُنبَّهون بردٍّ عام — لا بخاص.
+            // Earlier authors and the invoice owner are notified of a public reply — not of a
+            // private one.
             $watcherIds = $privateTo !== null ? collect() : $invoice->messages()->whereNotNull('user_id')->distinct()->pluck('user_id')->push($invoice->user_id);
 
             $message = $invoice->messages()->create(['user_id' => $author->id, 'body' => $body, 'private_to' => $privateTo]);
@@ -55,8 +56,8 @@ class PostInvoiceMessageAction
                 ->values()
                 ->all();
 
-            // المُشار إليه يصير مشاركاً — ومنه يأتيه حقّ رؤية الخيط وعدّاد غير
-            // المقروء. موضع القراءة 0: كل الخيط جديدٌ عليه.
+            // The mentioned person becomes a participant — which gives them the right to see the
+            // thread and an unread counter. Read position 0: the whole thread is new to them.
             DB::table('invoice_thread_participants')->insertOrIgnore($mentionedIds->map(fn (int $id) => [
                 'user_id' => $id,
                 'service_invoice_id' => $invoice->id,

@@ -8,8 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\ValidationException;
 
 /**
- * تاسك 135 — طلب استرجاع فاتورة خدمةٍ حُصِّل منها مبلغ. الموظف يرفعه،
- * والمعتمد يختار طريقة الردّ فيُنفَّذ الاسترجاع القائم (ReturnServiceInvoiceAction).
+ * Task 135 — a request to return a service invoice on which an amount was collected. The employee
+ * raises it, and the approver chooses the refund method, so the existing return is carried out
+ * (ReturnServiceInvoiceAction).
  */
 class InvoiceReturnRequest extends Model
 {
@@ -50,7 +51,7 @@ class InvoiceReturnRequest extends Model
         return $this->belongsTo(Refund::class);
     }
 
-    /** يقفل الطلب داخل المعاملة ويرفض ما بُتّ فيه — لا قرار مرتين. */
+    /** Locks the request inside the transaction and refuses one already decided — no decision twice. */
     public function lockPending(): self
     {
         $request = self::query()->lockForUpdate()->findOrFail($this->id);

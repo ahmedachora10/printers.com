@@ -14,7 +14,10 @@ class SettleDeliveryRequest extends FormRequest
         return true;
     }
 
-    /** المحاسب لا يعدّل المبلغ — يُسلَّم أجر الطلب كما هو، والمجاني يسوّيه المدير. */
+    /**
+     * The accountant does not change the amount — the delivery's wage is handed over as is, and the
+     * manager settles a free one.
+     */
     protected function prepareForValidation(): void
     {
         if ($this->user()->roleName->isAccountant()) {
@@ -33,13 +36,13 @@ class SettleDeliveryRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        // تاسك 170: التسوية لطلب توصيل، وفرعه فرع فاتورته.
+        // Task 170: settlement is of a delivery, and its branch is its invoice's.
         $branchId = $this->route('shipment')->invoice?->branch_id;
 
         return [
             'amount' => ['required', 'numeric', 'gt:0'],
             'paid_from' => ['required', Rule::enum(ExpenseSourceEnum::class)],
-            // تاسك 187: التحويل من حساب الفرع البنكي.
+            // Task 187: a transfer from the branch's bank account.
             'bank_account_id' => StoreExpenseRequest::bankAccountRule($branchId),
             'expense_category_id' => StoreExpenseRequest::categoryRule($branchId),
         ];

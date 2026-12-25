@@ -5,21 +5,21 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 93 — رسم التوصيل على فاتورة الخدمات.
+ * Task 93 — the delivery fee on a service invoice.
  *
- * `shipping_fee` **شاملٌ لضريبة القيمة المضافة** كسائر أسعار النظام (تاسك 37)،
- * ويدخل `total_amount` و`vat_amount` ورمزَ ZATCA — فالتوصيل خدمةٌ خاضعة.
+ * `shipping_fee` **includes VAT** like every price in the system (Task 37), and enters
+ * `total_amount`, `vat_amount` and the ZATCA code — delivery is a taxable service.
  *
- * لكنه **يُستثنى من أساس كل عمولة ومن نقاط الولاء**، وهو نصّ العميل بالأحمر:
- * «احتساب العمولات بعد خصم قيمة التوصيل». الاستثناء في
- * `CalculateServiceInvoiceAction` بفصل `$servicesNet` عن `$netBeforeVat`.
+ * But it is **excluded from every commission base and from loyalty points**, in the client's own
+ * words in red: "computing commissions after deducting the delivery value". The exclusion is in
+ * `CalculateServiceInvoiceAction`, by separating `$servicesNet` from `$netBeforeVat`.
  *
- * الافتراضيّ صفر، فكل فاتورة قائمة تبقى بأرقامها بالحرف: لا هجرة بيانات ولا
- * إعادة حساب ولا أثر على عمولةٍ سبق صرفها.
+ * The default is zero, so every existing invoice keeps its figures to the letter: no data
+ * migration, no recalculation and no effect on commission already paid.
  *
- * `shipping_address` لقطةٌ نصّية لا مرجع: تعديل دفتر عناوين العميل لاحقاً لا
- * يغيّر ما طُبع على فاتورة. و`customer_address_id` يبقى مرجعاً للتحليل فقط،
- * ويصير null إن حُذف العنوان.
+ * `shipping_address` is a text snapshot, not a reference: editing the customer's address book later
+ * does not change what was printed on an invoice. `customer_address_id` stays as a reference for
+ * analysis only, and becomes null if the address is deleted.
  */
 return new class extends Migration
 {

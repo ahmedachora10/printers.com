@@ -16,7 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-// تاسك 121 — مطابقة الحسابات: الأجهزة المُدخلة + التلقائي − صافي النظام.
+// Task 121 — account reconciliation: the entered devices + the automatic − the system net.
 describe('Account reconciliation', function () {
     beforeEach(function () {
         $this->withoutVite();
@@ -48,7 +48,7 @@ describe('Account reconciliation', function () {
             'payment_method_id' => $method->id,
         ]);
 
-        // تاسك 146: صفّ = جهاز + نوع بطاقة (مدى، فيزا، ماستر كارد من الـmigration).
+        // Task 146: a row = device + card type (mada, Visa, Mastercard from the migration).
         $this->device = NetworkDevice::create([
             'branch_id' => $this->branch->id, 'payment_method_id' => $this->mada->id,
             'name' => 'جهاز الشبكة 1', 'number' => '123456', 'is_default' => true,
@@ -67,7 +67,8 @@ describe('Account reconciliation', function () {
             ]);
     });
 
-    // أمثلة العميل الثلاثة حرفياً: صافي 1000، التلقائي 500 (الراجحي)، الشبكة 500 في النظام.
+    // The client's three examples to the letter: net 1000, automatic 500 (Al Rajhi), network 500 in
+    // the system.
     it('reports matched, shortage and surplus', function (array $devices, int $difference) {
         ($this->sell)($this->mada, 500);
         ($this->sell)($this->rajhi, 500);
@@ -87,7 +88,7 @@ describe('Account reconciliation', function () {
                 ->where('figures.autoTotal', 500)
                 ->where('figures.frozen', true)
                 ->where('history.data.0.difference', $difference)
-                // تاسك 180: المطلوب مطابقته = صافي النظام − التلقائي.
+                // Task 180: what has to be matched = the system net − the automatic.
                 ->where('history.data.0.networkSystem', 500));
     })->with([
         'مطابق — جهازان لنفس الطريقة' => [[200, 300], 0],
@@ -110,7 +111,8 @@ describe('Account reconciliation', function () {
         $this->actingAs($this->accountant)
             ->get(route('finance.reconciliation.index'))
             ->assertInertia(fn ($page) => $page
-                // تاسك 158: بطاقة «الشبكة (النظام)» = 450 − 250 = 200 (مدى) — تعتمد على هذا الثابت.
+                // Task 158: the network (system) card = 450 − 250 = 200 (mada) — it relies on this
+                // invariant.
                 ->where('figures.systemNet', 450)
                 ->where('figures.autoTotal', 250)
                 ->where('figures.frozen', false)
@@ -128,7 +130,7 @@ describe('Account reconciliation', function () {
             ->get(route('finance.reconciliation.index'))
             ->assertInertia(fn ($page) => $page->where('figures.systemNet', 500));
 
-        // الإلغاء يعيدها حيّة.
+        // Unapproving makes them live again.
         $this->actingAs($this->branchAdmin)->post(route('finance.reconciliation.unapprove', AccountReconciliation::sole()));
         $this->actingAs($this->accountant)
             ->get(route('finance.reconciliation.index'))
@@ -136,7 +138,8 @@ describe('Account reconciliation', function () {
                 ->where('history.data.0.networkSystem', null));
     });
 
-    // تاسك 283 — جواب العميل: يُسمح بتعديل المرتجع، وتُوسم المطابقة المعتمدة ليومه.
+    // Task 283 — client answer: editing the refund is allowed, and its day's approved
+    // reconciliation is marked.
     it('flags an approved reconciliation when a refund of its day is revised, and clears the flag', function () {
         $invoice = ($this->sell)($this->mada, 500);
         $refund = Refund::create([
@@ -159,7 +162,8 @@ describe('Account reconciliation', function () {
         $page(null);
         $revise(50, $this->mada);
         $page(450);
-        // أُعيد كما كان ⇒ يُرفع الوسم؛ والطريقة وحدها تنقل المبلغ إلى التلقائي ⇒ وسم.
+        // Restored as it was ⇒ the mark is lifted; and the method alone moves the amount to the
+        // automatic ⇒ marked.
         $revise(100, $this->mada);
         $page(null);
         $revise(100, $this->rajhi);
@@ -206,7 +210,8 @@ describe('Account reconciliation', function () {
         }
     });
 
-    // تاسك 146 — الجهاز يحمل طريقته ورقمه، والافتراضي يُعبَّأ في مطابقة جديدة.
+    // Task 146 — a device carries its method and number, and the default is filled into a new
+    // reconciliation.
     it('snapshots the device method and number, and offers the default device', function () {
         ($this->save)($this->accountant, [500, 200])->assertSessionHasNoErrors();
 
@@ -226,7 +231,7 @@ describe('Account reconciliation', function () {
                 ->has('cardTypes', 3));
     });
 
-    // تاسك 156 — أكثر من موازنة لنفس الجهاز.
+    // Task 156 — more than one balancing for the same device.
     it('keeps two settlements of the same device and card type, in order', function () {
         $row = fn (float $amount) => ['network_device_id' => $this->device->id, 'card_type_id' => $this->cardTypes[0]->id, 'amount' => $amount];
 
@@ -267,7 +272,8 @@ describe('Account reconciliation', function () {
             ->assertForbidden();
     });
 
-    // تاسك 144: مثال العميل — زيادة وعجزان ⇒ الفرق عجز؛ غير المعتمد وخارج المدى لا يدخلان.
+    // Task 144: the client's example — a surplus and two shortages ⇒ the difference is a shortage;
+    // the unapproved and those outside the range do not enter.
     it('totals the approved surplus and shortage within the history range', function () {
         $row = fn (string $date, float $devices, bool $approved = true) => AccountReconciliation::create([
             'branch_id' => $this->branch->id,

@@ -13,8 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * سقف سعر البيع (أعلى سعر للبيع): خانة اختيارية على خدمة الفرع تمنع الموظف من
- * البيع بأعلى منها، وتترك السعر مفتوحاً حين تُترك فارغة.
+ * The selling price cap (highest selling price): an optional field on the branch service that bars
+ * the employee from selling above it, and leaves the price open when left empty.
  */
 function cappedService(array $attrs = []): BranchService
 {
@@ -68,7 +68,7 @@ describe('Max selling price cap', function () {
         $this->actingAs($this->employee);
     });
 
-    // ── الخدمات المسعّرة بالوحدة ────────────────────────────────────
+    // ── Services priced by the unit ────────────────────────────────────
 
     it('blocks an employee selling above the cap', function () {
         $service = cappedService();
@@ -119,12 +119,13 @@ describe('Max selling price cap', function () {
     it('caps the line before any discount, so a discount cannot buy headroom', function () {
         $service = cappedService();
 
-        // 200 مخصومةً 20% تنزل إلى 160، لكن السعر المكتوب هو ما يُقاس بالسقف.
+        // 200 discounted by 20% drops to 160, but the typed price is what is measured against the
+        // cap.
         $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 200, 'discount_pct' => 20]))
             ->assertSessionHasErrors('lines');
     });
 
-    // ── الخدمات المسعّرة بالمتر المربع ──────────────────────────────
+    // ── Services priced by the square meter ──────────────────────────────
 
     it('caps the meter price, not the total of the line', function () {
         $service = cappedService([
@@ -133,8 +134,8 @@ describe('Max selling price cap', function () {
             'max_selling_price' => 150,
         ]);
 
-        // 2م × 1م = 2 م² بسعر متر 150 — عند السقف تماماً فيمرّ، مع أن إجمالي
-        // السطر (300.00) ضعف السقف: السقف على المتر لا على المجموع.
+        // 2m × 1m = 2 m² at a meter price of 150 — exactly at the cap so it passes, even though the
+        // line total (300.00) is twice the cap: the cap is on the meter, not on the sum.
         $this->post(route('pos.service.store'), capPayload($service, [
             'payment_method_id' => paymentMethodId(),
             'unit_price' => 150,
@@ -155,7 +156,7 @@ describe('Max selling price cap', function () {
             'max_selling_price' => 150,
         ]);
 
-        // 160 للمتر > 150.
+        // 160 per meter > 150.
         $this->post(route('pos.service.store'), capPayload($service, [
             'payment_method_id' => paymentMethodId(),
             'unit_price' => 160,
@@ -166,7 +167,7 @@ describe('Max selling price cap', function () {
         expect(ServiceInvoice::count())->toBe(0);
     });
 
-    // ── تعريف الخدمة ────────────────────────────────────────────────
+    // ── The service definition ────────────────────────────────────────────────
 
     it('persists the cap from the branch service form and clears it when emptied', function () {
         $template = ServiceTemplate::factory()->create(['branch_id' => $this->branch->id]);
@@ -206,8 +207,8 @@ describe('Max selling price cap', function () {
             ])->assertSessionHasErrors('max_selling_price');
     });
 
-    // ── تاسك 64: أرضية السعر على تعريف الخدمة ───────────────────────
-    // الإلزام في نقطة البيع يخصّ التاسك 65؛ هنا الخانة وتحقّقها وحدهما.
+    // ── Task 64: the price floor on the service definition ───────────────────────
+    // Enforcing it at the POS belongs to Task 65; here it is the field and its validation alone.
 
     it('persists the floor from the branch service form and clears it when emptied', function () {
         $template = ServiceTemplate::factory()->create(['branch_id' => $this->branch->id]);
@@ -267,7 +268,8 @@ describe('Max selling price cap', function () {
     it('measures the floor against nothing when the cap is left open', function () {
         $template = ServiceTemplate::factory()->create(['branch_id' => $this->branch->id]);
 
-        // بلا سقف لا معنى لمقارنة الأرضية به — ولا يُقرأ فراغه صفراً.
+        // Without a cap there is no point in comparing the floor to it — and its emptiness is not
+        // read as zero.
         $this->actingAs($this->branchAdmin)
             ->post(route('branch-services.store'), [
                 'service_template_id' => $template->id,
@@ -307,10 +309,11 @@ describe('Max selling price cap', function () {
 });
 
 /**
- * تاسك 65: أرضية السعر — أعلى الحدَّين، أقل سعر معرَّف على الخدمة وتكلفة خامات
- * السطر. تُقاس على المقبوض: بعد خصم السطر، **وشاملةً الضريبة** (15% في هذا
- * الفرع) لأن السعر المكتوب شاملٌ لها. فـ`min_selling_price` سعرٌ يُقارَن كما هو،
- * وتكلفة الخامة مبلغٌ صافٍ يُرفع بالضريبة قبل المقارنة وحدها.
+ * Task 65: the price floor — the higher of the two limits, the lowest price defined on the service
+ * and the line's materials cost. It is measured on what is received: after the line discount, **and
+ * including VAT** (15% in this branch) because the typed price includes it. So `min_selling_price`
+ * is a price compared as is, and the material cost is a net amount raised by VAT before the
+ * comparison alone.
  */
 describe('Minimum selling price floor', function () {
     beforeEach(function () {
@@ -329,7 +332,7 @@ describe('Minimum selling price floor', function () {
         $this->actingAs($this->employee);
     });
 
-    // ── أرضية أقل سعر (تاسك 64) ─────────────────────────────────────
+    // ── The lowest price floor (Task 64) ─────────────────────────────────────
 
     it('blocks an employee selling below the configured floor', function () {
         $service = cappedService(['max_selling_price' => null, 'min_selling_price' => 50]);
@@ -343,8 +346,8 @@ describe('Minimum selling price floor', function () {
     it('reads the configured floor as a VAT-inclusive price, like every other price', function () {
         $service = cappedService(['max_selling_price' => null, 'min_selling_price' => 50]);
 
-        // أقل سعر 50 يعني «اكتب 50» — لا 57.50. الرقم سعرٌ يكتبه المدير،
-        // والأسعار شاملة الضريبة منذ التاسك 37، فلا يُقسم عليها مرّتين.
+        // A lowest price of 50 means "type 50" — not 57.50. The figure is a price the manager
+        // types, and prices include VAT since Task 37, so it is not applied to them twice.
         $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 50]))
             ->assertSessionHasNoErrors();
 
@@ -370,7 +373,7 @@ describe('Minimum selling price floor', function () {
         expect(ServiceInvoice::count())->toBe(1);
     });
 
-    // ── أرضية تكلفة الخامة (نصّ العميل) ─────────────────────────────
+    // ── The material cost floor (the client's text) ─────────────────────────────
 
     it('blocks a sale below the line materials cost', function () {
         $service = cappedService([
@@ -379,7 +382,8 @@ describe('Minimum selling price floor', function () {
             'materials_cost' => 60,
         ]);
 
-        // خامة 60 صافية = أرضية 69.00 شاملة، و57.50 دونها — بيعٌ بخسارة.
+        // A material of 60 net = a floor of 69.00 inclusive, and 57.50 is below it — selling at a
+        // loss.
         $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 57.50]))
             ->assertSessionHasErrors('lines');
 
@@ -393,13 +397,15 @@ describe('Minimum selling price floor', function () {
             'materials_cost' => 50,
         ]);
 
-        // 50 شاملة الضريبة تبدو مساويةً للتكلفة، والمقبوض 43.48 — خسارة 6.52.
+        // 50 including VAT looks equal to the cost, while what is received is 43.48 — a loss of
+        // 6.52.
         $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 50]))
             ->assertSessionHasErrors('lines');
     });
 
     it('names the materials floor with its VAT-inclusive figure and its net origin', function () {
-        // حالة العميل نفسها: خامة 20 صافية، فالأرضية 23.00 شاملة والـ22 دونها.
+        // The client's own case: a material of 20 net, so the floor is 23.00 inclusive and 22 is
+        // below it.
         $service = cappedService([
             'max_selling_price' => null,
             'has_materials' => true,
@@ -409,12 +415,13 @@ describe('Minimum selling price floor', function () {
         $response = $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 22]));
 
         $response->assertSessionHasErrors('lines');
-        // الرسالة تحمل الرقم الذي يكتبه وأصلَه الذي يراه في شاشة الخدمة.
+        // The message carries the figure they type and its origin, which they see on the service
+        // screen.
         expect(session('errors')->first('lines'))
             ->toContain('23.00')
             ->toContain('20.00');
 
-        // و23.00 بالضبط تمرّ — هي «اكتب هذا فأكثر».
+        // And exactly 23.00 passes — it is "type this or more".
         $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 23]))
             ->assertSessionHasNoErrors();
 
@@ -428,7 +435,7 @@ describe('Minimum selling price floor', function () {
             'materials_cost' => 20,
         ]);
 
-        // نسبة الموظف تأتي من user_services وحدها (الافتراضي صفر).
+        // The employee's percentage comes from user_services alone (the default is zero).
         UserService::create([
             'user_id' => $this->employee->id,
             'branch_service_id' => $service->id,
@@ -438,8 +445,8 @@ describe('Minimum selling price floor', function () {
         $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 115]))
             ->assertSessionHasNoErrors();
 
-        // 115 شاملة = 100 صافية، ناقص التكلفة الصافية 20 = 80 × 10% = 8.00.
-        // لو قُسمت التكلفة بالضريبة لصارت 8.17 — والعمولات لا تتحرّك بهذا التاسك.
+        // 115 inclusive = 100 net, minus the net cost 20 = 80 × 10% = 8.00. Had the cost been
+        // divided by VAT it would have become 8.17 — and commissions do not move with this task.
         expect((float) ServiceInvoice::firstOrFail()->employee_commission)->toBe(8.00);
     });
 
@@ -451,12 +458,12 @@ describe('Minimum selling price floor', function () {
             'materials_cost' => 50,
         ]);
 
-        // 115 مكتوبةً فوق أرضية الخامة (57.50 شاملة) بمريح، وخصم 50% ينزل بها
-        // إلى 57.50 — عند الأرضية تماماً فتمرّ.
+        // A typed 115 is comfortably above the material floor (57.50 inclusive), and a 50% discount
+        // brings it down to 57.50 — exactly at the floor, so it passes.
         $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 115, 'discount_pct' => 50]))
             ->assertSessionHasNoErrors();
 
-        // وخصمٌ أكبر بقليل ينزل بها تحت التكلفة فتُرفض.
+        // A slightly larger discount brings it below the cost, so it is refused.
         ServiceInvoice::query()->forceDelete();
         $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 115, 'discount_pct' => 60]))
             ->assertSessionHasErrors('lines');
@@ -471,8 +478,8 @@ describe('Minimum selling price floor', function () {
             'materials_cost' => 10,
         ]);
 
-        // خامة المتر 10 صافية = أرضية 11.50 شاملة للمتر — تمرّ عندها تماماً
-        // مهما كبر المقاس: الطرفان كلاهما «للمتر» بعد التاسك 63.
+        // A meter material of 10 net = a floor of 11.50 inclusive per meter — it passes exactly at
+        // it however large the size: both sides are "per meter" after Task 63.
         $this->post(route('pos.service.store'), capPayload($service, [
             'payment_method_id' => paymentMethodId(),
             'unit_price' => 11.50,
@@ -498,7 +505,7 @@ describe('Minimum selling price floor', function () {
         expect(ServiceInvoice::count())->toBe(1);
     });
 
-    // ── الحدّان معاً ────────────────────────────────────────────────
+    // ── Both limits together ────────────────────────────────────────────────
 
     it('takes the higher of the two floors and names it', function () {
         $service = cappedService([
@@ -508,8 +515,8 @@ describe('Minimum selling price floor', function () {
             'materials_cost' => 80,
         ]);
 
-        // فوق أقل سعر (20) لكن تحت أرضية الخامة (80 صافية = 92.00 شاملة) —
-        // تُرفض، والرسالة تسمّيها.
+        // Above the lowest price (20) but below the material floor (80 net = 92.00 inclusive) — it
+        // is refused, and the message names it.
         $response = $this->post(route('pos.service.store'), capPayload($service, ['unit_price' => 57.50]));
 
         $response->assertSessionHasErrors('lines');

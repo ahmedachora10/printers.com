@@ -1,6 +1,9 @@
 import { Input } from '@/components/ui/input';
 
-/** عمولة موظفٍ على خدمة: نسبةٌ أو مبلغٌ ثابت للوحدة (أجوبة العميل — السؤال 5). الفراغ = لا صف = 0%. */
+/**
+ * An employee's commission on a service: a percentage or a fixed amount per unit (client answers —
+ * question 5). Empty = no row = 0%.
+ */
 export interface RateValue {
     value: string;
     fixed: boolean;

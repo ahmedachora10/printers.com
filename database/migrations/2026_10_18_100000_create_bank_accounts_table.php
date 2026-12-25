@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 187 — حسابات الشركة البنكية لكل فرع، ومصروف «تحويل بنكي من حساب
-     * الشركة» يحمل الحساب الذي خرج منه. المصروفات التحويلية القديمة تبقى بلا حساب.
+     * Task 187 — the company's bank accounts per branch, and a "bank transfer from the company
+     * account" expense carries the account it left from. Old transfer expenses stay without an
+     * account.
      */
     public function up(): void
     {

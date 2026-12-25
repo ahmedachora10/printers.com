@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\Notification;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 157 — الموظف يطلب مصروفاً على فاتورته، ولا يُحسب في أي مجموع حتى يقبله
- * المحاسب. القبول غير الاعتماد: المقبول يعود مصروفاً عادياً يمرّ بالاعتماد.
+ * Task 157 — the employee requests an expense on their invoice, and it counts in no total until the
+ * accountant accepts it. Acceptance is not approval: an accepted one becomes a regular expense that
+ * goes through approval.
  */
 describe('Expense requests', function () {
     beforeEach(function () {
@@ -47,7 +48,8 @@ describe('Expense requests', function () {
         ]);
         $this->invoice = ($this->invoiceOf)($this->employee);
 
-        // تاسك 259: الموظف لا يرسل فئة — يختارها المحاسب عند القبول.
+        // Task 259: the employee does not send a category — the accountant chooses it on
+        // acceptance.
         $this->payload = fn (ServiceInvoice $invoice) => [
             'qty' => 1,
             'unit_price' => 40,
@@ -129,7 +131,7 @@ describe('Expense requests', function () {
             fn ($n) => str_contains($n->toArray($this->employee)['body'], 'لا يوجد إيصال'));
     });
 
-    // تاسك 259: الطلب بلا فئة، والمحاسب يختارها عند القبول إلزامياً.
+    // Task 259: the request has no category, and the accountant must choose it on acceptance.
     it('stores the request without a category, even if the employee sends one', function () {
         $this->actingAs($this->employee)
             ->post(route('expenses.request'), [...($this->payload)($this->invoice), 'expense_category_id' => $this->category->id])

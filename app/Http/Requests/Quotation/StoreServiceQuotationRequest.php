@@ -5,7 +5,7 @@ namespace App\Http\Requests\Quotation;
 use App\Http\Requests\ServiceInvoice\StoreServiceInvoiceRequest;
 use Illuminate\Support\Arr;
 
-/** عرض سعر خدمات: نموذج فاتورة الخدمة نفسه بلا دفعٍ ولا حالةٍ ولا نقاط. */
+/** Service quotation: the service invoice form itself without payment, status or points. */
 class StoreServiceQuotationRequest extends StoreServiceInvoiceRequest
 {
     /** @return array<string, mixed> */

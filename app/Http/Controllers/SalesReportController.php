@@ -30,23 +30,22 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /**
  * Realized-revenue sales report (M17).
  *
- * The unit of aggregation is a *collection event*, not an invoice: an invoice
- * settled by a deposit plus later payments (عربون + دفعات لاحقة) contributes one
- * row per recorded payment, each landing on the day the money actually came in.
- * An invoice settled outright at the till carries no payment rows at all, so it
- * contributes a single event worth its whole total, dated by paid_at — which is
- * exactly what this report has always counted.
+ * The unit of aggregation is a *collection event*, not an invoice: an invoice settled by a deposit
+ * plus later payments contributes one row per recorded payment, each landing on the day the money
+ * actually came in. An invoice settled outright at the till carries no payment rows at all, so it
+ * contributes a single event worth its whole total, dated by paid_at — which is exactly what this
+ * report has always counted.
  *
- * Every invoice-level figure (subtotal, discounts, VAT) is prorated by the share
- * of the total that the payment represents, so the identity
- * `subtotal − discounts + VAT = total` still holds on partial collections. For a
- * fully collected invoice the share is 1 and nothing changes.
+ * Every invoice-level figure (subtotal, discounts, VAT) is prorated by the share of the total that
+ * the payment represents, so the identity `subtotal − discounts + VAT = total` still holds on
+ * partial collections. For a fully collected invoice the share is 1 and nothing changes.
  *
- * والمرتجع حدثُ تحصيلٍ سالب على المنوال نفسه: مالٌ خرج، مؤرَّخٌ بيوم خروجه،
- * موزَّعةٌ أرقامُه بحصّته من الفاتورة. فالإيراد المعروض صافٍ من المرتجعات، وتُعرض
- * جملتها إلى جانبه. وتاسك 172: الفاتورة المرتجعة بالكامل كالجزئية تماماً — بيعها
- * يبقى في يوم تحصيله، ومرتجعها يُخصم في يوم الإرجاع. كانت تسقط بحالتها `returned`
- * فيختفي بيعها من يومه الأصلي ولا يُخصم شيءٌ يوم الإرجاع.
+ * A refund is a negative collection event in the same manner: money that went out, dated on the day
+ * it left, with its figures distributed by its share of the invoice. So the revenue shown is net of
+ * refunds, with their total shown beside it. Task 172: a fully returned invoice behaves exactly
+ * like a partial one — its sale stays on its collection day, and its refund is subtracted on the
+ * return day. It used to drop out by its `returned` status, so its sale vanished from its original
+ * day and nothing was subtracted on the return day.
  */
 class SalesReportController extends Controller
 {
@@ -68,13 +67,14 @@ class SalesReportController extends Controller
             'byDay' => $byDay,
             'byEmployee' => $this->byEmployee($scope, $type),
             'byPaymentMethod' => $this->withTransferExpenses($this->byPaymentMethod($scope, $type), $scope),
-            // تاسك 178: أحداث التحصيل تحت كل طريقة، مؤجَّلةً — تُفتح بالتوسيع لا مع الصفحة.
+            // Task 178: the collection events under each method, deferred — loaded on expanding,
+            // not with the page.
             'methodInvoices' => Inertia::defer(fn () => $this->detailInvoices($scope, $type)->groupBy('methodId')),
             'byBranch' => $scope['isSuper'] ? $this->byBranch($scope, $type) : [],
             'filters' => [
                 'from' => $scope['from']?->toDateString(),
                 'to' => $scope['to']?->toDateString(),
-                // تاسك 124: قائمةٌ مفصولةٌ بفواصل، كما يرسلها FilterMultiSelect.
+                // Task 124: a comma-separated list, as FilterMultiSelect sends it.
                 'branch' => $scope['isSuper'] && $scope['branchIds'] ? implode(',', $scope['branchIds']) : null,
                 'type' => $type,
             ],
@@ -90,10 +90,11 @@ class SalesReportController extends Controller
     }
 
     /**
-     * تاسك 121 — أرقام النظام لمطابقة الحسابات ليومٍ وفرع: الأرقام نفسها التي
-     * يعرضها هذا التقرير لذلك اليوم، لا استعلامٌ ثانٍ يفترق عنها.
+     * Task 121 — the system figures for reconciling one day and branch: the very figures this
+     * report shows for that day, not a second query that could diverge.
      *
-     * ponytail: متحكّمٌ يُستدعى خدمةً؛ تُنقل الاستعلامات إلى Action حين يطلبها مستدعٍ ثالث.
+     * ponytail: a controller called as a service; move the queries into an Action when a third
+     * caller needs them.
      *
      * @return array{systemNet: float, cashExpenses: float, methods: array<int, array<string, mixed>>}
      */
@@ -116,8 +117,9 @@ class SalesReportController extends Controller
     }
 
     /**
-     * تاسك 122 — ملف موازنة الشبكة: لمطابقة يومٍ وفرع، فيُعرض حين يغطّي التقرير
-     * يوماً واحداً لفرعٍ واحد، وإلا null (لا يُعرف لأيّ يومٍ يُرفع).
+     * Task 122 — the network balance file: for reconciling one day and branch, so it shows when the
+     * report covers a single day of a single branch, otherwise null (there is no telling which day
+     * it is uploaded for).
      *
      * @param  array<string, mixed>  $scope
      * @return array{branchId: int, date: string, file: array{name: string, uploadedAt: string, url: string}|null}|null
@@ -158,11 +160,11 @@ class SalesReportController extends Controller
     }
 
     /**
-     * تاسك 106 — إيصالات أحداث التحصيل في المدى، في ملف ZIP واحد.
+     * Task 106 — the receipts of the range's collection events, in one ZIP file.
      *
-     * الأحداث نفسها التي يعدّها التقرير (baseQuery) بلا المرتجعات، وطريقة كل
-     * حدث طريقتُه هو — فيطابق الملف صفَّ «حسب طريقة الدفع». الدفعة تحمل إيصالها،
-     * والفاتورة المسدَّدة دفعةً واحدة تحمله عليها.
+     * The very events the report counts (baseQuery) without refunds, each under its own method — so
+     * the file matches the "by payment method" row. A payment carries its receipt, and an invoice
+     * paid in one go carries it on itself.
      */
     public function receipts(SalesReportFilterRequest $request, ResolveReportScope $resolveScope): BinaryFileResponse|RedirectResponse
     {
@@ -191,7 +193,7 @@ class SalesReportController extends Controller
                     Carbon::parse($e->realized_at)->format('Y-m-d'),
                 ]);
 
-                // تاسك 229: كل إيصالات الحدث — MediaZip يرقّم الأسماء المتكرّرة.
+                // Task 229: all of the event's receipts — MediaZip numbers repeated names.
                 foreach (($e->payment_id ? $payments[$e->payment_id] : $invoice)->getMedia(InvoicePayment::RECEIPT_COLLECTION) as $media) {
                     if (is_file($media->getPath())) {
                         $files[] = [$media, $name];
@@ -222,13 +224,16 @@ class SalesReportController extends Controller
     }
 
     /**
-     * عدد الفواتير: تُعدّ مرةً واحدة وإن امتدّت على عدة أحداث تحصيل، ولا يُعدّ
-     * المرتجع فيها — وإلا لأضاف مرتجعُ فاتورةٍ بيعت في فترة سابقة فاتورةً لم
-     * تُبَع في فترة المرتجع.
+     * The invoice count: each counted once even if it spans several collection events, and refunds
+     * are not counted — otherwise the refund of an invoice sold in an earlier period would add an
+     * invoice that was not sold in the refund's period.
      */
     private const COUNT_EXPR = 'COUNT(DISTINCT CASE WHEN events.realized > 0 THEN events.invoice_id END)';
 
-    /** جملة ما رُدّ للعملاء، موجبةً، شاملةً المرتجع الكامل — كعمود التقرير اليومي. */
+    /**
+     * The total refunded to customers, positive, full refunds included — like the daily report's
+     * column.
+     */
     private const REFUNDS_EXPR = 'COALESCE(SUM(events.refunded), 0)';
 
     /**
@@ -244,8 +249,8 @@ class SalesReportController extends Controller
             DB::raw('COALESCE(SUM(events.subtotal_share), 0) as subtotal'),
             DB::raw('COALESCE(SUM(events.discounts_share), 0) as discounts'),
             DB::raw('COALESCE(SUM(events.vat_share), 0) as vat'),
-            // تاسك 93: جملة الشحن مستقلّةً حتى لا تُقرأ إيراد خدمات. تُضاف هنا
-            // مرّةً واحدة فترثها كل تفصيلات التقرير.
+            // Task 93: the shipping total on its own so it is not read as service revenue. Added
+            // here once, and every breakdown of the report inherits it.
             DB::raw('COALESCE(SUM(events.shipping_share), 0) as shipping'),
             DB::raw('COALESCE(SUM(events.realized), 0) as total'),
             DB::raw(self::REFUNDS_EXPR.' as refunds'),
@@ -267,9 +272,10 @@ class SalesReportController extends Controller
     {
         $sum = fn (array $rows, string $key) => array_sum(array_column($rows, $key));
 
-        // تاسك 97: المصروفات تُطرح من **النقد وحده** — ما دخل الدرج فعلاً —
-        // لا من كل المحصَّل (تاسك 87 كان يطرحها من الشبكة والتحويل كذلك).
-        // تاسك 110: ومن المصروفات ما دُفع من الدرج وحده؛ التحويل البنكي لا يمسّ النقد.
+        // Task 97: expenses are subtracted from **cash alone** — what actually entered the drawer —
+        // not from everything collected (Task 87 used to subtract them from network and transfers
+        // too). Task 110: and of the expenses, only those paid from the drawer; a bank transfer
+        // does not touch cash.
         $expenses = round($sum($byDay, 'expenses'), 2);
         $cashExpenses = round($sum($byDay, 'cashExpenses'), 2);
         $cash = round($sum($byDay, 'cash'), 2);
@@ -277,13 +283,13 @@ class SalesReportController extends Controller
         $transferExpenses = round($expenses - $cashExpenses, 2);
 
         return [
-            // الفاتورة المختلطة تُعدّ في صفّي النوع؛ الإجمالي يعدّها مرة.
+            // A mixed invoice is counted in both type rows; the total counts it once.
             'invoiceCount' => (int) $sum($byType, 'invoices'),
             'subtotal' => (float) $sum($byType, 'subtotal'),
             'discounts' => (float) $sum($byType, 'discounts'),
             'vat' => (float) $sum($byType, 'vat'),
-            // تاسك 93: جملة الشحن مستقلّةً — داخلةٌ في `total` كما يدفعها العميل،
-            // ومعروضةٌ بجانبه حتى لا تُقرأ إيراد خدمات.
+            // Task 93: the shipping total on its own — inside `total` as the customer pays it, and
+            // shown beside it so it is not read as service revenue.
             'shipping' => round($sum($byType, 'shipping'), 2),
             'refunds' => (float) $sum($byType, 'refunds'),
             'total' => $total,
@@ -292,8 +298,8 @@ class SalesReportController extends Controller
             'cashExpenses' => $cashExpenses,
             'cashRemaining' => round($cash - $cashExpenses, 2),
             'net' => round($total - $expenses, 2),
-            // تاسك 119: كلٌّ من الإجمالي الشامل (كل الطرق) ناقص صنفٍ واحد من المصروفات —
-            // كما في مثال العميل حرفياً (480 − 30 = 450، 480 − 20 = 460).
+            // Task 119: each is the overall total (all methods) minus one kind of expense —
+            // literally the client's example (480 − 30 = 450, 480 − 20 = 460).
             'transferExpenses' => $transferExpenses,
             'totalAfterCashExpenses' => round($total - $cashExpenses, 2),
             'totalAfterTransferExpenses' => round($total - $transferExpenses, 2),
@@ -303,10 +309,10 @@ class SalesReportController extends Controller
     /**
      * One row per invoice type (product / service).
      *
-     * أجوبة العميل (السؤال 7): حصة المنتجات من فواتير الخدمات
-     * ({@see ServiceInvoiceLine::productShares()}) تنتقل إلى صفّ المنتجات، والشحن
-     * يبقى في الخدمات. صفّ الخدمات هو الباقي بالطرح فلا يتغيّر إجماليٌّ بقرش.
-     * الفاتورة المختلطة تُعدّ في الصفّين، و`invoices` هو ما يدخل عددَ الإجمالي.
+     * Client answers (question 7): the products' share of service invoices ({@see
+     * ServiceInvoiceLine::productShares()}) moves to the products row, and shipping stays with
+     * services. The services row is the remainder by subtraction, so no total changes by a halala.
+     * A mixed invoice is counted in both rows, and `invoices` is what enters the overall count.
      *
      * @param  array<string, mixed>  $scope
      * @return array<int, array<string, mixed>>
@@ -350,7 +356,8 @@ class SalesReportController extends Controller
             }
         }
 
-        // صفٌّ لم يدخله شيء ولم يُطلب جدوله لا يُعرض (فلتر «منتجات» لا يُظهر الخدمات).
+        // A row nothing entered and whose table was not requested is not shown (the "products"
+        // filter does not show services).
         return array_values(array_filter($rows, fn (array $row) => $row['count'] > 0
             || in_array($row['type'] === 'product' ? 'product_invoices' : 'service_invoices', $this->tablesForType($type), true)));
     }
@@ -394,19 +401,19 @@ class SalesReportController extends Controller
             $days[$day]['cash'] += $amount;
         }
 
-        // تاسك 87: يومٌ فيه مصروف بلا مبيعات موجودٌ في الحلقة أصلاً (المدى يأتي
-        // من BuildReportDayRange)، فيظهر بمتبقٍّ سالب — وهو صحيح.
+        // Task 87: a day with an expense and no sales is already in the loop (the range comes from
+        // BuildReportDayRange), so it shows with a negative remainder — which is correct.
         foreach ($this->expensesDaily($scope) as $day => $amount) {
             $days[$day] ??= ['date' => $day, ...$blank];
             $days[$day]['expenses'] += $amount['all'];
             $days[$day]['cashExpenses'] += $amount['cash'];
         }
 
-        // تاسك 97: المتبقي من النقد لا من كل المحصَّل. وتاسك 110: ناقص ما دُفع
-        // من الدرج وحده — عمود «المصروفات» يبقى الإجمالي (نصّ العميل).
+        // Task 97: the remainder is of cash, not of everything collected. Task 110: minus only what
+        // was paid from the drawer — the "expenses" column stays the total (the client's words).
         foreach ($days as $day => $row) {
             $days[$day]['cashRemaining'] = round($row['cash'] - $row['cashExpenses'], 2);
-            // تاسك 120: الصافي = الإجمالي ناقص كل المصروفات (نقداً وتحويلاً).
+            // Task 120: net = total minus all expenses (cash and transfer).
             $days[$day]['net'] = round($row['total'] - $row['expenses'], 2);
         }
 
@@ -416,17 +423,17 @@ class SalesReportController extends Controller
     }
 
     /**
-     * مصروفات كل يوم في المدى — جدول `expenses` وحده.
+     * Expenses of each day in the range — the `expenses` table alone.
      *
-     * ⚠️ **لا يشمل قيمة المخزون الوارد** عمداً. التقرير اليومي يجمعهما تحت اسم
-     * «المشتريات» (DailyReportController::purchasesDaily)، ونصّ العميل هنا
-     * «إجمالي قيمة المصروفات المسجلة في النظام» = هذا الجدول وحده. خلطُهما
-     * يجعل تقريرين يعرضان رقمين مختلفين لليوم نفسه تحت اسمين متشابهين.
+     * ⚠️ Deliberately **does not include the value of received stock**. The daily report adds the
+     * two under "purchases" (DailyReportController::purchasesDaily), and the client's words here,
+     * "the total value of expenses recorded in the system", mean this table alone. Mixing them
+     * makes two reports show different figures for the same day under similar names.
      *
-     * والمصروف لا نوع له، فلا يتأثّر بفلتر «منتجات/خدمات» — العمود يعرض مصروف
-     * اليوم كاملاً في الحالات الثلاث.
+     * An expense has no type, so the "products/services" filter does not affect it — the column
+     * shows the day's full expenses in all three cases.
      *
-     * تاسك 110: `all` كل المصروفات، و`cash` ما دُفع منها من درج الكاشير.
+     * Task 110: `all` is every expense, and `cash` those paid from the cashier's drawer.
      *
      * @param  array<string, mixed>  $scope
      * @return array<string, array{all: float, cash: float}>
@@ -449,19 +456,21 @@ class SalesReportController extends Controller
     }
 
     /**
-     * مصروفات النطاق المحسوبة في التقرير — الأساس الواحد لعمود اليوم ولتوزيع التحويل على الطرق.
+     * The scope's expenses counted in the report — the single basis for the day column and for
+     * distributing transfers over the methods.
      *
      * @param  array<string, mixed>  $scope
      */
     private function countedExpenses(array $scope): Builder
     {
         return DB::table('expenses')
-            // DB::table يتجاوز نطاق الحذف الناعم، فالشرط صريح — وإلا حُسب
-            // مصروفٌ محذوف (نفس المطبّ الذي وقع في هذا التقرير سابقاً).
+            // DB::table bypasses the soft delete scope, so the condition is explicit — otherwise a
+            // deleted expense would count (the same trap this report once fell into).
             ->whereNull('deleted_at')
-            // تاسك 123: المعتمد وغيره معاً — «زر اعتماد المصروف لا يعني تسجيله
-            // أو إضافته للحسابات، وإنما تثبيته وقفل التعديل عليه». يعكس تاسك 113.
-            // تاسك 157: أما طلب الموظف فلا يُحسب قبل قبول المحاسب.
+            // Task 123: approved and unapproved together — "approving an expense does not mean
+            // recording it or adding it to the accounts, but fixing it and locking its editing".
+            // Reverses Task 113. Task 157: an employee request, however, is not counted before the
+            // accountant accepts it.
             ->where(Expense::counted())
             ->when($scope['branchIds'], fn ($q) => $q->whereIn('branch_id', $scope['branchIds']))
             ->when($scope['from'], fn ($q) => $q->where('date', '>=', $scope['from']))
@@ -469,12 +478,12 @@ class SalesReportController extends Controller
     }
 
     /**
-     * تاسك 234 — مصروف التحويل في صفّ طريقته: الحساب البنكي للمصروف مربوطٌ بطريقة دفع
-     * (`bank_accounts.payment_method_id`)، كما يُطرح مصروف النقد على صفّ النقد.
-     * طريقةٌ عليها مصروف وبلا تحصيل في الفترة تأخذ صفّاً صفرياً؛ ومصروف حسابٍ غير
-     * مربوط يبقى في الإجمالي وحده (الواجهة تنبّه إليه).
+     * Task 234 — a transfer expense on its method's row: the expense's bank account is linked to a
+     * payment method (`bank_accounts.payment_method_id`), just as a cash expense is subtracted on
+     * the cash row. A method with an expense and no collection in the period gets a zero row; and
+     * the expense of an unlinked account stays in the total only (the UI points it out).
      *
-     * خارج byPaymentMethod عمداً: مطابقة الحسابات تقرأ صفوف التحصيل وحدها.
+     * Deliberately outside byPaymentMethod: account reconciliation reads the collection rows alone.
      *
      * @param  array<int, array<string, mixed>>  $methods
      * @param  array<string, mixed>  $scope
@@ -515,10 +524,11 @@ class SalesReportController extends Controller
     }
 
     /**
-     * تاسك 97 — المحصَّل بطرقٍ نقدية (`payment_methods.is_cash`) لكل يوم.
+     * Task 97 — what was collected through cash methods (`payment_methods.is_cash`) per day.
      *
-     * طريقة كل حدث تحصيل هي طريقته هو (العربون نقداً نقدٌ ولو سُدّد الباقي
-     * بالشبكة)، والمرتجع حدثٌ سالب بطريقة فاتورته — فمرتجعٌ نقدي يُنقص النقد.
+     * Each collection event's method is its own (a cash deposit is cash even if the rest was
+     * settled by network), and a refund is a negative event under its invoice's method — so a cash
+     * refund reduces cash.
      *
      * @param  array<string, mixed>  $scope
      * @return array<string, float>
@@ -600,7 +610,7 @@ class SalesReportController extends Controller
                     'payment_methods.is_network as is_network',
                     DB::raw(self::COUNT_EXPR.' as c'),
                     DB::raw('COALESCE(SUM(events.realized), 0) as total'),
-                    // تاسك 131: المرتجعات ظاهرةً (موجبة)، و`total` يبقى صافياً منها.
+                    // Task 131: refunds shown (positive), while `total` stays net of them.
                     DB::raw(self::REFUNDS_EXPR.' as refunds'),
                 ]);
 
@@ -657,12 +667,12 @@ class SalesReportController extends Controller
     }
 
     /**
-     * Detail rows for the Excel export, merged and sorted by date — one row per
-     * collection event, so an invoice paid off in instalments lists each of them
-     * under the same invoice number, and a refund lists as a negative row of its
-     * own under عمود «الحركة».
+     * Detail rows for the Excel export, merged and sorted by date — one row per collection event,
+     * so an invoice paid off in instalments lists each of them under the same invoice number, and a
+     * refund lists as a negative row of its own under the movement column.
      *
-     * تاسك 178: والصفوف نفسها تحت كل طريقة دفع في الصفحة — فمجموعها يطابق رقم الطريقة.
+     * Task 178: and the same rows under each payment method on the page — so their sum matches the
+     * method's figure.
      *
      * @param  array<string, mixed>  $scope
      * @return Collection<int, array<string, mixed>>
@@ -701,11 +711,11 @@ class SalesReportController extends Controller
                     'invoiceType' => $table === 'product_invoices' ? 'product' : 'service',
                     'invoiceNumber' => $r->invoice_number,
                     'invoiceCreatedAt' => Carbon::parse($r->invoice_created_at)->toIso8601String(),
-                    // نفس مفتاح byPaymentMethod: «غير محدد» = 0.
+                    // The same key as byPaymentMethod: "unspecified" = 0.
                     'methodId' => (int) $r->method_id,
                     'type' => $typeLabel,
-                    // الحدث السالب مرتجع، وما عداه تحصيل — فلا يقرأ القارئ رقماً
-                    // سالباً في ورقةٍ بلا تفسير.
+                    // A negative event is a refund and anything else a collection — so no reader
+                    // meets an unexplained negative number in the sheet.
                     'kind' => (float) $r->refunded > 0 ? 'مرتجع' : 'تحصيل',
                     'branchName' => $r->branch_name,
                     'userName' => $r->user_name,

@@ -5,8 +5,8 @@ namespace App\Notifications;
 use Illuminate\Notifications\Notification;
 
 /**
- * تاسك 228: تنبيه مدير الفرع باقتراب نهاية الاشتراك — قبل 30 و15 و7 أيام. يُرسله
- * الأمر المجدول `branches:notify-subscription-expiry` مرة واحدة لكل عتبة.
+ * Task 228: alerts the branch manager that the subscription is nearing its end — 30, 15 and 7 days
+ * before. Sent by the scheduled command `branches:notify-subscription-expiry` once per threshold.
  */
 class BranchSubscriptionExpiringNotification extends Notification
 {
@@ -28,7 +28,8 @@ class BranchSubscriptionExpiringNotification extends Notification
     {
         return [
             'type' => 'branch_subscription_expiring',
-            // الفرع + تاريخ النهاية + العتبة هي ما يمنع التكرار؛ والتجديد (نهاية جديدة) يعيد التنبيهات.
+            // The branch + the end date + the threshold are what prevent duplicates; a renewal (a
+            // new end) brings the alerts back.
             'branchId' => $this->branchId,
             'endsAt' => $this->endsAt,
             'daysLeft' => $this->daysLeft,

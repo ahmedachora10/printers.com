@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** تاسك 275: إعداد أعمدة جدولٍ للمستخدم نفسه — الترتيب كاملاً والمخفيّ منه. */
+/** Task 275: the user's own table column settings — the full order and which are hidden. */
 class SaveTableColumnsRequest extends FormRequest
 {
     /** @return array<string, mixed> */

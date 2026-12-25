@@ -13,11 +13,12 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
 /**
- * الورقة الثالثة (تاسك 153): عمولة مندوبٍ بعينه على خدمةٍ بعينها.
+ * The third sheet (Task 153): a specific agent's commission on a specific service.
  *
- * على منوال {@see BranchServiceCommissionsSheetImport}: **نوعٌ أُفرغ عمداً يحذف
- * الإعداد** فيعود الموظف يكتب العمولة يدوياً، وغياب المندوب عن الورقة لا يمسّه.
- * المندوب يُطابَق باسم المستخدم ثم بالاسم بين مناديب الفرع (agent_branch).
+ * Along the lines of {@see BranchServiceCommissionsSheetImport}: **a deliberately emptied type
+ * deletes the setting**, so the employee goes back to typing the commission by hand, and an agent
+ * missing from the sheet is untouched. The agent is matched by username, then by name among the
+ * branch's agents (agent_branch).
  */
 class BranchServiceAgentCommissionsSheetImport implements ToCollection, WithHeadingRow
 {
@@ -147,7 +148,7 @@ class BranchServiceAgentCommissionsSheetImport implements ToCollection, WithHead
         $this->report->row($number, $label, 'update');
     }
 
-    /** يقبل التسمية العربية كما يكتبها التصدير، أو القيمة اللاتينية. */
+    /** Accepts the Arabic label as the export writes it, or the latin value. */
     private function parseType(string $raw): ?LineAgentCommissionTypeEnum
     {
         return LineAgentCommissionTypeEnum::tryFrom(mb_strtolower($raw))
@@ -166,7 +167,10 @@ class BranchServiceAgentCommissionsSheetImport implements ToCollection, WithHead
         return $this->serviceCache[$name];
     }
 
-    /** false حين تعدّد الاسم بين مناديب الفرع، وnull حين لم يُعرف أصلاً. */
+    /**
+     * false when the name is shared by several of the branch's agents, and null when it was not
+     * recognized at all.
+     */
     private function resolveAgent(?string $username, ?string $name): int|false|null
     {
         $key = $username ?? '@'.$name;

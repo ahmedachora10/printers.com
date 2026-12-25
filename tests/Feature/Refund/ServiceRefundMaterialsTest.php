@@ -18,7 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/** خدمة فرع بخامة واحدة من المخزون. */
+/** A branch service with a single stock material. */
 function refundService(): BranchService
 {
     $template = ServiceTemplate::factory()->create();
@@ -69,7 +69,7 @@ function refundProduct(float $openingStock): Product
     return $product->refresh();
 }
 
-/** فاتورة خدمة معتمَدة، خُصمت خاماتها من المخزون. */
+/** An approved service invoice whose materials were deducted from stock. */
 function approvedInvoiceWithMaterials(BranchService $service, int $qty = 3): ServiceInvoice
 {
     test()->actingAs(test()->employee)
@@ -104,7 +104,7 @@ describe('مرتجع فاتورة الخدمة يعيد خاماتها إلى ا
         $this->employee = User::factory()->create(['branch_id' => $this->branch->id]);
         $this->employee->addRole(Roles::EMPLOYEE->value);
 
-        // مدير الفرع مرتبط عبر branches.owner_id لا users.branch_id.
+        // The branch manager is linked through branches.owner_id, not users.branch_id.
         $this->branchAdmin = User::factory()->create();
         $this->branchAdmin->addRole(Roles::BRANCH_ADMIN->value);
         $this->branch->update(['owner_id' => $this->branchAdmin->id]);
@@ -163,7 +163,8 @@ describe('مرتجع فاتورة الخدمة يعيد خاماتها إلى ا
             ])
             ->assertRedirect();
 
-        // الشغل نُفِّذ والخامة استُهلكت — ردُّ جزءٍ من المال لا يعيدها.
+        // The work was done and the material consumed — refunding part of the money does not bring
+        // it back.
         expect($product->refresh()->current_stock)->toEqual(94.0)
             ->and(StockMovement::where('type', StockMovementTypeEnum::RETURN_IN)->count())->toBe(0);
     });
@@ -190,7 +191,7 @@ describe('مرتجع فاتورة الخدمة يعيد خاماتها إلى ا
             ])
             ->assertRedirect();
 
-        // مرتجع ثانٍ يطلب عكس المخزون يُرفض — سبق عكسه.
+        // A second refund asking to reverse the stock is refused — it was already reversed.
         $this->actingAs($this->branchAdmin)
             ->post(route('refunds.store'), [
                 'source_type' => 'service',

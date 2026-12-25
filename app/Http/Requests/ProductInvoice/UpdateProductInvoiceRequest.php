@@ -6,9 +6,9 @@ use App\Models\Branch;
 use Illuminate\Support\Arr;
 
 /**
- * تعديل فاتورة منتجات: قواعد الإنشاء نفسها، إلا أن الحالة لا تُعدَّل، وطرق الدفع
- * تُقرأ من فرع **الفاتورة** لا من فرع المعدِّل (مدير النظام بلا فرع)، والإيصال
- * لا يُطلب مرة ثانية إن كان مرفقاً سلفاً.
+ * Editing a product invoice: the creation rules themselves, except that the status is not editable,
+ * payment methods are read from the **invoice's** branch rather than the editor's (a super admin
+ * has none), and the receipt is not required again if already attached.
  */
 class UpdateProductInvoiceRequest extends StoreProductInvoiceRequest
 {

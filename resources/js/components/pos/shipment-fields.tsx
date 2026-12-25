@@ -8,30 +8,33 @@ import { type EditServiceInvoiceShipment, type PosCustomer, type PosCustomerAddr
 import { X } from 'lucide-react';
 
 /**
- * تاسك 170 — طلب توصيلٍ واحد في بطاقة «التوصيل» بنقطة البيع: سائقه وعنوانه
- * وشريحته وقيمته. الفاتورة تحمل منها ما شاءت، ورسمها مجموعها.
+ * Task 170 — a single delivery in the POS delivery card: its driver, address, zone and value. The
+ * invoice carries as many as it likes, and its fee is their sum.
  */
 export interface ShipmentDraft {
-    /** مفتاح React — ثابتٌ للطلب الجديد الذي لا معرّف له بعد. */
+    /** The React key — stable for a new delivery that has no id yet. */
     key: string;
-    /** معرّف الطلب المحفوظ؛ يُعاد مع الحفظ فتبقى تسوية سائقه مربوطةً به. */
+    /** The saved delivery's id; sent back on save so its driver's settlement stays linked to it. */
     id: number | null;
     providerId: number | null;
     zoneId: number | null;
-    /** ما كتبته الإدارة؛ الفارغ = سعر الشريحة. */
+    /** What management typed; empty = the zone's price. */
     fee: string;
     distanceKm: string;
     customerAddressId: number | null;
     address: string;
     addressLabel: string;
     locationUrl: string;
-    /** عنوانٌ جديد يُحفظ في دفتر العميل — إضافةً لا استبدالاً. */
+    /** A new address saved in the customer's book — added, not replacing. */
     saveAddress: boolean;
 }
 
 let draftSeq = 0;
 
-/** طلبٌ جديد، وعنوان العميل الافتراضيّ واقعٌ عليه — فلا يقدّر الكاشير مسافةً ولا يبحث عن حي. */
+/**
+ * A new delivery, with the customer's default address already on it — so the cashier neither
+ * guesses a distance nor searches for a district.
+ */
 export function newShipment(customer: PosCustomer | null): ShipmentDraft {
     return withCustomerAddress(
         {
@@ -67,7 +70,10 @@ export function savedShipment(saved: EditServiceInvoiceShipment, index = 0): Shi
     };
 }
 
-/** اختيار عنوانٍ من الدفتر (أو لا شيء = عنوان جديد) يملأ شريحته، وتُمسح القيمة المكتوبة. */
+/**
+ * Choosing an address from the book (or none = a new address) fills its zone, and the typed value
+ * is cleared.
+ */
 export function withCustomerAddress(draft: ShipmentDraft, address: PosCustomerAddress | null): ShipmentDraft {
     return {
         ...draft,
@@ -81,8 +87,8 @@ export function withCustomerAddress(draft: ShipmentDraft, address: PosCustomerAd
 }
 
 /**
- * القيمة المعروضة: ما كتبته الإدارة إن كتبت، وإلا سعر الشريحة. والموظف لا
- * يكتب أصلاً — الخادم يتجاهل ما يرسله ويأخذ سعر الشريحة.
+ * The displayed value: what management typed if they did, otherwise the zone's price. An employee
+ * does not type at all — the server ignores what they send and takes the zone's price.
  */
 export function shipmentFee(draft: ShipmentDraft, zones: PosShippingZone[], canEditFee: boolean): number {
     const zonePrice = zones.find((zone) => zone.id === draft.zoneId)?.price ?? 0;
@@ -90,13 +96,14 @@ export function shipmentFee(draft: ShipmentDraft, zones: PosShippingZone[], canE
     return canEditFee && draft.fee !== '' ? Number(draft.fee) || 0 : zonePrice;
 }
 
-/** حمولة الطلب كما يقرؤها StoreServiceInvoiceRequest (`shipments.*`). */
+/** The delivery payload as StoreServiceInvoiceRequest reads it (`shipments.*`). */
 export function shipmentPayload(draft: ShipmentDraft, canEditFee: boolean) {
     return {
         id: draft.id,
         provider_id: draft.providerId,
         zone_id: draft.zoneId,
-        // القيمة تُرسل ممّن يملك كتابتها فقط؛ ومن سواه يأخذ الخادمُ سعرَ الشريحة.
+        // The value is sent only by whoever may type it; for anyone else the server takes the
+        // zone's price.
         fee: canEditFee && draft.fee !== '' ? Number(draft.fee) : null,
         distance_km: draft.distanceKm !== '' ? Number(draft.distanceKm) : null,
         customer_address_id: draft.customerAddressId,
@@ -108,11 +115,11 @@ export function shipmentPayload(draft: ShipmentDraft, canEditFee: boolean) {
 }
 
 /**
- * تاسك 93 — الشريحة التي تشمل مسافةً مكتوبة.
+ * Task 93 — the zone covering a typed distance.
  *
- * المدى نصف مفتوح (`from <= d < to`) تماماً كـ`DeliveryZone::coversDistance()`
- * في الخادم، فالمسافة 5 تخصّ شريحة 5–10 وحدها لا 0–5. والأحياء لا تُقاس
- * بمسافة أبداً فتُستبعد من البحث.
+ * The range is half-open (`from <= d < to`), exactly like `DeliveryZone::coversDistance()` on the
+ * server, so distance 5 belongs to zone 5–10 alone, not 0–5. Districts are never measured by
+ * distance, so they are excluded from the search.
  */
 function zoneForDistance(zones: PosShippingZone[], km: number): PosShippingZone | null {
     return (
@@ -128,7 +135,7 @@ function zoneForDistance(zones: PosShippingZone[], km: number): PosShippingZone 
 
 interface ShipmentFieldsProps {
     draft: ShipmentDraft;
-    /** ترتيبه في البطاقة — لمعرّفات الحقول ومفاتيح أخطاء الخادم (`shipments.N.*`). */
+    /** Its order in the card — for field ids and the server's error keys (`shipments.N.*`). */
     index: number;
     customer: PosCustomer | null;
     providers: PosShippingProvider[];
@@ -143,12 +150,13 @@ export function ShipmentFields({ draft, index, customer, providers, zones, canEd
     const id = (field: string) => `shipment-${index}-${field}`;
     const error = (field: string) => errors[`shipments.${index}.${field}`];
     const set = (patch: Partial<ShipmentDraft>) => onChange({ ...draft, ...patch });
-    // اختيار شريحة: تُملأ قيمتها من سعرها، ما لم تكن الإدارة قد كتبت قيمةً.
+    // Choosing a zone: its value is filled from its price, unless management typed a value.
     const applyZone = (zoneId: number | null) => set({ zoneId, fee: '' });
 
     /**
-     * كتابة المسافة تنتقي شريحتها وحدها. والبحث في شرائح المسافة فقط — الأحياء
-     * لا تُقاس بمسافة، فكتابةُ رقمٍ لا تزيح حيّاً اختاره الكاشير عمداً.
+     * Typing the distance picks its zone by itself. The search is in distance zones only —
+     * districts are not measured by distance, so typing a number does not displace a district the
+     * cashier chose deliberately.
      */
     function applyDistance(value: string) {
         const km = Number(value);
@@ -184,8 +192,8 @@ export function ShipmentFields({ draft, index, customer, providers, zones, canEd
 
             {draft.providerId !== null && (
                 <>
-                    {/* عناوين العميل المحفوظة: اختيارُ عنوانٍ يملأ شريحته
-                        وسعرها، فلا تُقدَّر مسافةٌ ولا يُبحث عن حي. */}
+                    {/* The customer's saved addresses: choosing one fills its zone and price, so no
+                        distance is guessed and no district searched for. */}
                     {(customer?.addresses?.length ?? 0) > 0 && (
                         <div className="space-y-1">
                             <Label htmlFor={id('address-pick')} className="text-xs">
@@ -228,8 +236,8 @@ export function ShipmentFields({ draft, index, customer, providers, zones, canEd
                         {error('address') && <p className="text-destructive text-xs">{error('address')}</p>}
                     </div>
 
-                    {/* عنوانٌ جديد لعميلٍ له بطاقة يُضاف إلى دفتره —
-                        إضافةً لا استبدالاً لعنوانه القائم. */}
+                    {/* A new address for a customer who has a card is added to their book — an
+                        addition, not a replacement of their existing address. */}
                     {customer && draft.customerAddressId === null && draft.address.trim() !== '' && (
                         <div className="space-y-2 rounded-md border border-dashed p-2">
                             <label className="flex cursor-pointer items-center gap-2 text-xs">
@@ -258,7 +266,7 @@ export function ShipmentFields({ draft, index, customer, providers, zones, canEd
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="none">بدون</SelectItem>
-                                    {/* الأحياء أولاً: الطريق الأغلب في نقطة البيع. */}
+                                    {/* Districts first: the most common route in the POS. */}
                                     {zones.map((zone) => (
                                         <SelectItem key={zone.id} value={String(zone.id)}>
                                             {zone.name}

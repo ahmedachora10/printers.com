@@ -41,8 +41,8 @@ class ResolveInvoiceAgentsAction
 
         return $ids->map(function (int $id) use ($agents, $branchId) {
             $agent = $agents->get($id);
-            // Terms come from the branch link — the same مندوب may carry a
-            // different rate in each branch they work with.
+            // Terms come from the branch link — the same agent may carry a different rate in each
+            // branch they work with.
             $terms = $agent?->termsForBranch($branchId);
 
             if (! $terms) {

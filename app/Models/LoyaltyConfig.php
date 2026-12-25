@@ -31,11 +31,12 @@ class LoyaltyConfig extends Model
     ];
 
     /**
-     * القيم الافتراضية مكرّرة هنا عمداً رغم وجودها على أعمدة الجدول: صفٌّ يُنشئه
-     * `firstOrCreate` يعود بخصائص **فارغة** في الذاكرة — قيم الجدول الافتراضية
-     * لا تُقرأ إلا بجلبٍ جديد. وكان أثر ذلك أن أول فاتورة مدفوعة في فرعٍ جديد لا
-     * تكسب نقاطاً إطلاقاً (`! $config->is_active` تصدق على null)، ولولا هذه
-     * القائمة لصارت حدود الفئات أصفاراً فاستحقّ كلُّ عميلٍ الفئة الذهبية.
+     * The defaults are deliberately repeated here even though they are on the table's columns: a
+     * row created by `firstOrCreate` comes back with **empty** attributes in memory — the table's
+     * defaults are only read by a fresh fetch. The effect was that the first paid invoice in a new
+     * branch earned no points at all (`! $config->is_active` holds for null), and without this list
+     * the tier thresholds would have become zeros, so every customer would have earned the gold
+     * tier.
      *
      * @var array<string, mixed>
      */
@@ -77,14 +78,14 @@ class LoyaltyConfig extends Model
     }
 
     /**
-     * الفئة التي يستحقها إنفاقٌ تراكميّ ما عند حدود هذا الفرع.
+     * The tier a cumulative spend earns under this branch's thresholds.
      *
-     * الاشتقاق الوحيد للفئة في النظام كلّه — يقرأه الاكتساب وكلا مساري السحب
-     * وأمرُ إعادة الاحتساب، فلا تتفرّق القاعدة على أربعة مواضع.
+     * The only derivation of the tier in the whole system — read by earning, both reversal paths
+     * and the recalculation command, so the rule is not scattered over four places.
      *
-     * بلوغ الحدّ يكفي (`>=`): من أنفق 500 يبلغ حدّ 500. والإنفاق يُقاس **شاملاً
-     * ضريبة القيمة المضافة** كما يقرؤه العميل على فاتورته — بخلاف النقاط التي
-     * تُحتسب صافيةً من الضريبة.
+     * Reaching the threshold is enough (`>=`): whoever spent 500 reaches a 500 threshold. Spend is
+     * measured **including VAT**, as the customer reads it on their invoice — unlike points, which
+     * are computed net of VAT.
      */
     public function tierForSpend(float $spend): CustomerTierEnum
     {

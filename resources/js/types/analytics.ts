@@ -15,7 +15,7 @@ export interface AnalyticsRankedRow {
     total: number;
 }
 
-/** تاسك 114 — ساعة إنشاء الفاتورة (0..23، بتوقيت الرياض) */
+/** Task 114 — the invoice's creation hour (0..23, Riyadh time) */
 export interface AnalyticsHourRow {
     hour: number;
     count: number;

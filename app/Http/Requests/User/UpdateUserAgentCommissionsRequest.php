@@ -9,7 +9,10 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/** عمولة المندوب على كل خدمة في فروعه — الوجه الآخر لـ UpdateAgentCommissionsRequest. */
+/**
+ * The agent's commission on each service in their branches — the other side of
+ * UpdateAgentCommissionsRequest.
+ */
 class UpdateUserAgentCommissionsRequest extends FormRequest
 {
     use ValidatesAgentCommissionTerms;

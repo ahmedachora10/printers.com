@@ -18,7 +18,7 @@ class CatalogPriceResource extends JsonResource
             'id' => $this->id,
             'subcategoryId' => $this->subcategory_id,
             'branchId' => $this->branch_id,
-            // Null branch = general price shown to every branch (تاسك 47).
+            // Null branch = general price shown to every branch (Task 47).
             'branchName' => $this->whenLoaded('branch', fn () => $this->branch?->name),
             'name' => $this->name,
             'minPrice' => (float) $this->min_price,

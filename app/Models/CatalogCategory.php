@@ -31,7 +31,7 @@ class CatalogCategory extends Model implements HasMedia
     }
 
     /**
-     * The owning branch, or null for a catalogue-wide category (تاسك 47).
+     * The owning branch, or null for a catalogue-wide category (Task 47).
      *
      * @return BelongsTo<Branch, $this>
      */
@@ -47,10 +47,9 @@ class CatalogCategory extends Model implements HasMedia
     }
 
     /**
-     * The rows one branch may read: its own plus every general one. A null
-     * branch narrows to the general rows alone (تاسك 47). The tree is additive
-     * — a branch adds to what it inherits and never hides it; only prices
-     * override, and they override by name.
+     * The rows one branch may read: its own plus every general one. A null branch narrows to the
+     * general rows alone (Task 47). The tree is additive — a branch adds to what it inherits and
+     * never hides it; only prices override, and they override by name.
      */
     public function scopeForBranch($query, ?int $branchId)
     {

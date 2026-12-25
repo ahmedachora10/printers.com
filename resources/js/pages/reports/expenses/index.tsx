@@ -57,7 +57,7 @@ interface Props {
     defaultDate: string;
     branches: { id: number; name: string }[];
     categories: { id: number; name: string }[];
-    /** تاسك 187 */
+    /** Task 187 */
     bankAccounts: { id: number; name: string }[];
     isSuperAdmin: boolean;
 }
@@ -192,7 +192,7 @@ export default function ExpenseReportIndex({
                         valueClass="text-amber-600"
                         hint={`من الكاشير ${formatCurrency(totals.cashTotal)} · بتحويل ${formatCurrency(totals.total - totals.cashTotal)}`}
                     />
-                    {/* تاسك 123: المصروف يُحتسب معتمداً أو غير معتمد، فيُقال كم منه ما زال قابلاً للتعديل. */}
+                    {/* Task 123: an expense counts whether approved or not, so it is stated how much of it is still editable. */}
                     <SummaryCard
                         icon={<Receipt className="size-4" />}
                         label="عدد العمليات"

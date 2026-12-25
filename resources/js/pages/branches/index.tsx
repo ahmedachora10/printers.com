@@ -25,7 +25,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'الفروع', href: '/branches' },
 ];
 
-/** تاسك 228: الأيام المتبقية بلون الاقتراب، أو المهلة، أو «منتهي». */
+/** Task 228: the days left in the color of their nearness, or the grace period, or "expired". */
 function SubscriptionCell({ branch }: { branch: Branch }) {
     const days = branch.subscriptionDaysLeft;
 
@@ -131,7 +131,8 @@ export default function BranchesIndex({ branches, cities, branchAdmins, filters 
                 key: 'isActive',
                 header: 'الحالة',
                 cell: (branch) => (
-                    // التجميد يطرد كل مستخدمي الفرع — يُؤكَّد؛ فكّه مباشر.
+                    // Freezing signs out all the branch's users — it is confirmed; unfreezing is
+                    // immediate.
                     <button onClick={() => (branch.isActive ? setFreezingBranch(branch) : handleToggleStatus(branch))} className="cursor-pointer">
                         {branch.isActive ? (
                             <Badge variant="outline" className="gap-1.5 border-green-200 bg-green-50 text-green-700">

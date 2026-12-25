@@ -24,7 +24,7 @@ const columns: ColumnDef<InvoiceMessageRow>[] = [
         header: 'الفاتورة',
         cell: (row) => (
             <div className="flex items-center gap-2">
-                {/* تاسك 219: من هنا يتنقّل بين الملاحظات لا الفواتير. */}
+                {/* Task 219: from here one navigates between notes, not invoices. */}
                 <Link href={`/invoices/service/${row.invoiceId}?from=messages`} className="font-medium hover:underline" dir="ltr">
                     {row.invoiceNumber}
                 </Link>
@@ -66,12 +66,12 @@ const columns: ColumnDef<InvoiceMessageRow>[] = [
     {
         key: 'actions',
         header: '',
-        // تاسك 221: الزرّ والصلاحية نفساهما في شاشة الفاتورة.
+        // Task 221: the same button and permission as on the invoice screen.
         cell: (row) => row.canClose && <ThreadCloseButton invoiceId={row.invoiceId} closedAt={row.closedAt} />,
     },
 ];
 
-/** تاسكات 209/220/223 — خيوط الملاحظات الداخلية، صفٌّ لكل فاتورة، الأحدث أولاً. */
+/** Tasks 209/220/223 — the internal notes' threads, one row per invoice, newest first. */
 export default function InvoiceMessages({ messages, filters, authors }: { messages: Paginated<InvoiceMessageRow>; filters: Filters; authors: FilterOption[] }) {
     const apply = (next: Filters) =>
         router.get(

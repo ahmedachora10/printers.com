@@ -28,8 +28,8 @@ class ServiceTemplate extends Model
     ];
 
     /**
-     * ترتيب العرض اليدوي ثم الاسم — نفس نطاق `CatalogCategory::scopeOrdered`
-     * حرفياً (تاسك 82). يسري حيث تُقرأ الخدمات كلها لا في شاشة الإدارة وحدها.
+     * Manual display order, then name — literally the same scope as `CatalogCategory::scopeOrdered`
+     * (Task 82). It applies wherever all services are read, not on the management screen alone.
      *
      * @param  Builder<$this>  $query
      * @return Builder<$this>
@@ -40,7 +40,8 @@ class ServiceTemplate extends Model
     }
 
     /**
-     * الفرع المالك للخدمة، أو null للخدمة العامة المتاحة لكل الفروع (تاسك 45).
+     * The branch owning the service, or null for a general service available to every branch (Task
+     * 45).
      *
      * @return BelongsTo<Branch, $this>
      */

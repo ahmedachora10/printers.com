@@ -19,9 +19,10 @@ use Spatie\Activitylog\Models\Activity;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 100 — المحادثة الداخلية على فاتورة الخدمات، بدل حقل التاسك 95 الذي
- * يُكتب فوقه: رسائل تتراكم، @ لدورٍ أو لشخص، تنبيه، غير مقروء، مرفقات، إغلاق،
- * وتعديل/حذف لمدير الفرع وحده — ولا شيء منها يصل ورقة العميل.
+ * Task 100 — the internal thread on a service invoice, instead of the Task 95 field that gets
+ * overwritten: messages that accumulate, an @ for a role or a person, a notification, unread,
+ * attachments, closing, and editing/deleting for the branch manager alone — and none of it reaches
+ * the customer's sheet.
  */
 function threadInvoice(int $branchId, int $userId, array $overrides = []): ServiceInvoice
 {
@@ -119,7 +120,7 @@ describe('Invoice internal thread', function () {
 
         ($this->post)($this->owner, ['body' => '@المحاسب راجع السعر', 'mentions' => ['role:accountant']])->assertRedirect();
 
-        // الإشارة إلى الدور تبلغ محاسب فرع الفاتورة وحده.
+        // Mentioning the role reaches the accountant of the invoice's branch alone.
         Notification::assertSentTo($this->accountant, InvoiceMessagePostedNotification::class);
         Notification::assertNotSentTo($this->foreignAccountant, InvoiceMessagePostedNotification::class);
         Notification::assertNotSentTo($this->owner, InvoiceMessagePostedNotification::class);
@@ -144,14 +145,15 @@ describe('Invoice internal thread', function () {
         $this->actingAs($this->accountant)->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page->where('items.data.0.unreadMessages', 2));
 
-        // فتح الفاتورة يطلب الخيط المؤجَّل، وقراءته تقدّم موضع القراءة.
+        // Opening the invoice requests the deferred thread, and reading it advances the read
+        // position.
         ($this->show)($this->accountant)->assertInertia(fn ($page) => $page
             ->loadDeferredProps('thread', fn ($page) => $page->where('thread.messages.1.isNew', true)));
 
         $this->actingAs($this->accountant)->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page->where('items.data.0.unreadMessages', 0));
 
-        // ورسائل المرء نفسه ليست غير مقروءة عليه.
+        // And one's own messages are not unread for them.
         $this->actingAs($this->owner)->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page->where('items.data.0.unreadMessages', 0));
     });
@@ -250,7 +252,8 @@ describe('Invoice internal thread', function () {
 
         expect($created->messages()->pluck('body')->all())->toBe(['داخلية', 'إضافة بعد التعديل']);
     });
-    // تاسك 208 — الرسالة الخاصة لمرسلها ومن أُرسلت إليه وحدهما، ولو كان الناظر مدير الفرع.
+    // Task 208 — a private message is for its sender and whoever it was sent to alone, even if the
+    // viewer is the branch manager.
     it('shows a private message to its sender and recipient only', function () {
         Notification::fake();
 
@@ -270,7 +273,8 @@ describe('Invoice internal thread', function () {
         ($this->show)($this->accountant)->assertInertia(fn ($page) => $page
             ->loadDeferredProps('thread', fn ($page) => $page->where('thread.messages.1.privateTo', 'مدير الفرع')));
 
-        // لا يُعدّ غير مقروء عند من لا يراها، ولا يُفرز به، ولا يُدار من خارجها.
+        // It is not counted as unread for whoever does not see it, is not filtered by it, and is
+        // not managed from outside it.
         $this->actingAs($this->owner)->get(route('invoices.index'))
             ->assertInertia(fn ($page) => $page->where('items.data.0.unreadMessages', 0));
         InvoiceMessage::whereKeyNot($private->id)->delete();
@@ -282,20 +286,22 @@ describe('Invoice internal thread', function () {
     it('lets a private message go to one employee, out of the invoice owner sight', function () {
         ($this->post)($this->branchAdmin, ['body' => 'لك وحدك', 'private_to' => "user:{$this->otherEmployee->id}"])->assertRedirect();
 
-        // المستلم يدخل الخيط مشاركاً فيراها؛ صاحب الفاتورة يرى الخيط بلا هذه الرسالة.
+        // The recipient enters the thread as a participant and so sees it; the invoice owner sees
+        // the thread without this message.
         ($this->show)($this->otherEmployee)->assertInertia(fn ($page) => $page
             ->loadDeferredProps('thread', fn ($page) => $page->has('thread.messages', 1)
                 ->where('thread.messages.0.body', 'لك وحدك')));
         ($this->show)($this->owner)->assertInertia(fn ($page) => $page
             ->loadDeferredProps('thread', fn ($page) => $page->has('thread.messages', 0)));
 
-        // قرار 30/10: مدير الفرع يرى كل الرسائل، والخاصة بين غيره كذلك.
+        // Decision of 30/10: the branch manager sees all messages, private ones between others
+        // included.
         ($this->post)($this->accountant, ['body' => 'بين المحاسب والموظف', 'private_to' => "user:{$this->otherEmployee->id}"]);
         ($this->show)($this->branchAdmin)->assertInertia(fn ($page) => $page
             ->loadDeferredProps('thread', fn ($page) => $page->has('thread.messages', 2)));
     });
 
-    // تاسك 209 — قائمة الملاحظات وحدها، بقاعدة الرؤية نفسها.
+    // Task 209 — the notes list alone, under the same visibility rule.
     it('lists the notes on their own, newest first, as each viewer may see them', function () {
         $colleague = threadInvoice($this->branch->id, $this->otherEmployee->id);
         ($this->post)($this->owner, ['body' => 'على فاتورتي']);
@@ -304,7 +310,7 @@ describe('Invoice internal thread', function () {
         $foreign = threadInvoice($this->elsewhere->id, $this->foreignAccountant->id);
         InvoiceMessage::create(['service_invoice_id' => $foreign->id, 'user_id' => $this->foreignAccountant->id, 'body' => 'فرع آخر']);
 
-        // تاسك 223: صفٌّ لكل فاتورة، وآخر رسالة فيها هي المعروضة.
+        // Task 223: a row per invoice, with its last message being the one shown.
         $this->actingAs($this->branchAdmin)->get(route('invoices.messages.index'))
             ->assertInertia(fn ($page) => $page->component('invoices/messages')
                 ->has('messages.data', 2)
@@ -313,7 +319,8 @@ describe('Invoice internal thread', function () {
                 ->where('messages.data.0.messageCount', 2)
                 ->where('messages.data.0.invoiceNumber', $this->invoice->invoice_number));
 
-        // الموظف يرى خيوط فواتيره وحدها، وبلا الخاصة التي ليست له — لا في العدد ولا آخرَ رسالة.
+        // The employee sees their own invoices' threads alone, and without private ones that are
+        // not theirs — neither in the count nor as the last message.
         $this->actingAs($this->owner)->get(route('invoices.messages.index'))
             ->assertInertia(fn ($page) => $page->has('messages.data', 1)
                 ->where('messages.data.0.body', 'على فاتورتي')
@@ -322,7 +329,7 @@ describe('Invoice internal thread', function () {
         $this->actingAs(threadStaff(Roles::AUDITOR, $this->branch->id))->get(route('invoices.messages.index'))->assertForbidden();
     });
 
-    // تاسك 220 — الفرز: الكاتب، القراءة للناظر، الإغلاق، التاريخ.
+    // Task 220 — filtering: the author, read state for the viewer, closing, the date.
     it('filters the notes list by author, read state, closed state and date', function () {
         $other = threadInvoice($this->branch->id, $this->owner->id, ['messages_closed_at' => now()]);
         ($this->post)($this->accountant, ['body' => 'سؤال المحاسب']);
@@ -334,7 +341,7 @@ describe('Invoice internal thread', function () {
         $list(['author' => $this->accountant->id])->assertInertia(fn ($page) => $page->has('messages.data', 1)
             ->where('messages.data.0.invoiceId', $this->invoice->id)
             ->where('messages.data.0.messageCount', 2));
-        // رسالة المحاسب نفسه ليست غير مقروءة عليه؛ ردّ الموظف بعدها كذلك.
+        // The accountant's own message is not unread for them; the employee's reply after it is.
         $list(['read' => 'unread'])->assertInertia(fn ($page) => $page->has('messages.data', 2)
             ->where('messages.data.1.invoiceId', $this->invoice->id)
             ->where('messages.data.1.unreadCount', 1));
@@ -351,7 +358,8 @@ describe('Invoice internal thread', function () {
             ->where('messages.data.0.invoiceId', $other->id));
     });
 
-    // تاسك 221 — إغلاق المحادثة من القائمة، بصلاحيته في شاشة الفاتورة.
+    // Task 221 — closing the thread from the list, with the same permission as on the invoice
+    // screen.
     it('lets the branch admin close a thread from the notes list', function () {
         ($this->post)($this->owner, ['body' => 'ملاحظة']);
 
@@ -364,7 +372,8 @@ describe('Invoice internal thread', function () {
         expect($this->invoice->refresh()->messages_closed_at)->not->toBeNull();
     });
 
-    // تاسك 219 — من قائمة الملاحظات يتنقّل على خيوطها بفلاترها، لا على الفواتير.
+    // Task 219 — from the notes list, navigation moves over its threads with its filters, not over
+    // the invoices.
     it('navigates between the notes list threads when opened from it', function () {
         $older = threadInvoice($this->branch->id, $this->owner->id);
         InvoiceMessage::create(['service_invoice_id' => $older->id, 'user_id' => $this->owner->id, 'body' => 'أقدم']);
@@ -379,17 +388,18 @@ describe('Invoice internal thread', function () {
                 ->where('neighbours.nextId', $older->id)
                 ->where('neighbours.fromMessages', true));
 
-        // الفلتر المحفوظ يحكم: بكاتبٍ واحد لا جار للفاتورة إلا خيوطه.
+        // The saved filter governs: with a single author, the invoice has no neighbour but their
+        // threads.
         $this->get(route('invoices.messages.index', ['author' => $this->accountant->id]));
         $this->get(route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id, 'from' => 'messages']))
             ->assertInertia(fn ($page) => $page->where('neighbours.prevId', $newest->id)->where('neighbours.nextId', null));
 
-        // بلا from يبقى تنقّل الفواتير.
+        // Without from, the invoices navigation stays.
         $this->get(route('invoices.show', ['type' => 'service', 'id' => $this->invoice->id]))
             ->assertInertia(fn ($page) => $page->missing('neighbours.fromMessages'));
     });
 
-    // تاسك 222 — عدّاد الخيوط غير المقروءة على «الملاحظات الداخلية».
+    // Task 222 — the unread threads counter on "internal notes".
     it('counts unread threads in the sidebar for whoever sees the notes list', function () {
         $counts = fn (User $user) => $this->actingAs($user)->get(route('dashboard'))->viewData('page')['props']['pendingCounts'];
 

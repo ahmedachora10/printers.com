@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-/** تاسك 135 — الاعتماد والتنفيذ نقرةٌ واحدة، فلا حالة «معتمد» وسيطة. */
+/** Task 135 — approval and execution are one click, so there is no intermediate "approved" status. */
 enum ReturnRequestStatusEnum: string
 {
     case PENDING = 'pending';

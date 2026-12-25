@@ -5,14 +5,16 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 93 — «الاحتفاظ ببيانات السائقين وشركات التوصيل واختيارهم من قائمة جاهزة».
+ * Task 93 — "keeping the data of drivers and delivery companies and choosing them from a ready
+ * list".
  *
- * كيانٌ مستقل لا مستخدمٌ في النظام: أكثر السائقين وشركات التوصيل بلا حساب،
- * وربطهم بـ`users` كان يفرض إنشاء حساباتٍ لا تُستعمل ولا تُسجَّل الدخول بها.
+ * An independent entity, not a system user: most drivers and delivery companies have no account,
+ * and tying them to `users` would have forced creating accounts that are never used or signed in
+ * to.
  *
- * `branch_id` **إلزاميّ**: العميل حسم أن لكل فرع سائقيه وأسعاره، فلا صفوفَ
- * عامّة ولا وراثةَ بين الفروع — بخلاف `payment_methods` التي يجوز فيها الصفّ
- * العامّ (تاسك 59).
+ * `branch_id` is **mandatory**: the client settled that each branch has its own drivers and prices,
+ * so there are no general rows and no inheritance between branches — unlike `payment_methods`,
+ * where a general row is allowed (Task 59).
  */
 return new class extends Migration
 {
@@ -29,8 +31,8 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            // فرعان قد يسمّيان سائقيهما بالاسم نفسه؛ ولا يجوز للفرع الواحد أن
-            // يكرّر اسماً فيلتبس المنتقي في نقطة البيع.
+            // Two branches may give their drivers the same name; a single branch may not repeat a
+            // name, or the POS picker becomes ambiguous.
             $table->unique(['name', 'branch_id']);
             $table->index(['branch_id', 'is_active']);
         });

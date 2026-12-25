@@ -20,8 +20,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * تاسك 135 — طلبات استرجاع الموظفين: تبويب في «المرتجعات». المحاسب ومدير
- * الفرع والمدير العام يعتمدون (باختيار طريقة الردّ) أو يرفضون؛ المراجع يطّلع.
+ * Task 135 — employee return requests: a tab in "refunds". The accountant, branch manager and super
+ * admin approve (choosing the refund method) or reject; the auditor looks on.
  */
 class InvoiceReturnRequestController extends Controller
 {
@@ -41,7 +41,7 @@ class InvoiceReturnRequestController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        // طرق الردّ لكل فرعٍ في الصفحة — تُختار في نافذة الاعتماد.
+        // Refund methods for each branch on the page — chosen in the approval dialog.
         $paymentMethods = Branch::query()
             ->whereIn('id', $requests->getCollection()->pluck('branch_id')->unique())
             ->get()

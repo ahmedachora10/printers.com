@@ -5,7 +5,7 @@ namespace App\Http\Requests\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** تاسك 273: قوالب ملصقات الباركود المحفوظة (أجوبة 17/12) — القائمة كاملةً في كل حفظ. */
+/** Task 273: saved barcode label templates (answers 17/12) — the whole list on every save. */
 class SaveBarcodeTemplatesRequest extends FormRequest
 {
     public function authorize(): bool

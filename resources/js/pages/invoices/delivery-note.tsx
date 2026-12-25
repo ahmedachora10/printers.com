@@ -6,14 +6,15 @@ import { Printer } from 'lucide-react';
 import { useEffect } from 'react';
 
 /**
- * تاسك 93 — «بيان توصيل»: الورقة التي تُسلَّم للسائق.
+ * Task 93 — the delivery note: the sheet handed to the driver.
  *
- * تحمل ما يوصله إلى الباب ويُسلّم به الطلب، **ولا تحمل سعر بندٍ ولا عمولة**:
- * السائق طرفٌ خارجيّ لا يرى ما باع به المركز. والخادم لا يرسل تلك الأرقام
- * أصلاً، فالحجب في المصدر لا في العرض.
+ * It carries what gets them to the door and what the order is handed over with, **and carries no
+ * item price and no commission**: the driver is an outside party who does not see what the center
+ * sold for. The server does not send those numbers at all, so the withholding is at the source, not
+ * in the display.
  *
- * صفحةٌ عارية خارج قالب التطبيق كسائر أوراق الطباعة، فلا تحتاج حيلة إخفاءٍ
- * في `@media print` — لا شريط جانبيّ يُخفى.
+ * A bare page outside the application layout like the other print sheets, so it needs no hiding
+ * trick in `@media print` — there is no sidebar to hide.
  */
 interface DeliveryNoteLine {
     name: string;
@@ -81,7 +82,7 @@ export default function DeliveryNote({ note, branch }: Props) {
                 {note.deliveryAt && <Row label="موعد التسليم" value={formatDateTime(note.deliveryAt)} />}
             </div>
 
-            {/* العميل — الاسم والجوال والعنوان: ما يبلغ به السائق الباب. */}
+            {/* The customer — name, mobile and address: what gets the driver to the door. */}
             <div className="mt-3 space-y-1 border-t border-dashed border-black pt-2 text-xs">
                 <p className="font-bold">بيانات العميل</p>
                 {note.customerName && <Row label="الاسم" value={note.customerName} />}
@@ -103,7 +104,7 @@ export default function DeliveryNote({ note, branch }: Props) {
                 {note.distanceKm !== null && <Row label="المسافة" value={`${formatQty(note.distanceKm)} كم`} />}
             </div>
 
-            {/* البنود بأسمائها وكمّياتها وحدها — بلا سعرٍ ولا إجمالي. */}
+            {/* The lines by name and quantity only — no price and no total. */}
             <div className="mt-3 border-t border-dashed border-black pt-2">
                 <p className="mb-1 text-xs font-bold">محتويات الطلب</p>
                 <table className="w-full text-xs">
@@ -144,7 +145,7 @@ export default function DeliveryNote({ note, branch }: Props) {
                 </div>
             </div>
 
-            {/* ملاحظة العميل تفيد السائق: رقم الطابق، بوابة، وقت مناسب… */}
+            {/* The customer's note helps the driver: a floor number, a gate, a suitable time… */}
             {note.notes && (
                 <div className="mt-3 border-t border-dashed border-black pt-2 text-xs">
                     <p className="font-bold">ملاحظات</p>

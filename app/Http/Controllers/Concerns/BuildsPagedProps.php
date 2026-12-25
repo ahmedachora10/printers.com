@@ -5,18 +5,18 @@ namespace App\Http\Controllers\Concerns;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
- * شكلٌ واحد للجداول المرقَّمة التي تُمرَّر إلى صفحات Inertia: `{ data, meta }`.
+ * One shape for paginated tables passed to Inertia pages: `{ data, meta }`.
  *
- * الصفحة الواحدة قد تحمل أكثر من جدول، ولكلٍّ اسمُ صفحته (page، invoicePage، …)
- * حتى لا يُرجع التنقّل في أحدها الآخرَ إلى أوّله. ومنها ما لا يقوم على مُرقِّم
- * قاعدة بيانات أصلاً — كجدولٍ يُقسَّم في الذاكرة — فيبني بياناته بنفسه ويستعير
- * `pageMeta()` وحدها، ليقرأ الطرف الآخر شكلاً واحداً مهما اختلف المصدر.
+ * A single page may hold more than one table, each with its own page name (page, invoicePage, …) so
+ * navigating one does not send another back to its start. Some do not rest on a database paginator
+ * at all — such as a table sliced in memory — so they build their own data and borrow `pageMeta()`
+ * alone, letting the other side read one shape whatever the source.
  */
 trait BuildsPagedProps
 {
     /**
      * @param  LengthAwarePaginator<int, mixed>  $paginator
-     * @param  (callable(mixed): array<string, mixed>)|null  $map  تحويل كل صف إلى شكله المعروض
+     * @param  (callable(mixed): array<string, mixed>)|null  $map  Converts each row to its display shape
      * @return array{data: list<mixed>, meta: array<string, int|null>}
      */
     protected function pagedProp(LengthAwarePaginator $paginator, ?callable $map = null): array
@@ -35,9 +35,9 @@ trait BuildsPagedProps
     }
 
     /**
-     * تاسك 78: `from` و`to` جزءٌ من الترويسة لا تخمينٌ في الواجهة — سطر «عرض
-     * س‑ص من أصل ع» كان يُعيد حسابهما بحجم صفحةٍ مفترض فيكذب في كل شاشة لا
-     * تصفّح بذلك الحجم. صفحةٌ بلا نتائج تعيد null لا صفراً.
+     * Task 78: `from` and `to` are part of the header rather than a guess in the UI — the "showing
+     * x–y of z" line used to recompute them with an assumed page size and lied on every screen not
+     * paginating by it. An empty page returns null, not zero.
      *
      * @return array<string, int|null>
      */

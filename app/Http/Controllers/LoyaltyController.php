@@ -23,15 +23,15 @@ class LoyaltyController extends Controller
     private const BRANCHES_PER_PAGE = 10;
 
     /**
-     * لوحة برنامج الولاء.
+     * The loyalty program dashboard.
      *
-     * الإعدادات تُحفظ لكل فرع على حدة، فلا معنى لبطاقة «معدل الاكتساب» واحدة على
-     * مستوى الشبكة: السوبر أدمن يرى الأرقام مجموعةً عبر الفروع مع جدولٍ يقارن
-     * إعدادات كل فرع، وله أن يختار فرعاً بعينه فتصير الشاشة كما يراها مديره. ومن
-     * سواه مربوطٌ بفرعه كما كان.
+     * Settings are kept per branch, so a single "earning rate" card for the whole network makes no
+     * sense: the super admin sees figures summed across branches with a table comparing each one's
+     * settings, and may pick one branch to see the screen as its manager does. Everyone else is
+     * tied to their branch as before.
      *
-     * الجدولان يُرقَّمان صفحاتٍ باسمين مختلفين (page و branchPage) فلا يحرّك
-     * أحدهما الآخر، ويحملان معهما فلتر الفرع فلا يضيع عند التنقّل.
+     * The two tables paginate under different names (page and branchPage) so neither moves the
+     * other, and carry the branch filter with them so it is not lost while navigating.
      */
     public function index(Request $request): Response
     {
@@ -44,18 +44,18 @@ class LoyaltyController extends Controller
 
         $config = $branchId !== null ? LoyaltyConfig::forBranch($branchId) : null;
 
-        // قائمة الفروع تخدم أمرين — قائمة الاختيار وجدول المقارنة — فتُقرأ مرة
-        // واحدة وتُمرَّر إلى من يحتاجها.
+        // The branch list serves two purposes — the picker and the comparison table — so it is read
+        // once and passed to whoever needs it.
         $branches = $isSuper
             ? Branch::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
             : new Collection;
 
-        // المستوى والنقاط لكل فرع: تُعدّ حسابات العملاء في الفروع.
+        // Tier and points are per branch: the customers' branch accounts are counted.
         $customers = fn () => CustomerBranch::query()
             ->whereHas('customer')
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            // السوبر أدمن بلا فرع محدَّد يرى الشبكة كلها؛ ومن سواه بلا فرع (حالة
-            // لا ينبغي أن تقع) لا يرى شيئاً بدل أن يرى كل شيء.
+            // A super admin without a chosen branch sees the whole network; anyone else without a
+            // branch (which should not happen) sees nothing rather than everything.
             ->when(! $isSuper && $branchId === null, fn ($q) => $q->whereRaw('1 = 0'));
 
         $tierCounts = $customers()
@@ -69,13 +69,14 @@ class LoyaltyController extends Controller
             'count' => (int) ($tierCounts[$tier->value] ?? 0),
         ])->values();
 
-        // مجموع النقاط وعدد العملاء في استعلام واحد بدل استعلامين.
+        // The points total and the customer count in one query instead of two.
         $totals = $customers()
             ->selectRaw('COALESCE(SUM(points_balance), 0) as points, COUNT(*) as customers')
             ->first();
 
         return Inertia::render('loyalty/index', [
-            // بلا فرع محدَّد لا توجد إعدادات واحدة تُعرض — الجدول أدناه يقوم مقامها.
+            // Without a chosen branch there is no single set of settings to show — the table below
+            // takes its place.
             'config' => $config ? [
                 'active' => (bool) $config->is_active,
                 'earningRate' => (float) $config->earning_rate,
@@ -90,7 +91,7 @@ class LoyaltyController extends Controller
             'branchConfigs' => $isSuper && $branchId === null
                 ? $this->branchConfigs($request, $branches)
                 : ['data' => [], 'meta' => null],
-            // عدّاد البطاقة يُحسب على الشبكة كلها لا على صفحة الجدول المعروضة.
+            // The card's counter is computed over the whole network, not the displayed table page.
             'branchSummary' => $isSuper && $branchId === null
                 ? ['total' => $branches->count(), 'active' => $this->activeBranchCount($branches)]
                 : null,
@@ -101,7 +102,7 @@ class LoyaltyController extends Controller
     }
 
     /**
-     * سجلّ حركات النقاط، مرقَّم الصفحات.
+     * The points movement log, paginated.
      *
      * @return array{data: list<array<string, mixed>>, meta: array<string, int>}
      */
@@ -128,12 +129,12 @@ class LoyaltyController extends Controller
     }
 
     /**
-     * إعدادات الولاء لكل فرع نشط، ومعها نقاطه القائمة — الشاشةُ المقارِنة التي
-     * يفتح عليها السوبر أدمن. الفرع الذي لم يُنشأ له صفُّ إعدادات بعد يُعرض
-     * بالقيم الافتراضية (البرنامج مُفعَّل بمعدلاته الأولى) لا بأصفار مضلّلة.
+     * Loyalty settings for each active branch with its standing points — the comparison screen the
+     * super admin opens on. A branch with no settings row yet is shown with the defaults (program
+     * enabled at its initial rates), not with misleading zeros.
      *
-     * الفروع محمّلة سلفاً لقائمة الاختيار، فالتقسيم يجري عليها في الذاكرة ولا
-     * يُعاد استعلامها؛ ولا يُسأل عن الإعدادات والنقاط إلا لفروع الصفحة المعروضة.
+     * The branches are already loaded for the picker, so they are paginated in memory without
+     * querying again; settings and points are only requested for the displayed page's branches.
      *
      * @param  Collection<int, Branch>  $branches
      * @return array{data: list<array<string, mixed>>, meta: array<string, int>}
@@ -179,8 +180,8 @@ class LoyaltyController extends Controller
     }
 
     /**
-     * عدد الفروع التي يعمل فيها برنامج الولاء. الفرع الذي لا صفَّ إعدادات له بعد
-     * يعمل بالافتراضي (مُفعَّل)، فالمطروح هو المُوقَف صراحةً وحده.
+     * The number of branches where the loyalty program runs. A branch with no settings row yet runs
+     * on the default (enabled), so only those explicitly stopped are subtracted.
      *
      * @param  Collection<int, Branch>  $branches
      */

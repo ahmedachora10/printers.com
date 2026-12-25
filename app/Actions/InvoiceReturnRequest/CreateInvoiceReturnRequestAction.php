@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * تاسك 135 — الموظف لا يُرجع فاتورةً حُصِّل منها مبلغ بنفسه: يرفع طلباً، ولا
- * تتغيّر الفاتورة حتى يعتمده المحاسب أو الإدارة.
+ * Task 135 — an employee does not return an invoice with collected money themselves: they raise a
+ * request, and the invoice does not change until the accountant or management approves it.
  */
 class CreateInvoiceReturnRequestAction
 {

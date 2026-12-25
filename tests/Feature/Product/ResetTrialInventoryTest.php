@@ -15,7 +15,10 @@ use Illuminate\Support\Facades\Notification;
 
 uses(RefreshDatabase::class);
 
-/** السؤال 3: المخزون الحالي تجريبي — يُصفَّر ولا يُحذف من دفتره شيء. */
+/**
+ * Question 3: the current stock is a trial one — it is zeroed and nothing is deleted from its
+ * ledger.
+ */
 describe('inventory:reset-trial', function () {
     beforeEach(function () {
         $this->seed(RolesAndPermissionsSeeder::class);
@@ -76,7 +79,7 @@ describe('inventory:reset-trial', function () {
             ->and(Product::withTrashed()->find($unused->id)->current_stock)->toEqual(0)
             ->and(Product::find($unused->id))->toBeNull()
             ->and(Product::withTrashed()->find($negative->id)->current_stock)->toEqual(0)
-            // لا حذف من الدفتر: ثلاث تسويات تُضاف فوق ما كان.
+            // No deletion from the ledger: three adjustments are added on top of what was there.
             ->and(StockMovement::count())->toBe($ledgerBefore + 3)
             ->and(StockMovement::where('notes', 'تصفير مخزون تجريبي')->where('created_by', $this->superAdmin->id)->count())->toBe(3);
 

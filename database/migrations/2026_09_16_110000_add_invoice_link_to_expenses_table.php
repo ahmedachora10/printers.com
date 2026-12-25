@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 112 — ربط المصروف بفاتورة خدمات. والمرفق صار Media Library، فيُحذف
-     * `receipt_path` الذي لم يكتبه شيءٌ منذ M16 — إلا إن وُجدت فيه بيانات.
+     * Task 112 — linking an expense to a service invoice. The attachment moved to Media Library, so
+     * `receipt_path`, which nothing has written since M16, is dropped — unless it holds data.
      */
     public function up(): void
     {

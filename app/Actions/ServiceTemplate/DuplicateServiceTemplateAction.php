@@ -10,15 +10,16 @@ use App\Models\UserService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * تاسك 83: نسخةٌ كاملة من القالب — بفروعه وشروط كلٍّ منها وعمولات موظفيه.
+ * Task 83: a full copy of the template — with its branches, each one's terms and its employees'
+ * commissions.
  *
- * الحاجة من اللقطة نفسها: ثمانية أسطر «استاند رول آب» لا تختلف إلا في المقاس
- * داخل الاسم، وكلّها مربوطة بثلاثة فروع. فالمُعفى منه إعادةُ الربط وشروطه، لا
- * كتابةُ الاسم — ولذلك تبدأ النسخة **غير نشطة** ويُطالَب المستخدم بتسميتها.
+ * The need comes from the screenshot itself: eight "roll-up stand" rows differing only in the size
+ * inside the name, all linked to three branches. What it spares is relinking and its terms, not
+ * typing the name — so the copy starts **inactive** and the user is asked to name it.
  */
 class DuplicateServiceTemplateAction
 {
-    /** اللاحقة التي تميّز النسخة، ويُلحق بها رقمٌ عند تكرار التكرار. */
+    /** The suffix that marks a copy, with a number appended when copied repeatedly. */
     private const SUFFIX = '— نسخة';
 
     public function handle(ServiceTemplate $template): ServiceTemplate
@@ -26,9 +27,10 @@ class DuplicateServiceTemplateAction
         return DB::transaction(function () use ($template): ServiceTemplate {
             $copy = $template->replicate(['created_at', 'updated_at']);
             $copy->name = $this->availableName($template->name);
-            // غير نشطة عمداً: نسخةٌ اسمها «… — نسخة» لا تظهر في نقطة البيع.
+            // Inactive on purpose: a copy named "… — copy" does not show in the POS.
             $copy->is_active = false;
-            // ترتيبُ الأصل نفسه، فتقع النسخة بجواره لا في ذيل القائمة (تاسك 82).
+            // The same order as the original, so the copy lands next to it rather than at the end
+            // of the list (Task 82).
             $copy->save();
 
             foreach ($template->branches()->get() as $branch) {
@@ -64,12 +66,13 @@ class DuplicateServiceTemplateAction
     }
 
     /**
-     * عمولات الموظفين تُنسخ كما هي: النسخة توأمُ الأصل وموظفوها موظفوه.
+     * Employee commissions are copied as is: the copy is the original's twin and its employees are
+     * the same.
      *
-     * ⚠️ ولا تُستدعى هنا {@see SeedUserServiceCommissionsAction}
-     * (تاسك 85): تلك تكتب العمولة الأساسية لكل موظفي الفرع عند **خدمةٍ جديدة**،
-     * وهنا موظفٌ بلا صفٍّ في الأصل استُثني عمداً — فيبقى مستثنى في التوأم بدل
-     * أن يكسب نسبةً لم يكسبها على الأصل.
+     * ⚠️ {@see SeedUserServiceCommissionsAction} (Task 85) is not called here: that one writes the
+     * base commission for all branch employees on a **new service**, whereas here an employee
+     * without a row on the original was excluded on purpose — so they stay excluded on the twin
+     * instead of gaining a rate they never had on the original.
      */
     private function copyEmployeeRates(int $sourceBranchServiceId, int $newBranchServiceId): void
     {
@@ -90,7 +93,7 @@ class DuplicateServiceTemplateAction
         }
     }
 
-    /** تاسك 153: وعمولات المناديب المحدَّدة كذلك — التوأم يقفل ما قفله الأصل. */
+    /** Task 153: and the set agent commissions too — the twin locks what the original locked. */
     private function copyAgentRates(int $sourceBranchServiceId, int $newBranchServiceId): void
     {
         $rows = AgentService::query()
@@ -112,8 +115,8 @@ class DuplicateServiceTemplateAction
     }
 
     /**
-     * «الاسم — نسخة»، فإن كان محجوزاً فـ«— نسخة 2» وهكذا. لا قيد تفرّد في
-     * القاعدة، لكن اسمين متطابقين في شاشةٍ واحدة عطبٌ بحدّ ذاته.
+     * "Name — copy", and if taken then "— copy 2" and so on. There is no unique constraint in the
+     * database, but two identical names on one screen are a defect in themselves.
      */
     private function availableName(string $name): string
     {

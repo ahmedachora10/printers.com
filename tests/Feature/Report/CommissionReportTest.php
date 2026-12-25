@@ -17,8 +17,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * سطر خدمة للتقرير؛ و`agent_commission_amount` (إن وُجد) يصير صاحب عمولةٍ بذلك
- * المبلغ على السطر — تاسك 251 نقل العمولة من عمود السطر إلى صفوفها.
+ * A service line for the report; and `agent_commission_amount` (if present) becomes a commission
+ * owner with that amount on the line — Task 251 moved the commission from the line's column to its
+ * own rows.
  */
 function reportServiceLine(array $attrs): ServiceInvoiceLine
 {
@@ -53,8 +54,8 @@ function ledgerLine(User $user, Branch $branch, array $ledger = [], array $lineO
         'total_amount' => 115,
         'employee_commission' => 10,
         'status' => 'paid',
-        // A paid invoice always carries paid_at in the real flow, and the
-        // للعمولات column reads the range off it.
+        // A paid invoice always carries paid_at in the real flow, and the "for commissions" column
+        // reads the range off it.
         'paid_at' => now(),
     ]);
 
@@ -179,14 +180,15 @@ describe('Employee Commission Report', function () {
             );
     });
 
-    // تاسك 206 — حصة المساعد إيرادٌ له لا سالبٌ مستقل، والفاتورة تُعدّ له ومرة واحدة للشركة.
+    // Task 206 — the helper's share is revenue for them, not a separate negative, and the invoice
+    // is counted for them and once for the company.
     it('credits a helper with their share of the revenue and the invoice', function () {
         $helper = User::factory()->create(['branch_id' => $this->branch->id]);
         $helper->addRole(Roles::EMPLOYEE->value);
 
         $owner = ledgerLine($this->employee, $this->branch);
         $invoice = ServiceInvoiceLine::findOrFail($owner->invoice_line_id)->invoice;
-        // 50 صافية = 57.50 شاملة الضريبة = نصف الفاتورة (115).
+        // 50 net = 57.50 including VAT = half the invoice (115).
         $share = $invoice->helpers()->create([
             'user_id' => $helper->id, 'branch_service_id' => BranchService::query()->insertGetId(['branch_id' => $this->branch->id, 'service_template_id' => ServiceTemplate::factory()->create()->id, 'base_commission_pct' => 0, 'max_discount_pct' => 0, 'is_active' => true]), 'service_name' => 'تصميم',
             'share_type' => 'amount', 'share_value' => 57.5, 'share_net' => 50,
@@ -212,7 +214,7 @@ describe('Employee Commission Report', function () {
                     == [$this->employee->id => 57.5, $helper->id => 57.5]));
     });
 
-    // ── RETURNED INVOICES (تاسك 10) ────────────────────────────────
+    // ── RETURNED INVOICES (Task 10) ────────────────────────────────
 
     it('drops the unpaid commission of a returned invoice from المستحق, whatever the window', function () {
         $kept = ledgerLine($this->employee, $this->branch, ['amount' => 20]);
@@ -250,8 +252,8 @@ describe('Employee Commission Report', function () {
 
         ServiceInvoiceLine::find($paid->invoice_line_id)->invoice->update(['status' => 'returned']);
 
-        // That money left the till and is never clawed back (M14), so it must stay
-        // in "المصروف" — only the outstanding side of a return disappears.
+        // That money left the till and is never clawed back (M14), so it must stay in "paid out" —
+        // only the outstanding side of a return disappears.
         $this->actingAs($this->superAdmin)
             ->get(route('reports.commissions'))
             ->assertInertia(fn ($page) => $page
@@ -405,7 +407,7 @@ describe('Employee Commission Report', function () {
                 ->where('byDay.2.earned', 0));
     });
 
-    // ── AGENT LINE COMMISSIONS («للعمولات») ────────────────────────
+    // ── AGENT LINE COMMISSIONS ("for commissions") ────────────────────────
 
     it('sums agent line-commissions per employee without touching their own total', function () {
         ledgerLine($this->employee, $this->branch, ['amount' => 30], ['agent_commission_amount' => 12.5]);
@@ -431,7 +433,7 @@ describe('Employee Commission Report', function () {
     });
 
     it('lists an employee whose invoices only earned agent commissions', function () {
-        // An invoice with no ledger row of its own: all of it went to the مندوب.
+        // An invoice with no ledger row of its own: all of it went to the agent.
         $invoice = ServiceInvoice::create([
             'invoice_number' => 'SINV-TST-AGENTONLY',
             'branch_id' => $this->branch->id,
@@ -496,7 +498,8 @@ describe('Employee Commission Report', function () {
     });
 
     it('adds revenue, VAT, invoice count and the after-materials total per day (task 133)', function () {
-        // مثال العميل: فاتورة 1000 شاملة الضريبة ببندين، خامات 25، خارجية 50 ⇒ 925.
+        // The client's example: an invoice of 1000 including VAT with two items, materials 25,
+        // external 50 ⇒ 925.
         $invoice = ServiceInvoice::create([
             'invoice_number' => 'SINV-TST-133',
             'branch_id' => $this->branch->id,
@@ -623,7 +626,7 @@ describe('Employee Commission Report', function () {
                 ->where('byDay.0.revenue', 1000)
                 ->where('byDay.0.invoiceCount', 1)
                 ->where('byDay.0.collected', 300)
-                // ضريبة الدفعة بنسبتها: 300 × 130.43 ÷ 1000.
+                // The payment's VAT by its proportion: 300 × 130.43 ÷ 1000.
                 ->where('byDay.0.vat', 39.13)
                 ->where('byDay.1.revenue', 0)
                 ->where('byDay.1.invoiceCount', 0)
@@ -688,7 +691,7 @@ describe('Employee Commission Report', function () {
                 ->where('byDay.0.revenue', 400)
                 ->where('summary.0.revenue', 400)
                 ->where('totals.revenue', 400)
-                // «المحصّل» is what came in — refunds are not taken off it.
+                // "Collected" is what came in — refunds are not taken off it.
                 ->where('totals.collected', 500));
     });
 

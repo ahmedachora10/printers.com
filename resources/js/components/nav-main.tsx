@@ -36,8 +36,8 @@ function isActivePath(itemUrl: string, currentPath: string): boolean {
     return currentPath === itemPath || currentPath.startsWith(itemPath + '/');
 }
 
-// تاسك 196: عدد المعلّق على البند، ووجهته ما دام عليه معلّق — الطابور نفسه
-// (مصفّىً إن لزم) لا الشاشة الافتراضية التي قد لا تُظهره.
+// Task 196: the count of what is pending on the item, and its destination while something is
+// pending — the queue itself (filtered if needed), not the default screen, which may not show it.
 function usePending() {
     const counts = usePage<SharedData>().props.pendingCounts ?? {};
     const countOf = (item: NavItem) => (item.pending ? (counts[item.pending.key] ?? 0) : 0);
@@ -151,7 +151,7 @@ function NavGroupDropdown({ group, currentPath }: { group: NavGroup; currentPath
                     <SidebarMenuButton tooltip={label} isActive={containsActive && !open}>
                         {Icon && <Icon />}
                         <span className="flex-1 truncate">{label}</span>
-                        {/* مطويّةً تجمع عدد بنودها — وإلا ضاع العدّاد داخلها. */}
+                        {/* When collapsed it sums its items' counts — otherwise the counter would be lost inside it. */}
                         <PendingBadge count={open ? 0 : groupCount} />
                         <ChevronDown className="transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
                     </SidebarMenuButton>

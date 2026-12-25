@@ -4,7 +4,10 @@ namespace App\Notifications;
 
 use Illuminate\Notifications\Notification;
 
-/** ملف ZIP كبير بُني في الطابور (BuildMediaZipJob): جاهزٌ برابطه، أو تعذّر بلا رابط. */
+/**
+ * A large ZIP file built in the queue (BuildMediaZipJob): ready with its link, or failed without a
+ * link.
+ */
 class MediaZipReadyNotification extends Notification
 {
     public const TYPE = 'media_zip_ready';

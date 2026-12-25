@@ -28,7 +28,7 @@ class StoreIncentivePlanRequest extends FormRequest
             'period_month' => ['required', 'integer', 'between:1,12'],
             'period_year' => ['required', 'integer', 'between:2020,2100'],
             'bonus_type' => ['required', Rule::enum(IncentiveBonusTypeEnum::class)],
-            // تاسك 105: الهدف والمكافأة صارا شرائح؛ أدناها يُنسخ إلى target_amount.
+            // Task 105: target and bonus became tiers; the lowest is copied to target_amount.
             'tiers' => ['required', 'array', 'min:1', 'max:10'],
             'tiers.*.threshold' => ['required', 'numeric', 'min:0.01'],
             'tiers.*.value' => ['required', 'numeric', 'min:0'],
@@ -37,8 +37,8 @@ class StoreIncentivePlanRequest extends FormRequest
     }
 
     /**
-     * العتبات بلا تكرار، والمكافأة تصعد مع العتبة — شريحةٌ أعلى بمكافأةٍ لا تزيد
-     * لا معنى لها. الترتيب المُدخل لا يهمّ؛ النموذج يرتّب بالعتبة.
+     * Thresholds do not repeat, and the bonus rises with the threshold — a higher tier with no
+     * higher bonus makes no sense. The entry order does not matter; the form sorts by threshold.
      *
      * @return array<int, callable>
      */

@@ -5,13 +5,14 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 67: كمية سطر طلب الشراء الداخلي تتبع وحدة المنتج — قطعة أو متر مربع.
+ * Task 67: an internal purchase request line's quantity follows the product's unit — a piece or a
+ * square meter.
  *
- * هجرة 2026_08_20_100000 حوّلت كل كميات المخزون إلى `DECIMAL(12,2)` وتخطّت
- * طلبات الشراء الداخلية وحدها (سبقتها بأسبوعين)، فبقي `qty` عدداً صحيحاً يبتر
- * «7.1 م²» إلى 7 صامتاً. وهنا يُوسَّع النوع، ويُلتقط `is_sqm` **لقطةً** وقت
- * الطلب لا قراءةً حيّة من المنتج: تصنيف المنتج قد يتبدّل لاحقاً، والطلب القديم
- * يبقى مقروءاً بالوحدة التي كُتب بها.
+ * Migration 2026_08_20_100000 turned all stock quantities into `DECIMAL(12,2)` and skipped internal
+ * purchase requests alone (they preceded it by two weeks), so `qty` stayed an integer that silently
+ * cut "7.1 m²" to 7. Here the type is widened, and `is_sqm` is captured as **a snapshot** at
+ * request time rather than read live from the product: the product's classification may change
+ * later, and an old request stays readable in the unit it was written in.
  */
 return new class extends Migration
 {

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * تسجيل دفعات الفاتورة (عربون + دفعات لاحقة) لكلا نوعي الفواتير.
+ * Records invoice payments (deposit + later ones) for both invoice types.
  */
 class InvoicePaymentController extends Controller
 {
@@ -28,7 +28,8 @@ class InvoicePaymentController extends Controller
     {
         $invoice = $this->resolveInvoice($type, $id);
         Gate::authorize('recordPayment', $invoice);
-        // رسم توصيلٍ يُحصَّل على فاتورةٍ معتمدة لا يعيد إشعار اعتمادها.
+        // A delivery fee collected on an approved invoice does not resend its approval
+        // notification.
         $wasPaid = $invoice->status === InvoiceStatusEnum::PAID;
 
         $payment = $action->handle(
@@ -54,7 +55,8 @@ class InvoicePaymentController extends Controller
     }
 
     /**
-     * خصمٌ إضافي بلا دفعة — قد يُغلق الفاتورة إن كان المحصَّل قد غطّى ما بعده.
+     * An extra discount without a payment — it may close the invoice if the collected amount
+     * already covers what is left.
      */
     public function discount(StoreInvoiceDiscountRequest $request, string $type, int $id, RecordInvoicePaymentAction $action): RedirectResponse
     {
@@ -74,9 +76,9 @@ class InvoicePaymentController extends Controller
     }
 
     /**
-     * اكتمل السداد: يُبلَّغ الموظف صاحب الفاتورة كما لو اعتمدها المحاسب دفعةً
-     * واحدة. الـ Action يرفض أي دفعة أو خصم على فاتورة مسدَّدة، فلا يمرّ هذا
-     * الفرع إلا مرة واحدة لكل فاتورة.
+     * Fully settled: the employee owning the invoice is notified as if the accountant had approved
+     * it in one go. The Action refuses any payment or discount on a paid invoice, so this branch
+     * runs only once per invoice.
      */
     private function notifyIfSettled(ProductInvoice|ServiceInvoice $invoice): void
     {

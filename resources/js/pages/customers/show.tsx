@@ -135,7 +135,7 @@ export default function CustomerShow({
     }
 
     const [tierOpen, setTierOpen] = useState(false);
-    // المستوى لكل فرع: عميل عدّة فروع يختار السوبر أدمن فرعه.
+    // The tier is per branch: for a customer of several branches the super admin picks the branch.
     const tierBranches = (customer.branches?.length ?? 0) > 1 ? customer.branches! : [];
     const tierForm = useForm({
         branch_id: '' as string,
@@ -157,8 +157,8 @@ export default function CustomerShow({
         });
     }
 
-    // لكل جدول اسم صفحته، والمعاملات تُبنى كاملةً في كل تنقّل فلا تسقط صفحة
-    // الجدول الآخر من الرابط.
+    // Each table has its own page name, and the parameters are built in full on every navigation,
+    // so the other table's page is not dropped from the link.
     function goToPage(key: 'loyaltyPage' | 'invoicePage', page: number) {
         const params: Record<string, string> = {
             loyaltyPage: String(loyaltyHistory.meta.current_page),
@@ -174,10 +174,10 @@ export default function CustomerShow({
         });
     }
 
-    // المحرّك يشتقّ المستوى من الإنفاق التراكمي عند كل فاتورة مسدَّدة — صعوداً
-    // وهبوطاً معاً بعد تصحيح 20/08/2026 — فأيّ تعديل يدويٍّ يخالف ما يستحقّه
-    // إنفاقه يُنقَض عند أول اكتساب، لا التنزيل وحده. نحذّر منه هنا، ونتيح
-    // تصحيح الإنفاق في النموذج نفسه.
+    // The engine derives the tier from cumulative spend at every settled invoice — both up and down
+    // since the correction of 20/08/2026 — so any manual edit that departs from what their spend
+    // earns is undone at the first earning, not a downgrade alone. We warn about it here, and allow
+    // correcting the spend in the same form.
     const isOverride = tierForm.data.tier !== customer.tier.value;
 
     const creditUsedPct =
@@ -232,7 +232,7 @@ export default function CustomerShow({
                                     <span className="text-sm text-muted-foreground">{customer.email}</span>
                                 )}
                             </div>
-                            {/* السوبر أدمن: حساب العميل في كل فرع من فروعه */}
+                            {/* The super admin: the customer's account in each of their branches */}
                             {customer.branches && customer.branches.length > 0 && (
                                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
                                     <span className="text-muted-foreground">الفروع:</span>

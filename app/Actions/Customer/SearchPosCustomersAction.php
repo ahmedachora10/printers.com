@@ -27,8 +27,8 @@ class SearchPosCustomersAction
 
         $term = trim($term);
 
-        // تاسك 93: دفتر العناوين يسافر مع البطاقة — تحميلٌ واحد لكل القائمة
-        // لا استعلامٌ لكل عميل، فاختيار العنوان في نقطة البيع بلا رحلة ثانية.
+        // Task 93: the address book travels with the card — one load for the whole list, not a
+        // query per customer, so picking an address in the POS needs no second round trip.
         $with = ['addresses', 'accounts' => fn ($q) => $q->where('branch_id', $branchId)];
 
         $customers = Customer::query()
@@ -39,8 +39,9 @@ class SearchPosCustomersAction
             ->with($with)
             ->get(['id', 'full_name', 'phone', 'tax_number', 'customer_type']);
 
-        // جوالٌ كامل لعميلٍ ليس من عملاء الفرع بعدُ: تُعرض هويته (linked=false)
-        // فتملأ حقول العميل العابر، ويربطه حفظ الفاتورة — لا يُربط بمجرّد البحث.
+        // A complete phone number of a customer not yet in this branch: their identity is shown
+        // (linked=false) and fills the walk-in customer fields; saving the invoice links them —
+        // merely searching does not.
         $phone = Customer::phoneFromTerm($term);
 
         if ($customers->isEmpty() && $branchId && $phone !== null) {
@@ -49,7 +50,7 @@ class SearchPosCustomersAction
                 ->with($with)->get();
         }
 
-        // النقاط المحجوزة لكل عملاء القائمة باستعلامين، لا باستعلامين لكل عميل.
+        // Reserved points for all listed customers in two queries, not two queries per customer.
         $reserved = $branchId ? $this->availablePoints->reservedFor($customers->pluck('id')->all(), $branchId) : [];
 
         return $customers->map(

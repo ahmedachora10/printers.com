@@ -29,7 +29,8 @@ class CustomerActivityController extends Controller
     ): Response {
         Gate::authorize('view', $customer);
 
-        // معاملات كل فرعٍ لفرعه: موظف الفرع يرى ما جرى في فرعه وحده.
+        // Each branch's transactions are its own: a branch employee sees only what happened in
+        // their branch.
         $branchId = Auth::user()->roleName->isSuperAdmin() ? null : Auth::user()->branchId;
         $inBranch = fn ($query) => $query->when($branchId, fn ($q) => $q->where('branch_id', $branchId));
 

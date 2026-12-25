@@ -7,9 +7,9 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * See CatalogCategoryPolicy — same ownership rule one level down (تاسك 47).
- * A branch may hang its own subcategory under a general category; it just may
- * not edit the general subcategories it inherits.
+ * See CatalogCategoryPolicy — same ownership rule one level down (Task 47). A branch may hang its
+ * own subcategory under a general category; it just may not edit the general subcategories it
+ * inherits.
  */
 class CatalogSubcategoryPolicy
 {

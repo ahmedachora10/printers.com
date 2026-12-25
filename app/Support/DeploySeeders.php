@@ -7,20 +7,21 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 /**
- * جردُ الزارعات المتاحة وتمييز ما يصلح للإنتاج ممّا لا يصلح.
+ * Listing the available seeders and telling those fit for production from those that are not.
  *
- * الزارع نوعان: زارعُ بياناتٍ مرجعية — مدنٌ ووحداتٌ وصلاحيات — يُعاد تشغيله
- * بلا ضرر لأنه firstOrCreate، وزارعُ بياناتٍ تجريبية يخلق عملاء وفواتير من
- * المصانع. الثاني على فرعٍ عامل كارثة، فيُعلَّم ويُطلب تأكيدٌ ثانٍ قبله.
+ * A seeder is of two kinds: a reference data seeder — cities, units and permissions — is harmless
+ * to rerun because it uses firstOrCreate, and a demo data seeder creates customers and invoices
+ * from factories. The latter on a working branch is a disaster, so it is flagged and a second
+ * confirmation is asked for before it.
  *
- * التمييز يُقرأ من المصدر لا من قائمةٍ مكتوبة بيد: كل زارعٍ يستعمل مصنعاً أو
- * fake() أو يستدعي زارعاً آخر فهو تجريبي. وما شكّ فيه يُعدّ تجريبياً، فالخطأ
- * في جانب الحذر أرخص من عكسه.
+ * The distinction is read from the source, not from a handwritten list: any seeder that uses a
+ * factory or fake(), or calls another seeder, is demo. What is in doubt counts as demo, since
+ * erring on the side of caution is cheaper than the opposite.
  */
 class DeploySeeders
 {
     /**
-     * أسماءٌ عربية لما نعرفه؛ وما استُجدّ يظهر باسم صنفه حتى يُسمّى هنا.
+     * Arabic names for those we know; a new one shows under its class name until it is named here.
      *
      * @var array<string, string>
      */
@@ -41,8 +42,8 @@ class DeploySeeders
     ];
 
     /**
-     * ما يُختار مسبقاً في الواجهة: الصلاحيات وحدها، فهي التي يُعطّل غيابُها
-     * شاشةً في إصدارٍ جديد. وما عداها قرارٌ يُتّخذ لا افتراضٌ يمرّ.
+     * What is preselected in the UI: permissions alone, since their absence is what breaks a screen
+     * in a new release. Everything else is a decision to be made, not a default that slips by.
      *
      * @var list<string>
      */
@@ -51,12 +52,12 @@ class DeploySeeders
     private static ?bool $fakerAvailable = null;
 
     /**
-     * زارعُ البيانات التجريبية يستحيل على خادم الإنتاج، لا يُكره عليه.
+     * A demo data seeder is impossible on the production server, not merely discouraged.
      *
-     * fakerphp/faker حزمةُ تطوير، و‎composer install --no-dev‎ لا يُثبّتها؛
-     * ودالّة fake() نفسها لا تُعرَّف إلا إن وُجد ‎\Faker\Factory‎ — انظر
-     * helpers.php في إطار لارافل. فالمصنع على الإنتاج يقع في
-     * «Call to undefined function fake()» في منتصف النشر، بعد الهجرات.
+     * fakerphp/faker is a dev package, and composer install --no-dev does not install it; the
+     * fake() function itself is only defined if \Faker\Factory exists — see helpers.php in the
+     * Laravel framework. So a factory in production falls into "Call to undefined function fake()"
+     * in the middle of the deployment, after the migrations.
      */
     public static function fakerAvailable(): bool
     {
@@ -64,8 +65,8 @@ class DeploySeeders
     }
 
     /**
-     * محاكاة خادمٍ بلا حزم تطوير — لا سبيل إلى نزع faker من هذا الجهاز،
-     * والحارس يستحقّ اختباراً. null يُعيده إلى الكشف التلقائي.
+     * Simulates a server without dev packages — there is no way to remove faker from this machine,
+     * and the guard deserves a test. null returns it to automatic detection.
      */
     public static function assumeFakerAvailable(?bool $available): void
     {
@@ -78,7 +79,7 @@ class DeploySeeders
     }
 
     /**
-     * هل يحتاج المطلوبُ تثبيتَ حزم التطوير قبل الزرع؟
+     * Does what is requested need the dev packages installed before seeding?
      *
      * @param  list<string>  $names
      */
@@ -88,14 +89,14 @@ class DeploySeeders
     }
 
     /**
-     * ما لا يمكن تشغيله من المطلوب — يُسأل قبل أن يُلمس شيء.
+     * What cannot be run of what was requested — asked before anything is touched.
      *
-     * غياب faker وحده ليس مانعاً ما دام composer قادراً على جلبه؛ المانع أن
-     * يغيب ولا سبيل إلى جلبه.
+     * The absence of faker alone is no obstacle as long as composer can fetch it; the obstacle is
+     * that it is absent with no way to fetch it.
      *
      * @param  list<string>  $names
-     * @param  bool  $canInstall  هل ستُثبَّت حزم التطوير في هذه النشرة؟
-     * @return list<string> أسماء الزارعات المتعذّرة
+     * @param  bool  $canInstall  will dev packages be installed in this deployment?
+     * @return list<string> the names of the seeders that cannot run
      */
     public static function blocked(array $names, bool $canInstall = true): array
     {
@@ -142,7 +143,7 @@ class DeploySeeders
                 'class' => $class,
                 'label' => self::LABELS[$name] ?? Str::headline(Str::before($name, 'Seeder')),
                 'demo' => $demo,
-                // متاحٌ إن كان faker موجوداً، أو كان composer قادراً على جلبه.
+                // Available if faker exists, or if composer can fetch it.
                 'runnable' => ! $demo || self::fakerAvailable() || ComposerBinary::available(),
             ];
         }
@@ -153,8 +154,9 @@ class DeploySeeders
     }
 
     /**
-     * تحويل أسماءٍ واردة من الخارج إلى أصناف. الاسم يُطابَق بما جُرد فعلاً،
-     * فلا يمرّ صنفٌ اخترعه الطلب — الزارع يُنفَّذ بصلاحية الخادم كاملةً.
+     * Turns names coming from outside into classes. The name is matched against what was actually
+     * listed, so no class invented by the request gets through — a seeder runs with the server's
+     * full privileges.
      *
      * @param  list<string>  $names
      * @return list<array{name: string, class: class-string, label: string, demo: bool, runnable: bool}>

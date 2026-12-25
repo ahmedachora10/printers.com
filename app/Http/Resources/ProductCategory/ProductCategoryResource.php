@@ -18,9 +18,9 @@ class ProductCategoryResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'isActive' => $this->is_active,
-            // تاسك 237: فارغة = فئة عامة.
+            // Task 237: empty = a general category.
             'branches' => $this->whenLoaded('branches', fn () => $this->branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values()),
-            // تاسك 262(ب): الفروع التي أُوقفت فيها.
+            // Task 262(b): the branches it was stopped in.
             'stoppedBranchIds' => $this->whenLoaded('stoppedBranches', fn () => $this->stoppedBranches->modelKeys()),
             'canEdit' => $request->user()?->can('update', $this->resource) ?? false,
         ];

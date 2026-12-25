@@ -7,8 +7,8 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 
 /**
- * تاسك 100 — رسالة جديدة في المحادثة الداخلية لفاتورة: لصاحبها، ولمن راسل في
- * خيطها قبلاً، ولمن أُشير إليه. المرسل لا يُنبَّه بنفسه.
+ * Task 100 — a new message in an invoice's internal thread: to its owner, whoever wrote in its
+ * thread before, and whoever was mentioned. The sender is not notified of their own.
  */
 class InvoiceMessagePostedNotification extends Notification
 {

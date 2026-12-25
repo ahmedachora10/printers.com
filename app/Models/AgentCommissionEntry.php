@@ -10,16 +10,16 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * تاسك 217 — قيدٌ في دفتر المندوب: نصيبه من خطوة تحصيلٍ على فاتورة، بتاريخها.
- * لا يُعدَّل بعد كتابته إلا ختمُ الصرف (agent_payment_id)؛ التصحيح قيدٌ جديد
- * (SyncAgentCommissionAction).
+ * Task 217 — an entry in the agent's ledger: their share of one collection step on an invoice, at
+ * its date. Not edited once written except for the payout stamp (agent_payment_id); a correction is
+ * a new entry (SyncAgentCommissionAction).
  *
- * المستحق للمندوب = rebate_amount + line_commission_amount. المبيعات والخصم
- * للتقرير والبوابة وحدهما.
+ * What the agent is due = rebate_amount + line_commission_amount. Sales and discount are for the
+ * report and the portal only.
  */
 class AgentCommissionEntry extends Model
 {
-    /** أعمدة المبالغ بالترتيب الذي تكتبه المزامنة. */
+    /** The amount columns, in the order the sync writes them. */
     public const AMOUNTS = ['sales_amount', 'discount_amount', 'rebate_amount', 'line_commission_amount'];
 
     protected $fillable = [
@@ -49,10 +49,10 @@ class AgentCommissionEntry extends Model
     }
 
     /**
-     * صفٌّ لكل (مندوب، فاتورة) بمجاميع قيوده في $entries — يقرؤه تقرير عمولات
-     * المناديب وبوابة المندوب. «مدفوعة» = كل مستحقّها مختوم.
+     * One row per (agent, invoice) with the sums of its entries in $entries — read by the agent
+     * commissions report and the agent portal. "Paid" = all of its due is stamped.
      *
-     * @param  Builder<self>  $entries  مُصفّاة بالتاريخ والفرع والمندوب
+     * @param  Builder<self>  $entries  filtered by date, branch and agent
      * @return Collection<int, self>
      */
     public static function perInvoice(Builder $entries): Collection
@@ -70,8 +70,8 @@ class AgentCommissionEntry extends Model
     }
 
     /**
-     * صفّ (مندوب، فاتورة) من perInvoice كما يعرضه التقرير والبوابة. التاريخ آخر
-     * تحصيلٍ في النطاق.
+     * An (agent, invoice) row from perInvoice as shown by the report and the portal. The date is
+     * the last collection in range.
      *
      * @return array<string, mixed>
      */
@@ -89,14 +89,15 @@ class AgentCommissionEntry extends Model
             'invoiceNumber' => $invoice?->invoice_number,
             'branchName' => $invoice?->branch?->name,
             'employeeName' => $invoice?->user?->name,
-            // البند الأول، وعدد ما بعده.
+            // The first item, and the number of those after it.
             'itemsLabel' => $rest > 0 ? "{$first} و{$rest} أخرى" : $first,
             'invoiceTotal' => (float) ($invoice?->total_amount ?? 0),
             'discount' => round((float) $this->discount, 2),
             'rebate' => round((float) $this->rebate, 2),
             'lineCommission' => round((float) $this->line_commission, 2),
             'amount' => round((float) $this->rebate + (float) $this->line_commission, 2),
-            // تاسك 235: المختوم بدفعة مندوب — تقرأ منه البوابة «مستلمة جزئياً».
+            // Task 235: what is stamped with an agent payout — the portal reads "partially
+            // received" from it.
             'paidAmount' => round((float) $this->paid, 2),
             'isPaid' => (float) $this->paid > 0 && (float) $this->paid >= round((float) $this->rebate + (float) $this->line_commission, 2),
             'date' => Carbon::parse($this->last_earned_at)->toDateString(),

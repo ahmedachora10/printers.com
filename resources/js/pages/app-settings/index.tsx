@@ -51,22 +51,25 @@ interface Props {
     inventoryAlerts: AppSettingsInventoryData;
     paymentMethods: PaymentMethod[];
     enabledPaymentMethodIds: number[];
-    /** تاسك 59: مدير الفرع يضيف ويحذف طرق فرعه، لا الطرق العامة. */
+    /** Task 59: the branch manager adds and deletes their branch's methods, not the general ones. */
     canManagePaymentMethods: boolean;
-    /** تاسك 146 */
+    /** Task 146 */
     networkDevices: NetworkDevice[];
     cardTypes: CardType[];
     canCreateCardTypes: boolean;
     canManageNetworkDevices: boolean;
-    /** تاسك 187 */
+    /** Task 187 */
     bankAccounts: BankAccount[];
     canManageBankAccounts: boolean;
     isSuperAdmin: boolean;
     loyaltyConfig: AppSettingsLoyaltyData | null;
     canConfigureLoyalty: boolean;
-    /** تاسك 52: للسوبر أدمن وحده — من سواه يُعدّ فرعه فلا منتقي له. */
+    /**
+     * Task 52: for the super admin alone — everyone else configures their own branch, so they have
+     * no picker.
+     */
     loyaltyBranches: { id: number; name: string }[];
-    /** الفرع الذي تخصّه `loyaltyConfig`. */
+    /** The branch `loyaltyConfig` belongs to. */
     loyaltyBranchId: number | null;
 }
 
@@ -221,9 +224,9 @@ export default function AppSettingsIndex({
 
                     {/* ── Payment Methods ──────────────────────────────── */}
                     <TabsContent value="payment-methods">
-                        {/* تاسك 59: قائمة واحدة للدورين. الصفّ العام يملكه السوبر
-                            أدمن، وصفّ الفرع يملكه مديره — و`canEdit` من الخادم هو
-                            ما يقرّر ظهور أزرار التحرير، لا الدور في الواجهة. */}
+                        {/* Task 59: a single list for both roles. A general row belongs to the super
+                            admin, and a branch row to its manager — and `canEdit` from the server is
+                            what decides whether the edit buttons show, not the role in the UI. */}
                         <div className="rounded-lg border">
                             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
                                 <div>
@@ -250,7 +253,7 @@ export default function AppSettingsIndex({
                                             <div className="flex min-w-0 flex-wrap items-center gap-2">
                                                 <CreditCard className="text-muted-foreground size-4 shrink-0" />
                                                 <span className="font-medium">{pm.name}</span>
-                                                {/* النطاق: طريقة عامة يرثها كل فرع، أو فرعٌ أو عدّة فروع (تاسك 242). */}
+                                                {/* The scope: a general method every branch inherits, or one branch or several (Task 242). */}
                                                 <Badge variant="outline" className="text-muted-foreground">
                                                     {scopeLabel(pm)}
                                                 </Badge>
@@ -293,8 +296,9 @@ export default function AppSettingsIndex({
                                             </div>
 
                                             <div className="flex items-center gap-2">
-                                                {/* مفتاح الفرع يقرّر ظهور الطريقة في نقطة البيع؛ السوبر
-                                                    أدمن بلا فرع فيتحكم بالحالة العامة بدلاً منه. */}
+                                                {/* The branch switch decides whether the method shows
+                                                    in the POS; the super admin has no branch, so they
+                                                    control the general status instead. */}
                                                 {!isSuperAdmin && (
                                                     <Switch
                                                         checked={branchEnabledIds.includes(pm.id)}
@@ -324,7 +328,7 @@ export default function AppSettingsIndex({
                         </div>
                     </TabsContent>
 
-                    {/* ── Network devices & card types (تاسك 146) ───────── */}
+                    {/* ── Network devices & card types (Task 146) ─────────── */}
                     <TabsContent value="network-devices">
                         <NetworkDevicesTab
                             devices={networkDevices}
@@ -337,7 +341,7 @@ export default function AppSettingsIndex({
                         />
                     </TabsContent>
 
-                    {/* ── Bank accounts (تاسك 187) ───────────────────────── */}
+                    {/* ── Bank accounts (Task 187) ────────────────────────── */}
                     <TabsContent value="bank-accounts">
                         <BankAccountsTab
                             accounts={bankAccounts}
@@ -350,8 +354,9 @@ export default function AppSettingsIndex({
 
                     {/* ── Loyalty Program ──────────────────────────────── */}
                     <TabsContent value="loyalty">
-                        {/* تاسك 52: المفتاح مربوطٌ بفرعٍ بعينه، فالمكوّن يُركَّب
-                            بمفتاح الفرع كي يعيد بناء نموذجه عند تبديله. */}
+                        {/* Task 52: the switch is tied to a specific branch, so the component is
+                            mounted with the branch as its key in order to rebuild its form when it
+                            is switched. */}
                         <LoyaltyTab
                             key={loyaltyBranchId ?? 'none'}
                             config={loyaltyConfig}

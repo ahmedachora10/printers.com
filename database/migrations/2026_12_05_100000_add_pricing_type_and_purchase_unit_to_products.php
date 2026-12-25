@@ -6,12 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * المنتج يُسعَّر بالقطعة أو بالمتر المربع أو بالمتر الطولي — `pricing_type`
- * بقيم ServicePricingTypeEnum نفسها، يحلّ محلّ العلم `is_sqm`.
+ * A product is priced by the piece, the square meter or the linear meter — `pricing_type` with
+ * ServicePricingTypeEnum's own values, replacing the `is_sqm` flag.
  *
- * ووحدة شراء واحدة بمعامل: كم وحدةَ مخزون في وحدة الشراء (كرتون = 12 قطعة،
- * رول = 50 متراً). المخزون يبقى دائماً بوحدة المنتج، وأمر الشراء يلتقط المعامل
- * لقطةً على سطره فلا يغيّر تعديلُ المنتج لاحقاً أمراً قديماً.
+ * And one purchase unit with a factor: how many stock units are in the purchase unit (carton = 12
+ * pieces, roll = 50 meters). Stock always stays in the product's unit, and a purchase order
+ * captures the factor as a snapshot on its line, so editing the product later does not change an
+ * old order.
  */
 return new class extends Migration
 {

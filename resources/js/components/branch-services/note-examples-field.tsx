@@ -24,10 +24,9 @@ interface Props {
 }
 
 /**
- * Ready-made detail phrases for a branch service ("طباعة وجهين", "تغليف حراري").
- * They never reach the invoice on their own — the service POS joins them into
- * the placeholder of that line's detail box so the cashier sees what is usually
- * written for this service.
+ * Ready-made detail phrases for a branch service ("double-sided printing", "thermal lamination").
+ * They never reach the invoice on their own — the service POS joins them into the placeholder of
+ * that line's detail box so the cashier sees what is usually written for this service.
  */
 export default function NoteExamplesField({ value, onChange, error, compact = false, idPrefix = 'bs' }: Props) {
     const [draft, setDraft] = useState('');

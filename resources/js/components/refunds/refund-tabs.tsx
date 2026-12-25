@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 import refunds from '@/routes/refunds';
 import { Link } from '@inertiajs/react';
 
-/** تاسك 135 — «المرتجعات» و«طلبات الاسترجاع» تبويبان لشاشةٍ واحدة. */
+/** Task 135 — refunds and return requests are two tabs of a single screen. */
 export default function RefundTabs({ active }: { active: 'refunds' | 'requests' }) {
     const tabs = [
         { key: 'refunds', label: 'المرتجعات', href: refunds.index().url },

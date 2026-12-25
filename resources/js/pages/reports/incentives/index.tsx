@@ -42,7 +42,7 @@ interface Props {
     plans: IncentiveReportPlanRow[];
     deductions: IncentiveReportDeductionRow[];
     filters: IncentiveReportFilters;
-    /** المدى الافتراضي — الشهر الجاري، وهو الحالة «الفارغة» لحقلَي التاريخ. */
+    /** The default range — the current month, which is the "empty" state of the two date fields. */
     defaultFrom: string;
     defaultTo: string;
     statuses: EnumOption[];
@@ -85,7 +85,7 @@ export default function IncentiveReportIndex({
     const qs = new URLSearchParams(f.appliedQuery).toString();
     const exportUrl = `${REPORT_URL}/export${qs ? `?${qs}` : ''}`;
 
-    // لا شرائح للتاريخ — المدى ظاهرٌ دائماً في الشريط أعلاه.
+    // No chips for the date — the range is always visible in the bar above.
     const chips: FilterChip[] = [];
     if (f.isActive('branch')) {
         const name = namesOf(branches, applied.branch);
@@ -320,7 +320,10 @@ const deductionColumns: ColumnDef<IncentiveReportDeductionRow>[] = [
     { key: 'notes', header: 'ملاحظات', className: 'text-sm text-muted-foreground', cell: (row) => row.notes ?? '—' },
 ];
 
-/** تفصيل الموظف داخل صفّه: خططه ثم حسوماته، كلٌّ بترويسته. */
+/**
+ * The employee's breakdown within their row: their plans, then their deductions, each with its
+ * heading.
+ */
 function EmployeeDetail({ plans, deductions }: { plans: IncentiveReportPlanRow[]; deductions: IncentiveReportDeductionRow[] }) {
     return (
         <div className="space-y-4 p-2">
@@ -356,7 +359,7 @@ function ProgressBar({ pct }: { pct: number }) {
     );
 }
 
-/** فهرسة صفوف التفصيل بمعرِّف الموظف — الجدولان يُبنيان مرّةً لا مرّةً لكل صفّ. */
+/** Indexes the detail rows by employee id — the two tables are built once, not once per row. */
 function groupBy<T extends { userId: number }>(rows: T[]): Map<number, T[]> {
     const map = new Map<number, T[]>();
     for (const row of rows) {

@@ -9,10 +9,10 @@ use Illuminate\Console\Command;
 use Illuminate\Notifications\DatabaseNotification;
 
 /**
- * يُذكِّر كل موظف بفواتيره التي يحلّ موعد تسليم عملها غداً — يُشغَّل يومياً.
+ * Reminds each employee of their invoices whose work is due for delivery tomorrow — run daily.
  *
- * التذكير يُرسل مرة واحدة لكل فاتورة: إعادة تشغيل الأمر في اليوم نفسه لا تُكرّره،
- * إذ تُستبعد الفواتير التي سبق أن حمل إشعارٌ معرّفها.
+ * The reminder is sent once per invoice: rerunning the command on the same day does not repeat it,
+ * since invoices whose id was already carried by a notification are excluded.
  */
 class NotifyUpcomingDeliveriesCommand extends Command
 {
@@ -22,13 +22,13 @@ class NotifyUpcomingDeliveriesCommand extends Command
 
     public function handle(): int
     {
-        // now() هنا CarbonImmutable على مستوى التطبيق — addDay() تُعيد نسخة جديدة
-        // ولا تُعدّل الأصل، فلا بد من الإسناد.
+        // now() is CarbonImmutable across the app — addDay() returns a new instance and does not
+        // modify the original, so the result must be assigned.
         $tomorrow = now()->addDay();
 
         $invoices = ServiceInvoice::query()
             ->whereNotNull('delivery_at')
-            // عملٌ سُلّم بالفعل لا يُذكَّر به (تاسك 31).
+            // Work already delivered needs no reminder (Task 31).
             ->whereNull('delivered_at')
             ->whereDate('delivery_at', $tomorrow->toDateString())
             ->whereNotIn('status', [InvoiceStatusEnum::CANCELLED->value, InvoiceStatusEnum::RETURNED->value])

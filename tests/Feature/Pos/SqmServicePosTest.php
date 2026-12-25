@@ -13,8 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /**
- * خدمة مسعّرة بالمتر المربع: سعر السطر سعرُ مترٍ مربع، وإجماليه = الكمية ×
- * مساحة القطعة (العرض × الطول) × ذلك السعر — يحتسبه الخادم.
+ * A service priced by the square meter: the line price is a square meter's price, and its total =
+ * quantity × piece area (width × length) × that price — computed by the server.
  */
 function makeSqmService(array $attrs = []): BranchService
 {
@@ -58,7 +58,7 @@ describe('Square-meter priced services', function () {
             'lines' => [[
                 'branch_service_id' => $this->sqmService->id,
                 'qty' => 2,
-                // لم يكتب الكاشير سعراً، فيؤول الأمر إلى المقاس × سعر المتر.
+                // The cashier typed no price, so it falls back to the size × the meter price.
                 'unit_price' => 0,
                 'discount_pct' => 0,
                 'width_cm' => 100,
@@ -69,21 +69,22 @@ describe('Square-meter priced services', function () {
         $invoice = ServiceInvoice::firstOrFail();
         $line = $invoice->lines->firstOrFail();
 
-        // 1.00m × 0.70m = 0.7 م² للقطعة، وقطعتان = 1.4 م² × 100 للمتر = 140.00
+        // 1.00m × 0.70m = 0.7 m² per piece, and two pieces = 1.4 m² × 100 per meter = 140.00
         expect((float) $line->unit_price)->toBe(100.00)
             ->and($line->unit_price_basis)->toBe(ServicePricingTypeEnum::Sqm)
             ->and((float) $line->width_cm)->toBe(100.00)
             ->and((float) $line->height_cm)->toBe(70.00)
             ->and((float) $line->subtotal)->toBe(140.00)
-            // السعر شامل الضريبة: 140 يدفعها العميل، صافيها 121.74 وضريبتها 18.26
+            // The price includes VAT: 140 the customer pays, its net 121.74 and its VAT 18.26
             ->and((float) $invoice->subtotal)->toBe(140.00)
             ->and((float) $invoice->vat_amount)->toBe(18.26)
             ->and((float) $invoice->total_amount)->toBe(140.00);
     });
 
     it('keeps a meter price typed over the service default', function () {
-        // تاسك 44: الكاشير يتفق مع العميل على سعر مترٍ غير سعر الخدمة، فيكتبه
-        // ويُحفظ كما هو — والأبعاد تضربه لتعطي إجمالي السطر.
+        // Task 44: the cashier agrees with the customer on a meter price other than the service's,
+        // so they type it and it is saved as is — and the dimensions multiply it to give the line
+        // total.
         $this->post(route('pos.service.store'), [
             'payment_method_id' => paymentMethodId(),
             'status' => 'due',
@@ -99,7 +100,7 @@ describe('Square-meter priced services', function () {
 
         $line = ServiceInvoice::firstOrFail()->lines->firstOrFail();
 
-        // 2 قطعة × 0.7 م² = 1.4 م² × 90 للمتر = 126.00
+        // 2 pieces × 0.7 m² = 1.4 m² × 90 per meter = 126.00
         expect((float) $line->unit_price)->toBe(90.00)
             ->and((float) $line->width_cm)->toBe(100.00)
             ->and((float) $line->height_cm)->toBe(70.00)
@@ -150,7 +151,7 @@ describe('Square-meter priced services', function () {
             ]],
         ]);
 
-        // 0.5 × 0.5 = 0.25 م² × 100 للمتر = 25.00، وخصم 20% → 20.00
+        // 0.5 × 0.5 = 0.25 m² × 100 per meter = 25.00, and a 20% discount → 20.00
         $invoice = ServiceInvoice::firstOrFail();
         expect((float) $invoice->lines->first()->unit_price)->toBe(100.00)
             ->and((float) $invoice->subtotal)->toBe(20.00);
@@ -206,7 +207,7 @@ describe('Square-meter priced services', function () {
     });
 
     it('bills the area, not the piece: 0.5 م² at 60 للمتر is 30', function () {
-        // مثال العميل نفسه: 100×50 سم بسعر متر 60 = 30.00 شاملة الضريبة.
+        // The client's own example: 100×50 cm at a meter price of 60 = 30.00 including VAT.
         $service = makeSqmService(['price_per_sqm' => 50, 'max_discount_pct' => 0]);
 
         $this->post(route('pos.service.store'), [
@@ -226,13 +227,14 @@ describe('Square-meter priced services', function () {
 
         expect((float) $invoice->lines->firstOrFail()->subtotal)->toBe(30.00)
             ->and((float) $invoice->total_amount)->toBe(30.00)
-            // 30 شاملة 15% → صافيها 26.09 وضريبتها 3.91
+            // 30 including 15% → its net 26.09 and its VAT 3.91
             ->and((float) $invoice->vat_amount)->toBe(3.91);
     });
 
     it('reads a legacy line — a piece price with no basis — back as a meter price', function () {
-        // الأسطر المحفوظة قبل التغيير تحمل سعر القطعة ولا عمود يميّزها، فتُقسم
-        // على مساحتها عند فتح الفاتورة للتعديل كي لا يتضاعف إجماليها.
+        // Lines saved before the change carry the piece price with no column to tell them apart, so
+        // they are divided by their area when the invoice is opened for editing, so its total does
+        // not multiply.
         $this->post(route('pos.service.store'), [
             'payment_method_id' => paymentMethodId(),
             'status' => 'due',
@@ -247,10 +249,10 @@ describe('Square-meter priced services', function () {
         ])->assertSessionHasNoErrors();
 
         $invoice = ServiceInvoice::firstOrFail();
-        // ارجع بالسطر إلى الشكل القديم: 50.00 للقطعة (0.5 م² × 100) بلا أساس.
+        // Take the line back to its old shape: 50.00 per piece (0.5 m² × 100) without a basis.
         $invoice->lines()->update(['unit_price' => 50, 'unit_price_basis' => null]);
 
-        // Inertia تُرسل 100.0 عدداً صحيحاً في JSON، فالمقارنة على 100 لا 100.0.
+        // Inertia sends 100.0 as an integer in JSON, so the comparison is against 100, not 100.0.
         $this->get(route('pos.service.edit', $invoice->id))
             ->assertInertia(fn ($page) => $page->where('invoice.lines.0.unitPrice', 100));
     });

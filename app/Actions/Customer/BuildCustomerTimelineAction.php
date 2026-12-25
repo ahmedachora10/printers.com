@@ -28,8 +28,8 @@ class BuildCustomerTimelineAction
 
     /** @return array<int, array<string, mixed>> */
     /**
-     * الفواتير والحركات المحمَّلة على العميل يحصرها المتحكّم بفرع المستخدم؛
-     * والمرتجعات تُحصر هنا بالفرع نفسه.
+     * The controller limits the invoices and movements loaded on the customer to the user's branch;
+     * refunds are limited here to the same branch.
      */
     public function handle(Customer $customer, ?int $branchId = null): array
     {

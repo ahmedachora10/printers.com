@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * تفضيل موظفٍ لخدمة، فتُرفع أعلى قائمة نقطة البيع (تاسك 76). جدول ربطٍ بحت:
- * وجود الصفّ هو التفضيل، وحذفه إلغاؤه.
+ * An employee's preference for a service, which raises it to the top of the POS list (Task 76). A
+ * pure pivot table: the row's existence is the preference, and deleting it cancels it.
  */
 class UserFavoriteService extends Model
 {

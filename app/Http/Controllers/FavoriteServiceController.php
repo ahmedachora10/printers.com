@@ -10,11 +10,11 @@ use Illuminate\Support\Facades\Auth;
 class FavoriteServiceController extends Controller
 {
     /**
-     * تاسك 76: يبدّل تفضيل الموظف لخدمة، فترتفع أعلى قائمة نقطة البيع.
+     * Task 76: toggles an employee's favourite on a service, raising it to the top of the POS list.
      *
-     * التفضيل يخصّ **المستخدم الحالي وحده** — لا يُمرَّر `user_id` من العميل
-     * إطلاقاً — والخدمة يجب أن تكون في فرعه: السوبر أدمن لا فرع له فيقتصر على
-     * ما يفتحه من فروع، ومدير الفرع والموظف على فرعهما.
+     * The favourite belongs to **the current user only** — `user_id` is never passed from the
+     * client — and the service must be in their branch: a super admin has no branch and is limited
+     * to the branches they can open, and a branch manager and employee to their own.
      */
     public function toggle(BranchService $branchService): RedirectResponse
     {
@@ -31,7 +31,7 @@ class FavoriteServiceController extends Controller
             ->where('branch_service_id', $branchService->id)
             ->first();
 
-        // تبديلٌ لا إضافة: الضغطة الثانية تحذف الصفّ ولا تكرّره.
+        // A toggle, not an addition: the second press deletes the row instead of repeating it.
         $existing
             ? $existing->delete()
             : UserFavoriteService::create(['user_id' => $user->id, 'branch_service_id' => $branchService->id]);
@@ -40,8 +40,8 @@ class FavoriteServiceController extends Controller
     }
 
     /**
-     * تاسك 118: يبدّل الخدمة الافتراضية للموظف في الفاتورة السريعة — الضغطة
-     * على الافتراضية نفسها تُلغيها. الحارس نفسه: خدمةٌ في فرعه، له وحده.
+     * Task 118: toggles the employee's default service in the quick invoice — pressing the default
+     * itself unsets it. The same guard: a service in their branch, for them alone.
      */
     public function toggleQuickDefault(BranchService $branchService): RedirectResponse
     {

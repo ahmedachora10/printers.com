@@ -119,7 +119,7 @@ describe('ExpenseCategory Management', function () {
             ->assertForbidden();
     });
 
-    // ── تاسك 102: فئات لكل فرع ─────────────────────────────────────
+    // ── Task 102: categories per branch ─────────────────────────────────────
 
     describe('per-branch categories', function () {
         beforeEach(function () {
@@ -152,7 +152,7 @@ describe('ExpenseCategory Management', function () {
                 ->post(route('expense-categories.store'), ['name' => 'كهرباء', 'branch_ids' => [$this->branch->id]])
                 ->assertSessionHasNoErrors();
 
-            // branch_ids في الطلب تُتجاهل لمدير الفرع.
+            // branch_ids in the request are ignored for a branch manager.
             expect(ExpenseCategory::where('name', 'كهرباء')->get()->map->branchIds()->sort()->values()->all())
                 ->toBe([[$this->branch->id], [$this->otherBranch->id]]);
 
@@ -182,7 +182,7 @@ describe('ExpenseCategory Management', function () {
             expect(ExpenseCategory::firstWhere('name', 'وقود')->branchIds())->toBe([$this->otherBranch->id]);
         });
 
-        // ── تاسك 231: السوبر أدمن ينقل النطاق عند التعديل ──────────────
+        // ── Task 231: the super admin moves the scope when editing ──────────────
 
         it('lets the super-admin move a category between a branch and global', function () {
             $superAdmin = User::factory()->create();
@@ -192,21 +192,22 @@ describe('ExpenseCategory Management', function () {
             $category = ExpenseCategory::factory()->forBranches($this->branch->id)->create(['name' => 'صيانة']);
             Expense::factory()->create(['expense_category_id' => $category->id, 'branch_id' => $this->branch->id]);
 
-            // فرع ⇒ عامة: مسموح دائماً.
+            // Branch ⇒ general: always allowed.
             $this->put(route('expense-categories.update', $category), ['name' => 'صيانة', 'branch_ids' => []])
                 ->assertSessionHasNoErrors();
             expect($category->fresh()->branchIds())->toBe([]);
 
-            // طلبٌ بلا branch_ids (الاسم وحده) لا يغيّر النطاق.
+            // A request without branch_ids (the name alone) does not change the scope.
             $this->put(route('expense-categories.update', $category), ['name' => 'صيانة الأجهزة'])->assertSessionHasNoErrors();
             expect($category->fresh()->branchIds())->toBe([]);
 
-            // عامة ⇒ فرعٍ آخر ولها مصروف في الأول: مرفوض، والرسالة تسمّي الفرع الناقص.
+            // General ⇒ another branch while it has an expense in the first: refused, and the
+            // message names the missing branch.
             $this->put(route('expense-categories.update', $category), ['name' => 'صيانة', 'branch_ids' => [$this->otherBranch->id]])
                 ->assertSessionHasErrors(['branch_ids' => 'لها مصروفات في: '.$this->branch->name.' — أضِفها إلى النطاق أو اتركها عامة.']);
             expect($category->fresh()->branchIds())->toBe([]);
 
-            // تاسك 238: عامة ⇒ الفرعين معاً: مسموح، ويراها الاثنان.
+            // Task 238: general ⇒ both branches together: allowed, and both see it.
             $this->put(route('expense-categories.update', $category), ['name' => 'صيانة', 'branch_ids' => [$this->branch->id, $this->otherBranch->id]])
                 ->assertSessionHasNoErrors();
             expect(collect($category->fresh()->branchIds())->sort()->values()->all())->toBe([$this->branch->id, $this->otherBranch->id]);
@@ -221,7 +222,7 @@ describe('ExpenseCategory Management', function () {
             $mine = ExpenseCategory::factory()->forBranches($this->branch->id)->create(['name' => 'كهرباء']);
             ExpenseCategory::factory()->forBranches($this->otherBranch->id)->create(['name' => 'كهرباء']);
 
-            // مدير الفرع يرسل branch_ids ⇒ لا تتغيّر.
+            // The branch manager sends branch_ids ⇒ they do not change.
             $this->put(route('expense-categories.update', $mine), ['name' => 'كهرباء', 'branch_ids' => [$this->otherBranch->id]])
                 ->assertSessionHasNoErrors();
             expect($mine->fresh()->branchIds())->toBe([$this->branch->id]);
@@ -229,7 +230,7 @@ describe('ExpenseCategory Management', function () {
             $superAdmin = User::factory()->create();
             $superAdmin->addRole('super-admin');
 
-            // اسمٌ مكرّر في النطاق الجديد.
+            // A duplicate name in the new scope.
             $this->actingAs($superAdmin)
                 ->put(route('expense-categories.update', $mine), ['name' => 'كهرباء', 'branch_ids' => [$this->branch->id, $this->otherBranch->id]])
                 ->assertSessionHasErrors('name');
@@ -251,7 +252,8 @@ describe('ExpenseCategory Management', function () {
                 ->assertSessionHasErrors('expense_category_id');
         });
 
-        // تاسك 240: العامة المعطّلة تخصّ السوبر أدمن — مدير الفرع لا يراها، ويرى معطّلة فرعه.
+        // Task 240: a disabled general one concerns the super admin — the branch manager does not
+        // see it, and does see their branch's disabled ones.
         it('hides inactive global categories from a branch admin only', function () {
             $globalOff = ExpenseCategory::factory()->create(['name' => 'سحبيات', 'is_active' => false]);
             $globalOn = ExpenseCategory::factory()->create(['name' => 'صيانة']);

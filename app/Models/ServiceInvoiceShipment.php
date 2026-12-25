@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * تاسك 170 — طلب توصيلٍ واحد على فاتورة خدمات: سائقه وعنوانه وشريحته وقيمته.
- * مجموع `fee` لطلبات الفاتورة هو `service_invoices.shipping_fee`.
+ * Task 170 — a single delivery on a service invoice: its driver, address, zone and value. The sum
+ * of `fee` over the invoice's deliveries is `service_invoices.shipping_fee`.
  */
 class ServiceInvoiceShipment extends Model
 {
@@ -30,7 +30,8 @@ class ServiceInvoiceShipment extends Model
     ];
 
     /**
-     * طلبات نقطة البيع (بلا `requested_by`) وما اعتمده المحاسب مما طُلب بعد الاعتماد.
+     * The POS deliveries (without `requested_by`) and those the accountant approved among what was
+     * requested after approval.
      *
      * @param  Builder<self>  $query
      */
@@ -75,8 +76,8 @@ class ServiceInvoiceShipment extends Model
     }
 
     /**
-     * تاسك 111 — تسوية أجر السائق السارية لهذا الطلب: مصروفٌ يحمل مزوّد التوصيل
-     * (المحذوف ناعماً = ملغاة).
+     * Task 111 — the standing settlement of the driver's wage for this delivery: an expense
+     * carrying the delivery provider (soft deleted = cancelled).
      *
      * @return HasOne<Expense, $this>
      */
@@ -86,7 +87,8 @@ class ServiceInvoiceShipment extends Model
     }
 
     /**
-     * شكل التسوية في كشف التوصيل وفي الفاتورة (تاسك 190) — null = غير مسوّاة.
+     * The settlement's shape in the delivery statement and on the invoice (Task 190) — null = not
+     * settled.
      *
      * @return array<string, mixed>|null
      */

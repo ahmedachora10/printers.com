@@ -10,8 +10,9 @@ use Illuminate\Validation\ValidationException;
 class DeleteCustomerAction
 {
     /**
-     * بفرعٍ: يفصل العميل عن ذلك الفرع وحده ويبقى في فروعه الأخرى. بلا فرع (السوبر
-     * أدمن): يحذفه من كل الفروع. وفي الحالتين لا يُمسّ عميلٌ له فواتير هناك.
+     * With a branch: detaches the customer from that branch only and keeps them in their others.
+     * Without one (super admin): deletes them from all branches. Either way a customer with
+     * invoices there is left alone.
      */
     public function handle(Customer $customer, ?int $branchId = null): void
     {

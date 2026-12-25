@@ -17,9 +17,15 @@ interface Props {
     config: AppSettingsLoyaltyData | null;
     canConfigure: boolean;
     isSuperAdmin: boolean;
-    /** فارغة لغير السوبر أدمن — من سواه مقيّد بفرعه فلا منتقي له. */
+    /**
+     * Empty for anyone but the super admin — everyone else is bound to their branch, so they have
+     * no picker.
+     */
     branches: BranchOption[];
-    /** الفرع المعروض: المختار للسوبر أدمن، وفرع المستخدم لمن سواه. */
+    /**
+     * The branch shown: the chosen one for the super admin, and the user's branch for everyone
+     * else.
+     */
     branchId: number | null;
 }
 
@@ -30,9 +36,10 @@ const TIERS = [
 ] as const;
 
 /**
- * تاسك 52: «كيف يُفعَّل برنامج الولاء؟» — البرنامج مفعَّل افتراضياً لكل فرع،
- * لكن السوبر أدمن بلا فرع كان لا يرى إعداداته إطلاقاً. فصار له منتقي فرع يحمّل
- * إعدادات الفرع المختار ويحفظ عليها، ومدير الفرع يبقى على فرعه كما كان.
+ * Task 52: "how is the loyalty program activated?" — the program is active by default for every
+ * branch, but a super admin without a branch could not see its settings at all. So they now have a
+ * branch picker that loads the chosen branch's settings and saves to it, and the branch manager
+ * stays on their branch as before.
  */
 export default function LoyaltyTab({ config, canConfigure, isSuperAdmin, branches, branchId }: Props) {
     const form = useForm({
@@ -50,8 +57,9 @@ export default function LoyaltyTab({ config, canConfigure, isSuperAdmin, branche
         gold_discount_pct: config?.goldDiscountPct?.toString() ?? '8',
     });
 
-    // تبديل الفرع زيارةٌ جديدة تحمّل إعداداته من الخادم — والصفحة تعيد بناء
-    // النموذج لأنها تُركّب هذا المكوّن بمفتاح الفرع، فلا تختلط قيم فرعين.
+    // Switching the branch is a new visit that loads its settings from the server — and the page
+    // rebuilds the form because it mounts this component with the branch as its key, so two
+    // branches' values do not mix.
     function selectBranch(value: string) {
         router.get(
             appSettingsIndex.url(),
@@ -74,8 +82,9 @@ export default function LoyaltyTab({ config, canConfigure, isSuperAdmin, branche
                 تُطبَّق التغييرات على الفواتير الجديدة فقط؛ الأرصدة والفئات الحالية لا تتأثر.
             </p>
 
-            {/* شرح شروط الاكتساب: سؤال العميل كان «كيف يُفعَّل البرنامج؟» فلا
-                يكفي المفتاح وحده — النقاط لها شروطٌ لا تظهر في أي حقل. */}
+            {/* Explains the earning conditions: the client's question was "how is the program
+                activated?", so the switch alone is not enough — points have conditions that show in
+                no field. */}
             <ul className="text-muted-foreground mb-4 list-disc space-y-1 pe-5 text-xs">
                 <li>
                     البرنامج مفعَّل افتراضياً لكل فرع، ويُدار من هنا: المفتاح أدناه يوقفه أو يعيد تشغيله لهذا الفرع وحده.

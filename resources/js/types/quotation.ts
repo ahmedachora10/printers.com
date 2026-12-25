@@ -13,7 +13,7 @@ export interface QuotationListItem {
     branchName: string | null;
     totalAmount: number;
     rejectionReason: string | null;
-    /** الفاتورة الناتجة عن التحويل */
+    /** The invoice resulting from the conversion */
     invoiceId: number | null;
     invoiceNumber: string | null;
     can: {

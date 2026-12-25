@@ -17,7 +17,7 @@ class MaterialsReportFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            // تاسك 246: قوائم «3,7» — ResolveReportScope وIdList يحلّلانها.
+            // Task 246: "3,7" lists — ResolveReportScope and IdList parse them.
             'branch' => ['nullable', 'string'],
             'product' => ['nullable', 'string'],
             'service' => ['nullable', 'string'],

@@ -8,22 +8,23 @@ use Illuminate\Support\Facades\DB;
 class ReorderServiceTemplatesAction
 {
     /**
-     * تاسك 82: يعيد ترتيب القوالب المُرسلة داخل مواضعها من الترتيب العامّ.
+     * Task 82: reorders the submitted templates within their own positions in the overall order.
      *
-     * الجدول مصفَّح بخمسة عشر صفّاً، فما يصل هو ترتيب صفحةٍ واحدة لا الكلّ.
-     * ولهذا لا تُكتب القيم 1..n للمُرسَل وحده — إذ يصطدم بترتيب بقية الصفحات —
-     * بل تُحجز **مواضع** الصفوف المرسلة من التسلسل العامّ ثم تُملأ بالترتيب
-     * الجديد، ويُعاد ترقيم الجدول كلّه تسلسلاً متّصلاً. وهذا وحده ما ينظّف
-     * الأصفار المتساوية التي يبدأ بها كل قالب جديد.
+     * The table is paginated by fifteen rows, so what arrives is the order of one page, not all of
+     * them. That is why values 1..n are not written for the submitted rows alone — they would
+     * collide with the order of the other pages — but the submitted rows' **positions** are
+     * reserved from the overall sequence and filled in the new order, and the whole table is
+     * renumbered consecutively. That alone cleans up the equal zeros every new template starts
+     * with.
      *
-     * @param  list<int>  $ids  معرّفات الصفوف بترتيبها الجديد
+     * @param  list<int>  $ids  Row ids in their new order
      */
     public function handle(array $ids): void
     {
         DB::transaction(function () use ($ids) {
             $all = ServiceTemplate::query()->ordered()->pluck('id')->all();
 
-            // مواضع الصفوف المرسلة في التسلسل العامّ — تُملأ بالترتيب الجديد.
+            // The submitted rows' positions in the overall sequence — filled in the new order.
             $slots = [];
             foreach ($all as $position => $id) {
                 if (in_array($id, $ids, true)) {

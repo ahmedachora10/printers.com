@@ -5,8 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * خصمٌ يضيفه المحاسب أو المدير على فاتورة لم يكتمل سدادها — عادةً بعد عربون،
- * حين يُتّفق مع العميل على أقل من المسجَّل. يُطرح بعد النقاط وقبل الشحن.
+ * A discount the accountant or manager adds to an invoice whose settlement is not complete —
+ * usually after a deposit, when less than the recorded amount is agreed with the customer. It is
+ * subtracted after points and before shipping.
  */
 return new class extends Migration
 {

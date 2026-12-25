@@ -14,8 +14,9 @@ interface Props {
 }
 
 /**
- * «إعدادات البيع» لمنتجٍ يُباع من شاشة الموظف (أجوبة العميل — السؤال 4): ما لا
- * يأخذه البيع من المنتج نفسه — حدّا سعر البيع للموظف، أقصى خصم، وأمثلة الملاحظات.
+ * The sale settings of a product sold from the employee screen (client answers — question 4): what
+ * the sale does not take from the product itself — the employee's two selling price limits, the
+ * maximum discount, and the note examples.
  */
 export default function SaleSettingsModal({ product, onOpenChange }: Props) {
     const settings = product.saleSettings;

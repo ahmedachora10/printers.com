@@ -9,11 +9,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * ختم «تم تسليم العمل» على فاتورة الخدمة (تاسك 31).
+ * The "work delivered" stamp on a service invoice (Task 31).
  *
- * لا يمسّ المال ولا الحالة المحاسبية للفاتورة إطلاقاً: الفاتورة الآجلة تبقى
- * آجلة بعد تسليم عملها، فالتحصيل شأن آخر. كل ما يتغيّر هو ختم التسليم ومَن
- * سلّمه، وهما ما يقلبان حالة عمود موعد التسليم إلى «تم تسليم العمل».
+ * It touches neither money nor the invoice's accounting status: a due invoice stays due after its
+ * work is delivered, collection being another matter. All that changes is the delivery stamp and
+ * who delivered it, which is what flips the delivery date column to "work delivered".
  */
 class MarkServiceInvoiceDeliveredAction
 {

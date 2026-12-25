@@ -6,8 +6,9 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     /**
-     * التقارير صارت تحسب المعتمد وحده، فكل مصروفٍ سُجّل قبل الاعتماد يُعدّ
-     * معتمداً عند تسجيله — وإلا سقطت مصروفات كل الأيام الماضية من التقارير.
+     * Reports now count approved expenses alone, so every expense recorded before approval existed
+     * counts as approved when it was recorded — otherwise the expenses of all past days would drop
+     * out of the reports.
      */
     public function up(): void
     {

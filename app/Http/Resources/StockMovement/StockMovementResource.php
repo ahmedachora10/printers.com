@@ -30,7 +30,8 @@ class StockMovementResource extends JsonResource
             'type' => $this->type->value,
             'typeLabel' => $this->type->label(),
             'qty' => $this->qty,
-            // تاسك 271: الرصيد بعد الحركة — مجموعٌ جارٍ من StockMovementController::index (وقبلها = بعدها − الكمية).
+            // Task 271: the balance after the movement — a running total from
+            // StockMovementController::index (before = after − quantity).
             'balanceAfter' => (float) $this->balance_after,
             'document' => $this->document(),
             'unitCost' => $this->unit_cost !== null ? (float) $this->unit_cost : null,
@@ -41,7 +42,8 @@ class StockMovementResource extends JsonResource
     }
 
     /**
-     * رقم المستند ورابطه إن كان له صفحة. المستند المحذوف (ناعماً) لا يُحمَّل فيبقى بلا رقم.
+     * The document's number, and its link if it has a page. A (soft) deleted document is not loaded
+     * and stays without a number.
      *
      * @return array{label: string, url: string|null}|null
      */

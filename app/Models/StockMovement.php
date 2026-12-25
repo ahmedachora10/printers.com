@@ -56,8 +56,8 @@ class StockMovement extends Model
     }
 
     /**
-     * سطر الخدمة الذي استهلك هذه الخامة — لحركات خامات فواتير الخدمات وحدها،
-     * وفارغٌ لكل ما عداها ولحركاتِ ما قبل إضافة العمود.
+     * The service line that consumed this material — for service invoices' material movements
+     * alone, and empty for everything else and for movements from before the column was added.
      *
      * @return BelongsTo<ServiceInvoiceLine, $this>
      */
@@ -84,7 +84,10 @@ class StockMovement extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    /** تاسك 271: المستند الذي كتب الحركة — فاتورة، أمر شراء، نقل، جرد، مرتجع، طلب شراء. */
+    /**
+     * Task 271: the document that wrote the movement — an invoice, purchase order, transfer, stock
+     * count, refund or purchase request.
+     */
     public function reference(): MorphTo
     {
         return $this->morphTo();

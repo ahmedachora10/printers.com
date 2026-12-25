@@ -20,7 +20,10 @@ class CityPolicy
         return $user->roleName->isSuperAdmin();
     }
 
-    /** تاسك 244: مدير الفرع يضيف مدينةً ناقصة من «بيانات الفرع»؛ التعديل والحذف للسوبر أدمن. */
+    /**
+     * Task 244: the branch manager adds a missing city from the branch data tab; editing and
+     * deleting are the super admin's.
+     */
     public function create(User $user): bool
     {
         return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin();

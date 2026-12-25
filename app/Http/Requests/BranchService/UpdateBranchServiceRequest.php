@@ -33,22 +33,22 @@ class UpdateBranchServiceRequest extends FormRequest
     {
         return [
             ...$this->noteExampleRules(),
-            // تاسك 241: شرائح السعر حسب الكمية.
+            // Task 241: price tiers by quantity.
             ...$this->priceTierRules(),
             'base_commission_pct' => ['required', 'numeric', 'min:0', 'max:100'],
             'max_discount_pct' => ['required', 'numeric', 'min:0', 'max:100'],
-            // سقف سعر البيع وأرضيته (اختياريان): فارغٌ = مفتوح من تلك الجهة.
-            // معناهما يتبع نوع التسعير — سعر الوحدة لخدمة بالوحدة، وسعر المتر
-            // لخدمة بالمتر المربع.
+            // The selling price cap and floor (both optional): empty = open on that side. Their
+            // meaning follows the pricing type — the unit price for a per-piece service and the
+            // meter price for a square-meter one.
             'max_selling_price' => ['nullable', 'numeric', 'min:0'],
             'min_selling_price' => ['nullable', 'numeric', 'min:0', ...$this->sellingPriceFloorRules()],
             'pricing_type' => ['nullable', Rule::enum(ServicePricingTypeEnum::class)],
-            // تاسك 80: `price_per_sqm` يُقرأ «سعر وحدة القياس» — سعر المتر المربع
-            // للمربع وسعر المتر الطولي للطولي، فيلزم في التسعيرين معاً.
+            // Task 80: `price_per_sqm` reads as "unit price" — the square meter price for square
+            // and the linear meter price for linear, so it is required for both.
             'price_per_sqm' => ['nullable', 'required_if:pricing_type,sqm', 'required_if:pricing_type,linear', 'numeric', 'min:0'],
             'agent_commission_per_sqm' => ['nullable', 'numeric', 'min:0'],
-            // الخامات: مفتاح + تكلفة افتراضية للوحدة تُعبَّأ في نقطة البيع. صفر
-            // مقبول — يعني «لها خامات لكن المبلغ يُدخَل مع كل فاتورة».
+            // Materials: a switch + a default cost per unit filled in the POS. Zero is accepted —
+            // it means "it has materials but the amount is entered with each invoice".
             'has_materials' => ['boolean'],
             'materials_cost' => ['nullable', 'numeric', 'min:0'],
             'is_active' => ['boolean'],
@@ -56,13 +56,14 @@ class UpdateBranchServiceRequest extends FormRequest
     }
 
     /**
-     * تاسك 116 — مدير الفرع لا يُفعّل خدمةً عطّلها مدير النظام: التعطيل من فوق
-     * قاطعٌ، فتفعيلٌ يُخزَّن ولا يُباع كذبةٌ على الشاشة.
+     * Task 116 — a branch manager does not enable a service the super admin disabled: disabling
+     * from above is final, and an activation that is stored but does not sell is a lie on the
+     * screen.
      */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            // اسم الوسيط في مسار الـresource هو `branch_service`.
+            // The parameter name in the resource route is `branch_service`.
             $service = $this->route('branch_service');
 
             if (! $this->boolean('is_active') || ! $service instanceof BranchService) {

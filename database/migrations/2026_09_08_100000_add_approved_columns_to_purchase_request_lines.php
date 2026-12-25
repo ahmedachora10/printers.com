@@ -5,14 +5,16 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 89 — الاعتماد كان يكتب فوق سطر الطلب: اسم الصنف الذي كتبه الموظف يصير
- * اسم المنتج، والكمية المطلوبة تصير المعتمدة، والسعر التقديري يصير التكلفة
- * المعتمدة. فما طُلب يُمحى لحظة القرار ولا نسخة منه في جدول ولا في سجلّ نشاط.
+ * Task 89 — approval used to write over the request line: the item name the employee wrote became
+ * the product's name, the requested quantity became the approved one, and the estimated price
+ * became the approved cost. So what was requested was erased at the moment of the decision, with no
+ * copy of it in any table or activity log.
  *
- * الأعمدة القائمة تعني من الآن **ما طلبه الموظف** وحدها، والقرار يُكتب هنا —
- * الطلب واقعةٌ والقرار واقعةٌ أخرى، وشاشة العرض تضعهما جنباً إلى جنب.
+ * From now on the existing columns mean **what the employee requested** alone, and the decision is
+ * written here — the request is one fact and the decision another, and the view screen puts them
+ * side by side.
  *
- * ⚠️ ما اعتُمد قبل هذه الهجرة فقد أصله بلا رجعة؛ لا شيء هنا يعيده.
+ * ⚠️ What was approved before this migration lost its original for good; nothing here restores it.
  */
 return new class extends Migration
 {

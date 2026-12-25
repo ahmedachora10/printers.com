@@ -38,7 +38,8 @@ interface Props {
 
 export default function CustomerFormModal({ open, onOpenChange, customer, agents = [], branches = [], isSuperAdmin = false }: Props) {
     const isEdit = !!customer;
-    // عميل عدّة فروع: السوبر أدمن يعدّل هويته وحدها — حقول كل فرعٍ لذلك الفرع.
+    // A customer of several branches: the super admin edits their identity alone — each branch's
+    // fields belong to that branch.
     const identityOnly = isEdit && isSuperAdmin && (customer?.branches?.length ?? 0) > 1;
 
     const { data, setData, post, put, processing, errors, reset } = useForm({

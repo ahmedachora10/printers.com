@@ -23,11 +23,12 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * تقرير المصروفات (تاسك 32) — القراءة المجمَّعة لشاشة الإدخال `/expenses`.
+ * Expenses report (Task 32) — the aggregated reading of the `/expenses` entry screen.
  *
- * وحدة التجميع هي المصروف نفسه، مؤرَّخاً بعمود `date` الذي يُدخله المستخدم — لا
- * بـ `created_at` — فمصروف يُسجَّل اليوم عن فاتورة مورّد بالأمس يقع في يوم
- * صرفه الحقيقي. جمهوره وحدود فرعه نفس تقرير المبيعات، عبر ResolveReportScope.
+ * The unit of aggregation is the expense itself, dated by the user-entered `date` column — not
+ * `created_at` — so an expense recorded today for yesterday's supplier invoice falls on its real
+ * spending day. Its audience and branch limits are those of the sales report, through
+ * ResolveReportScope.
  */
 class ExpenseReportController extends Controller
 {
@@ -42,7 +43,8 @@ class ExpenseReportController extends Controller
         return Inertia::render('reports/expenses/index', [
             'totals' => [
                 ...$totals,
-                // أعلى فئة صرفاً — البطاقة الرابعة، وهي أول صفوف التفصيل.
+                // The highest spending category — the fourth card, and the first row of the
+                // breakdown.
                 'topCategoryName' => $byCategory[0]['name'] ?? null,
                 'topCategoryTotal' => $byCategory[0]['total'] ?? 0.0,
             ],
@@ -79,8 +81,8 @@ class ExpenseReportController extends Controller
     }
 
     /**
-     * The shared report scope plus this report's own category and bank-account filters.
-     * تاسك 246: الثلاثة قوائم («3,7»)، فارغة = الكل.
+     * The shared report scope plus this report's own category and bank-account filters. Task 246:
+     * all three are lists ("3,7"), empty = all.
      *
      * @return array{isSuper: bool, branchId: ?int, branchIds: list<int>, categoryIds: list<int>, bankAccountIds: list<int>, from: Carbon, to: Carbon}
      */
@@ -106,13 +108,15 @@ class ExpenseReportController extends Controller
     {
         return DB::table('expenses')
             ->whereNull('expenses.deleted_at')
-            // تاسك 157: طلب الموظف خارج التقرير حتى يقبله المحاسب.
+            // Task 157: an employee request stays out of the report until the accountant accepts
+            // it.
             ->where(Expense::counted())
-            // تاسك 123: المعتمد وغيره معاً — الاعتماد قفلُ تعديلٍ لا قيدُ حساب.
-            // وغير المعتمد يُحصى على حدة في `totals` كي لا يُقرأ الرقم مثبَّتاً.
+            // Task 123: approved and unapproved together — approval locks editing, it does not
+            // decide what counts. Unapproved ones are counted separately in `totals` so the figure
+            // is not read as final.
             ->when($scope['branchIds'], fn ($q) => $q->whereIn('expenses.branch_id', $scope['branchIds']))
             ->when($scope['categoryIds'], fn ($q) => $q->whereIn('expenses.expense_category_id', $scope['categoryIds']))
-            // تاسك 187: التحويلات من حسابٍ بنكي بعينه.
+            // Task 187: transfers from one particular bank account.
             ->when($scope['bankAccountIds'], fn ($q) => $q->whereIn('expenses.bank_account_id', $scope['bankAccountIds']))
             ->when($scope['from'], fn ($q) => $q->whereDate('expenses.date', '>=', $scope['from']->toDateString()))
             ->when($scope['to'], fn ($q) => $q->whereDate('expenses.date', '<=', $scope['to']->toDateString()));
@@ -130,8 +134,8 @@ class ExpenseReportController extends Controller
         $row = $this->baseQuery($scope)
             ->selectRaw('COUNT(*) as c, COALESCE(SUM(expenses.total), 0) as total')
             ->selectRaw('COALESCE(SUM(CASE WHEN expenses.paid_from = ? THEN expenses.total ELSE 0 END), 0) as cash_total', [ExpenseSourceEnum::CashDrawer->value])
-            // تاسك 123: كم من هذا الرقم ما زال قابلاً للتعديل — نفس الاستعلام،
-            // لا ثانٍ بجانبه.
+            // Task 123: how much of this figure can still be edited — the same query, not a second
+            // one beside it.
             ->selectRaw('COUNT(CASE WHEN expenses.approved_at IS NULL THEN 1 END) as pending_count')
             ->selectRaw('COALESCE(SUM(CASE WHEN expenses.approved_at IS NULL THEN expenses.total ELSE 0 END), 0) as pending_total')
             ->first();
@@ -142,10 +146,11 @@ class ExpenseReportController extends Controller
         return [
             'expenseCount' => $count,
             'total' => $total,
-            // تاسك 123: غير المعتمد محسوبٌ في الجملة أعلاه، وموسومٌ هنا.
+            // Task 123: an unapproved one is counted in the total above, and flagged here.
             'pendingCount' => (int) $row->pending_count,
             'pendingTotal' => (float) $row->pending_total,
-            // تاسك 110: ما خرج من درج الكاشير، والباقي تحويلٌ من حساب الشركة.
+            // Task 110: what left the cashier's drawer; the rest is a transfer from the company
+            // account.
             'cashTotal' => (float) $row->cash_total,
             'average' => $count > 0 ? round($total / $count, 2) : 0.0,
         ];
@@ -244,7 +249,8 @@ class ExpenseReportController extends Controller
                 'users.name as user_name',
             ]);
 
-        // تاسك 187: اسم الحساب كما يُعرض في الشاشة (BankAccount::label)، والمحذوف ناعماً يبقى.
+        // Task 187: the account name as shown on the screen (BankAccount::label), and soft-deleted
+        // ones remain.
         $accounts = BankAccount::withTrashed()->whereKey($rows->pluck('bank_account_id')->filter()->unique())->get()->keyBy('id');
 
         return $rows

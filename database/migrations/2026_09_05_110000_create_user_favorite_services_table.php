@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * تاسك 76: خدمات مفضّلة لكل موظف تُرفع أعلى قائمة نقطة البيع. جدول ربطٍ
-     * بحت بلا أعمدة إضافية: التفضيل حاضرٌ أو غائب لا درجات له.
+     * Task 76: favorite services per employee, raised to the top of the POS list. A pure pivot
+     * table without extra columns: the preference is present or absent, with no degrees.
      */
     public function up(): void
     {

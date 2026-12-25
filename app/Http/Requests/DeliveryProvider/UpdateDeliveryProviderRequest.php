@@ -20,8 +20,8 @@ class UpdateDeliveryProviderRequest extends FormRequest
         /** @var DeliveryProvider|null $provider */
         $provider = $this->route('deliveryProvider');
 
-        // الفرع لا يُنقل بالتعديل: صفّ الفرع يبقى لفرعه، فالتفرّد يُقاس على
-        // نطاق الصفّ نفسه لا على ما قد يُرسل في الطلب.
+        // An edit does not move the branch: a branch's row stays with it, so uniqueness is measured
+        // on the row's own scope, not on what the request may send.
         $branchId = $provider?->branch_id;
 
         return [

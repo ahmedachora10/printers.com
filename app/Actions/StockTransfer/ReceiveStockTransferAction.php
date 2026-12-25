@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * الخطوة 4 — المستلم يعتمد ما وصل فعلاً فيدخل مخزونه بتكلفة المرسل. ما نقص عن
- * المسلَّم (فقدٌ أو تلف) يُقيَّد هالكاً على السطر بملاحظته: خرج من المرسل ولا
- * يدخل أحداً. صنفٌ غير مربوط بفرع المستلم تُربط بطاقته به هنا بسعر المرسل.
+ * Step 4 — the receiver approves what actually arrived, and it enters their stock at the sender's
+ * cost. Whatever is short of the shipped quantity (lost or damaged) is recorded as waste on the
+ * line with its note: it left the sender and enters no one. An item not linked to the receiving
+ * branch has its card linked to it here at the sender's price.
  */
 class ReceiveStockTransferAction
 {

@@ -5,10 +5,10 @@ namespace App\Http\Requests\Quotation;
 use App\Http\Requests\ProductInvoice\StoreProductInvoiceRequest;
 use Illuminate\Support\Arr;
 
-/** عرض سعر منتجات: نموذج فاتورة المنتجات نفسه بلا دفعٍ ولا حالةٍ ولا نقاط. */
+/** Product quotation: the product invoice form itself without payment, status or points. */
 class StoreProductQuotationRequest extends StoreProductInvoiceRequest
 {
-    /** ما يخصّ الفاتورة وحدها — يُستوفى عند التحويل. */
+    /** What belongs to the invoice alone — completed on conversion. */
     public const NOT_QUOTED = ['payment_method_id', 'receipts', 'receipts.*', 'status', 'print', 'quick', 'redeem_points', 'internal_notes', 'quotation_id'];
 
     /** @return array<string, mixed> */

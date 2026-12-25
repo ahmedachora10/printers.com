@@ -54,8 +54,8 @@ describe('Agent Management', function () {
     });
 
     it('keeps the accountant out of the agent register', function () {
-        // تاسك 40: بيانات المندوب لمدير الفرع وحده. المحاسب يصرف العمولة
-        // (تاسك 41) ولا يمسّ السجلّ نفسه — تبادلٌ صريح لا سهو.
+        // Task 40: agent data is for the branch manager alone. The accountant pays the commission
+        // (Task 41) and does not touch the record itself — an explicit swap, not an oversight.
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);
         $this->actingAs($accountant);

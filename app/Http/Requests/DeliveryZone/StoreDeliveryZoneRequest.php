@@ -38,13 +38,15 @@ class StoreDeliveryZoneRequest extends FormRequest
                     ->whereNull('deleted_at')
                     ->where('branch_id', $this->input('branch_id')),
             ],
-            // الحدّ الأدنى يلزم شريحة المسافة وحدها؛ وصفر كيلومتر قيمةٌ صحيحة
-            // (الشريحة الأولى تبدأ من الفرع نفسه) فالقاعدة `min:0` لا `gt:0`.
+            // The lower bound is required for a distance zone only; zero kilometers is a valid
+            // value (the first zone starts from the branch itself), so the rule is `min:0`, not
+            // `gt:0`.
             'from_km' => [Rule::requiredIf($isDistance), 'nullable', 'numeric', 'min:0', 'max:9999'],
-            // الفراغ = شريحة مفتوحة «أكثر من كذا»، وهو المقصود لا نقصٌ في النموذج.
+            // Empty = an open-ended "more than so much" zone, which is intended rather than a gap
+            // in the form.
             'to_km' => ['nullable', 'numeric', 'gt:from_km', 'max:9999'],
-            // السعر شاملٌ للضريبة كسائر أسعار النظام (تاسك 37)، والصفر مسموح:
-            // التوصيل المجّاني عرضٌ ترويجيّ يبقى معه اسم السائق مسجّلاً.
+            // The price includes VAT like every price in the system (Task 37), and zero is allowed:
+            // free delivery is a promotion that still records the driver's name.
             'price' => ['required', 'numeric', 'min:0', 'max:999999.99'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],

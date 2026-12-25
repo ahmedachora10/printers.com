@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 export interface PaymentMethodOption {
     id: number;
     name: string;
-    /** طريقة تشترط إثبات تحويل — الإيصال إلزامي معها على كل دفعة. */
+    /** A method that requires proof of transfer — the receipt is mandatory with it on every payment. */
     requiresAttachment?: boolean;
 }
 
@@ -27,26 +27,38 @@ interface Props {
     invoiceType: InvoiceType;
     invoiceId: number;
     invoiceNumber: string;
-    /** المتبقي على العميل — سقف الدفعة، والقيمة المقترحة لإغلاق الفاتورة. */
+    /**
+     * What the customer still owes — the payment's cap, and the suggested value to close the
+     * invoice.
+     */
     remaining: number;
-    /** ما يُحسب عليه الخصم بالنسبة: الإجمالي قبل أي خصم إضافي، بلا التوصيل. */
+    /**
+     * What a percentage discount is computed on: the total before any extra discount, without
+     * delivery.
+     */
     discountBase: number;
-    /** تاسك 182: أقلّ دفعة جزئية مقبولة (الخامات + العمولات + الضريبة)، أو null. الخادم هو الحَكَم. */
+    /**
+     * Task 182: the smallest partial payment accepted (materials + commissions + VAT), or null. The
+     * server is the judge.
+     */
     minPayment?: number | null;
-    /** `discount`: خصمٌ بلا دفعة (زر «إضافة خصم») — بلا طريقة دفع ولا إيصال. */
+    /**
+     * `discount`: a discount without a payment (the add discount button) — with no payment method
+     * or receipt.
+     */
     mode?: 'payment' | 'discount';
     paymentMethods: PaymentMethodOption[];
     onRecorded?: () => void;
 }
 
 /**
- * تسجيل دفعة على فاتورة: عربوناً كانت أو دفعة لاحقة. السقف هو المتبقي — الخادم
- * يرفض أي مبلغ يتجاوزه، وهذا الحقل يمنع إرساله أصلاً.
+ * Records a payment on an invoice: a deposit or a later payment. The cap is the remainder — the
+ * server refuses any amount above it, and this field prevents sending it at all.
  *
- * طريقة الدفع إلزامية ولا تُختار افتراضياً: دفعة بلا طريقة تسقط من تفصيل طرق
- * الدفع في التقارير. والطريقة التي تشترط إيصالاً تفرض رفعه هنا كما تفرضه نقطة
- * البيع على الفاتورة — الشرطان يتكرران على الخادم في StoreInvoicePaymentRequest،
- * وهذه الواجهة راحةٌ لا حارس.
+ * The payment method is mandatory and not preselected: a payment without a method drops out of the
+ * reports' payment method breakdown. A method that requires a receipt demands uploading it here as
+ * the POS does on the invoice — both conditions are repeated on the server in
+ * StoreInvoicePaymentRequest, and this UI is a convenience, not a guard.
  */
 export default function RecordPaymentModal({
     open,
@@ -70,10 +82,11 @@ export default function RecordPaymentModal({
     const [notes, setNotes] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [submitting, setSubmitting] = useState(false);
-    // الدفعة التي تُغلق الفاتورة تمرّ بمسار الاعتماد، فقد يردّ الخادم عجز خامات.
+    // The payment that closes the invoice goes through the approval path, so the server may return
+    // a materials shortage.
     const [materialsShortage, setMaterialsShortage] = useState<string | null>(null);
 
-    // كل فتح جديد يبدأ من حقول نظيفة، فلا تتسرب قيم دفعة سابقة.
+    // Every new opening starts from clean fields, so no values leak from a previous payment.
     useEffect(() => {
         if (open) {
             setAmount('');
@@ -91,18 +104,21 @@ export default function RecordPaymentModal({
     const selectedMethod = paymentMethods.find((m) => String(m.id) === methodId);
     const requiresReceipt = selectedMethod?.requiresAttachment ?? false;
 
-    // الخصم بالنسبة يُحوَّل مبلغاً هنا؛ الخادم يستقبل المبلغ ويتحقق من حدوده.
+    // A percentage discount is converted to an amount here; the server receives the amount and
+    // checks its limits.
     const toAmount = (value: string, pct: boolean) => Math.round((pct ? (discountBase * (Number(value) || 0)) / 100 : Number(value) || 0) * 100) / 100;
     const discountAmount = toAmount(discountValue, discountIsPct);
     const remainingAfterDiscount = Math.round((remaining - discountAmount) * 100) / 100;
 
-    // كل تغييرٍ في الخصم يكتب المتبقي بعده في خانة المبلغ — فوق ما كُتب.
+    // Every change to the discount writes the remainder after it in the amount field — over what
+    // was typed.
     function changeDiscount(value: string, pct: boolean) {
         setDiscountValue(value);
         setDiscountIsPct(pct);
         if (!discountOnly) setAmount((remaining - toAmount(value, pct)).toFixed(2));
     }
-    // في وضع الخصم وحده يُقبل السالب تصحيحاً لخصمٍ سابق؛ مع الدفعة لا.
+    // In discount-only mode a negative is accepted as a correction of an earlier discount; with a
+    // payment it is not.
     const discountValid = remainingAfterDiscount >= 0 && (discountOnly ? discountAmount !== 0 : discountAmount >= 0);
 
     const parsed = Number(amount);
@@ -128,8 +144,8 @@ export default function RecordPaymentModal({
 
         setSubmitting(true);
         setErrors({});
-        // الإيصال يجعل الطلب multipart، فيُجبَر forceFormData حتى حين لا ملف —
-        // فتبقى صيغة الإرسال واحدة مهما كانت طريقة الدفع.
+        // The receipt makes the request multipart, so forceFormData is forced even when there is no
+        // file — keeping one submission format whatever the payment method.
         router.post(
             discountOnly ? discount.store({ type: invoiceType, id: invoiceId }).url : payments.store({ type: invoiceType, id: invoiceId }).url,
             discountOnly
@@ -147,7 +163,8 @@ export default function RecordPaymentModal({
                 preserveScroll: true,
                 onError: (e) => {
                     setErrors(e as Record<string, string>);
-                    // عجز الخامات له حواره الخاص، فلا يُصرخ به في toast أيضاً.
+                    // The materials shortage has its own dialog, so it is not also shouted in a
+                    // toast.
                     if (e.materials_shortage) {
                         setMaterialsShortage(e.materials_shortage as string);
                         return;
@@ -182,8 +199,9 @@ export default function RecordPaymentModal({
                     </DialogHeader>
 
                     <div className="space-y-4">
-                        {/* الخصم بمبلغ أو بنسبة من الإجمالي قبل الخصم الإضافي. مع الدفعة
-                            يُطبَّق أولاً، فتُقاس الدفعة على المتبقي بعده. */}
+                        {/* The discount is by amount or by percentage of the total before the extra
+                            discount. With a payment it is applied first, so the payment is measured
+                            against the remainder after it. */}
                         <div className="space-y-1.5">
                             <Label htmlFor="payment-discount">
                                 الخصم {!discountOnly && <span className="text-muted-foreground font-normal">(اختياري)</span>}
@@ -227,7 +245,7 @@ export default function RecordPaymentModal({
 
                         {!discountOnly && (
                             <>
-                        {/* فرع بلا طرق دفع مفعّلة: يُعطَّل الحفظ ويُشرح السبب بدل إخفاء المنتقي بصمت. */}
+                        {/* A branch with no active payment methods: saving is disabled and the reason explained, instead of silently hiding the picker. */}
                         {!hasMethods && (
                             <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
                                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -254,7 +272,7 @@ export default function RecordPaymentModal({
                                     المتبقي كاملاً
                                 </Button>
                             </div>
-                            {/* الخصم يغيّر الحدّ (عمولةً وضريبة)، فلا يُعرض الرقم القديم معه. */}
+                            {/* The discount changes the floor (commission and VAT), so the old number is not shown with it. */}
                             {minPayment !== null && discountAmount === 0 && !settlesInvoice && (
                                 <p className="text-muted-foreground text-xs">
                                     أقلّ دفعة مقبولة {formatCurrency(minPayment)} — تغطّي تكلفة الخامات — أو المتبقي كاملاً.

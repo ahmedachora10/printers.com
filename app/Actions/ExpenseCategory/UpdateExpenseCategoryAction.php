@@ -14,7 +14,8 @@ class UpdateExpenseCategoryAction
         DB::transaction(function () use ($expenseCategory, $data) {
             $expenseCategory->update(Arr::except($data, 'branch_ids'));
 
-            // تاسك 238: [] = عامة؛ تبديل الحالة لا يرسل branch_ids فلا يمسّها.
+            // Task 238: [] = general; the status toggle does not send branch_ids, so it leaves them
+            // alone.
             if (array_key_exists('branch_ids', $data)) {
                 $expenseCategory->branches()->sync($data['branch_ids']);
             }

@@ -28,9 +28,9 @@ class ConvertToPurchaseOrderAction
             ]);
         }
 
-        // تاسك 68: approval already wrote the purchase_in movements. Receiving
-        // a purchase order on top would double the quantity in an insert-only
-        // ledger, so the two paths are mutually exclusive.
+        // Task 68: approval already wrote the purchase_in movements. Receiving a purchase order on
+        // top would double the quantity in an insert-only ledger, so the two paths are mutually
+        // exclusive.
         if ($request->stock_fed_at !== null) {
             throw ValidationException::withMessages([
                 'status' => 'غُذّي المخزون بهذا الطلب عند اعتماده، فلا يُحوَّل إلى أمر شراء حتى لا تُحتسب الكمية مرّتين.',
@@ -39,9 +39,9 @@ class ConvertToPurchaseOrderAction
 
         $request->load('lines.product', 'lines.approvedProduct');
 
-        // A purchase order can only carry catalogued products; free-text items
-        // have to be created in the inventory first. تاسك 89: المنتج المعتمد
-        // يسبق المقترح — القرار هو ما يُشترى.
+        // A purchase order can only carry catalogued products; free-text items have to be created
+        // in the inventory first. Task 89: the approved product takes precedence over the suggested
+        // one — the decision is what gets bought.
         $lines = $request->lines->filter(fn (PurchaseRequestLine $line) => $line->effectiveProductId() !== null);
 
         if ($lines->isEmpty()) {
@@ -60,7 +60,7 @@ class ConvertToPurchaseOrderAction
                 'lines' => $lines->map(fn (PurchaseRequestLine $line) => [
                     'product_id' => $line->effectiveProductId(),
                     'ordered_qty' => $line->effectiveQty(),
-                    // كميات الطلب الداخلي بوحدة المخزون — لا تحويل.
+                    // Internal request quantities are in the stock unit — no conversion.
                     'unit_factor' => 1,
                     'unit_cost' => $line->effectiveUnitCost()
                         ?? (float) ($line->approvedProduct?->cost_price ?? $line->product?->cost_price ?? 0),

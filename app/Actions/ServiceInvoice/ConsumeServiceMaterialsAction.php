@@ -12,23 +12,24 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
 /**
- * تاسك 50 (وشقّ المخزون من تاسك 54): يخصم خامات الخدمة من المخزون ويعيدها.
+ * Task 50 (and the stock half of Task 54): deducts a service's materials from stock and returns
+ * them.
  *
- * الخصم يقع عند **اعتماد** الفاتورة لا عند إنشائها آجلة — نفس لحظة العمولة
- * ونقاط الولاء، فالفاتورة التي لم تُعتمد بعد لم تُنفَّذ ولم تُستهلك خاماتها.
- * إلا سطر المنتج المبيع كخدمة (`branch_services.product_id`): يخرج مع أول دفعة،
- * فالعميل أخذ المنتج (MarkServiceInvoicePaidAction::drawProductLines).
- * والإرجاع يكتب حركة `return_in` مقابلة لكل حركة صرف — بلا حذف أي حركة، فسجلّ
- * المخزون جدول إدراج فقط.
+ * The deduction happens when the invoice is **approved**, not when it is created as due — the same
+ * moment as commission and loyalty points, since an invoice not approved yet was not carried out
+ * and consumed no materials. Except for the line of a product sold as a service
+ * (`branch_services.product_id`): it leaves with the first payment, since the customer took the
+ * product (MarkServiceInvoicePaidAction::drawProductLines). A return writes a `return_in` movement
+ * opposite every issue — without deleting any movement, since the stock ledger is insert-only.
  *
- * وحدة الاستهلاك هي **الكمية المحاسَب عليها في السطر**: عدد القطع لخدمة بالقطعة،
- * ومساحة السطر بالمتر المربع لخدمة مسعّرة بالمتر — فمترٌ من الفينيل لكل متر مبيع
- * من البنر. ويُقرأ ذلك من لقطة السطر نفسها (وجود المقاس عليه) لا من تعريف الخدمة
- * اليوم، فتغييرُ التسعير لاحقاً لا يعيد كتابة ما بيع.
+ * The consumption unit is **the line's billed quantity**: pieces for a per-piece service, and the
+ * line's area in square meters for a per-meter one — a meter of vinyl per meter of banner sold. It
+ * is read from the line's own snapshot (whether it has dimensions), not from today's service
+ * definition, so a later pricing change does not rewrite what was sold.
  *
- * تكلفة الخامات المحاسبية (`materials_cost`, تاسك 7) تبقى كما هي ولا تتضاعف:
- * هذه حركاتُ مخزونٍ لا قيود مالية، والاثنتان مستقلّتان — قد تُعرَّف إحداهما دون
- * الأخرى على الخدمة نفسها.
+ * The accounting materials cost (`materials_cost`, Task 7) stays as is and is not doubled: these
+ * are stock movements, not financial entries, and the two are independent — either may be defined
+ * without the other on the same service.
  */
 class ConsumeServiceMaterialsAction
 {
@@ -70,7 +71,8 @@ class ConsumeServiceMaterialsAction
                         'unit_cost' => $material->product->cost_price,
                         'reference_id' => $invoice->id,
                         'reference_type' => ServiceInvoice::class,
-                        // للتقرير وحده: المرجع يبقى الفاتورة، وهذا يقول أي خدمةٍ منها استهلكت.
+                        // For the report only: the reference remains the invoice, and this says
+                        // which of its services consumed.
                         'service_invoice_line_id' => $line->id,
                         'created_by' => $actorId,
                         'notes' => "خامات الفاتورة {$invoice->invoice_number} — {$line->service_name}",
@@ -81,10 +83,10 @@ class ConsumeServiceMaterialsAction
     }
 
     /**
-     * Lines whose materials are still to be drawn. Never twice for the same
-     * line: صافي الحركات لا وجودُها — تعديل فاتورة معتمدة يُرجع خاماتها ثم يصرفها
-     * من جديد (UpdateServiceInvoiceAction). وسطر المنتج المبيع كخدمة يُصرف مع أول
-     * دفعة ($productLinesOnly)، فلا يعيده الاعتمادُ الكامل بعدها.
+     * Lines whose materials are still to be drawn. Never twice for the same line: by net movements,
+     * not their existence — editing an approved invoice returns its materials then issues them
+     * again (UpdateServiceInvoiceAction). The line of a product sold as a service is issued at the
+     * first payment ($productLinesOnly), so the full approval later does not repeat it.
      *
      * @return SupportCollection<int, ServiceInvoiceLine>
      */
@@ -92,12 +94,14 @@ class ConsumeServiceMaterialsAction
     {
         $drawn = $this->netDrawn($invoice)->pluck('service_invoice_line_id');
 
-        // حركات ما قبل عمود السطر لا تقول أيَّ سطر صُرف — الفاتورة كلها مصروفة.
+        // Movements from before the line column do not say which line was issued — the whole
+        // invoice counts as issued.
         if ($drawn->contains(null)) {
             return collect();
         }
 
-        // load لا loadMissing: التعديل يحذف الأسطر ويكتبها من جديد تحت العلاقة المحمّلة.
+        // load, not loadMissing: an edit deletes the lines and rewrites them beneath the loaded
+        // relation.
         $invoice->load('lines.branchService.materials.product.unit');
 
         return $invoice->lines

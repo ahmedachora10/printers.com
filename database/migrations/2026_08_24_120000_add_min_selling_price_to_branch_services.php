@@ -5,17 +5,18 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * أرضية سعر البيع للخدمة (تاسك 64): لا يبيع الموظف بأقل منها — مرآةُ
- * `max_selling_price` الذي أضافته هجرة 2026_08_20_120000. الخانة اختيارية،
- * وNULL يعني أن السعر مفتوح من الأسفل كما كان قبل هذه الهجرة، فلا تتغيّر أي
- * خدمة قائمة.
+ * A floor on the service's selling price (Task 64): the employee does not sell below it — the
+ * mirror of `max_selling_price`, added by migration 2026_08_20_120000. The field is optional, and
+ * NULL means the price is open from below as it was before this migration, so no existing service
+ * changes.
  *
- * معنى الرقم يتبع نوع تسعير الخدمة كما يتبعه السقف: خدمة «بالوحدة» يُقارَن
- * حدّها بسعر الوحدة، وخدمة «بالمتر المربع» يُقارَن بسعر المتر — وهو ما يكتبه
- * الموظف في السطر منذ صار سعرُ سطر المتر سعرَ مترٍ لا سعرَ قطعة.
+ * The number's meaning follows the service's pricing type as the cap's does: a "per unit" service
+ * has its limit compared to the unit price, and a "per square meter" one to the meter price — which
+ * is what the employee types on the line since a meter line's price became a meter price rather
+ * than a piece price.
  *
- * وهذه أرضية واحدة من اثنتين: الثانية تكلفةُ خامات السطر (تاسك 65)، والفعّالة
- * أعلاهما.
+ * This is one of two floors: the second is the line's materials cost (Task 65), and the effective
+ * one is the higher.
  */
 return new class extends Migration
 {

@@ -29,7 +29,7 @@ const STATUS_COLORS: Record<QuotationStatus, string> = {
     converted: 'border-border bg-muted/60 text-muted-foreground',
 };
 
-/** أسباب الرفض الشائعة كما ذكرها العميل — والسبب كله اختياري. */
+/** The common rejection reasons as the client mentioned them — and the whole reason is optional. */
 const REJECTION_REASONS = ['ارتفاع السعر', 'جودة العمل', 'أخرى'];
 
 interface Props {
@@ -167,15 +167,16 @@ export default function QuotationsIndex({ quotations: items, filters, statusOpti
                     const canSend = q.can.changeStatus && q.status === 'new';
                     const canAccept = q.can.changeStatus && q.status === 'pending';
                     const canReject = q.can.changeStatus && ['new', 'pending', 'approved'].includes(q.status);
-                    // زرٌّ واحد ظاهر للخطوة التالية في دورة العرض، والباقي في القائمة.
+                    // A single visible button for the next step in the quotation's cycle, and the
+                    // rest in the menu.
                     const primary = q.can.convert ? 'convert' : canSend ? 'send' : canAccept ? 'accept' : q.can.print ? 'print' : null;
                     const printInMenu = q.can.print && primary !== 'print';
-                    // تاسك 122: الطباعة A4 افتراضاً، والإيصال الحراري من القائمة.
+                    // Task 122: printing is A4 by default, and the thermal receipt is in the menu.
                     const hasMenu = q.can.print || q.can.update || canReject;
 
                     return (
                         <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                            {/* تاسك 218: الورقة نفسها بلا طباعة تلقائية. */}
+                            {/* Task 218: the same sheet without automatic printing. */}
                             {q.can.print && (
                                 <Button size="sm" variant="outline" asChild>
                                     <Link href={pos.quotation.print(q.id, { query: { preview: 1 } }).url}>
@@ -213,7 +214,8 @@ export default function QuotationsIndex({ quotations: items, filters, statusOpti
                                 </Button>
                             )}
                             {hasMenu && (
-                                // modal={false}: حوار الرفض يُفتح من القائمة، والقائمة المودالية تترك الصفحة مقفلة بعده.
+                                // modal={false}: the rejection dialog is opened from the menu, and
+                                // a modal menu leaves the page locked after it.
                                 <DropdownMenu dir="rtl" modal={false}>
                                     <DropdownMenuTrigger asChild>
                                         <Button size="sm" variant="outline" className="px-2" aria-label="إجراءات أخرى">

@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-// تاسك 146 — أجهزة الشبكة وأنواع البطاقات وتقرير مبالغ الشبكة.
+// Task 146 — network devices, card types and the network amounts report.
 describe('Network devices and card types', function () {
     beforeEach(function () {
         $this->withoutVite();
@@ -59,7 +59,7 @@ describe('Network devices and card types', function () {
         $this->actingAs($this->branchAdmin)->delete(route('card-types.destroy', CardType::first()))->assertForbidden();
     });
 
-    // تاسك 243: «يكون لكل فرع بطاقات خاصة به».
+    // Task 243: "each branch has its own cards".
     it('lets a branch admin add a card type that only their branch sees', function () {
         $this->actingAs($this->branchAdmin)
             ->post(route('card-types.store'), ['name' => 'أمريكان إكسبريس', 'branch_ids' => [$this->otherBranch->id]])
@@ -71,7 +71,7 @@ describe('Network devices and card types', function () {
         $this->put(route('card-types.update', $amex), ['name' => 'أمكس'])->assertSessionHasNoErrors();
         expect($amex->fresh()->name)->toBe('أمكس');
 
-        // فرعٌ آخر لا يراه في الإعدادات ولا تقبله مطابقته.
+        // Another branch neither sees it in the settings nor has its reconciliation accept it.
         $otherAdmin = User::factory()->create();
         $otherAdmin->addRole(Roles::BRANCH_ADMIN->value);
         $this->otherBranch->update(['owner_id' => $otherAdmin->id]);
@@ -139,7 +139,7 @@ describe('Network devices and card types', function () {
             ->get(route('reports.network', ['device' => $d1->id, 'card_type' => $mada->id]))
             ->assertInertia(fn ($page) => $page->where('total', 500)->has('rows', 1));
 
-        // خارج المدى: أمس فقط.
+        // Outside the range: yesterday only.
         $this->actingAs($this->branchAdmin)
             ->get(route('reports.network', ['from' => today()->subDay()->toDateString(), 'to' => today()->subDay()->toDateString()]))
             ->assertInertia(fn ($page) => $page->where('total', 0)->has('rows', 0));

@@ -19,7 +19,7 @@ class CommissionReportFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            // تاسك 246: «3,7» — IdList يحلّلها في المتحكّم.
+            // Task 246: "3,7" — IdList parses it in the controller.
             'employee' => ['nullable', 'string'],
             'branch' => ['nullable', 'string'],
             'status' => ['nullable', 'in:all,paid,pending,returned'],

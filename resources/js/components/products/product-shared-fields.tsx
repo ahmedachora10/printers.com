@@ -23,11 +23,14 @@ interface Props {
     categories: Option[];
     units: Option[];
     disabled?: boolean;
-    /** المتغيّر: اسمه من لونه ومقاسه، ويرث الفئة والوحدة وطريقة البيع من أبيه. */
+    /**
+     * The variant: its name comes from its color and size, and it inherits the category, unit and
+     * pricing type from its parent.
+     */
     variant?: boolean;
 }
 
-/** بيانات البطاقة المشتركة بين الفروع — نموذج المنتج ونافذة البطاقة الرئيسية. */
+/** The card data shared between branches — the product form and the master card dialog. */
 export default function ProductSharedFields({ data, setData, errors, categories, units, disabled = false, variant = false }: Props) {
     const meter = data.pricing_type === 'linear' ? 'متر طولي' : 'متر مربع';
     const stockUnit = data.pricing_type === 'unit' ? (units.find((u) => u.id.toString() === data.unit_id)?.name ?? 'وحدة') : meter;
@@ -115,8 +118,8 @@ export default function ProductSharedFields({ data, setData, errors, categories,
                         </div>
                     </div>
 
-                    {/* تاسك 51: منتج يُباع بالمتر — نقطة البيع تطلب مقاسه وتخصم
-                        المتر (المربع أو الطولي) من المخزون بدل القطعة. */}
+                    {/* Task 51: a product sold by the meter — the POS asks for its dimensions and
+                        deducts meters (square or linear) from stock instead of pieces. */}
                     <div className="bg-muted/40 grid grid-cols-2 gap-4 rounded-lg border p-3">
                         <div className="space-y-1">
                             <Label htmlFor="prod-pricing-type">طريقة البيع</Label>
@@ -139,7 +142,7 @@ export default function ProductSharedFields({ data, setData, errors, categories,
                         </p>
                     </div>
 
-                    {/* وحدة شراء واحدة بمعامل — أمر الشراء يُكتب بها ويدخل المخزون بوحدة المنتج. */}
+                    {/* A single purchase unit with a factor — a purchase order is written in it and enters stock in the product's unit. */}
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <Label htmlFor="prod-purchase-unit">وحدة الشراء (اختياري)</Label>

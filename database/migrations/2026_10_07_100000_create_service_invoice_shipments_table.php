@@ -6,15 +6,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 170 — عدّة طلبات توصيل للفاتورة الواحدة.
+ * Task 170 — several deliveries per invoice.
  *
- * كان طلب التوصيل أعمدةً على `service_invoices` (تاسك 93)، فلا يتّسع لأكثر من
- * سائقٍ وعنوانٍ واحد. صار لكل طلبٍ صفٌّ بسائقه وعنوانه وشريحته وقيمته.
+ * A delivery was columns on `service_invoices` (Task 93), so it had no room for more than one
+ * driver and address. Each delivery is now a row with its driver, address, zone and value.
  *
- * `service_invoices.shipping_fee` يبقى = مجموع قيم الطلبات، فكل من يقرأ المبلغ
- * وحده (الضريبة، العمولة، الولاء، المرتجع، التقارير) لا يتغيّر.
+ * `service_invoices.shipping_fee` stays = the sum of the deliveries' values, so everything that
+ * reads the amount alone (VAT, commission, loyalty, refunds, reports) is unchanged.
  *
- * والتسوية مع السائق (تاسك 111) تصير لكل طلب: `expenses.service_invoice_shipment_id`.
+ * Settlement with the driver (Task 111) becomes per delivery:
+ * `expenses.service_invoice_shipment_id`.
  */
 return new class extends Migration
 {
@@ -27,13 +28,14 @@ return new class extends Migration
             $table->foreignId('zone_id')->nullable()->constrained('delivery_zones')->nullOnDelete();
             $table->decimal('distance_km', 8, 2)->nullable();
             $table->foreignId('customer_address_id')->nullable()->constrained('customer_addresses')->nullOnDelete();
-            // لقطةٌ نصّية: تعديل دفتر العميل لاحقاً لا يغيّر ما طُبع.
+            // A text snapshot: editing the customer's book later does not change what was printed.
             $table->text('address')->nullable();
             $table->decimal('fee', 12, 2)->default(0);
             $table->timestamps();
         });
 
-        // الطلب القائم = صفٌّ واحد بنفس قيمه. التوصيل كان «مزوّدٌ أو شريحة» (تاسك 109).
+        // An existing delivery = one row with the same values. A delivery used to be "a provider or
+        // a zone" (Task 109).
         DB::table('service_invoices')
             ->where(fn ($q) => $q->whereNotNull('shipping_provider_id')->orWhereNotNull('shipping_zone_id'))
             ->orderBy('id')
@@ -56,7 +58,7 @@ return new class extends Migration
                 ->constrained('service_invoice_shipments')->nullOnDelete();
         });
 
-        // التسويات القائمة تتبع الطلب الوحيد لفاتورتها.
+        // Existing settlements follow their invoice's only delivery.
         DB::table('expenses')
             ->whereNotNull('delivery_provider_id')
             ->whereNotNull('service_invoice_id')
@@ -72,7 +74,10 @@ return new class extends Migration
         });
     }
 
-    /** يعيد الأعمدة بالطلب الأوّل لكل فاتورة — الطلبات الإضافية لا مكان لها في الشكل القديم. */
+    /**
+     * Restores the columns with each invoice's first delivery — the extra ones have no place in the
+     * old shape.
+     */
     public function down(): void
     {
         Schema::table('service_invoices', function (Blueprint $table) {

@@ -5,8 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * قائمة الفواتير تُرشَّح بالفرع ومدى تاريخ الإنشاء معاً، فالفهرس المركّب يغني
- * عن مسح كل فواتير الفرع. فهرس branch_id المفرد يبقى: يسند المفتاح الأجنبي في MySQL.
+ * The invoice list is filtered by branch and creation date range together, so the composite index
+ * saves scanning all of a branch's invoices. The single branch_id index stays: it backs the foreign
+ * key in MySQL.
  */
 return new class extends Migration
 {

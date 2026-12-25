@@ -16,22 +16,22 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     employees: EmployeeOption[];
     reasons: DeductionReasonOption[];
-    /** تاسك 126: القيد المُعدَّل، أو null للتسجيل. */
+    /** Task 126: the entry being edited, or null to record one. */
     editing?: EmployeeDeduction | null;
 }
 
 /**
- * تاسك 74: تسجيل حسم على موظف.
+ * Task 74: recording a deduction on an employee.
  *
- * تاسك 126: والنافذة نفسها تعدّله — القيمة والسبب والتاريخ. والموظف المحسوم
- * عليه يُقفل في التعديل: نقله إلى ذمّةٍ أخرى حذفٌ وتسجيلٌ جديد، لا تعديل.
+ * Task 126: the same dialog edits it — value, reason and date. The deducted employee is locked when
+ * editing: moving it to another person is a deletion and a new entry, not an edit.
  */
 export default function DeductionFormModal({ open, onOpenChange, employees, reasons, editing = null }: Props) {
     const isEdit = editing !== null;
     const today = new Date().toISOString().slice(0, 10);
 
-    // الحقول تُبتدأ مرةً واحدة عند التركيب — والشاشة تُعيد تركيب النافذة بـ`key`
-    // لكل قيدٍ تفتحه، فلا حاجة إلى تصفيرٍ يدويّ بعد كل فتحة.
+    // The fields are initialized once on mount — and the screen remounts the dialog with a `key`
+    // for each entry it opens, so no manual reset is needed after each opening.
     const { data, setData, post, patch, processing, errors } = useForm({
         user_id: editing ? editing.userId.toString() : '',
         amount: editing ? editing.amount.toString() : '',
@@ -41,7 +41,7 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
         notes: editing?.notes ?? '',
     });
 
-    // تاسك 253: سببٌ جديد يُحفظ في القائمة العامة ويُختار فوراً.
+    // Task 253: a new reason is saved in the general list and selected at once.
     const [addingReason, setAddingReason] = useState(false);
     const reasonForm = useForm({ name: '' });
 
@@ -146,7 +146,7 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
                                     value={reasonForm.data.name}
                                     onChange={(e) => reasonForm.setData('name', e.target.value)}
                                     onKeyDown={(e) => {
-                                        // Enter هنا يحفظ السبب لا الحسم كله.
+                                        // Enter here saves the reason, not the whole deduction.
                                         if (e.key === 'Enter') {
                                             e.preventDefault();
                                             addReason();
@@ -165,7 +165,7 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
                         <InputError message={reasonForm.errors.name} />
                     </div>
 
-                    {/* تاسك 253: الشرح إلزامي مع كل سبب. */}
+                    {/* Task 253: the explanation is required with every reason. */}
                     <div className="space-y-1">
                         <Label htmlFor="deduction-reason-note">شرح السبب</Label>
                         <Input
@@ -208,7 +208,7 @@ export default function DeductionFormModal({ open, onOpenChange, employees, reas
                         الحسم لا يمسّ عمولة الموظف ولا مكافأته: يُعرض بجانبهما في كشفه. وكلُّ تعديلٍ عليه مكتوبٌ في سجلّه.
                     </p>
 
-                    {/* تاسك 126: سجلّ التعديلات — القديم ⇒ الجديد، من ومتى. */}
+                    {/* Task 126: the edit log — old ⇒ new, by whom and when. */}
                     {editing && editing.history.length > 0 && (
                         <div className="space-y-2 border-t pt-3">
                             <p className="text-sm font-semibold">سجلّ التعديلات</p>

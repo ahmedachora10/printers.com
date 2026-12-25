@@ -42,7 +42,8 @@ class PurchaseRequestController extends Controller
         $visible = PurchaseRequest::query()->visibleTo($user);
 
         $items = (clone $visible)
-            // تاسك 103. الفرع للسوبر أدمن وحده — غيره مقيَّدٌ بـvisibleTo أصلاً.
+            // Task 103. The branch is for the super admin only — everyone else is already limited
+            // by visibleTo.
             ->when($request->filled('requested_by'), fn ($q) => $q->where('requested_by', (int) $request->input('requested_by')))
             ->when($user->roleName?->isSuperAdmin() && $request->filled('branch_id'), fn ($q) => $q->where('branch_id', (int) $request->input('branch_id')))
             ->when($request->filled('date_from'), fn ($q) => $q->whereDate('created_at', '>=', $request->input('date_from')))
@@ -54,7 +55,8 @@ class PurchaseRequestController extends Controller
                 'purchaseOrder:id,po_number,supplier_id',
                 'purchaseOrder.supplier:id,name',
                 'lines.product:id,name,sku',
-                // تاسك 89: قرار المعتمِد يُعرض بجوار الطلب، وحركاته بجواره.
+                // Task 89: the approver's decision is shown beside the request, with its movements
+                // next to it.
                 'lines.approvedProduct:id,name,sku',
                 'stockMovements.product:id,name',
             ])
@@ -64,7 +66,7 @@ class PurchaseRequestController extends Controller
                 'lines',
                 fn ($lines) => $lines->where('item_name', 'like', '%'.$request->input('search').'%')
             ))
-            // بانتظار الاعتماد أولاً، ثم الأحدث.
+            // Awaiting approval first, then newest.
             ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [PurchaseRequestStatusEnum::PENDING->value])
             ->latest()
             ->paginate(12)
@@ -77,8 +79,8 @@ class PurchaseRequestController extends Controller
             'branches' => $this->branchOptions(),
             'canRequestTransfer' => Gate::allows('create', StockTransfer::class),
             'statuses' => $this->statusOptions(),
-            // مقدّمو الطلبات المرئية وحدها. الموظف يرى طلباته فقط، فالقائمة له
-            // بلا معنى.
+            // Requesters of the visible requests only. An employee sees just their own requests, so
+            // the list means nothing to them.
             'requesters' => ! $user->roleName?->isEmployee()
                 ? User::query()
                     ->whereIn('id', (clone $visible)->select('requested_by'))
@@ -102,7 +104,8 @@ class PurchaseRequestController extends Controller
 
         $purchaseRequest = $action->handle($request->validated());
 
-        // مدير الفرع يعتمد، والمحاسب يرى طلبات فرعه ويُنبَّه بها (تاسك 108).
+        // The branch manager approves; the accountant sees their branch's requests and is notified
+        // of them (Task 108).
         Notification::send(
             BranchNotifiables::forBranch($purchaseRequest->branch_id, [Roles::BRANCH_ADMIN->value, Roles::ACCOUNTANT->value])
                 ->reject(fn ($user) => $user->id === Auth::id()),
@@ -187,8 +190,8 @@ class PurchaseRequestController extends Controller
             'name' => $product->name,
             'sku' => $product->sku,
             'costPrice' => (float) $product->cost_price,
-            // تاسك 67: the form switches the quantity unit (piece / m²)
-            // the moment an item is picked.
+            // Task 67: the form switches the quantity unit (piece / m²) the moment an item is
+            // picked.
             'isSqm' => (bool) $product->is_sqm,
             'masterId' => $product->product_master_id,
             'surplus' => $surplus[$product->id],

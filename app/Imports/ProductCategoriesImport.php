@@ -10,14 +10,14 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
 /**
- * تاسك 72: فئات المنتجات من الورقة التي يكتبها ProductCategoriesExport.
+ * Task 72: product categories from the sheet ProductCategoriesExport writes.
  *
- * إضافة وتحديث فقط — لا حذف: فئةٌ اختفت من الملف تبقى في النظام، إذ قد تكون
- * معلّقةً بمنتجات. والمطابقة بالاسم لأنه المفتاح الفريد الوحيد في الجدول
- * (`unique:product_categories,name` في نموذج الإنشاء).
+ * Add and update only — no deletion: a category missing from the file stays in the system, since
+ * products may hang on it. Matching is by name because it is the only unique key in the table
+ * (`unique:product_categories,name` in the create form).
  *
- * العناوين تُقرأ عبر ReadsArabicHeadings — راجع ذلك التريت لسبب أن
- * `$row['الاسم']` لا يطابق شيئاً أبداً.
+ * Headings are read through ReadsArabicHeadings — see that trait for why looking a row up by its
+ * Arabic heading never matches anything.
  */
 class ProductCategoriesImport implements ToCollection, WithHeadingRow
 {
@@ -29,7 +29,7 @@ class ProductCategoriesImport implements ToCollection, WithHeadingRow
 
     public readonly ImportReport $report;
 
-    /** @param  ?int  $branchId  فرع مدير الفرع المستورِد، أو null للسوبر أدمن (تاسك 237) */
+    /** @param  ?int  $branchId  The importing branch manager's branch, or null for the super admin (Task 237) */
     public function __construct(bool $dryRun = false, private readonly ?int $branchId = null)
     {
         $this->report = (new ImportReport($dryRun))
@@ -42,8 +42,8 @@ class ProductCategoriesImport implements ToCollection, WithHeadingRow
     public function collection(Collection $rows): void
     {
         foreach ($rows as $index => $row) {
-            // +2: صفّ العناوين، وعدّ Excel من 1 — الرقم في التقرير هو الرقم الذي
-            // يراه المستخدم في ورقته.
+            // +2: the heading row, and Excel counting from 1 — the number in the report is the
+            // number the user sees in their sheet.
             $this->importRow($row, $index + 2);
         }
     }
@@ -52,7 +52,7 @@ class ProductCategoriesImport implements ToCollection, WithHeadingRow
     private function importRow(Collection $row, int $number): void
     {
         if ($row->filter(fn ($value) => trim((string) $value) !== '')->isEmpty()) {
-            return; // صفٌّ فارغ في ذيل الورقة — لا شيء يُبلَّغ عنه
+            return; // An empty row at the end of the sheet — nothing to report
         }
 
         $name = $this->cell($row, self::NAME);
@@ -63,8 +63,8 @@ class ProductCategoriesImport implements ToCollection, WithHeadingRow
             return;
         }
 
-        // تاسك 237: المطابقة بين ما يراه المستورِد. مدير الفرع يحدّث فئات فرعه وحدها،
-        // والجديدة تُنشأ لفرعه؛ وجديدة السوبر أدمن عامة.
+        // Task 237: matching among what the importer sees. A branch manager updates their branch's
+        // categories only, and new ones are created for it; the super admin's new ones are general.
         $category = ProductCategory::query()->visibleToBranch($this->branchId)->where('name', $name)->first()
             ?? new ProductCategory(['name' => $name]);
         $existed = $category->exists;

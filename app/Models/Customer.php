@@ -26,8 +26,8 @@ class Customer extends Model
     use SoftDeletes;
 
     /**
-     * هوية العميل — واحدةٌ لكل الفروع. ما يخصّ كل فرع (نقاط، مستوى، إنفاق، ائتمان،
-     * مندوب، ملاحظات، نشاط) في حسابه هناك: CustomerBranch.
+     * The customer's identity — one for all branches. What is specific to each branch (points,
+     * tier, spend, credit, agent, notes, active state) is in their account there: CustomerBranch.
      */
     public const IDENTITY_FIELDS = ['full_name', 'phone', 'email', 'customer_type', 'company_name', 'tax_number'];
 
@@ -39,7 +39,10 @@ class Customer extends Model
         'customer_type' => CustomerTypeEnum::class,
     ];
 
-    /** العميل بجواله، والمحذوف منه يعود بإعادة تسجيله (الجوال فريدٌ وإن حُذف). */
+    /**
+     * The customer by mobile number; a deleted one comes back by being registered again (the number
+     * is unique even when deleted).
+     */
     public static function forPhone(string $phone): self
     {
         $customer = self::withTrashed()->firstOrNew(['phone' => $phone]);
@@ -49,8 +52,8 @@ class Customer extends Model
     }
 
     /**
-     * يملأ الهوية من المكتوب: العميل الجديد يأخذه كلّه، والمسجَّل لا يُكتب فوق
-     * ما سُجّل له — يُملأ الفارغ و«عميل عابر» فقط.
+     * Fills the identity from what was typed: a new customer takes all of it, and a registered one
+     * is not written over — only blanks and the walk-in customer name are filled.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -68,8 +71,8 @@ class Customer extends Model
     }
 
     /**
-     * عميل الفاتورة من اسمٍ/جوالٍ مكتوب: العميل بجواله وإلا عميلٌ جديد، مربوطاً
-     * بفرع الفاتورة.
+     * The invoice's customer from a typed name/mobile: the customer with that number, otherwise a
+     * new customer, linked to the invoice's branch.
      */
     public static function resolveWalkIn(int $branchId, string $name, ?string $phone, ?string $taxNumber = null): self
     {
@@ -87,7 +90,10 @@ class Customer extends Model
         return $customer;
     }
 
-    /** الجوال لا يكون لعميلٍ آخر (والمحذوف داخلٌ في الفهرس الفريد). */
+    /**
+     * The mobile number may not belong to another customer (a deleted one counts in the unique
+     * index).
+     */
     public static function uniquePhoneRule(self $customer): Unique
     {
         return Rule::unique('customers', 'phone')->ignore($customer->id);
@@ -109,8 +115,8 @@ class Customer extends Model
     }
 
     /**
-     * حسابه في الفرع، أو null إن لم يكن من عملائه. يقرأ العلاقة المحمَّلة إن وُجدت،
-     * فقوائم نقطة البيع لا تُطلق استعلاماً لكل عميل.
+     * Their account in the branch, or null if they are not one of its customers. Reads the loaded
+     * relation if present, so the POS lists fire no query per customer.
      */
     public function accountFor(?int $branchId): ?CustomerBranch
     {
@@ -120,7 +126,8 @@ class Customer extends Model
     }
 
     /**
-     * يربطه بالفرع (أول فاتورة له هناك أو إضافته من شاشة العملاء) ويعيد حسابه.
+     * Links them to the branch (their first invoice there, or being added from the customers
+     * screen) and returns their account.
      *
      * @param  array<string, mixed>  $values
      */
@@ -136,9 +143,10 @@ class Customer extends Model
     }
 
     /**
-     * ما تعرضه الشاشات من حساباته المحمَّلة: حساب فرع المستخدم كما هو، وللسوبر
-     * أدمن مجموعُ فروعه — النقاط والإنفاق مجموعان، والمستوى أعلاها، ونشطٌ إن نشط
-     * في فرعٍ واحد، والائتمان والمندوب والملاحظات حين يكون فرعاً واحداً.
+     * What the screens show of their loaded accounts: the user's branch account as is, and for the
+     * super admin the aggregate of their branches — points and spend are summed, the tier is the
+     * highest, active if active in any branch, and credit, agent and notes when there is a single
+     * branch.
      *
      * @return array{points_balance: int, cumulative_spend: float, tier: CustomerTierEnum, is_active: bool, credit_limit: ?string, agent_id: ?int, notes: ?string, account: ?CustomerBranch}
      */
@@ -160,7 +168,7 @@ class Customer extends Model
     }
 
     /**
-     * عملاء الفرع.
+     * The branch's customers.
      *
      * @param  Builder<$this>  $query
      */
@@ -170,18 +178,16 @@ class Customer extends Model
     }
 
     /**
-     * Shape this customer for the POS customer picker, including loyalty eligibility.
-     * Shared by the POS create screens and the async customer-search endpoint.
+     * Shape this customer for the POS customer picker, including loyalty eligibility. Shared by the
+     * POS create screens and the async customer-search endpoint.
      *
-     * @param  int  $reservedPoints  النقاط المحجوزة على فواتيره التي لم تُعتمد بعد
-     *                               (ResolveAvailablePointsAction): معروضةٌ ومطروحةٌ من
-     *                               المتاح، فما يظهر للكاشير هو ما يمكن استبداله فعلاً.
+     * @param  int  $reservedPoints  the points reserved on their not-yet-approved invoices (ResolveAvailablePointsAction): shown and subtracted from what is available, so what the cashier sees is what can actually be redeemed.
      * @return array<string, mixed>
      */
     public function toPosArray(?int $branchId, ?LoyaltyConfig $loyalty, bool $loyaltyActive, int $reservedPoints = 0): array
     {
-        // حسابه في فرع نقطة البيع. غير المربوط بالفرع بعدُ (وُجد بجواله الكامل)
-        // يُعرض بلا نقاط ولا مستوى، وتربطه الفاتورة عند حفظها.
+        // Their account in the POS branch. One not linked to the branch yet (found by full mobile
+        // number) is shown without points or a tier, and the invoice links them when saved.
         $account = $this->accountFor($branchId);
         $tier = $account?->tier ?? CustomerTierEnum::None;
         $points = (int) $account?->points_balance;
@@ -204,9 +210,9 @@ class Customer extends Model
             'tierLabel' => $tier->label(),
             'tierDiscountPct' => $eligible ? $loyalty->discountPctForTier($tier) : 0.0,
             'loyaltyEligible' => $eligible,
-            // تاسك 93: دفتر العناوين يسافر مع بطاقة العميل، فاختياره في نقطة
-            // البيع لا يكلّف استعلاماً. تُقرأ من العلاقة المحمَّلة وحدها — بلا
-            // تحميلٍ مسبق تعود فارغة ولا تُطلق استعلاماً لكل عميل في القائمة.
+            // Task 93: the address book travels with the customer card, so choosing them in the POS
+            // costs no query. Read from the loaded relation alone — without eager loading it comes
+            // back empty and fires no query per customer in the list.
             'addresses' => $this->relationLoaded('addresses')
                 ? $this->addresses->where('branch_id', $branchId)->map(fn (CustomerAddress $address) => [
                     'id' => $address->id,
@@ -222,8 +228,8 @@ class Customer extends Model
     }
 
     /**
-     * دفتر عناوين العميل (تاسك 93) — الافتراضيّ أولاً فيقع عليه اختيار نقطة
-     * البيع بلا بحث.
+     * The customer's address book (Task 93) — the default first, so the POS selects it without
+     * searching.
      *
      * @return HasMany<CustomerAddress, $this>
      */
@@ -252,17 +258,17 @@ class Customer extends Model
         return $this->hasMany(LoyaltyTransaction::class);
     }
 
-    /** الأرقام العربية والفارسية ← لاتينية، وما سواها كما هو. */
+    /** Arabic and Persian digits ← latin, everything else as is. */
     public static function latinDigits(string $text): string
     {
         return str_replace(mb_str_split('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'), [...range(0, 9), ...range(0, 9)], $text);
     }
 
     /**
-     * الصيغة الموحّدة للجوال، بلا مسافات: السعودي 05XXXXXXXX، والدولي +رمز الدولة
-     * (+923029216123). الأرقام العربية تصير لاتينية، ويُحذف كل ما ليس رقماً (مسافات،
-     * شرطات، علامات الاتجاه في النصّ الملصوق) إلا + في أوله، و00 في أوله تصير +.
-     * ما لا يطابق بعدها يردّه التحقق (PhoneNumber).
+     * The unified mobile format, without spaces: Saudi 05XXXXXXXX, and international +country code
+     * (+923029216123). Arabic digits become latin, and everything that is not a digit is removed
+     * (spaces, dashes, direction marks in pasted text) except a leading +, and a leading 00 becomes
+     * +. What still does not match afterwards is refused by validation (PhoneNumber).
      */
     public static function normalizePhone(?string $phone): ?string
     {
@@ -274,7 +280,7 @@ class Customer extends Model
             return null;
         }
 
-        // الجوال السعودي بأي صيغة (+966 / 00966 / 966 / بلا صفر) ← 05XXXXXXXX.
+        // A Saudi mobile in any format (+966 / 00966 / 966 / without the zero) ← 05XXXXXXXX.
         $digits = preg_replace('/^966(?=5)/', '0', $digits);
 
         if (preg_match('/^5\d{8}$/', $digits)) {
@@ -284,15 +290,15 @@ class Customer extends Model
         return $international && ! str_starts_with($digits, '0') ? '+'.$digits : $digits;
     }
 
-    /** نصّ بحثٍ بلا حروف يُقرأ جوالاً بصيغته الموحّدة. */
+    /** Search text without letters is read as a mobile number in its unified format. */
     public static function phoneFromTerm(string $term): ?string
     {
         return preg_match('/\p{L}/u', $term) ? null : self::normalizePhone($term);
     }
 
     /**
-     * بحثٌ بالاسم أو الجوال. نصٌّ بلا حروف يُقرأ جوالاً بصيغته الموحّدة، فـ«+966 55 172»
-     * تجد 0551728069.
+     * Search by name or mobile. Text without letters is read as a mobile number in its unified
+     * format, so "+966 55 172" finds 0551728069.
      *
      * @param  Builder<$this>  $query
      */
@@ -305,8 +311,8 @@ class Customer extends Model
     }
 
     /**
-     * فلاتر شاشة العملاء — تقرؤها الشاشة والتصدير معاً. فلتر الفرع ليس هنا: هو
-     * نطاق صلاحية يحسمه المتحكّم قبل أي فلتر.
+     * The customers screen's filters — read by the screen and the export alike. The branch filter
+     * is not here: it is a permission scope the controller settles before any filter.
      *
      * @param  Builder<$this>  $query
      * @param  array<string, mixed>  $filters
@@ -314,7 +320,8 @@ class Customer extends Model
     public function scopeFilteredBy(Builder $query, array $filters, ?int $branchId = null): void
     {
         $search = $filters['search'] ?? null;
-        // المستوى والمندوب من حسابه في الفرع المحدَّد (أو أيّ فرع للسوبر أدمن بلا فرع).
+        // Tier and agent come from their account in the chosen branch (or any branch for a super
+        // admin with none chosen).
         $account = fn (string $column, mixed $value) => fn ($q) => $q->whereHas('accounts', fn ($a) => $a
             ->when($branchId, fn ($a) => $a->where('branch_id', $branchId))
             ->where($column, $value));

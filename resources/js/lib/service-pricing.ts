@@ -1,29 +1,30 @@
 import { type ServicePricingType } from '@/types/branch-service';
 
 /**
- * لغة وحدة القياس في شاشات الخدمة، من مصدرٍ واحد (تاسك 80).
+ * The measuring unit's wording on the service screens, from a single source (Task 80).
  *
- * التسعير بالوحدة يعدّ قطعاً، والتسعير المقاسيّ يقيس: مترٌ مربع ببُعدين، ومترٌ
- * طولي ببُعدٍ واحد. والرقم — السعر وتكلفة الخامة وحدّا البيع — معناه يتبع النوع
- * كما استقرّ منذ تاسك 55، فلا عمود ثالث ولا تسمية مكرّرة في كل شاشة.
+ * Per-unit pricing counts pieces, and measured pricing measures: a square meter with two
+ * dimensions, and a linear meter with one. The meaning of the number — the price, the material cost
+ * and the two selling limits — follows the type, as settled since Task 55, so there is no third
+ * column and no label repeated on every screen.
  */
 
-/** تسعيرٌ يقيس مقاساً لا يعدّ قطعاً. */
+/** Pricing that measures dimensions rather than counting pieces. */
 export function isMeasured(type: ServicePricingType): boolean {
     return type !== 'unit';
 }
 
-/** لاحقة الوحدة كما تُكتب بجانب رقم: «م²» أو «م» أو لا شيء. */
+/** The unit suffix as written next to a number: "m²", "m" or nothing. */
 export function unitSuffix(type: ServicePricingType): string {
     return type === 'sqm' ? 'م²' : type === 'linear' ? 'م' : '';
 }
 
-/** «للمتر المربع» أو «للمتر الطولي» — وحدة القياس كما تُقرأ في تسمية حقل. */
+/** "Per square meter" or "per linear meter" — the measuring unit as read in a field's label. */
 export function meterLabel(type: ServicePricingType): string {
     return type === 'linear' ? 'للمتر الطولي' : 'للمتر المربع';
 }
 
-/** اسم نوع التسعير كما يُعرض. */
+/** The pricing type's name as displayed. */
 export function pricingTypeLabel(type: ServicePricingType): string {
     return type === 'sqm' ? 'بالمتر المربع' : type === 'linear' ? 'بالمتر الطولي' : 'بالوحدة';
 }

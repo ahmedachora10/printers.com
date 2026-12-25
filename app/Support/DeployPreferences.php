@@ -6,11 +6,12 @@ use Illuminate\Support\Facades\File;
 use Throwable;
 
 /**
- * آخر ما اختاره المُشغِّل في شاشة النشر، ليجده مُعلَّماً في المرة التالية.
+ * The operator's last choices on the deployment screen, to be found checked the next time.
  *
- * تفضيلٌ لا إعداد: يُقرأ ليملأ الشاشة ثم يُعرض على العين قبل أن يُنفَّذ شيء،
- * فلو فسد الملف أو اختلف شكله رجعنا إلى الافتراض بلا ضجيج. ولا يُحفظ منه
- * ما يخصّ البيانات التجريبية، كي لا يمرّ زارعٌ خطيرٌ لأنه مرّ مرة.
+ * A preference, not a setting: it is read to fill the screen and then shown before anything is
+ * executed, so if the file is corrupted or its shape differs we fall back to the default without
+ * noise. Nothing about demo data is saved from it, so that a dangerous seeder does not slip through
+ * because it once did.
  */
 class DeployPreferences
 {
@@ -49,7 +50,8 @@ class DeployPreferences
                     $key => (bool) ($stored['options'][$key] ?? true),
                 ])
                 ->all(),
-            // زارعٌ حُذف من المستودع بعد آخر نشرة لا يُعاد اقتراحه.
+            // A seeder removed from the repository after the last deployment is not suggested
+            // again.
             'seeders' => collect($stored['seeders'] ?? DeploySeeders::DEFAULT)
                 ->filter(fn ($name): bool => is_string($name) && $known->contains($name))
                 ->values()
@@ -76,7 +78,7 @@ class DeployPreferences
                 'saved_at' => now()->toIso8601String(),
             ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         } catch (Throwable) {
-            // تفضيلٌ لا يستحقّ إسقاط نشرةٍ لأنه لم يُكتب.
+            // A preference is not worth failing a deployment because it was not written.
         }
     }
 

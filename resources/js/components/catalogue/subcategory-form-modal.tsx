@@ -16,7 +16,7 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     categoryId: number;
     subcategory?: CatalogSubcategory;
-    /** Super admin only: pick the owning branch, or null for a general row (تاسك 47). */
+    /** Super admin only: pick the owning branch, or null for a general row (Task 47). */
     branches?: CatalogueBranchOption[] | null;
     defaultBranchId?: number | null;
 }

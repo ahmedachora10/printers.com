@@ -51,15 +51,15 @@ class CreateServiceInvoiceAction
 
             $invoice->addReceipts($receipts);
 
-            // تاسك 100: خانة «ملاحظات داخلية» تفتتح المحادثة الداخلية للفاتورة.
+            // Task 100: the "internal notes" field opens the invoice's internal thread.
             if (filled($data['internal_notes'] ?? null)) {
                 $this->postMessage->handle($invoice, $user, $data['internal_notes']);
             }
 
             $this->writeLines($invoice, $calc['lines']);
             $this->writeHelpers($invoice, $calc['helpers']);
-            // تاسك 93: عنوانٌ جديد يُضاف إلى دفتر العميل داخل المعاملة نفسها،
-            // فإمّا حُفظت الفاتورة وعنوانها معاً أو لم يُحفظ شيء.
+            // Task 93: a new address is added to the customer's book inside the same transaction,
+            // so either the invoice and its address are saved together or nothing is.
             $this->syncShipments($invoice, $calc['shipments']);
             $this->logAuthoredMaterialsCost($invoice, $calc['lines']);
 
@@ -67,14 +67,15 @@ class CreateServiceInvoiceAction
                 Quotation::markConverted((int) $data['quotation_id'], $invoice);
             }
 
-            // قبل العمولة: دفتر المندوب (تاسك 217) يُكتب من صفوفهم مع دفتر الموظف.
+            // Before commission: the agent ledger (Task 217) is written from their rows along with
+            // the employee's.
             $this->syncInvoiceAgents($invoice, $calc['agents']);
 
-            // Commission is earned only once the invoice is approved (paid). A due
-            // invoice — every employee-raised one — writes no ledger row yet; it is
-            // written when the accountant settles it (MarkServiceInvoicePaidAction).
-            // خامات المخزون تتبع القاعدة نفسها (تاسك 50): فاتورةٌ تُنشأ مدفوعة
-            // تخصمها فوراً، والآجلة تنتظر اعتمادها.
+            // Commission is earned only once the invoice is approved (paid). A due invoice — every
+            // employee-raised one — writes no ledger row yet; it is written when the accountant
+            // settles it (MarkServiceInvoicePaidAction). Stock materials follow the same rule (Task
+            // 50): an invoice created as paid deducts them immediately, a due one waits for
+            // approval.
             if ($status === InvoiceStatusEnum::PAID) {
                 $this->syncCommissionLedger($invoice, $invoice->paid_at ?? now());
                 $this->consumeMaterials->consume($invoice, (int) $user->id);
@@ -84,10 +85,10 @@ class CreateServiceInvoiceAction
                 $calc['coupon']->increment('used_count');
             }
 
-            // النقاط تتبع القاعدة نفسها: لا تُخصم من رصيد العميل إلا عند اعتماد
-            // الفاتورة. فاتورةٌ تُنشأ مدفوعة تُخصم نقاطها الآن، والآجلة تبقى نقاطها
-            // محجوزةً على الفاتورة (points_redeemed بلا ختم) حتى يعتمدها المحاسب.
-            // ثم يأتي الاكتساب، وهو لا يقع أصلاً إلا على فاتورة مدفوعة.
+            // Points follow the same rule: they are deducted from the customer's balance only on
+            // approval. An invoice created as paid has its points deducted now, while a due one
+            // keeps them reserved on it (points_redeemed without a stamp) until the accountant
+            // approves it. Earning comes next, and only ever happens on a paid invoice.
             if ($status === InvoiceStatusEnum::PAID) {
                 $this->redeemLoyaltyPoints->handle($invoice);
             }

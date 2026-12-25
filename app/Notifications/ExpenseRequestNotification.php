@@ -6,8 +6,8 @@ use App\Models\Expense;
 use Illuminate\Notifications\Notification;
 
 /**
- * تاسك 157 — طلب مصروف من الموظف: عند رفعه لمحاسب الفرع ومديره، وعند البتّ فيه
- * للموظف صاحبه (قُبل / رُفض بسببه).
+ * Task 157 — an employee's expense request: when raised, to the branch's accountant and manager,
+ * and when decided, to the employee who owns it (accepted / rejected with its reason).
  */
 class ExpenseRequestNotification extends Notification
 {
@@ -33,7 +33,7 @@ class ExpenseRequestNotification extends Notification
     public function toArray(object $notifiable): array
     {
         $amount = number_format((float) $this->expense->total, 2).' ر.س';
-        // طلب الموظف مربوطٌ بفاتورته وحدها (تاسك 157).
+        // An employee request is linked to their own invoice alone (Task 157).
         $linked = $this->expense->invoices->first();
         $invoice = $linked?->invoice_number;
         $invoiceUrl = route('invoices.show', ['type' => 'service', 'id' => $linked?->id]);

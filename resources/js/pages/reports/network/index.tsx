@@ -61,7 +61,10 @@ const groupColumns = (label: string): ColumnDef<GroupRow>[] => [
     { key: 'total', header: 'الإجمالي', className: 'font-semibold', cell: (row) => formatCurrency(row.total) },
 ];
 
-/** تاسك 146 — مبالغ أجهزة الشبكة من مطابقة الحسابات، حسب التاريخ والجهاز ونوع البطاقة. */
+/**
+ * Task 146 — the network devices' amounts from the account reconciliation, by date, device and card
+ * type.
+ */
 export default function NetworkReportIndex({
     rows,
     total,

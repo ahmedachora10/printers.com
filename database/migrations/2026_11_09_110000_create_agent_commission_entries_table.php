@@ -10,12 +10,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 217 — دفتر عمولة المندوب: صفٌّ لكل خطوة تحصيل (دفعة، اعتماد، مرتجع)
- * بتاريخها، كدفتر عمولة الموظف (تاسك 191). الصرف يختم الصفوف (agent_payment_id)
- * بدل ختم الفاتورة/صفّ المندوب عليها — عمودا الختم القديمان لم يعودا يُقرآن.
+ * Task 217 — the agent's commission ledger: a row per collection step (payment, approval, refund)
+ * at its date, like the employee's commission ledger (Task 191). A payout stamps the rows
+ * (agent_payment_id) instead of stamping the invoice/the agent's row on it — the two old stamp
+ * columns are no longer read.
  *
- * المبيعات والخصم يُقيَّدان معه بنسبة المحصَّل، فيُؤرَّخ كل ما يخصّ المندوب بتاريخ
- * التحصيل كتقرير المبيعات (تاسكات 201–206).
+ * Sales and discount are recorded with it by the collected ratio, so everything concerning the
+ * agent is dated by collection date like the sales report (Tasks 201–206).
  */
 return new class extends Migration
 {
@@ -41,7 +42,8 @@ return new class extends Migration
 
         $now = now();
 
-        // ما صُرف قبل الدفتر: صفٌّ واحد بالمبلغ كاملاً، بتاريخ السداد وختم دفعته.
+        // What was paid before the ledger: one row with the full amount, dated at payment and
+        // stamped with its payout.
         DB::table('agent_commission_entries')->insertUsing(
             ['agent_id', 'branch_id', 'invoice_type', 'invoice_id', 'sales_amount', 'discount_amount', 'rebate_amount', 'line_commission_amount', 'earned_at', 'agent_payment_id', 'created_at', 'updated_at'],
             DB::table('service_invoice_agent as a')
@@ -60,7 +62,8 @@ return new class extends Migration
                 ->selectRaw('agent_id, branch_id, ?, id, total_amount, agent_discount, agent_rebate, 0, COALESCE(paid_at, created_at), agent_payment_id, ?, ?', [ProductInvoice::class, $now, $now]),
         );
 
-        // وما لم يُصرف يُكتب بنسبة المحصَّل، كلُّ دفعةٍ بتاريخها — والمصروف أعلاه لا يتكرّر.
+        // And what was not paid is written by the collected ratio, each payment at its date — and
+        // what was paid above is not repeated.
         $sync = app(SyncAgentCommissionAction::class);
         $collected = [self::PAID, InvoiceStatusEnum::PARTIALLY_PAID->value];
 

@@ -4,7 +4,10 @@ namespace Database\Factories\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** تاسك 238 — مصنع نموذجٍ ScopedToBranches: نطاقه هذه الفروع؛ بلا استدعاء = عام. */
+/**
+ * Task 238 — a factory for a ScopedToBranches model: its scope is these branches; without calling
+ * it = general.
+ */
 trait ForBranches
 {
     public function forBranches(int ...$branchIds): static

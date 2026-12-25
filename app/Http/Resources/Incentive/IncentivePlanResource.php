@@ -16,12 +16,12 @@ class IncentivePlanResource extends JsonResource
     {
         $target = (float) $this->target_amount;
         $achieved = (float) $this->achieved_amount;
-        // تاسك 214: صفٌّ لكل شريحة مصروفة؛ الأحدث أولاً من المتحكّم.
+        // Task 214: one row per paid tier; newest first from the controller.
         $payments = $this->relationLoaded('bonusPayments') ? $this->bonusPayments : collect();
         $payment = $payments->first();
         $reachedTiers = $this->reachedTiers();
         $reached = $this->reachedTier();
-        // الشرائح مرتّبة، فالتالية هي التي بعد المبلوغة.
+        // Tiers are sorted, so the next is the one after the one reached.
         $nextNumber = ($reached['number'] ?? 0) + 1;
         $next = $this->tiers[$nextNumber - 1] ?? null;
 
@@ -44,10 +44,12 @@ class IncentivePlanResource extends JsonResource
             'status' => $this->status->value,
             'statusLabel' => $this->status->label(),
             'isTargetMet' => $reached !== null,
-            // تاسك 105: الشرائح بمكافأة كلٍّ منها، والمبلوغة، والتالية وما بقي إليها.
-            // تاسك 230: زرّ «صرف» واحد للخطة — أعلى شريحة مبلوغة، بالفرق عمّا صُرف.
+            // Task 105: the tiers with each one's bonus, the one reached, the next, and what is
+            // left to it. Task 230: a single "pay" button per plan — the highest tier reached, for
+            // the difference from what was paid.
             'payableNow' => $this->payableNow(),
-            // تاسك 283: ما يُخصم من هذا الصرف، وما على الخطة لمكافأةٍ تالية، وما سُوّي.
+            // Task 283: what is deducted from this payment, what the plan owes to a later bonus,
+            // and what was settled.
             'carryDeduction' => $this->carryDeduction(),
             'carryDue' => (float) $this->carry_due,
             'carrySettled' => (float) $this->carry_settled,

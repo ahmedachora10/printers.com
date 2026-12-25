@@ -43,16 +43,20 @@ class ProductInvoicePolicy
             && $invoice->status->acceptsPayment();
     }
 
-    /** الخصم الإضافي سلطةُ التحصيل نفسها — الموظف لا يرى فواتير المنتجات. */
+    /**
+     * The extra discount is the collection authority itself — the employee does not see product
+     * invoices.
+     */
     public function discount(User $user, ProductInvoice $invoice): bool
     {
         return $this->recordPayment($user, $invoice);
     }
 
     /**
-     * تعديل الفاتورة كاملةً — لمدير الفرع في فرعه ولمدير النظام، آجلةً كانت أو
-     * مدفوعة. لا الملغاة ولا المرتجعة، ولا ما دخل عائدُ مندوبها دفعةً. والمرتجع
-     * الجزئي لا يمنع (تاسك 285)؛ حدوده في HasInvoicePayments::assertEditKeepsRefunds.
+     * Editing the whole invoice — for the branch manager in their branch and the super admin, due
+     * or paid. Not a cancelled or returned one, nor one whose agent's rebate went into a payout. A
+     * partial refund does not block it (Task 285); its limits are in
+     * HasInvoicePayments::assertEditKeepsRefunds.
      */
     public function update(User $user, ProductInvoice $invoice): bool
     {
@@ -63,10 +67,10 @@ class ProductInvoicePolicy
     }
 
     /**
-     * تاسك 99 — تغيير طريقة الدفع بعد البيع، ما لم تكن ملغاة أو مرتجعة. وهي
-     * لمن يصدر فاتورة المنتجات في فرعها أيّاً كانت حالتها: المحاسب هو من يحصّل،
-     * فتصحيح الطريقة — على الفاتورة أو على صفّ دفعةٍ منها — من عمله (يلغي
-     * قَصْرَ تاسك 107 على مدير الفرع بعد الإقفال).
+     * Task 99 — changing the payment method after the sale, unless it is cancelled or returned. It
+     * is for whoever issues product invoices in its branch, whatever its status: the accountant is
+     * the one who collects, so correcting the method — on the invoice or on one of its payment rows
+     * — is their job (this lifts Task 107's restriction to the branch manager after closing).
      */
     public function changePaymentMethod(User $user, ProductInvoice $invoice): bool
     {

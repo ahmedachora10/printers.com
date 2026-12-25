@@ -6,8 +6,9 @@ use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
- * شاشة صرف عمولات المناديب. المحاسب مشمول (تاسك 41) — هو من يصرف — ومَن يصرف
- * لأي مندوب بعينه تحسمه AgentPolicy::pay داخل المتحكِّم، لا هذه الصلاحية.
+ * The agent commission payout screen. The accountant is included (Task 41) — they are the one who
+ * pays — and who may pay which particular agent is settled by AgentPolicy::pay inside the
+ * controller, not by this permission.
  */
 class AgentPaymentPolicy
 {

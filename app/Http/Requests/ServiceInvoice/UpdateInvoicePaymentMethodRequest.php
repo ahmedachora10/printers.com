@@ -13,15 +13,15 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * تعديل طريقة الدفع — على الفاتورة (قبل الاعتماد أو بعده، تاسك 99) أو على صفّ
- * دفعةٍ بعينها (عربون أو دفعة لاحقة).
+ * Editing the payment method — on the invoice (before or after approval, Task 99) or on a specific
+ * payment row (a deposit or a later payment).
  *
- * الهدف يُقرأ من المسار: `{type}/{id}` أو `{payment}`.
+ * The target is read from the route: `{type}/{id}` or `{payment}`.
  *
- * الإيصال إلزامي هنا كما هو إلزامي في نقطة البيع: كان هذا المسار ثغرةً تُبدَّل
- * منها الطريقة إلى «تحويل بنكي» بلا إثبات، فتُعتمد الفاتورة بعدها بلا مرفق —
- * وهو أكثر مسارات المحاسب استعمالاً. ولا يُطلب متى كان الهدف يحمل إيصالاً
- * أصلاً؛ عندها يكون الرفع استبدالاً اختيارياً.
+ * The receipt is mandatory here as it is in the POS: this route used to be a loophole for switching
+ * the method to "bank transfer" without proof, so the invoice was then approved with no attachment
+ * — and it is the accountant's most used route. It is not required when the target already carries
+ * a receipt; uploading is then an optional replacement.
  */
 class UpdateInvoicePaymentMethodRequest extends FormRequest
 {
@@ -59,9 +59,9 @@ class UpdateInvoicePaymentMethodRequest extends FormRequest
     }
 
     /**
-     * فاتورةٌ عليها دفعات تُقرأ طريقتها من صفوفها (تقرير المبيعات يقدّم طريقة
-     * الدفعة على طريقة الفاتورة)، فتعديل طريقة الفاتورة عندها لا يغيّر شيئاً
-     * ممّا يراه أحد — يُوجَّه المستخدم إلى صفّ الدفعة بدل أن ينجح صامتاً.
+     * An invoice with payments has its method read from their rows (the sales report prefers the
+     * payment's method over the invoice's), so editing the invoice's method then changes nothing
+     * anyone sees — the user is pointed to the payment row instead of it succeeding silently.
      *
      * @return array<int, \Closure(Validator): void>
      */
@@ -82,7 +82,7 @@ class UpdateInvoicePaymentMethodRequest extends FormRequest
     }
 
     /**
-     * هل تُلزِم الطريقةُ المختارة بإيصالٍ لم يحمله الهدف بعد؟
+     * Does the chosen method require a receipt the target does not carry yet?
      */
     private function receiptRequired(): bool
     {

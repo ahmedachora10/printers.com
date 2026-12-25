@@ -13,11 +13,12 @@ use Spatie\Activitylog\Models\Activity;
 uses(RefreshDatabase::class);
 
 /**
- * تاسك 95 — «ملاحظات داخلية» ثالثةٌ لا تُطبع، بجوار «ملاحظات للعميل» (تاسك 26).
- * الإخفاء بـCSS لا يكفي: حمولة Inertia تصل المتصفح كاملةً، فالحذف على الخادم.
+ * Task 95 — a third note, "internal notes", that is not printed, beside "notes for the customer"
+ * (Task 26). Hiding with CSS is not enough: the Inertia payload reaches the browser whole, so the
+ * removal is on the server.
  *
- * منذ تاسك 100 صار الحقل لفواتير المنتجات وحدها — فاتورة الخدمات لها محادثة
- * داخلية (InvoiceMessageTest).
+ * Since Task 100 the field is for product invoices alone — a service invoice has an internal thread
+ * (InvoiceMessageTest).
  */
 function internalNotesInvoice(int $branchId, int $userId, array $overrides = []): ProductInvoice
 {
@@ -125,7 +126,7 @@ describe('Invoice internal notes (product invoices)', function () {
             'internal_notes' => 'قديمة',
         ]);
 
-        // المسار لم يعد يطابق «service» — ويردّ الـfallback بـ405 لا 404.
+        // The route no longer matches "service" — and the fallback answers with 405, not 404.
         $response = $this->actingAs($this->accountant)
             ->patch('/invoices/service/'.$service->id.'/internal-notes', ['internal_notes' => 'جديدة']);
 

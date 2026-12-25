@@ -27,11 +27,13 @@ class CommissionController extends Controller
     {
         Gate::authorize('viewAny', CommissionPayment::class);
 
-        // تاسك 215: السوبر أدمن يختار فرعاً أو أكثر (?branch=3,7، فارغة = الكل)؛ غيره مثبَّتٌ على فرعه.
+        // Task 215: the super admin picks one or more branches (?branch=3,7, empty = all); everyone
+        // else is pinned to their own.
         ['isSuper' => $isSuper, 'branchIds' => $branchIds] = $scope->handle($request);
         $inBranches = fn ($q) => $q->when($branchIds, fn ($q) => $q->whereIn('branch_id', $branchIds));
 
-        // تاسك 255: نطاق أشهر متصل (month_from → month_to)، الافتراضي هذا الشهر؛ المقلوب يُبدَّل.
+        // Task 255: a continuous month range (month_from → month_to), this month by default; a
+        // reversed one is swapped.
         $parseMonth = fn (string $key) => preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->input($key))
             ? CarbonImmutable::createFromFormat('!Y-m', $request->input($key))
             : CarbonImmutable::now()->startOfMonth();
@@ -55,8 +57,9 @@ class CommissionController extends Controller
             ])
             ->keyBy('user_id');
 
-        // تاسك 216: الحوافز = مكافأة خطة الشهر المستحقة (بلغت هدفها)، صُرفت أم لا — كقاعدة
-        // «المستحق» في تقرير الحوافز؛ من bonusAmount() لا من SQL موازٍ (تاسك 73/105).
+        // Task 216: incentives = the bonus due on the month's plan (target reached), paid or not —
+        // like the "due" rule in the incentives report; from bonusAmount(), not parallel SQL (Tasks
+        // 73/105).
         $incentives = IncentivePlan::query()
             ->tap($inBranches)
             ->whereRaw('period_year * 12 + period_month BETWEEN ? AND ?', [
@@ -68,16 +71,17 @@ class CommissionController extends Controller
             ->map(fn ($plans) => (float) $plans->filter->isTargetMet()->sum(fn (IncentivePlan $p) => $p->bonusAmount()))
             ->filter();
 
-        // والحسومات بتاريخ الحسم داخل الشهر؛ المحذوف خارجها بنطاق SoftDeletes.
+        // And deductions by their date within the month; deleted ones are excluded by the
+        // SoftDeletes scope.
         $deductions = EmployeeDeduction::query()
             ->tap($inBranches)
             ->deductedBetween($monthStart, $monthEnd)
             ->groupBy('user_id')
             ->pluck(DB::raw('SUM(amount)'), 'user_id');
 
-        // Rows come from the salaried staff too, so an employee without commission
-        // this month still shows (and counts toward the salaries total).
-        // تاسك 257: الراتب = راتب كل شهرٍ في النطاق من سجلّه، محمَّلاً مرّةً واحدة.
+        // Rows come from the salaried staff too, so an employee without commission this month still
+        // shows (and counts toward the salaries total). Task 257: salary = each month in the range
+        // from its record, loaded once.
         $salariesUntil = fn ($q) => $q->where('effective_from', '<=', $monthEnd->toDateString());
         $employees = User::query()
             ->withTrashed()

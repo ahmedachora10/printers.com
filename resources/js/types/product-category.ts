@@ -1,11 +1,11 @@
 import { type BranchScoped } from '@/components/branch-scope-field';
 
-/** تاسك 237: branches فارغة = فئة عامة يراها كل فرع. */
+/** Task 237: empty branches = a general category every branch sees. */
 export interface ProductCategory extends BranchScoped {
     id: number;
     name: string;
     isActive: boolean;
-    /** تاسك 262(ب): الفروع التي أُوقفت فيها — لا تُعرض عند إضافة منتج جديد فيها */
+    /** Task 262(b): the branches it was stopped in — not offered when adding a new product there */
     stoppedBranchIds?: number[];
     canEdit: boolean;
 }

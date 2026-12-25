@@ -149,9 +149,9 @@ describe('Invoice payment receipt', function () {
     });
 
     /**
-     * تبديل طريقة الدفع كان بابَ التفاف على قاعدة الإيصال: يُختار «تحويل بنكي»
-     * من شاشة المراجعة بلا مرفق، ثم تُعتمد الفاتورة. الطلب يفرضه الآن، والاعتماد
-     * يبقى شبكة أمان لما سبقه من فواتير.
+     * Switching the payment method was a way around the receipt rule: "bank transfer" is chosen
+     * from the review screen without an attachment, then the invoice is approved. The request now
+     * enforces it, and approval stays a safety net for earlier invoices.
      */
     it('refuses to switch to an attachment method without a receipt', function () {
         $this->post(route('pos.service.store'), receiptPayload($this->service->id, [
@@ -191,8 +191,8 @@ describe('Invoice payment receipt', function () {
     });
 
     /**
-     * صيغة الواجهة نفسها: رفع ملف عبر PATCH لا يمرّ في multipart، فالنافذة تُرسل
-     * POST مع `_method`. الاختبار يحرس هذا السلك لا المنطق وحده.
+     * The UI's own format: uploading a file through PATCH does not work in multipart, so the dialog
+     * sends POST with `_method`. The test guards this wiring, not the logic alone.
      */
     it('accepts the browser method-spoofed multipart request', function () {
         $this->post(route('pos.service.store'), receiptPayload($this->service->id, [
@@ -239,7 +239,8 @@ describe('Invoice payment receipt', function () {
             'payment_method_id' => $this->cashMethod->id,
         ]));
 
-        // فاتورة سبقت تفعيل العَلَم: طريقتها صارت تشترط مرفقاً بأثر رجعي.
+        // An invoice from before the flag was turned on: its method now requires an attachment
+        // retroactively.
         $invoice = ServiceInvoice::firstOrFail();
         $this->cashMethod->update(['requires_attachment' => true]);
 
@@ -265,12 +266,12 @@ describe('Invoice payment receipt', function () {
         expect($invoice->refresh()->status->value)->toBe('paid');
     });
 
-    // ── تاسك 229: حتى 5 إيصالات، الجديد يُضاف، والحذف للمدير وحده ────
+    // ── Task 229: up to 5 receipts, a new one is added, and deleting is for the manager alone ────
 
     it('stores several receipts, serves each by its id and adds new ones on top', function () {
         $files = fn (int $n) => array_map(fn ($i) => UploadedFile::fake()->image("transfer-{$i}.jpg"), range(1, $n));
 
-        // ستة ⇒ مرفوض.
+        // Six ⇒ refused.
         $this->post(route('pos.service.store'), receiptPayload($this->service->id, [
             'payment_method_id' => $this->transferMethod->id,
             'receipts' => $files(6),
@@ -287,7 +288,7 @@ describe('Invoice payment receipt', function () {
         $this->get($urls[0]['url'])->assertOk();
         $this->get($urls[1]['url'])->assertOk();
 
-        // معرّف إيصالٍ من فاتورةٍ أخرى لا يُخدَم من هذه.
+        // The id of a receipt from another invoice is not served from this one.
         $this->post(route('pos.service.store'), receiptPayload($this->service->id, [
             'payment_method_id' => $this->transferMethod->id,
             'receipts' => $files(1),
@@ -296,7 +297,7 @@ describe('Invoice payment receipt', function () {
         $this->get(route('invoices.receipt', ['type' => 'service', 'id' => $other->id, 'media' => $urls[0]['id']]))
             ->assertNotFound();
 
-        // الرفع أثناء المراجعة يُضيف ولا يستبدل، والمجموع لا يتجاوز الخمسة.
+        // Uploading during review adds and does not replace, and the total does not exceed five.
         $this->actingAs($this->branchAdmin)
             ->post(route('invoices.service.receipt', $invoice), ['receipts' => $files(3)])
             ->assertSessionHasNoErrors();
@@ -315,10 +316,10 @@ describe('Invoice payment receipt', function () {
         $invoice = ServiceInvoice::sole();
         [$first, $second] = $invoice->getMedia('receipt')->all();
 
-        // الموظف صاحب الفاتورة لا يحذف.
+        // The employee owning the invoice does not delete.
         $this->delete(route('invoices.receipts.destroy', $first))->assertForbidden();
 
-        // مدير فرعٍ آخر لا يرى الفاتورة فلا يحذف منها.
+        // Another branch's manager does not see the invoice, so they do not delete from it.
         $stranger = User::factory()->create();
         $stranger->addRole(Roles::BRANCH_ADMIN->value);
         $strangerBranch = Branch::factory()->create(['owner_id' => $stranger->id]);

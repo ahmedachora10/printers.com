@@ -26,7 +26,7 @@ interface Props {
     defaultTo: string;
 }
 
-/** اليوم / أمس / التاريخ — ترويسةُ كل مجموعةٍ في الخطّ الزمنيّ. */
+/** Today / yesterday / the date — the heading of each group in the timeline. */
 function dayLabel(date: string): string {
     const today = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -42,7 +42,7 @@ function dayLabel(date: string): string {
     return `${d}/${m}/${y}`;
 }
 
-/** صفوف الصفحة مجمّعةً بيومها، على ترتيب الخادم (الأحدث أولاً). */
+/** The page's rows grouped by their day, in the server's order (newest first). */
 function groupByDay(entries: ActivityEntry[]): { date: string; entries: ActivityEntry[] }[] {
     const groups: { date: string; entries: ActivityEntry[] }[] = [];
 
@@ -56,8 +56,8 @@ function groupByDay(entries: ActivityEntry[]): { date: string; entries: Activity
 }
 
 /**
- * تاسك 115: سجلّ حركة مستخدمٍ واحد — خطٌّ زمنيّ مجمّعٌ بالأيام، الوقتُ على
- * اليسار والعمليةُ إلى جانبه، والفروق (قديم ⇐ جديد) في صندوقٍ تحت الصفّ.
+ * Task 115: a single user's activity log — a timeline grouped by days, with the time on the left
+ * and the operation next to it, and the differences (old ⇐ new) in a box under the row.
  */
 export default function UserActivity({ subject, activities, logOptions, filters, defaultFrom, defaultTo }: Props) {
     const pageUrl = users.activity(subject.id).url;

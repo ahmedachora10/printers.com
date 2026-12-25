@@ -15,7 +15,7 @@ class UpdateInventoryAlertsAction
                 Setting::set('min_stock_alert_threshold', $data['min_stock_alert_threshold'], $branchId);
             }
 
-            // تاسك 266: عامة لكل الفروع.
+            // Task 266: shared by all branches.
             if (array_key_exists('stock_warning_pct', $data)) {
                 Setting::set('stock_warning_pct', $data['stock_warning_pct']);
             }

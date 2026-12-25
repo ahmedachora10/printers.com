@@ -67,7 +67,10 @@ function sellAsService(float $pct = 10): BranchService
     return BranchService::where('product_id', test()->product->id)->firstOrFail();
 }
 
-/** فاتورة آجلة من الموظف: سطر المنتج، ومعه سطر خدمة عادية خامتُها المنتج نفسه إن طُلب. */
+/**
+ * A due invoice from the employee: the product line, and with it a regular service line whose
+ * material is the product itself, if requested.
+ */
 function productInvoice(BranchService $service, int $qty = 2, ?BranchService $ordinary = null): ServiceInvoice
 {
     $lines = [['branch_service_id' => $service->id, 'qty' => $qty, 'unit_price' => 23, 'discount_pct' => 0]];
@@ -105,11 +108,11 @@ it('creates one linked service mirroring the product, with the product as its x1
     expect($material->product_id)->toBe($this->product->id)
         ->and((float) $material->qty_per_unit)->toBe(1.0);
 
-    // النسبة المُدخلة لا عمولة الموظف الأساسية (30).
+    // The entered percentage, not the employee's base commission (30).
     expect((float) UserService::where('branch_service_id', $service->id)->where('user_id', $this->employee->id)->value('commission_override_pct'))
         ->toBe(10.0);
 
-    // ضغطةٌ ثانية لا تنشئ خدمةً ثانية.
+    // A second press does not create a second service.
     sellAsService(10);
     expect(BranchService::where('product_id', $this->product->id)->count())->toBe(1);
 });
@@ -176,7 +179,7 @@ it('puts the product back when a correction brings collected to zero, and draws 
     payProductInvoice($invoice, 40);
     expect($this->product->refresh()->current_stock)->toEqual(8.0);
 
-    // التصحيح السالب لا يمرّ من النموذج — من الـ Action مباشرةً.
+    // A negative correction does not pass through the form — directly from the Action.
     $this->actingAs($this->accountant);
     app(RecordInvoicePaymentAction::class)->handle($invoice->refresh(), ['amount' => -40, 'payment_method_id' => $this->cash->id], $this->accountant);
     expect($this->product->refresh()->current_stock)->toEqual(10.0);
@@ -195,11 +198,11 @@ it('stops selling as a service and converts back to the same service with the ne
 
     expect($service->refresh()->is_active)->toBeFalse();
 
-    // حفظ المنتج أو تفعيله لا يعيدها إلى شاشة الموظف.
+    // Saving or activating the product does not bring it back to the employee's screen.
     $this->product->refresh()->update(['selling_price' => 25, 'is_active' => true]);
     expect($service->refresh()->is_active)->toBeFalse();
 
-    // الفاتورة المفتوحة تكمل، ويُسحب المخزون عند الدفع.
+    // The open invoice carries on, and stock is drawn at payment.
     payProductInvoice($invoice, 40);
     expect($this->product->refresh()->current_stock)->toEqual(8.0);
 

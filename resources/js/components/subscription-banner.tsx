@@ -3,7 +3,10 @@ import { type SharedData } from '@/types';
 import { usePage } from '@inertiajs/react';
 import { CalendarX } from 'lucide-react';
 
-/** تاسك 228: لكل مستخدمي الفرع بعد نهاية الاشتراك — في المهلة، أو وضع القراءة فقط بعدها. */
+/**
+ * Task 228: for all of the branch's users after the subscription ends — in the grace period, or
+ * read-only mode after it.
+ */
 export function SubscriptionBanner() {
     const subscription = usePage<SharedData>().props.auth?.branch?.subscription;
 

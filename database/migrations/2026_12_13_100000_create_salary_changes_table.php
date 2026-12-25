@@ -6,9 +6,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 257: الراتب سجلٌّ بشهر سريان بدل عمودٍ يُستبدل — راتب كل شهرٍ مضى يبقى
- * كما كان. يُنقل الراتب الحالي صفّاً واحداً يسري من شهر التعيين (أو من البداية
- * إن لم يُسجَّل)، ثم يُحذف `users.salary` فلا يبقى مصدران للراتب.
+ * Task 257: the salary is a record with an effective month instead of a column that gets replaced —
+ * each past month's salary stays as it was. The current salary is moved as one row effective from
+ * the hiring month (or from the beginning if not recorded), and `users.salary` is then dropped, so
+ * there are not two sources for the salary.
  */
 return new class extends Migration
 {
@@ -18,7 +19,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->decimal('salary', 12, 2);
-            // أول الشهر دائماً.
+            // Always the first of the month.
             $table->date('effective_from');
             $table->timestamps();
             $table->unique(['user_id', 'effective_from']);
@@ -44,7 +45,7 @@ return new class extends Migration
             $table->decimal('salary', 12, 2)->default(0)->after('branch_id');
         });
 
-        // آخر راتبٍ سارٍ اليوم.
+        // The last salary in effect today.
         DB::table('salary_changes')->where('effective_from', '<=', now()->toDateString())
             ->orderBy('effective_from')->get(['user_id', 'salary'])
             ->each(fn ($row) => DB::table('users')->where('id', $row->user_id)->update(['salary' => $row->salary]));

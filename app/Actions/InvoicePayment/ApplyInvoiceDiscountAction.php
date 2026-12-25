@@ -16,19 +16,20 @@ use App\Support\PriceTiers;
 use Illuminate\Validation\ValidationException;
 
 /**
- * خصمٌ إضافي على فاتورة لم يكتمل سدادها — المثال الذي جاء به العميل: فاتورة
- * 200، عربون 100، ثم اتُّفق على 180 فدفع 80. يُطرح بعد النقاط وقبل الشحن، فتُعاد
- * الضريبة على الإجمالي الجديد، وتُعاد عمولة الموظف وريبيت المندوب على الصافي
- * الجديد — كأي خصم آخر في السلسلة.
+ * An extra discount on an invoice not fully paid yet — the client's example: a 200 invoice with a
+ * 100 deposit, then 180 was agreed and 80 was paid. It is subtracted after points and before
+ * shipping, so VAT is recomputed on the new total, and the employee commission and agent rebate on
+ * the new net — like any other discount in the chain.
  *
- * يُعاد الحساب من الأرقام المحفوظة لا بإعادة تشغيل الحاسبة كاملة: كوبونٌ انتهى
- * أو سعرٌ تغيّر بعد البيع لا شأن لهما بخصمٍ يُتّفق عليه عند التحصيل.
+ * Recomputed from the stored figures rather than by rerunning the whole calculator: a coupon that
+ * expired or a price that changed after the sale has nothing to do with a discount agreed at
+ * collection.
  *
- * `$delta` يُضاف إلى الخصم القائم، والسالب تصحيحٌ له — كتصحيح الدفعات. ولا يجوز
- * أن ينزل الإجمالي تحت ما حُصِّل: ذاك استرجاعٌ لا خصم.
+ * `$delta` is added to the existing discount, and a negative one corrects it — like payment
+ * corrections. The total may not drop below what was collected: that is a refund, not a discount.
  *
- * لا معاملة هنا ولا قفل: المستدعي (RecordInvoicePaymentAction) يقفل صف الفاتورة
- * ويقرّر الإغلاق إن غطّى المحصَّلُ الإجماليَّ الجديد.
+ * No transaction or lock here: the caller (RecordInvoicePaymentAction) locks the invoice row and
+ * decides on closing it if the collected amount covers the new total.
  */
 class ApplyInvoiceDiscountAction
 {
@@ -50,14 +51,14 @@ class ApplyInvoiceDiscountAction
             ]);
         }
 
-        // ريبيتٌ دخل دفعة مندوب لا يُعاد حسابه من تحتها.
+        // A rebate already included in an agent payout is not recomputed from under it.
         if ($invoice->hasPaidAgentCommission()) {
             throw ValidationException::withMessages([
                 'discount' => 'لا يمكن الخصم على فاتورة مُدرجة ضمن دفعة مندوب.',
             ]);
         }
 
-        // الشحن لا يتحرك، فالإجمالي الجديد = القديم − الفرق.
+        // Shipping does not move, so the new total = the old − the difference.
         $manual = round((float) $invoice->manual_discount + $delta, 2);
         $total = round((float) $invoice->total_amount - $delta, 2);
         $servicesTotal = round($total - (float) ($invoice->shipping_fee ?? 0), 2);
@@ -77,8 +78,9 @@ class ApplyInvoiceDiscountAction
             ]);
         }
 
-        // الموظف لا يخصم بسعر سطرٍ تحت أرضية خدمته — القاعدة نفسها في نقطة البيع.
-        // كل سطر يحمل من الخصم حصّته بنسبة ما بقي بعده إلى ما كان قبله.
+        // An employee may not discount a line below its service's price floor — the same rule as in
+        // the POS. Each line carries its share of the discount in the ratio of what remains after
+        // it to what was there before.
         if ($invoice instanceof ServiceInvoice && auth()->user()?->roleName?->isEmployee()) {
             $share = $invoice->discountBase() > 0 ? $servicesTotal / $invoice->discountBase() : 0.0;
 
@@ -102,8 +104,9 @@ class ApplyInvoiceDiscountAction
 
         $invoice->save();
 
-        // تاسك 191: العمولة المكتوبة بنسبة المحصَّل تتبع التسعير الجديد بفرقها وحده،
-        // فلا تُدفع مرتين ولا يُستردّ منها ما صُرف. تاسك 160: والمحقَّق يتبع الإجمالي.
+        // Task 191: the commission written in proportion to collection follows the new pricing by
+        // its difference only, so it is never paid twice and what was paid is not clawed back. Task
+        // 160: the achieved amount follows the total.
         if ($invoice instanceof ServiceInvoice) {
             if ($invoice->status === InvoiceStatusEnum::PARTIALLY_PAID) {
                 $this->syncCommissionLedger($invoice, now());
@@ -111,16 +114,18 @@ class ApplyInvoiceDiscountAction
 
             $this->recalculateIncentive->refreshForInvoice($invoice);
         } elseif ($invoice->status === InvoiceStatusEnum::PARTIALLY_PAID) {
-            // تاسك 217: ريبيت مندوب المنتجات المعاد تسعيره يتبع المحصَّل كذلك.
+            // Task 217: the rebate of a repriced product invoice's agent follows collection as
+            // well.
             $this->syncAgentCommission->handle($invoice, now());
         }
     }
 
-    /** العمولة والريبيت على مال الخدمات صافياً — نفس ما تفعله الحاسبة. */
+    /** Commission and rebate are on the net service money — the same as the calculator does. */
     private function repriceService(ServiceInvoice $invoice, float $servicesNet): void
     {
         $lines = $invoice->lines()->get()->keyBy('id');
-        // حصة المساعد بالنسبة تتبع الصافي الجديد، وبالمبلغ تبقى — وتُقتطع من صاحب الفاتورة كما عند البيع.
+        // A percentage helper share follows the new net, a fixed one stays — and it is taken off
+        // the invoice owner as at the sale.
         $helpers = $invoice->helpers()->get()->keyBy('id');
         $commissions = $this->serviceCalculator->commissions($lines, $helpers, $servicesNet, (float) $invoice->subtotal, (float) $invoice->vat_pct);
 
@@ -134,7 +139,7 @@ class ApplyInvoiceDiscountAction
 
         $invoice->employee_commission = round(array_sum($commissions['lines']), 2);
 
-        // صفوف المندوب المضافة من السطور وحدها ريبيتها صفرٌ عمداً — لا تُمسّ.
+        // Agent rows added from the lines alone have a zero rebate on purpose — left untouched.
         $invoice->invoiceAgents()
             ->where('discount_mode', AgentDiscountModeEnum::Rebate)
             ->where('rebate_amount', '>', 0)
@@ -144,7 +149,7 @@ class ApplyInvoiceDiscountAction
             ]));
     }
 
-    /** شروط المندوب تُقرأ حيّةً من ربط الفرع، كما يفعل تعديل فاتورة المنتجات. */
+    /** The agent's terms are read live from the branch link, as editing a product invoice does. */
     private function repriceProduct(ProductInvoice $invoice, float $net): void
     {
         if ((float) $invoice->agent_rebate <= 0) {

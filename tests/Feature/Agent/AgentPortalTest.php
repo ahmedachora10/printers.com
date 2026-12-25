@@ -133,7 +133,7 @@ describe('Agent Portal', function () {
     it('opens on today and hides an invoice from an earlier day', function () {
         agentInvoice(ServiceInvoice::class, $this->branch->id, $this->agent->id, ['agent_rebate' => 10]);
 
-        // تاسك 217: يوم التحصيل هو ما يُؤرَّخ به.
+        // Task 217: the collection day is what it is dated by.
         agentInvoice(ServiceInvoice::class, $this->branch->id, $this->agent->id, ['agent_rebate' => 40, 'paid_at' => now()->subDays(5)]);
 
         $this->actingAs($this->agent);
@@ -171,7 +171,8 @@ describe('Agent Portal', function () {
                 ->where('recentInvoices.0.itemsLabel', 'طباعة لوحة و1 أخرى'));
     });
 
-    // تاسك 235: إجمالي الفاتورة لا يصل المندوب، والمختوم جزئياً يُعرض «مستلمة جزئياً».
+    // Task 235: the invoice total does not reach the agent, and a partly stamped one shows as
+    // "partially received".
     it('hides the invoice total and sends the stamped part of the commission', function () {
         agentInvoice(ServiceInvoice::class, $this->branch->id, $this->agent->id, ['agent_rebate' => 30]);
         $invoice = ServiceInvoice::query()->latest('id')->first();
@@ -186,7 +187,7 @@ describe('Agent Portal', function () {
             'paid_at' => now(),
         ]);
         $invoice->agentCommissionEntries()->update(['agent_payment_id' => $payment->id]);
-        // دفعة تحصيل لاحقة أضافت 10 لم تُصرف بعد.
+        // A later collection payment added 10 that has not been paid out yet.
         $invoice->agentCommissionEntries()->create([
             'agent_id' => $this->agent->id,
             'branch_id' => $this->branch->id,

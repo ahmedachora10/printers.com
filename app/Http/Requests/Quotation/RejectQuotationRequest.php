@@ -14,7 +14,7 @@ class RejectQuotationRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        // السبب اختياري: يُذكر إن عرفه الموظف من العميل.
+        // The reason is optional: given if the employee learned it from the customer.
         return ['reason' => ['nullable', 'string', 'max:1000']];
     }
 }

@@ -17,11 +17,13 @@ class UpdateExpenseAction
         $data['total'] = bcmul((string) $qty, (string) $unitPrice, 2);
         $attachments = $data['attachments'] ?? [];
         $removeIds = $data['remove_attachment_ids'] ?? [];
-        // النافذة ترسل الروابط كاملةً دائماً، وقائمةٌ فارغة لا تُرسَل في multipart — فالغياب = بلا ربط.
+        // The dialog always sends the full set of links, and an empty list is not sent in multipart
+        // — so absent = no links.
         $invoices = $data['invoices'] ?? [];
         unset($data['attachments'], $data['remove_attachment_ids'], $data['invoices']);
 
-        // تاسك 198: ربط التسوية بطلبها وفاتورته ثابت، والمورّد اسم سائقها.
+        // Task 198: a settlement's link to its order and invoice is fixed, and its supplier is the
+        // driver's name.
         $isSettlement = $expense->delivery_provider_id !== null;
         if ($isSettlement) {
             $data['supplier_name'] = DeliveryProvider::whereKey($data['delivery_provider_id'])->value('name');
@@ -35,8 +37,8 @@ class UpdateExpenseAction
                 $expense->syncInvoices($invoices);
             }
 
-            // الروابط في جدولٍ وسيط لا يراه logFillable — تُسجَّل هنا كي يبقى سجلّ
-            // ما بعد الاعتماد (تاسك 113) كاملاً.
+            // The links live in a pivot table logFillable cannot see — logged here so the
+            // post-approval log (Task 113) stays complete.
             $after = $this->invoicesLabel($expense);
             if ($before !== $after) {
                 activity('expenses')->performedOn($expense)->causedBy(auth()->user())->event('updated')
@@ -54,7 +56,7 @@ class UpdateExpenseAction
         });
     }
 
-    /** «SINV-1 (60.00)، SINV-2 (40.00)» — للمقارنة وللسجلّ. */
+    /** "SINV-1 (60.00), SINV-2 (40.00)" — for comparison and for the log. */
     private function invoicesLabel(Expense $expense): string
     {
         return $expense->invoices()->orderBy('service_invoices.id')->get()

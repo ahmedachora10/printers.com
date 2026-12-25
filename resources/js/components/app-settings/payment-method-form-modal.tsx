@@ -14,7 +14,7 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     paymentMethod?: PaymentMethod;
-    /** للسوبر أدمن وحده: فرعٌ أو عدّة فروع، أو لا شيء فتكون عامة (تاسك 242). */
+    /** For the super admin alone: one branch or several, or none, making it general (Task 242). */
     branches?: { id: number; name: string }[] | null;
 }
 

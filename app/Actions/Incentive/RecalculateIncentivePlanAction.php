@@ -27,8 +27,8 @@ class RecalculateIncentivePlanAction
             return $plan;
         }
 
-        // تاسك 203: شهرٌ انتهى لا تُعاد مبيعاته — أثر أي مرتجع لاحق في شهر تسجيله.
-        // الخطة الجديدة لشهرٍ مضى تُحتسب مرة عند إنشائها.
+        // Task 203: the sales of a finished month are not recomputed — any later refund counts in
+        // the month it was recorded. A new plan for a past month is computed once, on creation.
         $achieved = $plan->periodEnded() && ! $plan->wasRecentlyCreated
             ? (float) $plan->achieved_amount
             : $this->achievedSales($plan);
@@ -39,7 +39,8 @@ class RecalculateIncentivePlanAction
     private function store(IncentivePlan $plan, float $achieved, float $carry = 0): IncentivePlan
     {
         $plan->achieved_amount = $achieved;
-        // المرحَّل لا يتجاوز ما زاد صرفه الآن: محقَّقٌ عاد فارتفع يُسقطه.
+        // The carried amount never exceeds what is overpaid now: an achieved amount that rises
+        // again cancels it.
         $plan->carry_due = min(max((float) $plan->carry_due + $carry, 0), max($plan->paidOver(), 0));
         $plan->status = $this->deriveStatus($plan, $achieved);
         $plan->save();
@@ -48,10 +49,12 @@ class RecalculateIncentivePlanAction
     }
 
     /**
-     * تاسك 283 (جواب العميل 24/12) — مرتجعٌ عُدِّل أو أُلغي: خطة شهره يُعاد احتسابها ولو
-     * انتهى الشهر أو صُرفت، لأنه تصحيحٌ لا مرتجعٌ جديد. والصرف السابق لا يُمسّ: ما زاد به
-     * المستحق يصير واجب الصرف، وما نقص يُرحَّل إلى المكافأة التالية (carry_due) — نقصُ هذا
-     * التعديل وحده؛ ما أنزله مرتجعٌ عادي بعد الصرف قرارُه للمدير كما كان (تاسك 160).
+     * Task 283 (client answer 24/12) — a refund that was revised or undone: its month's plan is
+     * recomputed even if the month ended or the plan was paid, because this is a correction, not a
+     * new refund. The earlier payout is untouched: any increase in the entitlement becomes payable,
+     * and any decrease is carried to the next bonus (carry_due) — only the decrease of this
+     * revision; what an ordinary refund took off after payout stays the manager's decision as
+     * before (Task 160).
      */
     private function revise(IncentivePlan $plan, float $dueBefore): void
     {
@@ -62,9 +65,10 @@ class RecalculateIncentivePlanAction
     }
 
     /**
-     * مستحقّ كل خطةٍ للفاتورة في شهر المرتجع بالمحقَّق الحيّ — يُقرأ قبل تعديله ليُعرف أثره وحده.
+     * The entitlement of each of the invoice's plans in the refund month, by the live achieved
+     * amount — read before the revision so that its own effect can be isolated.
      *
-     * @return array<int, float> plan_id ⇒ المستحق
+     * @return array<int, float> plan_id ⇒ entitlement
      */
     public function duesInMonth(ServiceInvoice $invoice, CarbonInterface $at): array
     {
@@ -77,7 +81,7 @@ class RecalculateIncentivePlanAction
     }
 
     /**
-     * خطط صاحب الفاتورة ومساعديها في الأشهر المعطاة.
+     * Plans of the invoice owner and helpers in the given months.
      *
      * @param  Collection<int, CarbonImmutable>  $periods
      * @return Collection<int, IncentivePlan>
@@ -94,14 +98,16 @@ class RecalculateIncentivePlanAction
     }
 
     /**
-     * المحقَّق = مبيعات الموظف في شهر الخطة بأحداث التحصيل (CollectionEvents):
+     * Achieved = the employee's sales in the plan month by collection events (CollectionEvents):
      *
-     * - تاسك 201: كل دفعة تُحسب بقدرها في شهر قبضها، لا الفاتورة كاملةً عند
-     *   أول دفعة. المسدَّدة عند البيع بإجماليها يوم سدادها.
-     * - تاسك 203: المرتجع (جزئياً أو كلياً) حدثٌ سالب في شهر تسجيله، فلا يُمسّ
-     *   شهرٌ مقفل، ولا يُطرح إلا ما سبق احتسابه. قد يصير المحقَّق سالباً، ويبقى
-     *   في شهره بلا ترحيل.
-     * - المساعدون: حصة كل مساعد من كل حدث تُحسب له وتُطرح من صاحب الفاتورة.
+     * - Task 201: each payment counts for its own amount in the month it was received, not the
+     *   whole invoice at the first payment. An invoice settled at the sale counts in full on its
+     *   payment day.
+     * - Task 203: a refund (partial or full) is a negative event in the month it was recorded, so a
+     *   closed month is untouched, and only what was counted before is subtracted. The achieved
+     *   amount may go negative, and stays in its month without being carried over.
+     * - Helpers: each helper's share of every event is credited to them and taken off the invoice
+     *   owner.
      */
     public function achievedSales(IncentivePlan $plan): float
     {
@@ -115,11 +121,12 @@ class RecalculateIncentivePlanAction
     }
 
     /**
-     * يُستدعى بعد كل دفعة أو اعتماد أو مرتجع: يحدّث خطط صاحب الفاتورة ومساعديها
-     * لكل شهرٍ فيه حدث تحصيل للفاتورة. الخطة المصروفة لا تُعاد — إن نزل
-     * محقَّقها تحت الهدف يُنبَّه مدير الفرع فقط، ولا يُسجَّل حسمٌ تلقائي.
+     * Called after every payment, approval or refund: updates the plans of the invoice owner and
+     * helpers for each month holding a collection event of the invoice. A paid plan is not
+     * recomputed — if its achieved amount drops below the target only the branch manager is
+     * notified, and no automatic deduction is recorded.
      *
-     * @param  array<int, float>|null  $revisedDues  مراجعة مرتجع (تاسك 283): duesInMonth قبلها — خططها إلى revise()
+     * @param  array<int, float>|null  $revisedDues  Refund revision (Task 283): duesInMonth before it — its plans go to revise()
      */
     public function refreshForInvoice(ServiceInvoice $invoice, ?array $revisedDues = null): void
     {
@@ -142,7 +149,8 @@ class RecalculateIncentivePlanAction
                 continue;
             }
 
-            // تاسك 214: شريحةٌ صُرفت لا تُستردّ؛ نزول المحقَّق تحت عتبتها يُنبَّه إليه فقط.
+            // Task 214: a paid tier is not clawed back; the achieved amount dropping below its
+            // threshold only raises a notice.
             $achieved = $plan->status === IncentivePlanStatusEnum::Paid
                 ? $this->achievedSales($plan)
                 : (float) $this->handle($plan)->achieved_amount;
@@ -158,12 +166,12 @@ class RecalculateIncentivePlanAction
 
     private function deriveStatus(IncentivePlan $plan, float $achieved): IncentivePlanStatusEnum
     {
-        // تاسك 214: شهرٌ انتهى وصُرفت كل شرائحه المبلوغة — لا يبقى ما يُصرف.
+        // Task 214: a finished month with every reached tier paid — nothing left to pay.
         if ($plan->isFullyPaid()) {
             return IncentivePlanStatusEnum::Paid;
         }
 
-        // target_amount هو أدنى شريحة (تاسك 105) — بلوغه يكفي لـ«محقَّقة».
+        // target_amount is the lowest tier (Task 105) — reaching it is enough for "achieved".
         if ($achieved >= (float) $plan->target_amount) {
             return IncentivePlanStatusEnum::Achieved;
         }

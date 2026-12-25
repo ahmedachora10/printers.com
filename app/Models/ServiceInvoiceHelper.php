@@ -8,8 +8,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * موظفٌ ساعد في فاتورة خدمة. صفّ عمولته في commission_ledger يشير إليه بـ
- * invoice_line_type = هذا الصنف، كما يشير صفّ صاحب الفاتورة إلى سطرها.
+ * An employee who helped with a service invoice. Their commission row in commission_ledger points
+ * to them with invoice_line_type = this class, as the invoice owner's row points to its line.
  */
 class ServiceInvoiceHelper extends Model
 {
@@ -35,13 +35,13 @@ class ServiceInvoiceHelper extends Model
     ];
 
     /**
-     * تاسك 204 — مَن تُنسب إليه مبيعات كل فاتورة خدمة، وبأيّ حصّة منها: صفٌّ
-     * لكل مساعد بحصّته (share_net مُعاداً إليها الضريبة ÷ الإجمالي)، وصفٌّ لصاحب
-     * الفاتورة بالباقي. مجموع الحصص في الفاتورة 1 دائماً، فجمع الصفوف بلا فلتر
-     * موظف يعيد إجمالي الشركة نفسه دون تكرار.
+     * Task 204 — whom each service invoice's sales are attributed to, and with what share: a row
+     * per helper with their share (share_net with VAT added back ÷ the total), and a row for the
+     * invoice owner with the rest. The shares of an invoice always sum to 1, so summing the rows
+     * without an employee filter gives back the company total itself without duplication.
      *
-     * الأعمدة: invoice_id, user_id, factor. ‎1.0 و100.0: SQLite يقسم الأعداد
-     * الصحيحة قسمةً صحيحة.
+     * Columns: invoice_id, user_id, factor. 1.0 and 100.0: SQLite divides integers as integer
+     * division.
      */
     public static function salesShares(): Builder
     {

@@ -39,17 +39,18 @@ class StoreExpenseRequest extends FormRequest
     {
         return [
             'branch_id' => ['required', 'integer', 'exists:branches,id'],
-            // تاسك 259: طلب الموظف بلا فئة — يختارها المحاسب عند القبول.
+            // Task 259: an employee request has no category — the accountant picks it on
+            // acceptance.
             'expense_category_id' => $this->routeIs('expenses.request') ? ['exclude'] : self::categoryRule($this->integer('branch_id')),
             'qty' => ['required', 'numeric', 'min:0.01'],
             'unit_price' => ['required', 'numeric', 'min:0'],
-            // تاسك 110: إلزاميّ — النقدي وحده يُطرح من «المتبقي من النقد».
+            // Task 110: mandatory — only cash is subtracted from "remaining cash".
             'paid_from' => ['required', Rule::enum(ExpenseSourceEnum::class)],
             'supplier_name' => ['nullable', 'string', 'max:255'],
             'receipt_reference' => ['nullable', 'string', 'max:255'],
             'comment' => ['nullable', 'string', 'max:1000'],
             ...$this->linkRules($this->integer('branch_id')),
-            // تاسك 135: التاريخ القديم لمدير الفرع ومدير النظام فقط.
+            // Task 135: a past date is for the branch manager and super admin only.
             'date' => ['required', 'date', Rule::when(! self::canBackdate(), ['after_or_equal:today'])],
         ];
     }

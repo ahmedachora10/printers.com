@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * تاسك 208 — رسالةٌ خاصة في المحادثة الداخلية: رمز من تُرسل إليه بصيغة رموز
- * الإشارة (`user:{id}` أو `role:accountant` / `role:branch-admin`). NULL = للجميع.
+ * Task 208 — a private message in the internal thread: the token of whoever it is sent to, in the
+ * mention token format (`user:{id}` or `role:accountant` / `role:branch-admin`). NULL = everyone.
  */
 return new class extends Migration
 {
