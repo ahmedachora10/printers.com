@@ -142,6 +142,7 @@ const STOCK_FILTERS = [
     { value: 'out', label: 'نافدة' },
     { value: 'low', label: 'تحت الحد الأدنى' },
     { value: 'stagnant', label: 'راكدة' },
+    { value: 'damaged', label: 'تالف' },
     { value: 'top', label: 'الأكثر مبيعاً' },
     { value: 'least', label: 'الأقل مبيعاً' },
     { value: 'partial', label: 'غير مرتبطة بكل الفروع' },
@@ -298,6 +299,7 @@ export default function ProductsIndex({
                                 {formatQty(item.currentStock)}
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">
+                                <DropdownMenuItem onSelect={() => setAdjusting(item)}>تسوية المخزون</DropdownMenuItem>
                                 <DropdownMenuItem asChild>
                                     <Link href={inventory.stockMovements.index({ query: { product_id: item.id } }).url}>حركة المنتج</Link>
                                 </DropdownMenuItem>
@@ -610,6 +612,7 @@ export default function ProductsIndex({
                             {
                                 key: 'category_id',
                                 placeholder: 'الفئة',
+                                searchable: true,
                                 options: categories.map((c) => ({ value: c.id.toString(), label: c.name })),
                             },
                             {

@@ -428,6 +428,25 @@ it('filters the products screen by stock state, on screen and in the export (tas
     expect((new ProductsExport($this->branch->id, ['stock' => 'below_cost']))->collection())->toHaveCount(1);
 });
 
+it('filters to the products with a damage movement, on screen and in the export (task 298)', function () {
+    $this->actingAs($this->superAdmin);
+    $both = [$this->branch->id, $this->otherBranch->id];
+    foreach (['ورق', 'حبر', 'كوب'] as $name) {
+        $this->post(route('inventory.products.store'), productPayload(['name' => $name, 'branch_ids' => $both]));
+    }
+    $move = fn (string $name, int $branchId, string $type) => StockMovement::factory()->create([
+        'product_id' => Product::where('name', $name)->where('branch_id', $branchId)->value('id'),
+        'branch_id' => $branchId, 'type' => $type, 'qty' => -2, 'created_by' => $this->superAdmin->id,
+    ]);
+    $move('ورق', $this->branch->id, 'damage_out');
+    $move('حبر', $this->branch->id, 'adjustment_out');
+    $move('كوب', $this->otherBranch->id, 'damage_out');
+
+    $this->get(route('inventory.products.index', ['branch' => $this->branch->id, 'stock' => 'damaged']))
+        ->assertInertia(fn ($page) => $page->count('items.data', 1)->where('items.data.0.name', 'ورق'));
+    expect((new ProductsExport($this->branch->id, ['stock' => 'damaged']))->collection())->toHaveCount(1);
+});
+
 it('shows the stagnant value and the top consuming branch, and suggests the transfer to it (task 272)', function () {
     $this->actingAs($this->superAdmin);
     $this->post(route('inventory.products.store'), productPayload(['name' => 'ورق', 'branch_ids' => [$this->branch->id, $this->otherBranch->id]]));

@@ -310,6 +310,67 @@ describe('products', function () {
         });
     });
 
+    describe('task 295 — a sheet row never lands on another product', function () {
+        beforeEach(function () {
+            $this->superAdmin = User::factory()->create();
+            $this->superAdmin->addRole(Roles::SUPER_ADMIN->value);
+
+            $this->product = fn (string $sku, string $name) => Product::factory()->create([
+                'branch_id' => $this->branch->id, 'category_id' => $this->category->id, 'unit_id' => $this->unit->id,
+                'sku' => $sku, 'name' => $name, 'selling_price' => 10,
+            ]);
+            $this->importRows = fn (array ...$rows) => $this->post(route('inventory.products.import'), [
+                'branch' => $this->branch->id,
+                'file' => exportedProductsSheet(array_map(
+                    fn (array $row) => [$row[0], $row[1], 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', ''],
+                    $rows,
+                )),
+            ])->assertOk();
+        });
+
+        it('skips a row whose sku and name belong to two different products', function (string $actor) {
+            ($this->product)('33', 'أقلام سبورة');
+            $other = ($this->product)('34', 'اسطنبة أزرق');
+
+            $this->actingAs($this->{$actor});
+            $response = ($this->importRows)(['34', 'أقلام سبورة']);
+
+            expect($response->json('skipped.0.reason'))->toContain('اسطنبة أزرق')->toContain('33')
+                ->and($other->refresh()->name)->toBe('اسطنبة أزرق')
+                ->and((float) $other->selling_price)->toBe(10.0);
+        })->with(['superAdmin', 'admin']);
+
+        it('renames to a name no other product has, and says so', function () {
+            $product = ($this->product)('34', 'اسطنبة أزرق');
+
+            $this->actingAs($this->superAdmin);
+            $response = ($this->importRows)(['34', 'اسطنبة أحمر']);
+
+            expect($product->refresh()->name)->toBe('اسطنبة أحمر')
+                ->and($response->json('warnings.0.reason'))->toContain('اسطنبة أزرق')->toContain('اسطنبة أحمر');
+        });
+
+        it('tells a branch admin that the file name was not taken', function () {
+            $product = ($this->product)('34', 'اسطنبة أزرق');
+
+            $response = ($this->importRows)(['34', 'اسطنبة أحمر']);
+
+            expect($product->refresh()->name)->toBe('اسطنبة أزرق')
+                ->and((float) $product->selling_price)->toBe(18.0)
+                ->and($response->json('warnings.0.reason'))->toContain('لم يُؤخذ');
+        });
+
+        it('skips a product deleted from the branch and imports the rest of the file', function () {
+            ($this->product)('33', 'أقلام سبورة')->delete();
+
+            $response = ($this->importRows)(['33', 'أقلام سبورة'], ['50', 'ورق']);
+
+            expect($response->json('skipped'))->toHaveCount(1)
+                ->and($response->json('skipped.0.reason'))->toContain('محذوف')
+                ->and(Product::where('sku', '50')->exists())->toBeTrue();
+        });
+    });
+
     it('pins the import to the branch admin own branch', function () {
         $other = Branch::factory()->create();
 

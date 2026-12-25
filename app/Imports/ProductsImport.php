@@ -124,19 +124,37 @@ class ProductsImport implements ToCollection, WithHeadingRow
             return;
         }
 
-        // Prevent duplication: a new SKU with an existing card's name = the same product under
-        // another SKU.
-        if (! $existed && ! ProductMaster::query()->where('sku', strtoupper($sku))->exists()) {
-            $twin = ProductMaster::query()->where('name_key', ArabicName::normalize($name))->value('sku');
+        // The name the SKU carries now: the branch row's, or its card's when not linked here yet.
+        $currentName = $existed ? $product->name : ProductMaster::query()->where('sku', strtoupper($sku))->value('name');
+        $nameDiffers = $name !== null && ArabicName::normalize($currentName) !== ArabicName::normalize($name);
+
+        // Prevent duplication: a name that belongs to another card. Under a new SKU it is the same
+        // product twice; under a used SKU (Task 295) the row would overwrite a different product.
+        if ($nameDiffers) {
+            $twin = ProductMaster::query()->where('name_key', ArabicName::normalize($name))->where('sku', '!=', strtoupper($sku))->value('sku');
 
             if ($twin !== null) {
-                $this->report->skip($number, $label, "الاسم موجود في البطاقات الرئيسية برمز {$twin} — استعمل رمزها");
+                $this->report->skip($number, $label, $currentName === null
+                    ? "الاسم موجود في البطاقات الرئيسية برمز {$twin} — استعمل رمزها"
+                    : "الرمز {$sku} يخص «{$currentName}»، والاسم موجود برمز {$twin} — صحّح الرمز");
 
                 return;
             }
         }
 
+        // Product::creating refuses a branch whose row was deleted, which would abort the whole file.
+        if (! $existed && Product::onlyTrashed()->where('sku', strtoupper($sku))->where('branch_id', $this->branchId)->exists()) {
+            $this->report->skip($number, $label, 'المنتج محذوف من هذا الفرع — أعد ربطه من «البطاقات الرئيسية» أولاً');
+
+            return;
+        }
+
         $editsShared = $this->canEditShared || ! $existed;
+        $nameNote = match (true) {
+            ! $nameDiffers || $currentName === null => null,
+            $existed && $editsShared => "يتغيّر الاسم من «{$currentName}» إلى «{$name}»",
+            default => "الاسم في الملف لم يُؤخذ: الرمز {$sku} يخص «{$currentName}»",
+        };
 
         $categoryId = $this->resolveReference($row, self::CATEGORY, $this->categoryCache,
             // Task 237: a category the importing branch sees — not another branch's category of the
@@ -225,7 +243,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $product->save();
 
         $this->report->count($existed ? 'productsUpdated' : 'productsCreated');
-        $this->report->row($number, $label, $existed ? 'update' : 'create', $this->openStock($product, $stock));
+        $notes = array_filter([$nameNote, $this->openStock($product, $stock)]);
+        $this->report->row($number, $label, $existed ? 'update' : 'create', $notes === [] ? null : implode(' — ', $notes));
     }
 
     /**

@@ -317,6 +317,8 @@ class Product extends Model
             'low' => $query->where('current_stock', '>', 0)->whereColumn('current_stock', '<=', 'min_stock_level'),
             'stagnant' => $query->where('current_stock', '>', 0)->whereDoesntHave('stockMovements', fn ($q) => $q
                 ->where('type', StockMovementTypeEnum::SALE_OUT)->where('created_at', '>=', $since)),
+            // Task 298: the same movements as the "damaged" figure under the balance — all time.
+            'damaged' => $query->whereHas('stockMovements', fn ($q) => $q->where('type', StockMovementTypeEnum::DAMAGE_OUT)),
             'top', 'least' => $query->where($sold, '>', 0)->orderBy($sold, $state === 'top' ? 'desc' : 'asc'),
             'partial' => $query->where($siblings()->selectRaw('count(*)'), '<', Branch::query()->active()->count()),
             'price_diff' => $query->where($siblings()->selectRaw('count(distinct p2.selling_price)'), '>', 1),
