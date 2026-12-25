@@ -81,6 +81,24 @@ describe('Square-meter priced services', function () {
             ->and((float) $invoice->total_amount)->toBe(140.00);
     });
 
+    it('keeps two lines of one service in two sizes, on saving and on editing (task 286)', function () {
+        $payload = fn (int $secondWidth) => [
+            'payment_method_id' => paymentMethodId(),
+            'status' => 'due',
+            'lines' => array_map(fn (int $width) => [
+                'branch_service_id' => $this->sqmService->id,
+                'qty' => 1, 'unit_price' => 100, 'discount_pct' => 0, 'width_cm' => $width, 'height_cm' => 100,
+            ], [100, $secondWidth]),
+        ];
+
+        $this->post(route('pos.service.store'), $payload(50))->assertSessionHasNoErrors();
+        $invoice = ServiceInvoice::firstOrFail();
+        expect($invoice->lines->map(fn ($l) => (float) $l->subtotal)->all())->toBe([100.0, 50.0]);
+
+        $this->put(route('pos.service.update', $invoice), $payload(200))->assertSessionHasNoErrors();
+        expect($invoice->fresh()->lines->map(fn ($l) => (float) $l->subtotal)->all())->toBe([100.0, 200.0]);
+    });
+
     it('keeps a meter price typed over the service default', function () {
         // Task 44: the cashier agrees with the customer on a meter price other than the service's,
         // so they type it and it is saved as is — and the dimensions multiply it to give the line

@@ -3,6 +3,8 @@
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductMaster;
+use App\Models\ProductUnit;
 use App\Models\User;
 
 uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
@@ -114,6 +116,50 @@ describe('ProductCategory Management', function () {
             ->assertRedirect(route('product-categories.index'));
 
         $this->assertDatabaseMissing('product_categories', ['id' => $category->id]);
+    });
+
+    describe('refusing to delete a category in use (task 287)', function () {
+        beforeEach(function () {
+            $this->superAdmin = User::factory()->create();
+            $this->superAdmin->addRole('super-admin');
+            $this->actingAs($this->superAdmin);
+            $this->category = ProductCategory::factory()->create();
+        });
+
+        it('says how many products a category in use has', function () {
+            Product::factory()->create(['category_id' => $this->category->id, 'branch_id' => $this->branch->id]);
+
+            $this->delete(route('product-categories.destroy', $this->category))->assertSessionHasErrors('product_category');
+
+            expect(session('errors')->first('product_category'))->toContain('العدد: 1')
+                ->and($this->category->fresh())->not->toBeNull();
+        });
+
+        it('keeps a soft-deleted product row instead of cascading over it', function () {
+            $product = Product::factory()->create(['category_id' => $this->category->id, 'branch_id' => $this->branch->id]);
+            $product->delete();
+            $product->master->delete();
+
+            $this->delete(route('product-categories.destroy', $this->category))->assertSessionHasErrors('product_category');
+
+            expect(session('errors')->first('product_category'))->toContain('محذوفة سابقاً');
+            $this->assertSoftDeleted($product);
+        });
+
+        it('refuses a category held only by a card without branches, not with a 500', function () {
+            ProductMaster::create([
+                'name' => 'بطاقة', 'category_id' => $this->category->id, 'unit_id' => ProductUnit::factory()->create()->id,
+            ]);
+
+            $this->delete(route('product-categories.destroy', $this->category))->assertSessionHasErrors('product_category');
+        });
+
+        it('lets the super admin delete an unused general category, and not a branch admin', function () {
+            $this->actingAs($this->branchAdmin)->delete(route('product-categories.destroy', $this->category))->assertForbidden();
+            $this->actingAs($this->superAdmin)->delete(route('product-categories.destroy', $this->category))->assertSessionHasNoErrors();
+
+            $this->assertModelMissing($this->category);
+        });
     });
 
     // ── AUTHORIZATION ──────────────────────────────────────────────

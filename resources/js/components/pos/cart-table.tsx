@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn, formatCurrency } from '@/lib/utils';
-import { ChevronDown, FileText, Minus, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Copy, FileText, Minus, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 export interface PosCartLineBase {
@@ -71,6 +71,8 @@ interface PosCartTableProps<T extends PosCartLineBase> {
     onPriceChange: (line: T, price: number) => void;
     onDiscountChange: (line: T, value: number) => void;
     onRemove: (key: string) => void;
+    /** Task 286: repeats the line for another size — no button without it */
+    onDuplicate?: (line: T) => void;
     onAddManual: () => void;
     /** optional collapsible detail panel rendered under a line (dimensions, commission owner …) */
     renderLineDetails?: (line: T) => ReactNode;
@@ -312,6 +314,7 @@ export function PosCartTable<T extends PosCartLineBase>({
     onPriceChange,
     onDiscountChange,
     onRemove,
+    onDuplicate,
     onAddManual,
     renderLineDetails,
     renderLineSummary,
@@ -360,6 +363,19 @@ export function PosCartTable<T extends PosCartLineBase>({
                     <p className="truncate text-sm font-medium">{line.name}</p>
                     <p className="text-muted-foreground text-xs">{renderLineMeta(line)}</p>
                 </div>
+                {onDuplicate && (
+                    <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className={cn('text-muted-foreground hover:text-primary w-11 shrink-0 md:w-7', CONTROL_HEIGHT)}
+                        onClick={() => onDuplicate(line)}
+                        title="تكرار البند"
+                        aria-label={`تكرار ${line.name || itemLabel}`}
+                    >
+                        <Copy className="size-4" />
+                    </Button>
+                )}
             </div>
         );
 

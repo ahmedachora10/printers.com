@@ -37,7 +37,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { invoiceTotals, tierFor } from '@/lib/invoice';
 import { isMeasured, meterLabel, pricingTypeLabel, unitSuffix } from '@/lib/service-pricing';
-import { cn, formatCurrency, formatDateTimeNumeric, formatQty, todayIso } from '@/lib/utils';
+import { cn, formatCurrency, formatDateTimeNumeric, formatQty, searchPosItems, todayIso } from '@/lib/utils';
 import serviceInvoice from '@/routes/invoices/service';
 import service from '@/routes/pos/service';
 import quotations from '@/routes/quotations';
@@ -573,17 +573,11 @@ export default function ServicePos({
         </div>
     );
 
-    const filteredServices = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        if (!term) return [];
-        return (
-            services
-                .filter((s) => s.name.toLowerCase().includes(term))
-                // Favorites come first within the search results too, not in the grid alone.
-                .sort((a, b) => Number(favoriteIds.includes(b.id)) - Number(favoriteIds.includes(a.id)))
-                .slice(0, 8)
-        );
-    }, [services, search, favoriteIds]);
+    // Favorites come first within the search results too, not in the grid alone.
+    const filteredServices = useMemo(
+        () => searchPosItems(services, search, (s) => Number(favoriteIds.includes(s.id))),
+        [services, search, favoriteIds],
+    );
 
     const subtotal = useMemo(() => round2(cart.reduce((sum, l) => sum + lineTotal(l), 0)), [cart]);
     // The total materials cost — internal, and does not touch what the customer pays. The stock
@@ -1021,6 +1015,23 @@ export default function ServicePos({
         const divisor = lineUnits(line) * (1 - line.discountPct / 100);
         if (divisor <= 0) return;
         updateLine(line.key, { unitPrice: round2(total / divisor) });
+    }
+
+    /**
+     * Task 286: the same item in another size — everything is copied but the dimensions, and the
+     * details panel opens for them. Clicking the service's card still adds to the quantity.
+     */
+    function duplicateLine(line: ServiceCartLine) {
+        lineSeq.current += 1;
+        const copy = applyTier({
+            ...line,
+            key: `d-${line.branchServiceId}-${lineSeq.current}`,
+            qty: 1,
+            widthCm: null,
+            heightCm: null,
+            agents: line.agents.map((agent) => ({ ...agent })),
+        });
+        setCart((prev) => prev.flatMap((l) => (l.key === line.key ? [l, copy] : [l])));
     }
 
     function removeLine(key: string) {
@@ -1934,9 +1945,11 @@ export default function ServicePos({
                             onFocus={() => setSearchFocused(true)}
                             onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
                             onKeyDown={(e) => {
-                                if (e.key === 'Enter' && filteredServices[0]) addService(filteredServices[0]);
+                                if (e.key !== 'Enter') return;
+                                e.preventDefault();
+                                if (filteredServices[0]) addService(filteredServices[0]);
                             }}
-                            placeholder="بحث عن خدمة بالاسم..."
+                            placeholder="بحث بالاسم أو الباركود أو SKU..."
                             className="pr-9"
                         />
                         {showResults && (
@@ -1957,7 +1970,9 @@ export default function ServicePos({
                                             >
                                                 <div className="min-w-0">
                                                     <p className="truncate font-medium">{s.name}</p>
-                                                    <p className="text-muted-foreground text-xs">عمولة {commissionLabel(s)}</p>
+                                                    <p className="text-muted-foreground text-xs">
+                                                        {joinMeta([s.sku, `عمولة ${commissionLabel(s)}`])}
+                                                    </p>
                                                 </div>
                                             </button>
                                             <FavoriteStar
@@ -2145,6 +2160,7 @@ export default function ServicePos({
                                 onPriceChange={(line, price) => updateLine(line.key, { unitPrice: price })}
                                 onDiscountChange={setDiscount}
                                 onRemove={removeLine}
+                                onDuplicate={duplicateLine}
                                 onAddManual={addManualLine}
                                 // A meter line without dimensions has no total — it opens when
                                 // added so the cashier does not search for the width and height

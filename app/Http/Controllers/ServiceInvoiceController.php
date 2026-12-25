@@ -804,7 +804,7 @@ class ServiceInvoiceController extends Controller
                 'agentCommissions',
                 // The category of a product sold as a service — groups its cards in the "products
                 // as services" tab.
-                'product:id,category_id,product_master_id',
+                'product:id,category_id,product_master_id,sku,barcode',
                 'product.category:id,name',
                 // Task 281: the product card's image on the invoice line.
                 'product.master.media',
@@ -851,6 +851,9 @@ class ServiceInvoiceController extends Controller
                 // Task 241: price tiers by quantity.
                 'priceTiers' => $service->price_tiers ?? [],
                 'productId' => $service->product_id,
+                // Task 288: the POS search by code.
+                'sku' => $service->product?->sku,
+                'barcode' => $service->product?->barcode,
                 'productCategory' => $service->product?->category?->name,
                 'imageUrl' => $service->product?->master?->getFirstMediaUrl('images') ?: null,
                 'otherBranchesStock' => $otherBranchesStock->get($service->product?->product_master_id, collect())

@@ -107,3 +107,23 @@ export const stockTone = (stock: number | null, min: number, warnPct: number): s
 
 /** Task 228: the color of the days left in the branch's subscription — red ≤ 7, amber ≤ 30. */
 export const subscriptionTone = (days: number): string | undefined => (days <= 7 ? 'text-red-600' : days <= 30 ? 'text-amber-600' : undefined);
+
+/**
+ * Task 288: the POS search by name, SKU or barcode — the first 8. A whole code comes first, before
+ * `rank`, because a barcode reader types the code and presses Enter: "33" must not pick "133".
+ */
+export function searchPosItems<T extends { name: string; sku: string | null; barcode: string | null }>(
+    items: T[],
+    search: string,
+    rank: (item: T) => number = () => 0,
+): T[] {
+    const term = search.trim().toLowerCase();
+    if (!term) return [];
+    const texts = (item: T) => [item.name, item.sku, item.barcode].map((text) => (text ?? '').toLowerCase());
+    const isExact = (item: T) => Number(texts(item).slice(1).includes(term));
+
+    return items
+        .filter((item) => texts(item).some((text) => text.includes(term)))
+        .sort((a, b) => isExact(b) - isExact(a) || rank(b) - rank(a))
+        .slice(0, 8);
+}

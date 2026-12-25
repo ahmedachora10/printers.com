@@ -13,7 +13,7 @@ import { Separator } from '@/components/ui/separator';
 import { Toaster } from '@/components/ui/sonner';
 import AppLayout from '@/layouts/app-layout';
 import { invoiceTotals, tierFor } from '@/lib/invoice';
-import { formatCurrency, formatQty } from '@/lib/utils';
+import { formatCurrency, formatQty, searchPosItems } from '@/lib/utils';
 import product from '@/routes/pos/product';
 import quotations from '@/routes/quotations';
 import { type BreadcrumbItem, type SharedData } from '@/types';
@@ -165,11 +165,7 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
 
     const fetchCustomers = useCallback(fetchCustomerOptions, []);
 
-    const filteredProducts = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        if (!term) return [];
-        return products.filter((p) => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term)).slice(0, 8);
-    }, [products, search]);
+    const filteredProducts = useMemo(() => searchPosItems(products, search), [products, search]);
 
     const subtotal = useMemo(() => round2(cart.reduce((sum, l) => sum + lineTotal(l), 0)), [cart]);
     // Task 276: lines touching what the branch's unsettled service invoices reserve — a warning,
@@ -892,9 +888,11 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                             onFocus={() => setSearchFocused(true)}
                             onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
                             onKeyDown={(e) => {
-                                if (e.key === 'Enter' && filteredProducts[0]) addProduct(filteredProducts[0]);
+                                if (e.key !== 'Enter') return;
+                                e.preventDefault();
+                                if (filteredProducts[0]) addProduct(filteredProducts[0]);
                             }}
-                            placeholder="بحث بالـ SKU أو اسم المنتج..."
+                            placeholder="بحث بالاسم أو الباركود أو SKU..."
                             className="pr-9"
                         />
                         {showResults && (

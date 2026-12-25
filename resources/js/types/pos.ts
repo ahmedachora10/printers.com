@@ -2,6 +2,7 @@ export interface PosProduct {
     id: number;
     name: string;
     sku: string;
+    barcode: string | null;
     /** The piece price, or the square meter price for a product priced by area */
     sellingPrice: number;
     /** Task 241: price tiers by quantity */
@@ -55,6 +56,9 @@ export interface PosService {
      * not zero
      */
     productId: number | null;
+    /** Task 288: the product's codes, for the search — null for an ordinary service */
+    sku: string | null;
+    barcode: string | null;
     /** The product's category name in stock — the "products as a service" cards are grouped by it */
     productCategory: string | null;
     /**

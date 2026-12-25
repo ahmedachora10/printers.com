@@ -284,6 +284,27 @@ it('sends the product card picture to the POS line, null without one (task 281)'
         ->assertInertia(fn ($page) => $page->where('services.0.imageUrl', fn ($url) => str_contains((string) $url, 'cup.png')));
 });
 
+it('sends the product codes to both POS screens for the search (task 288)', function () {
+    $this->product->update(['barcode' => '6281000000017']);
+    $service = sellAsService();
+    $template = ServiceTemplate::factory()->create();
+    BranchService::create(['branch_id' => $this->branch->id, 'service_template_id' => $template->id, 'is_active' => true]);
+    $ordinary = BranchService::where('service_template_id', $template->id)->firstOrFail();
+
+    $this->actingAs($this->employee)->get(route('pos.service.create'))
+        ->assertInertia(fn ($page) => $page->where('services', function ($services) use ($service, $ordinary) {
+            $rows = collect($services)->keyBy('id');
+
+            return $rows[$service->id]['sku'] === $this->product->sku
+                && $rows[$service->id]['barcode'] === '6281000000017'
+                && $rows[$ordinary->id]['sku'] === null
+                && $rows[$ordinary->id]['barcode'] === null;
+        }));
+
+    $this->actingAs($this->accountant)->get(route('pos.product.create'))
+        ->assertInertia(fn ($page) => $page->where('products.0.barcode', '6281000000017'));
+});
+
 it('names the invoice in the list from its lines: products, mixed, services (task 280)', function () {
     $service = sellAsService();
     $template = ServiceTemplate::factory()->create();

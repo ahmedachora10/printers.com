@@ -4,6 +4,7 @@ import { SelectableName } from '@/components/bulk-select';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
 import ImportDialog from '@/components/import/import-dialog';
+import InputError from '@/components/input-error';
 import ProductCategoryFormModal from '@/components/product-categories/product-category-form-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<ProductCategory | null>(null);
     const [deleting, setDeleting] = useState<ProductCategory | null>(null);
+    const [deleteError, setDeleteError] = useState<string>();
     const [importOpen, setImportOpen] = useState(false);
     // Task 262(b): selecting the duplicates on the page (the search gathers them), then merging
     // them into a main one among them.
@@ -65,7 +67,10 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
     function handleDelete() {
         if (!deleting) return;
         router.delete(destroy.url(deleting), {
-            onFinish: () => setDeleting(null),
+            preserveScroll: true,
+            onSuccess: () => setDeleting(null),
+            // Task 287: the dialog stays open and says why the category was not deleted.
+            onError: (errors) => setDeleteError(errors.product_category),
         });
     }
 
@@ -144,7 +149,12 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                             <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
                                 <Pencil className="h-3.5 w-3.5" />
                             </Button>
-                            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(item)}>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => (setDeleteError(undefined), setDeleting(item))}
+                            >
                                 <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                         </div>
@@ -262,6 +272,7 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                         <DialogTitle>تأكيد الحذف</DialogTitle>
                         <DialogDescription>هل أنت متأكد من حذف فئة "{deleting?.name}"؟ لا يمكن التراجع عن هذا الإجراء.</DialogDescription>
                     </DialogHeader>
+                    <InputError message={deleteError} />
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDeleting(null)}>
                             إلغاء
