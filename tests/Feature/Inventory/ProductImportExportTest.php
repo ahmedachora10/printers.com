@@ -371,6 +371,94 @@ describe('products', function () {
         });
     });
 
+    describe('task 295 — a new sku for an existing name changes the card sku', function () {
+        beforeEach(function () {
+            $this->superAdmin = User::factory()->create();
+            $this->superAdmin->addRole(Roles::SUPER_ADMIN->value);
+            $this->other = Branch::factory()->create();
+
+            $this->product = fn (string $sku, string $name, ?Branch $branch = null) => Product::factory()->create([
+                'branch_id' => ($branch ?? $this->branch)->id, 'category_id' => $this->category->id, 'unit_id' => $this->unit->id,
+                'sku' => $sku, 'name' => $name,
+            ]);
+            $this->sheet = fn (array ...$rows) => [
+                'branch' => $this->branch->id,
+                'file' => exportedProductsSheet(array_map(
+                    fn (array $row) => [$row[0], $row[1], $row[2] ?? 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', $row[3] ?? ''],
+                    $rows,
+                )),
+            ];
+            $this->importRows = fn (array ...$rows) => $this->post(route('inventory.products.import'), ($this->sheet)(...$rows))->assertOk();
+            $this->actingAs($this->superAdmin);
+        });
+
+        it('updates it in every branch and keeps the product and its stock', function () {
+            $mine = ($this->product)('33', 'أقلام سبورة');
+            $theirs = ($this->product)('33', 'أقلام سبورة', $this->other);
+            app(RecordStockMovementAction::class)->handle($mine, StockMovementTypeEnum::OPENING_STOCK, 7);
+
+            $response = ($this->importRows)(['pe-04', 'اقلام سبوره', 'قرطاسية', '99']);
+            $counts = collect($response->json('summary'))->pluck('value', 'key');
+
+            expect($mine->refresh()->sku)->toBe('PE-04')
+                ->and($theirs->refresh()->sku)->toBe('PE-04')
+                ->and((float) $mine->current_stock)->toBe(7.0)
+                ->and((float) $mine->selling_price)->toBe(18.0)
+                ->and(Product::count())->toBe(2)
+                ->and($counts['skuChanged'])->toBe(1)
+                ->and($counts['productsUpdated'])->toBe(1)
+                // Both notes of the row: the SKU, and the quantity that was not taken.
+                ->and($response->json('warnings.0.reason'))->toContain('33')->toContain('PE-04')->toContain('99');
+        });
+
+        it('links the card to a branch that did not have it, under the new sku', function () {
+            ($this->product)('33', 'أقلام سبورة', $this->other);
+
+            ($this->importRows)(['PE-04', 'أقلام سبورة']);
+
+            expect(Product::pluck('sku')->all())->toBe(['PE-04', 'PE-04'])
+                ->and(Product::distinct()->count('product_master_id'))->toBe(1);
+        });
+
+        it('previews the change without writing it', function () {
+            $product = ($this->product)('33', 'أقلام سبورة');
+
+            $response = $this->post(route('inventory.products.import.preview'), ($this->sheet)(['PE-04', 'أقلام سبورة']))->assertOk();
+
+            expect($response->json('warnings.0.reason'))->toContain('33')->toContain('PE-04')
+                ->and($product->refresh()->sku)->toBe('33');
+        });
+
+        it('leaves the sku alone for a branch admin and for a row that fails another check', function () {
+            $product = ($this->product)('33', 'أقلام سبورة');
+
+            $unknown = ($this->importRows)(['PE-04', 'أقلام سبورة', 'فئة مجهولة']);
+            $this->actingAs($this->admin);
+            $refused = ($this->importRows)(['PE-04', 'أقلام سبورة']);
+
+            expect($unknown->json('skipped.0.reason'))->toContain('فئة غير معروفة')
+                ->and($refused->json('skipped.0.reason'))->toContain('لمدير النظام')
+                ->and($product->refresh()->sku)->toBe('33');
+        });
+
+        it('takes the first of two rows with the same name', function () {
+            $response = ($this->importRows)(['A-1', 'أقلام سبورة'], ['A-2', 'أقلام سبورة']);
+
+            expect(Product::sole()->sku)->toBe('A-1')
+                ->and($response->json('skipped.0.reason'))->toContain('مكرر في الملف');
+        });
+
+        it('skips a product deleted from the branch without changing its sku', function () {
+            $product = ($this->product)('33', 'أقلام سبورة');
+            $product->delete();
+
+            $response = ($this->importRows)(['PE-04', 'أقلام سبورة']);
+
+            expect($response->json('skipped.0.reason'))->toContain('محذوف')
+                ->and($product->refresh()->sku)->toBe('33');
+        });
+    });
+
     it('pins the import to the branch admin own branch', function () {
         $other = Branch::factory()->create();
 

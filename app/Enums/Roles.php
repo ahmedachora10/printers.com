@@ -67,4 +67,13 @@ enum Roles: string
     {
         return $this->isSuperAdmin() || $this->isBranchAdmin() || $this->isAccountant() || $this->isAuditor();
     }
+
+    /**
+     * Who gets the commission column in the invoice list (Task 293): the managers, and the employee,
+     * whose list holds their own invoices alone. Never the accountant or the auditor.
+     */
+    public function seesListedCommission(): bool
+    {
+        return $this->isSuperAdmin() || $this->isBranchAdmin() || $this->isEmployee();
+    }
 }
