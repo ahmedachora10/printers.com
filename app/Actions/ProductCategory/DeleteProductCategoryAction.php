@@ -24,13 +24,13 @@ class DeleteProductCategoryAction
 
         if ($live > 0) {
             throw ValidationException::withMessages([
-                'product_category' => "لا يمكن حذف الفئة، فهي مرتبطة بمنتجات (العدد: {$live}). انقلها إلى فئة أخرى أولاً، أو يدمج مدير النظام الفئة في غيرها بزر «دمج المحدَّدة».",
+                'product_category' => "لا يمكن حذف الفئة، فهي مرتبطة بمنتجات (العدد: {$live}). انقلها إلى فئة أخرى أولاً.",
             ]);
         }
 
         if ($cards->exists() || $rows->exists()) {
             throw ValidationException::withMessages([
-                'product_category' => 'الفئة مرتبطة بمنتجات محذوفة سابقاً يحتفظ النظام بسجلاتها. لإزالتها يدمجها مدير النظام في فئة أخرى بزر «دمج المحدَّدة».',
+                'product_category' => 'الفئة مرتبطة بمنتجات محذوفة سابقاً يحتفظ النظام بسجلاتها. لإزالتها ينقلها مدير النظام إلى فئة أخرى.',
             ]);
         }
 

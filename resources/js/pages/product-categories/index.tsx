@@ -1,5 +1,5 @@
 import categoryRoutes, { destroy, index, toggleStatus } from '@/actions/App/Http/Controllers/ProductCategoryController';
-import { scopeLabel } from '@/components/branch-scope-field';
+import { scopeLabel, type BranchScoped } from '@/components/branch-scope-field';
 import { SelectableName } from '@/components/bulk-select';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
@@ -8,7 +8,9 @@ import InputError from '@/components/input-error';
 import ProductCategoryFormModal from '@/components/product-categories/product-category-form-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
@@ -23,6 +25,8 @@ interface Props {
     items: PaginatedProductCategory;
     /** For the super admin alone — the category's scope and its filter (Task 237). */
     branches: { id: number; name: string }[] | null;
+    /** Task 287: for the super admin alone — where a deleted category's products can move to. */
+    moveTargets: (BranchScoped & { id: number; name: string })[] | null;
     filters: {
         search?: string;
         status?: string;
@@ -30,11 +34,12 @@ interface Props {
     };
 }
 
-export default function ProductCategoriesIndex({ items, branches, filters }: Props) {
+export default function ProductCategoriesIndex({ items, branches, moveTargets, filters }: Props) {
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<ProductCategory | null>(null);
     const [deleting, setDeleting] = useState<ProductCategory | null>(null);
     const [deleteError, setDeleteError] = useState<string>();
+    const [moveTo, setMoveTo] = useState('');
     const [importOpen, setImportOpen] = useState(false);
     // Task 262(b): selecting the duplicates on the page (the search gathers them), then merging
     // them into a main one among them.
@@ -72,6 +77,20 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
             // Task 287: the dialog stays open and says why the category was not deleted.
             onError: (errors) => setDeleteError(errors.product_category),
         });
+    }
+
+    /** Task 287: a merge into the chosen category, which moves the products then deletes this one. */
+    function handleMoveAndDelete() {
+        if (!deleting) return;
+        router.post(
+            categoryRoutes.merge.url(),
+            { target_id: moveTo, source_ids: [deleting.id] },
+            {
+                preserveScroll: true,
+                onSuccess: () => (setDeleting(null), setSelected([])),
+                onError: (errors) => setDeleteError(Object.values(errors)[0]),
+            },
+        );
     }
 
     const columns = useMemo<ColumnDef<ProductCategory>[]>(
@@ -153,7 +172,7 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                                 variant="outline"
                                 size="sm"
                                 className="text-destructive hover:text-destructive"
-                                onClick={() => (setDeleteError(undefined), setDeleting(item))}
+                                onClick={() => (setDeleteError(undefined), setMoveTo(''), setDeleting(item))}
                             >
                                 <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -273,13 +292,38 @@ export default function ProductCategoriesIndex({ items, branches, filters }: Pro
                         <DialogDescription>هل أنت متأكد من حذف فئة "{deleting?.name}"؟ لا يمكن التراجع عن هذا الإجراء.</DialogDescription>
                     </DialogHeader>
                     <InputError message={deleteError} />
+                    {deleteError && moveTargets && (
+                        <div className="space-y-2">
+                            <Label htmlFor="move-to">انقل المنتجات إلى</Label>
+                            <Combobox
+                                id="move-to"
+                                inline
+                                triggerClassName="w-full"
+                                placeholder="اختر الفئة"
+                                options={moveTargets
+                                    .filter((c) => c.id !== deleting?.id)
+                                    .map((c) => ({ value: String(c.id), label: `${c.name} — ${scopeLabel(c)}` }))}
+                                value={moveTo}
+                                onChange={setMoveTo}
+                            />
+                            <p className="text-muted-foreground text-xs">
+                                تنتقل المنتجات بلا أثر على المخزون، ثم تُحذف الفئة. ويتّسع نطاق الفئة المختارة ليشمل فروع المحذوفة.
+                            </p>
+                        </div>
+                    )}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDeleting(null)}>
                             إلغاء
                         </Button>
-                        <Button variant="destructive" onClick={handleDelete}>
-                            حذف
-                        </Button>
+                        {deleteError && moveTargets ? (
+                            <Button variant="destructive" disabled={!moveTo} onClick={handleMoveAndDelete}>
+                                نقل المنتجات ثم الحذف
+                            </Button>
+                        ) : (
+                            <Button variant="destructive" onClick={handleDelete}>
+                                حذف
+                            </Button>
+                        )}
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

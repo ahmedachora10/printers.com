@@ -15,9 +15,9 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * that imports back as it was exported: the key is `sku` within the branch, so the "export → edit →
  * import" cycle is safe.
  *
- * ⚠️ "Current stock" is a **read-only** column: `products.current_stock` is computed from
- * `stock_movements` and written only by `recalculateStock()`. It is exported for the file's owner
- * to read, and the import explicitly ignores it and says so in the preview report.
+ * ⚠️ "Current stock" is computed from `stock_movements` and written only by `recalculateStock()`.
+ * The import takes it as an opening balance for a product without movements (Task 290), and leaves
+ * any other balance as it is, saying so in the preview report.
  */
 class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles
 {

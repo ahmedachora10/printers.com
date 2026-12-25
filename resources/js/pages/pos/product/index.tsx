@@ -909,9 +909,19 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                             disabled={!quoting && p.currentStock <= 0}
                                             className="hover:bg-accent flex w-full items-center justify-between gap-2 p-3 text-right text-sm transition disabled:opacity-50"
                                         >
-                                            <div className="min-w-0">
-                                                <p className="truncate font-medium">{p.name}</p>
-                                                <p className="text-muted-foreground text-xs">{p.sku}</p>
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                {p.imageUrl && (
+                                                    <img
+                                                        src={p.imageUrl}
+                                                        alt=""
+                                                        loading="lazy"
+                                                        className="size-9 shrink-0 rounded-md border object-cover"
+                                                    />
+                                                )}
+                                                <div className="min-w-0">
+                                                    <p className="truncate font-medium">{p.name}</p>
+                                                    <p className="text-muted-foreground text-xs">{p.sku}</p>
+                                                </div>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <span className="text-primary font-semibold">

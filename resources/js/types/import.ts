@@ -23,6 +23,8 @@ export interface ImportReport {
     /** The head of the sheet, for the preview table. */
     rows: ImportRowResult[];
     skipped: ImportRowResult[];
+    /** Rows that were written, with something in them left out (Task 290). */
+    warnings: ImportRowResult[];
     /** Preview only: names the parked file the commit will import. */
     token?: string;
     fileName?: string;

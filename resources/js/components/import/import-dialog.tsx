@@ -399,6 +399,13 @@ export function ReportView({ report, done }: { report: ImportReport; done: boole
                 </div>
             )}
 
+            {report.warnings.length > 0 && (
+                <div className="space-y-2">
+                    <p className="text-sm font-medium">تنبيهات على صفوف مستوردة ({report.warnings.length})</p>
+                    <RowTable rows={report.warnings} withReason />
+                </div>
+            )}
+
             {report.rows.length > 0 && (
                 <div className="space-y-2">
                     <p className="text-sm font-medium">

@@ -9,7 +9,9 @@ use App\Models\BranchServiceMaterial;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductInvoice;
 use App\Models\ProductUnit;
+use App\Models\Quotation;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceTemplate;
 use App\Models\StockMovement;
@@ -328,6 +330,36 @@ it('sends the card picture to the product POS without a query per product (task 
     expect($products[$this->product->id]['imageUrl'])->toContain('cup.png')
         ->and($products)->toHaveCount(6)
         ->and($after)->toBe($before);
+});
+
+it('sends each line\'s product picture to the print sheet, invoices and quotations alike (task 291)', function () {
+    Storage::fake('public');
+    $service = sellAsService();
+    $this->product->master->addMedia(UploadedFile::fake()->image('cup.png'))->toMediaCollection('images');
+
+    $invoice = fn (string $class, string $prefix) => $class::create([
+        'invoice_number' => "{$prefix}-1-00001", 'branch_id' => $this->branch->id, 'user_id' => $this->accountant->id,
+        'subtotal' => 20, 'vat_pct' => 15, 'vat_amount' => 3, 'total_amount' => 23, 'status' => 'paid', 'paid_at' => now(),
+    ]);
+    $line = ['qty' => 1, 'unit_price' => 10, 'discount_pct' => 0, 'subtotal' => 10];
+    $images = fn ($page) => $page->component('invoices/print')
+        ->where('lineImages', fn ($images) => count($images) === 2 && $images[0] === null && str_contains($images[1], 'cup.png'));
+
+    $sinv = $invoice(ServiceInvoice::class, 'SINV');
+    $sinv->lines()->create([...$line, 'service_name' => 'خدمة', 'commission_pct' => 0, 'commission_amount' => 0]);
+    $sinv->lines()->create([...$line, 'service_name' => 'ورق', 'branch_service_id' => $service->id, 'commission_pct' => 0, 'commission_amount' => 0]);
+    $this->get(route('invoices.print', ['type' => 'service', 'id' => $sinv->id]))->assertOk()->assertInertia($images);
+
+    $inv = $invoice(ProductInvoice::class, 'INV');
+    $inv->lines()->create([...$line, 'product_name' => 'يدوي']);
+    $inv->lines()->create([...$line, 'product_name' => 'ورق', 'product_id' => $this->product->id]);
+    $this->get(route('invoices.print', ['type' => 'product', 'id' => $inv->id]))->assertOk()->assertInertia($images);
+
+    $this->actingAs($this->accountant)
+        ->post(route('quotations.store', 'product'), ['lines' => [['product_id' => $this->product->id, 'qty' => 1, 'unit_price' => 23]]])
+        ->assertSessionHasNoErrors();
+    $this->get(route('pos.product.quotation.print', Quotation::sole()))
+        ->assertInertia(fn ($page) => $page->where('lineImages.0', fn ($url) => str_contains((string) $url, 'cup.png')));
 });
 
 describe('task 289 — bulk start and stop of the POS sale', function () {

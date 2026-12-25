@@ -141,6 +141,7 @@ class Quotation extends Model
             ],
             'format' => $format === 'thermal' ? 'thermal' : 'a4',
             'zatcaQr' => null,
+            'lineImages' => ProductMaster::lineImages($this->toInvoice()->lines),
         ];
     }
 

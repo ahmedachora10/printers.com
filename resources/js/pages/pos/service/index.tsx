@@ -331,6 +331,8 @@ function ServiceTile({
                 onClick={onPick}
                 className="hover:bg-accent flex w-full flex-col items-start gap-1 rounded-lg border p-3 pe-9 text-right text-sm transition"
             >
+                {/* Task 291: the product's picture; the click still adds it, and enlarging is on the line. */}
+                {s.imageUrl && <img src={s.imageUrl} alt="" loading="lazy" className="h-20 w-full rounded-md object-contain" />}
                 <span className="line-clamp-2 font-medium">{s.name}</span>
                 <span className="flex w-full items-center justify-between gap-1">
                     <span className="text-muted-foreground text-xs">عمولة {commissionLabel(s)}</span>
