@@ -18,6 +18,7 @@ use App\Models\UserService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -303,6 +304,74 @@ it('sends the product codes to both POS screens for the search (task 288)', func
 
     $this->actingAs($this->accountant)->get(route('pos.product.create'))
         ->assertInertia(fn ($page) => $page->where('products.0.barcode', '6281000000017'));
+});
+
+it('sends the card picture to the product POS without a query per product (task 291)', function () {
+    Storage::fake('public');
+    $queries = function () {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $response = $this->actingAs($this->accountant)->get(route('pos.product.create'))->assertOk();
+        DB::disableQueryLog();
+
+        return [count(DB::getQueryLog()), collect($response->viewData('page')['props']['products'])->keyBy('id')];
+    };
+    $queries(); // Warms the role caches.
+
+    [$before, $products] = $queries();
+    expect($products[$this->product->id]['imageUrl'])->toBeNull();
+
+    $this->product->master->addMedia(UploadedFile::fake()->image('cup.png'))->toMediaCollection('images');
+    Product::factory()->count(5)->create(['branch_id' => $this->branch->id]);
+
+    [$after, $products] = $queries();
+    expect($products[$this->product->id]['imageUrl'])->toContain('cup.png')
+        ->and($products)->toHaveCount(6)
+        ->and($after)->toBe($before);
+});
+
+describe('task 289 — bulk start and stop of the POS sale', function () {
+    beforeEach(function () {
+        $this->others = Product::factory()->count(2)->create(['branch_id' => $this->branch->id]);
+        $this->bulk = fn (array $data) => $this->actingAs($this->branchAdmin)
+            ->post(route('inventory.products.bulk'), ['ids' => [$this->product->id, ...$this->others->modelKeys()], ...$data]);
+        $this->rate = fn (Product $p) => (float) UserService::where('branch_service_id', BranchService::where('product_id', $p->id)->value('id'))
+            ->where('user_id', $this->employee->id)->value('commission_override_pct');
+    });
+
+    it('previews without writing, then enables all but the ones already on sale', function () {
+        sellAsService(10);
+
+        ($this->bulk)(['action' => 'pos_enable', 'commission_pct' => 5, 'preview' => true])
+            ->assertJsonCount(2, 'rows')->assertJsonPath('rows.0.before', 'غير مفعّل')->assertJsonPath('rows.0.after', 'مفعّل — عمولة 5%');
+        expect(BranchService::whereNotNull('product_id')->count())->toBe(1);
+
+        ($this->bulk)(['action' => 'pos_enable', 'commission_pct' => 5])->assertSessionHas('success');
+        expect(BranchService::whereNotNull('product_id')->count())->toBe(3)
+            ->and(($this->rate)($this->product))->toBe(10.0)
+            ->and(($this->rate)($this->others[0]))->toBe(5.0);
+    });
+
+    it('uses the base commission without a rate, and keeps the earlier one after a stop', function () {
+        sellAsService(10);
+
+        ($this->bulk)(['action' => 'pos_disable'])->assertSessionHas('success');
+        expect(BranchService::where('product_id', $this->product->id)->sole()->product_sale_stopped_at)->not->toBeNull()
+            ->and(BranchService::whereNotNull('product_id')->count())->toBe(1);
+
+        ($this->bulk)(['action' => 'pos_enable', 'commission_pct' => '', 'preview' => true])
+            ->assertJsonPath('rows.0.after', 'مفعّل — العمولات السابقة')->assertJsonPath('rows.1.after', 'مفعّل — العمولة الأساسية');
+        ($this->bulk)(['action' => 'pos_enable', 'commission_pct' => '']);
+        expect(($this->rate)($this->product))->toBe(10.0)
+            ->and(($this->rate)($this->others[0]))->toBe(30.0);
+    });
+
+    it('refuses a rate above 100 and another branch\'s product', function () {
+        ($this->bulk)(['action' => 'pos_enable', 'commission_pct' => 101])->assertSessionHasErrors('commission_pct');
+
+        $foreign = Product::factory()->create(['branch_id' => Branch::factory()->create()->id]);
+        ($this->bulk)(['ids' => [$foreign->id], 'action' => 'pos_enable'])->assertForbidden();
+    });
 });
 
 it('names the invoice in the list from its lines: products, mixed, services (task 280)', function () {

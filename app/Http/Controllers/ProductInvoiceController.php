@@ -273,10 +273,12 @@ class ProductInvoiceController extends Controller
         $branch = Branch::find($branchId);
 
         $products = Product::query()
+            // Task 291: the card's picture on the invoice line.
+            ->with(['unit:id,name', 'master:id', 'master.media'])
             ->where('branch_id', $branchId)
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'price_tiers', 'current_stock', 'unit_id', 'pricing_type']);
+            ->get(['id', 'product_master_id', 'name', 'sku', 'barcode', 'selling_price', 'price_tiers', 'current_stock', 'unit_id', 'pricing_type']);
 
         // Task 276: what the branch's unpaid service invoices reserve — an alert, not a block
         // (answers 17/12).
@@ -288,6 +290,7 @@ class ProductInvoiceController extends Controller
                 'name' => $product->name,
                 'sku' => $product->sku,
                 'barcode' => $product->barcode,
+                'imageUrl' => $product->master?->getFirstMediaUrl('images') ?: null,
                 'sellingPrice' => (float) $product->selling_price,
                 // Task 241: price tiers by quantity.
                 'priceTiers' => $product->price_tiers ?? [],

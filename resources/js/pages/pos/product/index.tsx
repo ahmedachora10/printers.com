@@ -956,6 +956,7 @@ export default function ProductPos({ products, agents, paymentMethods, vatPct, l
                                         </SelectContent>
                                     </Select>
                                 )}
+                                getLineImage={(line) => products.find((p) => p.id === line.productId)?.imageUrl ?? null}
                                 renderLineMeta={(line) =>
                                     joinMeta([
                                         line.sku,
