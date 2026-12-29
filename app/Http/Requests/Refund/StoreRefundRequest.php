@@ -32,6 +32,10 @@ class StoreRefundRequest extends FormRequest
             // Task 131: the method the amount was refunded by — which is where it is subtracted in
             // the sales report.
             'payment_method_id' => ['required', 'integer', Rule::in($this->enabledPaymentMethodIds())],
+            // Task 300: only the two managers choose the refund's day; anyone else records it today.
+            'refund_date' => $this->user()->roleName?->isSuperAdmin() || $this->user()->roleName?->isBranchAdmin()
+                ? ['nullable', 'date_format:Y-m-d', 'before_or_equal:today']
+                : ['exclude'],
             // Task 213: the transfer receipt when the refund method requires it.
             ...ServiceInvoice::receiptRules(PaymentMethod::requiresReceipt($this->input('payment_method_id'))),
         ];
@@ -42,6 +46,7 @@ class StoreRefundRequest extends FormRequest
         return [
             'reason.required' => 'سبب الإرجاع مطلوب.',
             'amount.min' => 'مبلغ المرتجع يجب أن يكون أكبر من صفر.',
+            'refund_date.before_or_equal' => 'تاريخ المرتجع لا يكون في المستقبل.',
             'payment_method_id.required' => 'طريقة ردّ المبلغ مطلوبة.',
             'payment_method_id.in' => 'طريقة الردّ غير متاحة لفرع الفاتورة.',
         ];

@@ -8,6 +8,7 @@ use App\Enums\CustomerTierEnum;
 use App\Enums\IncentivePlanStatusEnum;
 use App\Enums\InvoiceStatusEnum;
 use App\Enums\Roles;
+use App\Http\Requests\Refund\StoreRefundRequest;
 use App\Models\Agent;
 use App\Models\AgentCommissionEntry;
 use App\Models\AgentPayment;
@@ -579,4 +580,86 @@ it('leaves paid-out commission alone when redating', function () {
 
     $this->artisan('commissions:redate-refunds', ['--apply' => true])->assertSuccessful();
     expect(commissionByDay())->toBe($before);
+});
+
+// Task 300 — the two managers choose the refund's day, and everything follows that day.
+describe('refund date', function () {
+    beforeEach(function () {
+        $this->travelTo('2026-11-10 10:00:00');
+        $this->service = ($this->approvedServiceInvoice)(null);
+        $this->travelTo('2026-12-25 12:00:00');
+
+        $this->refundOn = fn (User $as, string $date, float $amount = 57.5) => $this->actingAs($as)->post(route('refunds.store'), [
+            'source_type' => 'service', 'invoice_id' => $this->service->id, 'payment_method_id' => $this->cash,
+            'amount' => $amount, 'reason' => 'مرتجع', 'refund_date' => $date,
+        ]);
+        $this->move = fn (Refund $refund, string $date, float $amount) => $this->actingAs($this->admin)->patch(route('refunds.update', $refund), [
+            'amount' => $amount, 'payment_method_id' => $this->cash, 'reason' => 'تصحيح التاريخ', 'refund_date' => $date,
+        ]);
+        // Net ledger movement per day.
+        $this->byDay = fn (): array => CommissionLedger::all()->groupBy(fn ($e) => $e->earned_at->toDateString())
+            ->map(fn ($g) => round((float) $g->sum('amount'), 2))->filter()->sortKeys()->all();
+        $this->payout = fn (string $from, string $to) => CommissionPayment::factory()->create([
+            'user_id' => $this->employee->id, 'branch_id' => $this->branch->id, 'period_start' => $from, 'period_end' => $to,
+        ]);
+    });
+
+    it('dates the refund, its commission and an ended incentive month on the chosen day', function () {
+        $plan = IncentivePlan::factory()->create([
+            'user_id' => $this->employee->id, 'branch_id' => $this->branch->id, 'period_month' => 11, 'period_year' => 2026,
+        ]);
+
+        ($this->refundOn)($this->admin, '2026-11-20')->assertSessionHasNoErrors();
+
+        expect(Refund::sole()->created_at->toDateString())->toBe('2026-11-20')
+            ->and(($this->byDay)())->toEqual(['2026-11-10' => 10.0, '2026-11-20' => -5.0])
+            ->and((float) $plan->fresh()->achieved_amount)->toBe(57.5);
+    });
+
+    it('moves a refund to another day, with or without a new amount', function (float $before, float $after, array $expected) {
+        ($this->refundOn)($this->admin, '2026-12-25', $before)->assertSessionHasNoErrors();
+        ($this->move)(Refund::sole(), '2026-11-20', $after)->assertSessionHasNoErrors();
+
+        $log = Activity::where('description', 'refund updated')->sole();
+
+        expect(Refund::sole()->created_at->toDateString())->toBe('2026-11-20')
+            ->and((float) Refund::sole()->amount)->toBe($after)
+            ->and(($this->byDay)())->toEqual($expected)
+            ->and($this->service->fresh()->status)->toBe($after == 115.0 ? InvoiceStatusEnum::RETURNED : InvoiceStatusEnum::PAID)
+            ->and($log->properties['old']['date'])->toBe('2026-12-25')
+            ->and($log->properties['attributes']['date'])->toBe('2026-11-20');
+    })->with([
+        'date only' => [57.5, 57.5, ['2026-11-10' => 10.0, '2026-11-20' => -5.0]],
+        'date and amount' => [57.5, 23.0, ['2026-11-10' => 10.0, '2026-11-20' => -2.0]],
+        'a full refund' => [115.0, 115.0, ['2026-11-10' => 10.0, '2026-11-20' => -10.0]],
+        'a full refund made partial' => [115.0, 57.5, ['2026-11-10' => 10.0, '2026-11-20' => -5.0]],
+    ]);
+
+    it('refuses a day whose commission was paid out, into it and out of it', function () {
+        ($this->refundOn)($this->admin, '2026-12-20')->assertSessionHasNoErrors();
+        ($this->payout)('2026-11-01', '2026-11-30');
+
+        ($this->refundOn)($this->admin, '2026-11-20', 10)->assertSessionHasErrors('refund_date');
+        ($this->move)(Refund::sole(), '2026-11-20', 57.5)->assertSessionHasErrors('refund_date');
+        ($this->move)(Refund::sole(), '2026-12-21', 57.5)->assertSessionHasNoErrors();
+
+        ($this->payout)('2026-12-01', '2026-12-22');
+        ($this->move)(Refund::sole(), '2026-12-24', 57.5)->assertSessionHasErrors('refund_date');
+
+        expect(Refund::sole()->created_at->toDateString())->toBe('2026-12-21');
+    });
+
+    it('refuses the future and a day before the collection', function () {
+        ($this->refundOn)($this->admin, '2026-12-26')->assertSessionHasErrors('refund_date');
+        ($this->refundOn)($this->admin, '2026-11-09')->assertSessionHasErrors('refund_date');
+
+        expect(Refund::count())->toBe(0);
+    });
+
+    it('ignores a date sent by the accountant', function () {
+        $request = StoreRefundRequest::create('/', 'POST', ['refund_date' => '2026-11-20']);
+        $request->setUserResolver(fn () => $this->accountant);
+
+        expect($request->rules()['refund_date'])->toBe(['exclude']);
+    });
 });

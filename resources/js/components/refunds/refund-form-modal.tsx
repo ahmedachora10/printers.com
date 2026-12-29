@@ -5,10 +5,11 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, todayIso } from '@/lib/utils';
 import { store } from '@/routes/refunds';
+import { type SharedData } from '@/types';
 import { type InvoiceLookupResult } from '@/types/refund';
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -26,6 +27,10 @@ export default function RefundFormModal({ open, onOpenChange, presetNumber }: Pr
     const [looking, setLooking] = useState(false);
     const [invoice, setInvoice] = useState<InvoiceLookupResult | null>(null);
 
+    // Task 300: only the two managers choose the refund's day.
+    const { role } = usePage<SharedData>().props.auth;
+    const canPickDate = role === 'super-admin' || role === 'branch-admin';
+
     const { data, setData, post, processing, errors, reset } = useForm({
         source_type: '' as string,
         invoice_id: 0,
@@ -33,6 +38,7 @@ export default function RefundFormModal({ open, onOpenChange, presetNumber }: Pr
         reason: '',
         reverse_stock: false as boolean,
         payment_method_id: '' as string,
+        refund_date: todayIso(),
         receipts: [] as File[],
     });
 
@@ -217,6 +223,22 @@ export default function RefundFormModal({ open, onOpenChange, presetNumber }: Pr
                                     error={receiptError(errors)}
                                     disabled={processing}
                                 />
+                            )}
+
+                            {canPickDate && (
+                                <div className="space-y-1">
+                                    <Label htmlFor="refund-date">تاريخ المرتجع</Label>
+                                    <Input
+                                        id="refund-date"
+                                        type="date"
+                                        required
+                                        max={todayIso()}
+                                        value={data.refund_date}
+                                        onChange={(e) => setData('refund_date', e.target.value)}
+                                    />
+                                    <p className="text-muted-foreground text-xs">يُخصم المبلغ والعمولة في هذا اليوم.</p>
+                                    <InputError message={errors.refund_date} />
+                                </div>
                             )}
 
                             <div className="space-y-1">
