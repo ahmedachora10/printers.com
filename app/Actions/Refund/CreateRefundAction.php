@@ -2,6 +2,7 @@
 
 namespace App\Actions\Refund;
 
+use App\Actions\AccountReconciliation\ApproveAccountReconciliationAction;
 use App\Actions\Agent\SyncAgentCommissionAction;
 use App\Actions\Coupon\ReleaseCouponCapacity;
 use App\Actions\Incentive\RecalculateIncentivePlanAction;
@@ -12,11 +13,15 @@ use App\Actions\StockMovement\RecordStockMovementAction;
 use App\Enums\InvoiceStatusEnum;
 use App\Enums\InvoiceTypeEnum;
 use App\Enums\StockMovementTypeEnum;
+use App\Models\AgentPayment;
+use App\Models\CommissionPayment;
 use App\Models\ProductInvoice;
 use App\Models\Refund;
 use App\Models\ServiceInvoice;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -50,10 +55,11 @@ class CreateRefundAction
         private readonly ConsumeServiceMaterialsAction $consumeMaterials,
         private readonly RecalculateIncentivePlanAction $recalculateIncentive,
         private readonly SyncAgentCommissionAction $syncAgentCommission,
+        private readonly ApproveAccountReconciliationAction $reconciliations,
     ) {}
 
     /**
-     * @param  array{source_type: string, invoice_id: int, amount: float|string, reason: string, reverse_stock?: bool, payment_method_id?: int|null, receipts?: array<int, UploadedFile>}  $data
+     * @param  array{source_type: string, invoice_id: int, amount: float|string, reason: string, reverse_stock?: bool, payment_method_id?: int|null, refund_date?: string|null, receipts?: array<int, UploadedFile>}  $data
      */
     public function handle(array $data, User $actor): Refund
     {
@@ -136,7 +142,19 @@ class CreateRefundAction
             // so shipping is not refunded twice through two partial refunds.
             $shippingRefunded = $this->resolveShippingRefunded($invoice, $type, $data, $amount);
 
-            $refund = Refund::create([
+            // Task 300: the refund's day is its created_at — every report, commission and incentive
+            // already reads it from there. When it was really typed in stays in the activity log.
+            $date = filled($data['refund_date'] ?? null) ? Carbon::parse($data['refund_date'])->setTimeFrom(now()) : now();
+            $backdated = ! $date->isToday();
+            $duesBefore = null;
+
+            if ($backdated) {
+                $this->assertDateAllowed($invoice, $date);
+                // An ended month's incentive is only recomputed through the revision path.
+                $duesBefore = $invoice instanceof ServiceInvoice ? $this->recalculateIncentive->duesInMonth($invoice, $date) : null;
+            }
+
+            $refund = (new Refund)->fill([
                 'branch_id' => $invoice->branch_id,
                 'user_id' => $actor->id,
                 'source_type' => $type,
@@ -147,7 +165,8 @@ class CreateRefundAction
                 'payment_method_id' => $data['payment_method_id'] ?? null,
                 'reason' => $data['reason'],
                 'stock_reversed' => $reverseStock,
-            ]);
+            ])->forceFill(['created_at' => $date]);
+            $refund->save();
 
             $refund->addReceipts($data['receipts'] ?? []);
 
@@ -166,8 +185,8 @@ class CreateRefundAction
             // unpaid part only. Task 217: and a product invoice's agent (for services
             // syncCommissionLedger covers it).
             $invoice instanceof ServiceInvoice
-                ? $this->syncCommissionLedger($invoice, now())
-                : $this->syncAgentCommission->handle($invoice, now());
+                ? $this->syncCommissionLedger($invoice, $date)
+                : $this->syncAgentCommission->handle($invoice, $date);
 
             // Points and cumulative spend are unwound after the refund row is written, because the
             // computation is based on everything refunded on the invoice including this one.
@@ -185,11 +204,40 @@ class CreateRefundAction
             // Task 203: the refund is subtracted from the incentive achieved amount in the month it
             // was recorded.
             if ($invoice instanceof ServiceInvoice) {
-                $this->recalculateIncentive->refreshForInvoice($invoice);
+                $this->recalculateIncentive->refreshForInvoice($invoice, $duesBefore);
+            }
+
+            if ($backdated) {
+                $this->reconciliations->flagIfChanged((int) $invoice->branch_id, $date->toDateString());
             }
 
             return $refund;
         });
+    }
+
+    /**
+     * Task 300 (client answer): a refund is not dated into — or moved out of — a day whose
+     * commission was paid out, to the invoice's employees or its agents; nor before the invoice
+     * collected anything.
+     */
+    public function assertDateAllowed(ProductInvoice|ServiceInvoice $invoice, CarbonInterface $date): void
+    {
+        $collectedAt = $invoice->payments()->min('paid_at') ?? $invoice->paid_at ?? $invoice->created_at;
+
+        if ($date->toDateString() < Carbon::parse($collectedAt)->toDateString()) {
+            throw ValidationException::withMessages(['refund_date' => 'تاريخ المرتجع لا يسبق تاريخ تحصيل الفاتورة.']);
+        }
+
+        $covering = fn ($query) => $query->whereDate('period_start', '<=', $date)->whereDate('period_end', '>=', $date)->exists();
+
+        $paidOut = ($invoice instanceof ServiceInvoice
+                && $covering(CommissionPayment::query()->whereIn('user_id', $invoice->helpers()->pluck('user_id')->push($invoice->user_id))))
+            || $covering(AgentPayment::query()->where('branch_id', $invoice->branch_id)
+                ->whereIn('agent_id', array_keys($this->syncAgentCommission->owed($invoice))));
+
+        if ($paidOut) {
+            throw ValidationException::withMessages(['refund_date' => "صُرفت عمولة يوم {$date->format('d/m/Y')}، فلا يمكن تأريخ المرتجع فيه أو نقله منه."]);
+        }
     }
 
     /**

@@ -16,7 +16,9 @@ use App\Models\ProductInvoice;
 use App\Models\Refund;
 use App\Models\ServiceInvoice;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -58,7 +60,7 @@ class ReviseRefundAction
     ) {}
 
     /**
-     * @param  array{amount: float|string, payment_method_id: int|string, receipts?: array<int, UploadedFile>}|null  $data  null = undo the whole refund
+     * @param  array{amount: float|string, payment_method_id: int|string, refund_date?: string|null, receipts?: array<int, UploadedFile>}|null  $data  null = undo the whole refund
      */
     public function handle(Refund $refund, ?array $data, string $reason, User $actor): void
     {
@@ -96,9 +98,25 @@ class ReviseRefundAction
             $ratioBefore = array_slice($invoice->collectionSteps(now()), -1)[0][1];
             $duesBefore = $invoice instanceof ServiceInvoice ? $this->recalculateIncentive->duesInMonth($invoice, $refund->created_at) : [];
 
+            // Task 300: a new day for the refund.
+            $oldDate = $refund->created_at;
+            $newDate = filled($data['refund_date'] ?? null) ? Carbon::parse($data['refund_date'])->setTimeFrom($oldDate) : $oldDate;
+            $moved = ! $newDate->isSameDay($oldDate);
+
+            if ($moved) {
+                $this->createRefund->assertDateAllowed($invoice, $oldDate);
+                $this->createRefund->assertDateAllowed($invoice, $newDate);
+                $duesBefore += $invoice instanceof ServiceInvoice ? $this->recalculateIncentive->duesInMonth($invoice, $newDate) : [];
+            }
+
             // This action writes a single log row with its reason; the model's automatic logging
             // would duplicate it without one.
             $refund->disableLogging();
+
+            // Before the amount changes, so the rest of the revision runs on the new day.
+            if ($moved) {
+                $this->moveDate($refund, $invoice, $newDate, $prior, $ratioBefore);
+            }
 
             if ($amount === null) {
                 $refund->delete();
@@ -122,31 +140,57 @@ class ReviseRefundAction
                     : $this->syncAgentCommission->handle($invoice, $refund->created_at, $ratioBefore);
 
                 $this->reverseLoyalty->handle($invoice, $delta, round($newShipping - $oldShipping, 2));
+            }
 
-                if ($invoice instanceof ServiceInvoice) {
-                    $this->recalculateIncentive->refreshForInvoice($invoice, $duesBefore);
-                }
+            if (($delta != 0 || $moved) && $invoice instanceof ServiceInvoice) {
+                $this->recalculateIncentive->refreshForInvoice($invoice, $duesBefore);
             }
 
             // Outside the difference condition: changing the method alone moves the amount between
             // network and the rest.
-            $this->reconciliations->flagIfChanged((int) $invoice->branch_id, $refund->created_at->toDateString());
+            foreach (array_unique([$oldDate->toDateString(), $newDate->toDateString()]) as $day) {
+                $this->reconciliations->flagIfChanged((int) $invoice->branch_id, $day);
+            }
 
             activity('refunds')
                 ->causedBy($actor)
                 ->performedOn($invoice)
                 ->withProperties([
-                    'old' => [...$old, 'status' => $oldStatus->value],
+                    'old' => [...$old, 'status' => $oldStatus->value, ...($moved ? ['date' => $oldDate->toDateString()] : [])],
                     'attributes' => [
                         'amount' => $amount,
                         'payment_method_id' => $amount === null ? null : $methodId,
                         'status' => $invoice->status->value,
+                        ...($moved ? ['date' => $newDate->toDateString()] : []),
                     ],
                     'notice_number' => $refund->notice_number,
                     'reason' => $reason,
                 ])
                 ->log($amount === null ? 'refund undone' : 'refund updated');
         });
+    }
+
+    /**
+     * Task 300 — the commission the refund took goes back on its old day, then is taken again on
+     * the new one. The ledger is insert-only, so for the first step the refund counts as zero and
+     * the invoice as it was before it; the status is only changed in memory, for collectionSteps.
+     */
+    private function moveDate(Refund $refund, ProductInvoice|ServiceInvoice $invoice, CarbonInterface $to, InvoiceStatusEnum $prior, float $ratio): void
+    {
+        $sync = fn (CarbonInterface $at) => $invoice instanceof ServiceInvoice
+            ? $this->syncCommissionLedger($invoice, $at, $ratio)
+            : $this->syncAgentCommission->handle($invoice, $at, $ratio);
+
+        $amount = $refund->amount;
+        $status = $invoice->status;
+
+        $refund->update(['amount' => 0]);
+        $invoice->status = $status === InvoiceStatusEnum::RETURNED ? $prior : $status;
+        $sync($refund->created_at);
+
+        $refund->forceFill(['amount' => $amount, 'created_at' => $to])->save();
+        $invoice->status = $status;
+        $sync($to);
     }
 
     /**

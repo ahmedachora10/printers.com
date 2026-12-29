@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, todayIso } from '@/lib/utils';
 import refunds from '@/routes/refunds';
 import { type InvoiceRefund } from '@/types/invoice';
 import { router } from '@inertiajs/react';
@@ -15,7 +15,7 @@ import { toast } from 'sonner';
 export type RefundRevision = { refund: InvoiceRefund; mode: 'edit' | 'undo' };
 
 /**
- * Urgent — editing a refund (the amount and refund method) or undoing it, for the super admin and
+ * Urgent — editing a refund (the amount, refund method and day) or undoing it, for the super admin and
  * the branch manager. The reason is mandatory in both cases: it is written in the activity log with
  * the value before the edit and after it.
  */
@@ -34,6 +34,9 @@ export default function RefundReviseDialog({
     const refund = revision?.refund;
     const [amount, setAmount] = useState(String(refund?.amount ?? ''));
     const [methodId, setMethodId] = useState(refund?.paymentMethodId ? String(refund.paymentMethodId) : '');
+    // The server sends its own offset, so the first ten characters are the refund's day.
+    const originalDate = refund?.createdAt?.slice(0, 10) ?? '';
+    const [date, setDate] = useState(originalDate);
     const [receipts, setReceipts] = useState<File[]>([]);
     const [reason, setReason] = useState('');
     const [processing, setProcessing] = useState(false);
@@ -45,10 +48,12 @@ export default function RefundReviseDialog({
     const undo = revision.mode === 'undo';
     const value = Number(amount);
     const amountValid = value > 0 && value <= maxAmount;
-    const changed = value !== refund.amount || methodId !== String(refund.paymentMethodId ?? '');
+    const changed = value !== refund.amount || methodId !== String(refund.paymentMethodId ?? '') || date !== originalDate;
     const needsReceipt = !refund.hasReceipt && paymentMethods.find((m) => String(m.id) === methodId)?.requiresAttachment === true;
     const canSubmit =
-        !processing && reason.trim() !== '' && (undo || (amountValid && methodId !== '' && changed && (!needsReceipt || receipts.length > 0)));
+        !processing &&
+        reason.trim() !== '' &&
+        (undo || (amountValid && methodId !== '' && date !== '' && changed && (!needsReceipt || receipts.length > 0)));
 
     const options = {
         preserveScroll: true,
@@ -69,7 +74,14 @@ export default function RefundReviseDialog({
             // Files go through a multipart POST, so PATCH is spoofed.
             router.post(
                 refunds.update(refund!.id).url,
-                { _method: 'patch', amount, payment_method_id: methodId, reason: reason.trim(), receipts: needsReceipt ? receipts : [] },
+                {
+                    _method: 'patch',
+                    amount,
+                    payment_method_id: methodId,
+                    refund_date: date,
+                    reason: reason.trim(),
+                    receipts: needsReceipt ? receipts : [],
+                },
                 options,
             );
         }
@@ -124,6 +136,19 @@ export default function RefundReviseDialog({
                                     ))}
                                 </SelectContent>
                             </Select>
+                        </div>
+                        <div className="space-y-1">
+                            <label htmlFor="revise-date" className="text-sm font-medium">
+                                تاريخ المرتجع
+                            </label>
+                            <Input
+                                id="revise-date"
+                                type="date"
+                                max={todayIso()}
+                                value={date}
+                                onChange={(e) => setDate(e.target.value)}
+                                disabled={processing}
+                            />
                         </div>
                         {needsReceipt && <ReceiptField id="revise-receipt" onChange={setReceipts} disabled={processing} />}
                     </>
