@@ -242,11 +242,22 @@ class Product extends Model
                 ->whereIn('purchase_orders.status', [PurchaseOrderStatusEnum::SENT, PurchaseOrderStatusEnum::PARTIAL])
                 ->whereColumn('purchase_order_lines.product_id', 'products.id')
                 ->selectRaw('COALESCE(SUM((ordered_qty - received_qty) * unit_factor), 0)'),
-            'damaged' => StockMovement::query()
-                ->whereColumn('stock_movements.product_id', 'products.id')
-                ->where('type', StockMovementTypeEnum::DAMAGE_OUT)
-                ->selectRaw('COALESCE(-SUM(qty), 0)'),
+            'damaged' => self::damagedSum(),
         ]);
+    }
+
+    /** The damaged quantity: what was recorded as damaged less what was taken back (Task 306). */
+    private static function damagedSum(): Builder
+    {
+        return StockMovement::query()
+            ->whereColumn('stock_movements.product_id', 'products.id')
+            ->whereIn('type', [StockMovementTypeEnum::DAMAGE_OUT, StockMovementTypeEnum::DAMAGE_RETURN])
+            ->selectRaw('COALESCE(-SUM(qty), 0)');
+    }
+
+    public function damagedQty(): float
+    {
+        return round((float) self::query()->whereKey($this->id)->select(['damaged' => self::damagedSum()])->value('damaged'), 2);
     }
 
     /**
@@ -317,8 +328,8 @@ class Product extends Model
             'low' => $query->where('current_stock', '>', 0)->whereColumn('current_stock', '<=', 'min_stock_level'),
             'stagnant' => $query->where('current_stock', '>', 0)->whereDoesntHave('stockMovements', fn ($q) => $q
                 ->where('type', StockMovementTypeEnum::SALE_OUT)->where('created_at', '>=', $since)),
-            // Task 298: the same movements as the "damaged" figure under the balance — all time.
-            'damaged' => $query->whereHas('stockMovements', fn ($q) => $q->where('type', StockMovementTypeEnum::DAMAGE_OUT)),
+            // Task 298: the very "damaged" figure under the balance — all time.
+            'damaged' => $query->where(self::damagedSum(), '>', 0),
             'top', 'least' => $query->where($sold, '>', 0)->orderBy($sold, $state === 'top' ? 'desc' : 'asc'),
             'partial' => $query->where($siblings()->selectRaw('count(*)'), '<', Branch::query()->active()->count()),
             'price_diff' => $query->where($siblings()->selectRaw('count(distinct p2.selling_price)'), '>', 1),

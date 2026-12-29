@@ -16,7 +16,11 @@ class UpdateBranchAction
             /** @var UploadedFile|null $logo */
             $logo = Arr::pull($data, 'logo');
 
+            // Absent (the status toggle, a new owner) = the links stay.
+            $links = Arr::pull($data, 'linked_branch_ids');
+
             $branch->update($data);
+            $links !== null && $branch->syncLinks($links);
 
             if ($logo) {
                 $branch->clearMediaCollection('logo');

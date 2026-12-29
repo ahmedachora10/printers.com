@@ -16,6 +16,8 @@ enum StockMovementTypeEnum: string
     // Task 276: a decrease through damage or waste — chosen in the stock adjustment dialog and
     // summed in the "damaged quantity".
     case DAMAGE_OUT = 'damage_out';
+    // Task 306: takes back part of what was recorded as damaged, and returns it to the stock.
+    case DAMAGE_RETURN = 'damage_return';
 
     public function label(): string
     {
@@ -29,6 +31,7 @@ enum StockMovementTypeEnum: string
             self::TRANSFER_OUT => 'نقل إلى فرع',
             self::TRANSFER_IN => 'نقل من فرع',
             self::DAMAGE_OUT => 'تالف / هدر',
+            self::DAMAGE_RETURN => 'إنقاص التالف',
         };
     }
 
@@ -44,6 +47,7 @@ enum StockMovementTypeEnum: string
             self::ADJUSTMENT_IN,
             self::OPENING_STOCK,
             self::TRANSFER_IN,
+            self::DAMAGE_RETURN,
         ], true);
     }
 

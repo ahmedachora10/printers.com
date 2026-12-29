@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\ProductPermissionEnum;
 use App\Models\ProductCategory;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
@@ -16,12 +17,12 @@ class ProductCategoryPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin();
+        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::CATEGORIES);
     }
 
     public function view(User $user, ProductCategory $productCategory): bool
     {
-        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin();
+        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::CATEGORIES);
     }
 
     public function create(User $user): bool
@@ -29,7 +30,7 @@ class ProductCategoryPolicy
         // A manager without a branch would have written a general category; the branches are pinned
         // in the Form Request.
         return $user->roleName->isSuperAdmin()
-            || ($user->roleName->isBranchAdmin() && $user->branchId !== null);
+            || (($user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::CATEGORIES)) && $user->branchId !== null);
     }
 
     public function update(User $user, ProductCategory $productCategory): bool
@@ -61,6 +62,6 @@ class ProductCategoryPolicy
     private function owns(User $user, ProductCategory $productCategory): bool
     {
         return $user->roleName->isSuperAdmin()
-            || ($user->roleName->isBranchAdmin() && $productCategory->isOwnedBy($user->branchId));
+            || (($user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::CATEGORIES)) && $productCategory->isOwnedBy($user->branchId));
     }
 }

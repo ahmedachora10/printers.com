@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\InvoiceStatusEnum;
+use App\Enums\ProductPermissionEnum;
 use App\Enums\PurchaseRequestStatusEnum;
 use App\Enums\QuotationStatusEnum;
 use App\Enums\ReturnRequestStatusEnum;
@@ -163,8 +164,17 @@ class HandleInertiaRequests extends Middleware
                 ->count('invoice_messages.service_invoice_id'),
         ] : [];
 
+        // Task 311: transfers waiting for this branch — requested from it, or on their way to it.
+        $transfers = Gate::forUser($user)->allows('create', StockTransfer::class) ? [
+            'stockTransfers' => StockTransfer::query()
+                ->where(fn (Builder $q) => $q
+                    ->where(fn ($q) => $q->where('status', StockTransferStatusEnum::REQUESTED)->where('from_branch_id', $user->branchId))
+                    ->orWhere(fn ($q) => $q->where('status', StockTransferStatusEnum::IN_TRANSIT)->where('to_branch_id', $user->branchId)))
+                ->count(),
+        ] : [];
+
         if (! Gate::forUser($user)->allows('review', ServiceInvoice::class)) {
-            return $notes;
+            return [...$notes, ...$transfers];
         }
 
         $isSuperAdmin = $user->roleName->isSuperAdmin();
@@ -172,6 +182,7 @@ class HandleInertiaRequests extends Middleware
 
         $counts = [
             ...$notes,
+            ...$transfers,
             'reviewQueue' => $inBranch(ServiceInvoice::query()->where('status', InvoiceStatusEnum::DUE))->count(),
             'returnRequests' => $inBranch(InvoiceReturnRequest::query()->where('status', ReturnRequestStatusEnum::PENDING))->count(),
             'shipmentRequests' => $inBranch(ServiceInvoice::query()->awaitingShipmentApproval())->count(),
@@ -183,15 +194,6 @@ class HandleInertiaRequests extends Middleware
         // Purchase requests are decided by the manager alone (PurchaseRequestPolicy::decide).
         if ($isSuperAdmin || $user->roleName->isBranchAdmin()) {
             $counts['purchaseRequests'] = $inBranch(PurchaseRequest::query()->where('status', PurchaseRequestStatusEnum::PENDING))->count();
-        }
-
-        // Task 311: transfers waiting for this branch — requested from it, or on their way to it.
-        if (Gate::forUser($user)->allows('create', StockTransfer::class)) {
-            $counts['stockTransfers'] = StockTransfer::query()
-                ->where(fn (Builder $q) => $q
-                    ->where(fn ($q) => $q->where('status', StockTransferStatusEnum::REQUESTED)->where('from_branch_id', $user->branchId))
-                    ->orWhere(fn ($q) => $q->where('status', StockTransferStatusEnum::IN_TRANSIT)->where('to_branch_id', $user->branchId)))
-                ->count();
         }
 
         return $counts;
@@ -349,6 +351,7 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'المنتجات',
                 'url' => route('inventory.products.index'),
+                'manager' => null,
                 'icon' => 'Package',
                 'group' => 'inventory',
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
@@ -364,6 +367,7 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'النقل بين الفروع',
                 'url' => route('inventory.stock-transfers.index'),
+                'manager' => ProductPermissionEnum::TRANSFER,
                 'icon' => 'Shuffle',
                 'group' => 'inventory',
                 'pending' => ['key' => 'stockTransfers', 'url' => route('inventory.stock-transfers.index', ['status' => 'open'])],
@@ -372,6 +376,7 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'فئات المنتجات',
                 'url' => route('product-categories.index'),
+                'manager' => ProductPermissionEnum::CATEGORIES,
                 'icon' => 'FolderKanban',
                 'group' => 'inventory',
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
@@ -379,6 +384,7 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'تحركات المخزون',
                 'url' => route('inventory.stock-movements.index'),
+                'manager' => ProductPermissionEnum::ADJUST_STOCK,
                 'icon' => 'ArrowLeftRight',
                 'group' => 'inventory',
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT],
@@ -386,6 +392,7 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'الموردون',
                 'url' => route('inventory.suppliers.index'),
+                'manager' => ProductPermissionEnum::PURCHASING,
                 'icon' => 'Truck',
                 'group' => 'inventory',
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT],
@@ -393,6 +400,7 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'أوامر الشراء',
                 'url' => route('inventory.purchase-orders.index'),
+                'manager' => ProductPermissionEnum::PURCHASING,
                 'icon' => 'ClipboardList',
                 'group' => 'inventory',
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT],
@@ -411,6 +419,7 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'جرد المخزون',
                 'url' => route('inventory.stock-reconciliations.index'),
+                'manager' => ProductPermissionEnum::RECONCILE,
                 'icon' => 'ClipboardCheck',
                 'group' => 'inventory',
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT],
@@ -602,6 +611,7 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'الإشعارات',
                 'url' => route('notifications.index'),
+                'manager' => null,
                 'icon' => 'Bell',
                 'group' => 'admin',
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT, Roles::EMPLOYEE, Roles::AGENT],
@@ -631,8 +641,11 @@ class HandleInertiaRequests extends Middleware
         // staff member who is also an agent gets the agent items on top.
         $isAgent = $request->user()->isAgent();
         $visible = array_map(
-            fn ($item) => array_diff_key($item, ['role' => null, 'group' => null]) + ['group' => $item['group']],
-            array_filter($items, fn ($item) => in_array($userRole, $item['role']) || ($isAgent && in_array(Roles::AGENT, $item['role'])))
+            fn ($item) => array_diff_key($item, ['role' => null, 'manager' => null, 'group' => null]) + ['group' => $item['group']],
+            array_filter($items, fn ($item) => in_array($userRole, $item['role'])
+                || ($isAgent && in_array(Roles::AGENT, $item['role']))
+                // Task 312: `manager` = the permission a products manager needs for it, null = none.
+                || (array_key_exists('manager', $item) && $request->user()->managesProducts($item['manager'])))
         );
 
         // Bucket into the defined group order, dropping empty groups.

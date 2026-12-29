@@ -78,7 +78,7 @@ class RecordStockMovementAction
         }
 
         Notification::send(
-            BranchNotifiables::forBranch($product->branch_id, ['branch-admin', 'accountant']),
+            BranchNotifiables::forBranch($product->branch_id, ['branch-admin', 'accountant', 'products-manager']),
             new LowStockNotification($product, $newStock),
         );
     }

@@ -52,13 +52,14 @@ interface Props {
     branches: PaginatedBranch;
     cities: City[];
     branchAdmins: BranchAdmin[];
+    branchOptions: { id: number; name: string }[];
     filters: {
         search?: string;
         status?: string;
     };
 }
 
-export default function BranchesIndex({ branches, cities, branchAdmins, filters }: Props) {
+export default function BranchesIndex({ branches, cities, branchAdmins, branchOptions, filters }: Props) {
     const [formOpen, setFormOpen] = useState(false);
     const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
     const [deletingBranch, setDeletingBranch] = useState<Branch | null>(null);
@@ -305,6 +306,7 @@ export default function BranchesIndex({ branches, cities, branchAdmins, filters 
                 branch={editingBranch ?? undefined}
                 cities={cities}
                 branchAdmins={branchAdmins}
+                branchOptions={branchOptions}
             />
         </AppLayout>
     );

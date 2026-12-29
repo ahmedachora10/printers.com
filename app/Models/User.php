@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Casts\SanitizedHtml;
 use App\Enums\AgentDiscountModeEnum;
+use App\Enums\ProductPermissionEnum;
 use App\Enums\Roles;
 use App\Http\Requests\User\StoreUserAttachmentRequest;
 use Carbon\CarbonImmutable;
@@ -240,6 +241,22 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
                 return Roles::tryFrom(Arr::first($roles, fn ($r) => $r !== Roles::AGENT->value) ?? $roles[0] ?? '');
             },
         );
+    }
+
+    /**
+     * Task 312: a products manager — and, when named, holding the permission the super admin grants
+     * for that area.
+     */
+    public function managesProducts(?ProductPermissionEnum $permission = null): bool
+    {
+        return $this->roleName?->isProductsManager() === true
+            && ($permission === null || $this->hasPermission($permission->value));
+    }
+
+    /** Cost and profit are hidden from a products manager alone, unless granted. */
+    public function seesProductCosts(): bool
+    {
+        return ! $this->managesProducts() || $this->managesProducts(ProductPermissionEnum::COSTS);
     }
 
     /** Holds the agent role — alone, or on top of a staff role. */

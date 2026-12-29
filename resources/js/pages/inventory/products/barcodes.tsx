@@ -16,6 +16,8 @@ type Template = {
 interface Props {
     products: { id: number; name: string; code: string; price: number }[];
     templates: Template[];
+    /** Shared by every branch, so the managers' alone */
+    canSaveTemplates: boolean;
 }
 
 /** The sizes the client named (17/12), and a custom one is saved as a template. */
@@ -38,7 +40,7 @@ function Barcode({ value, height }: { value: string; height: number }) {
  * Task 273: printing the selected products' barcodes — thermal or A4, with a number of copies per
  * product.
  */
-export default function ProductBarcodes({ products, templates }: Props) {
+export default function ProductBarcodes({ products, templates, canSaveTemplates }: Props) {
     const [t, setT] = useState<Template>(PRESETS[0]);
     const [copies, setCopies] = useState(1);
     const all = [...PRESETS, ...templates];
@@ -98,7 +100,7 @@ export default function ProductBarcodes({ products, templates }: Props) {
                         onChange={(e) => setCopies(Math.max(1, +e.target.value))}
                     />
                 </label>
-                {t.name === 'مخصّص' && (
+                {canSaveTemplates && t.name === 'مخصّص' && (
                     <button
                         type="button"
                         className={field}
@@ -110,7 +112,7 @@ export default function ProductBarcodes({ products, templates }: Props) {
                         حفظ كقالب
                     </button>
                 )}
-                {templates.some((x) => x.name === t.name) && (
+                {canSaveTemplates && templates.some((x) => x.name === t.name) && (
                     <button
                         type="button"
                         className={field}

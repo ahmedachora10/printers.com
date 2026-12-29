@@ -53,7 +53,10 @@ class StockTransferController extends Controller
 
         return Inertia::render('inventory/stock-transfers/index', [
             'transfers' => StockTransferResource::collection($transfers),
-            'branches' => Branch::query()->active()->orderBy('name')->get(['id', 'name']),
+            // Task 309: the requester picks from the branches linked to theirs; the super admin
+            // filters by any.
+            'branches' => ($superAdmin ? Branch::query() : $user->workBranch()?->linkedBranches())
+                ?->active()->orderBy('name')->get(['branches.id', 'name']) ?? [],
             'myBranchId' => $superAdmin ? null : $user->branchId,
             'canCreate' => Gate::allows('create', StockTransfer::class),
             'statuses' => collect(StockTransferStatusEnum::cases())->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()])
@@ -61,7 +64,7 @@ class StockTransferController extends Controller
             'masterName' => $request->filled('master') ? ProductMaster::query()->whereKey($request->integer('master'))->value('name') : null,
             // The sending branch's items and availability — loaded when the requester picks it, and
             // only those linked to the requester's branch (Task 302).
-            'sourceProducts' => Inertia::optional(fn () => $fromBranch === null ? [] : Product::query()
+            'sourceProducts' => Inertia::optional(fn () => ! $user->workBranch()?->linkedBranches()->whereKey($fromBranch)->exists() ? [] : Product::query()
                 ->where('branch_id', $fromBranch)
                 ->where('is_active', true)
                 ->whereIn('product_master_id', Product::query()->where('branch_id', $user->branchId)->select('product_master_id'))

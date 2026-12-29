@@ -31,6 +31,7 @@ class UserResource extends JsonResource
             'branchName' => $this->whenLoaded('branch', fn () => $this->branch?->name),
             'role' => $role,
             'roleLabel' => $role ? Roles::tryFrom($role)?->label() : null,
+            'permissions' => $this->whenLoaded('permissions', fn () => $this->permissions->pluck('name')),
             'isAgent' => $names->contains(Roles::AGENT->value),
             // Task 257: the salary in effect this month from its record (loaded in the list and the
             // page).

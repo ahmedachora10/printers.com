@@ -33,6 +33,7 @@ class UpdateUserAction
 
         // Task 257: salary is a record with an effective month — not a column to overwrite.
         $salary = Arr::pull($data, 'salary');
+        $permissions = Arr::pull($data, 'permissions');
         $salaryFrom = Arr::pull($data, 'salary_from');
 
         // Leave the password untouched when not provided.
@@ -40,7 +41,7 @@ class UpdateUserAction
             unset($data['password']);
         }
 
-        return DB::transaction(function () use ($user, $data, $role, $isAgent, $salary, $salaryFrom) {
+        return DB::transaction(function () use ($user, $data, $role, $isAgent, $salary, $salaryFrom, $permissions) {
             $user->update($data);
 
             if ($salary !== null) {
@@ -51,6 +52,9 @@ class UpdateUserAction
             if ($role) {
                 $user->syncRoles(array_unique([$role, ...($isAgent ? [Roles::AGENT->value] : [])]));
             }
+
+            // Task 312: sent for a products manager alone, by the super admin alone.
+            $permissions !== null && $user->syncPermissions($permissions);
 
             $isAgent && $user->ensureAgentBranch();
 

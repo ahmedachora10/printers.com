@@ -25,6 +25,7 @@ class BranchResource extends JsonResource
                 'id' => $this->owner->id,
                 'name' => $this->owner->name,
             ]),
+            'linkedBranchIds' => $this->whenLoaded('linkedBranches', fn () => $this->linkedBranches->modelKeys()),
             'phone' => $this->phone,
             'address' => $this->address,
             'businessType' => $this->business_type,

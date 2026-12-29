@@ -90,8 +90,12 @@ interface Props {
     stockWarningPct: number;
     /** Task 267: may request a transfer to their branch */
     canRequestTransfer: boolean;
-    /** Task 273: selection and bulk editing */
+    /** Task 273: bulk editing — and what else is the managers' alone: deleting, POS sale, Excel, master cards */
     canBulkEdit: boolean;
+    /** Task 312: what a products manager may have been granted; true for the managers */
+    canSeeCosts: boolean;
+    canAdjustStock: boolean;
+    canViewTransfers: boolean;
     /** Task 275: the table's columns as the user saved them */
     columnPrefs: ColumnPrefs | null;
     unified: { data: UnifiedRow[]; meta: Record<string, unknown> } | null;
@@ -101,11 +105,12 @@ interface Props {
      */
     stats: {
         products: number;
-        costValue: number;
-        saleValue: number;
+        /** null when costs are hidden (Task 312) */
+        costValue: number | null;
+        saleValue: number | null;
         outCount: number;
         lowCount: number;
-        stagnantValue: number;
+        stagnantValue: number | null;
         pendingTransfers: number;
     };
     categories: Category[];
@@ -159,6 +164,9 @@ export default function ProductsIndex({
     stockWarningPct,
     canRequestTransfer,
     canBulkEdit,
+    canSeeCosts,
+    canAdjustStock,
+    canViewTransfers,
     columnPrefs,
     stats,
     categories,
@@ -299,10 +307,14 @@ export default function ProductsIndex({
                                 {formatQty(item.currentStock)}
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">
-                                <DropdownMenuItem onSelect={() => setAdjusting(item)}>تسوية المخزون</DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <Link href={inventory.stockMovements.index({ query: { product_id: item.id } }).url}>حركة المنتج</Link>
-                                </DropdownMenuItem>
+                                {canAdjustStock && (
+                                    <>
+                                        <DropdownMenuItem onSelect={() => setAdjusting(item)}>تسوية المخزون</DropdownMenuItem>
+                                        <DropdownMenuItem asChild>
+                                            <Link href={inventory.stockMovements.index({ query: { product_id: item.id } }).url}>حركة المنتج</Link>
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
                                 {item.productMasterId && (
                                     <>
                                         <DropdownMenuItem asChild>
@@ -317,13 +329,17 @@ export default function ProductsIndex({
                                                 </Link>
                                             </DropdownMenuItem>
                                         )}
-                                        <DropdownMenuItem asChild>
-                                            <Link
-                                                href={inventory.stockTransfers.index({ query: { master: item.productMasterId, status: 'open' } }).url}
-                                            >
-                                                طلبات النقل المعلّقة
-                                            </Link>
-                                        </DropdownMenuItem>
+                                        {canViewTransfers && (
+                                            <DropdownMenuItem asChild>
+                                                <Link
+                                                    href={
+                                                        inventory.stockTransfers.index({ query: { master: item.productMasterId, status: 'open' } }).url
+                                                    }
+                                                >
+                                                    طلبات النقل المعلّقة
+                                                </Link>
+                                            </DropdownMenuItem>
+                                        )}
                                     </>
                                 )}
                             </DropdownMenuContent>
@@ -353,11 +369,15 @@ export default function ProductsIndex({
             // alerted so it can request its transfer.
             ...(filters.stock === 'stagnant'
                 ? [
-                      {
-                          key: 'stagnantValue',
-                          header: 'القيمة بالتكلفة',
-                          cell: (item: Product) => formatCurrency(item.currentStock * item.costPrice),
-                      },
+                      ...(canSeeCosts
+                          ? [
+                                {
+                                    key: 'stagnantValue',
+                                    header: 'القيمة بالتكلفة',
+                                    cell: (item: Product) => formatCurrency(item.currentStock * (item.costPrice ?? 0)),
+                                },
+                            ]
+                          : []),
                       {
                           key: 'topConsumer',
                           header: `الأكثر استهلاكاً (${filters.days ?? 30} يوماً)`,
@@ -365,15 +385,17 @@ export default function ProductsIndex({
                               item.topConsumer ? (
                                   <span className="flex items-center gap-2">
                                       {item.topConsumer.branch} ({formatQty(item.topConsumer.qty)})
-                                      <Link
-                                          method="post"
-                                          as="button"
-                                          preserveScroll
-                                          className="text-primary text-sm underline"
-                                          href={inventory.products.suggestTransfer({ product: item.id, branch: item.topConsumer.branchId }).url}
-                                      >
-                                          اقترح النقل
-                                      </Link>
+                                      {canBulkEdit && (
+                                          <Link
+                                              method="post"
+                                              as="button"
+                                              preserveScroll
+                                              className="text-primary text-sm underline"
+                                              href={inventory.products.suggestTransfer({ product: item.id, branch: item.topConsumer.branchId }).url}
+                                          >
+                                              اقترح النقل
+                                          </Link>
+                                      )}
                                   </span>
                               ) : (
                                   '—'
@@ -386,15 +408,19 @@ export default function ProductsIndex({
                 header: 'الحد الأدنى',
                 cell: (item) => formatQty(item.minStockLevel),
             },
-            {
-                key: 'costPrice',
-                header: 'سعر التكلفة',
-                cell: (item) => (
-                    <span dir="ltr" className="tabular-nums">
-                        {formatCurrency(item.costPrice)}
-                    </span>
-                ),
-            },
+            ...(canSeeCosts
+                ? [
+                      {
+                          key: 'costPrice',
+                          header: 'سعر التكلفة',
+                          cell: (item: Product) => (
+                              <span dir="ltr" className="tabular-nums">
+                                  {formatCurrency(item.costPrice ?? 0)}
+                              </span>
+                          ),
+                      },
+                  ]
+                : []),
             {
                 key: 'sellingPrice',
                 header: 'سعر البيع',
@@ -442,7 +468,7 @@ export default function ProductsIndex({
                                 </Button>
                             </>
                         )}
-                        {item.soldAsService ? (
+                        {!canBulkEdit ? null : item.soldAsService ? (
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -456,20 +482,24 @@ export default function ProductsIndex({
                                 <Store className="h-3.5 w-3.5" />
                             </Button>
                         )}
-                        <Button variant="outline" size="sm" title="تسوية المخزون" onClick={() => setAdjusting(item)}>
-                            <ArrowLeftRight className="h-3.5 w-3.5" />
-                        </Button>
+                        {canAdjustStock && (
+                            <Button variant="outline" size="sm" title="تسوية المخزون" onClick={() => setAdjusting(item)}>
+                                <ArrowLeftRight className="h-3.5 w-3.5" />
+                            </Button>
+                        )}
                         <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
                             <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(item)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {canBulkEdit && (
+                            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(item)}>
+                                <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                        )}
                     </div>
                 ),
             },
         ],
-        [commissionEditors, allBranches, stockWarningPct, canRequestTransfer, filters.stock, filters.days],
+        [commissionEditors, allBranches, stockWarningPct, canRequestTransfer, canBulkEdit, canSeeCosts, canAdjustStock, canViewTransfers, filters.stock, filters.days],
     );
 
     const [search, setSearch] = useState(filters.search ?? '');
@@ -537,35 +567,45 @@ export default function ProductsIndex({
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-bold">المنتجات</h1>
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="outline" size="sm" asChild>
-                            <Link href={inventory.productMasters.index().url}>
-                                <Layers className="size-4" /> البطاقات الرئيسية
-                            </Link>
-                        </Button>
-                        <Button variant="outline" size="sm" asChild>
-                            <Link href={inventory.stockTransfers.index().url}>
-                                <Truck className="size-4" /> النقل بين الفروع
-                            </Link>
-                        </Button>
-                        <Button variant="outline" size="sm" asChild>
-                            <Link href={inventory.stockMovements.index().url}>
-                                <History className="size-4" /> تحركات المخزون
-                            </Link>
-                        </Button>
+                        {canBulkEdit && (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={inventory.productMasters.index().url}>
+                                    <Layers className="size-4" /> البطاقات الرئيسية
+                                </Link>
+                            </Button>
+                        )}
+                        {canViewTransfers && (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={inventory.stockTransfers.index().url}>
+                                    <Truck className="size-4" /> النقل بين الفروع
+                                </Link>
+                            </Button>
+                        )}
+                        {canAdjustStock && (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={inventory.stockMovements.index().url}>
+                                    <History className="size-4" /> تحركات المخزون
+                                </Link>
+                            </Button>
+                        )}
                         {/* The super admin alone (branches ≠ null) — units are general for every branch. */}
                         {branches && (
                             <Button variant="outline" size="sm" onClick={() => setUnitsOpen(true)}>
                                 <Ruler className="size-4" /> وحدات القياس
                             </Button>
                         )}
-                        <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-                            <Upload className="size-4" /> استيراد الكل
-                        </Button>
-                        <Button variant="outline" size="sm" asChild>
-                            <a href={exportUrl}>
-                                <Download className="size-4" /> تصدير الكل
-                            </a>
-                        </Button>
+                        {canBulkEdit && (
+                            <>
+                                <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                                    <Upload className="size-4" /> استيراد الكل
+                                </Button>
+                                <Button variant="outline" size="sm" asChild>
+                                    <a href={exportUrl}>
+                                        <Download className="size-4" /> تصدير الكل
+                                    </a>
+                                </Button>
+                            </>
+                        )}
                         <Button size="sm" onClick={openCreate}>
                             <Plus className="size-4" /> إضافة منتج
                         </Button>
@@ -574,14 +614,22 @@ export default function ProductsIndex({
 
                 <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <KpiCard icon={<Package className="size-4" />} label="المنتجات" value={stats.products.toLocaleString('ar')} />
-                    <KpiCard icon={<Coins className="size-4" />} label="قيمة المخزون بالتكلفة" value={formatCurrency(stats.costValue)} />
-                    <KpiCard icon={<Banknote className="size-4" />} label="قيمته بسعر البيع (قبل الضريبة)" value={formatCurrency(stats.saleValue)} />
-                    <KpiCard
-                        icon={<TrendingUp className="size-4" />}
-                        label="الربح المتوقع (قبل المصروفات)"
-                        value={formatCurrency(stats.saleValue - stats.costValue)}
-                        valueClass={stats.saleValue < stats.costValue ? 'text-red-600' : 'text-green-600'}
-                    />
+                    {stats.costValue !== null && stats.saleValue !== null && (
+                        <>
+                            <KpiCard icon={<Coins className="size-4" />} label="قيمة المخزون بالتكلفة" value={formatCurrency(stats.costValue)} />
+                            <KpiCard
+                                icon={<Banknote className="size-4" />}
+                                label="قيمته بسعر البيع (قبل الضريبة)"
+                                value={formatCurrency(stats.saleValue)}
+                            />
+                            <KpiCard
+                                icon={<TrendingUp className="size-4" />}
+                                label="الربح المتوقع (قبل المصروفات)"
+                                value={formatCurrency(stats.saleValue - stats.costValue)}
+                                valueClass={stats.saleValue < stats.costValue ? 'text-red-600' : 'text-green-600'}
+                            />
+                        </>
+                    )}
                     <KpiCard
                         icon={<PackageX className="size-4" />}
                         label="نافدة"
@@ -594,11 +642,13 @@ export default function ProductsIndex({
                         value={stats.lowCount.toLocaleString('ar')}
                         valueClass={stats.lowCount > 0 ? 'text-orange-600' : undefined}
                     />
-                    <KpiCard
-                        icon={<Hourglass className="size-4" />}
-                        label={`قيمة الراكد (${filters.days === '365' ? 'سنة' : `${filters.days ?? 30} يوماً`})`}
-                        value={formatCurrency(stats.stagnantValue)}
-                    />
+                    {stats.stagnantValue !== null && (
+                        <KpiCard
+                            icon={<Hourglass className="size-4" />}
+                            label={`قيمة الراكد (${filters.days === '365' ? 'سنة' : `${filters.days ?? 30} يوماً`})`}
+                            value={formatCurrency(stats.stagnantValue)}
+                        />
+                    )}
                     <KpiCard icon={<Truck className="size-4" />} label="طلبات نقل معلّقة" value={stats.pendingTransfers.toLocaleString('ar')} />
                 </div>
 
@@ -623,7 +673,7 @@ export default function ProductsIndex({
                                     { value: '0', label: 'غير نشط' },
                                 ],
                             },
-                            { key: 'stock', placeholder: 'حالة المخزون', options: STOCK_FILTERS },
+                            { key: 'stock', placeholder: 'حالة المخزون', options: STOCK_FILTERS.filter((f) => canSeeCosts || f.value !== 'below_cost') },
                             ...(PERIOD_STOCK_FILTERS.includes(filterValues.stock)
                                 ? [
                                       {
@@ -706,14 +756,18 @@ export default function ProductsIndex({
                         {selected.length > 0 && (
                             <div className="bg-muted/50 mb-2 flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
                                 <span className="font-medium">محدَّد {selected.length}</span>
-                                <Button size="sm" onClick={() => setBulkOpen(true)}>
-                                    تعديل جماعي
-                                </Button>
-                                <Button size="sm" variant="outline" asChild>
-                                    <a href={productRoutes.export.url({ query: { ids: selected } })}>
-                                        <Download className="size-4" /> تصدير المحدَّد
-                                    </a>
-                                </Button>
+                                {canBulkEdit && (
+                                    <>
+                                        <Button size="sm" onClick={() => setBulkOpen(true)}>
+                                            تعديل جماعي
+                                        </Button>
+                                        <Button size="sm" variant="outline" asChild>
+                                            <a href={productRoutes.export.url({ query: { ids: selected } })}>
+                                                <Download className="size-4" /> تصدير المحدَّد
+                                            </a>
+                                        </Button>
+                                    </>
+                                )}
                                 <Button size="sm" variant="outline" asChild>
                                     <a href={productRoutes.barcodes.url({ query: { ids: selected } })} target="_blank" rel="noreferrer">
                                         <Barcode className="size-4" /> طباعة الباركود
@@ -727,7 +781,7 @@ export default function ProductsIndex({
                             columns={arrangeColumns(columns, colPrefs).filter((c) => !colPrefs.hidden.includes(c.key))}
                             data={items.data}
                             keyExtractor={(item) => item.id}
-                            selectable={canBulkEdit}
+                            selectable
                             onSelectionChange={(keys) => setSelected(keys as number[])}
                         />
                     </>
@@ -836,6 +890,7 @@ export default function ProductsIndex({
                 units={units}
                 branches={branches}
                 lockShared={!branches}
+                showCost={canSeeCosts}
             />
 
             {branches && <ProductUnitsModal open={unitsOpen} onOpenChange={setUnitsOpen} units={units} />}
@@ -871,6 +926,7 @@ export default function ProductsIndex({
                 open={!!adjusting}
                 onOpenChange={(open) => !open && setAdjusting(null)}
                 product={adjusting ?? undefined}
+                showCost={canSeeCosts}
             />
         </AppLayout>
     );

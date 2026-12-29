@@ -49,7 +49,9 @@ export default function UserFormModal({ open, onOpenChange, user, roles, branche
         notes:                    user?.notes ?? '',
         is_active:                user?.isActive ?? true,
         is_agent:                 user?.isAgent ?? false,
+        permissions:              user?.permissions ?? [],
     });
+    const grantable = roles.find((r) => r.value === data.role)?.permissions;
 
     useEffect(() => {
         if (user) {
@@ -70,6 +72,7 @@ export default function UserFormModal({ open, onOpenChange, user, roles, branche
                 notes: user.notes ?? '',
                 is_active: user.isActive ?? true,
                 is_agent: user.isAgent ?? false,
+                permissions: user.permissions ?? [],
             });
         } else {
             reset();
@@ -233,6 +236,34 @@ export default function UserFormModal({ open, onOpenChange, user, roles, branche
                             </div>
                         )}
                     </div>
+
+                    {/* Task 312: the products screen comes with the role; the rest is the super admin's to grant. */}
+                    {data.role === 'products-manager' && !isSuperAdmin && (
+                        <p className="text-muted-foreground text-xs">يدير منتجات الفرع، وبقية صلاحياته يحدّدها مدير النظام.</p>
+                    )}
+                    {grantable && (
+                        <fieldset className="space-y-2 rounded-lg border p-3">
+                            <legend className="px-1 text-sm font-medium">صلاحيات مسؤول المنتجات</legend>
+                            <p className="text-muted-foreground text-xs">يضيف منتجات فرعه ويعدّلها دائماً، وتُمنح له إضافةً:</p>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                                {grantable.map((p) => (
+                                    <Label key={p.value} className="flex cursor-pointer items-center gap-2 font-normal">
+                                        <Checkbox
+                                            checked={data.permissions.includes(p.value)}
+                                            onCheckedChange={(on) =>
+                                                setData(
+                                                    'permissions',
+                                                    on === true ? [...data.permissions, p.value] : data.permissions.filter((v) => v !== p.value),
+                                                )
+                                            }
+                                        />
+                                        {p.label}
+                                    </Label>
+                                ))}
+                            </div>
+                            <InputError message={errors.permissions} />
+                        </fieldset>
+                    )}
 
                     <div className="grid grid-cols-3 gap-4">
                         <div className="space-y-1">

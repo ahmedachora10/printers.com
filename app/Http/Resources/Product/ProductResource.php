@@ -14,6 +14,8 @@ class ProductResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $seesCosts = (bool) $request->user()?->seesProductCosts();
+
         return [
             'id' => $this->id,
             'sku' => $this->sku,
@@ -27,7 +29,7 @@ class ProductResource extends JsonResource
             'purchaseUnitId' => $this->purchase_unit_id,
             'purchaseUnitName' => $this->purchaseUnit?->name,
             'purchaseUnitFactor' => $this->purchase_unit_factor,
-            'costPrice' => (float) $this->cost_price,
+            'costPrice' => $seesCosts ? (float) $this->cost_price : null,
             'sellingPrice' => (float) $this->selling_price,
             'priceTiers' => $this->price_tiers ?? [],
             'minStockLevel' => (float) $this->min_stock_level,
@@ -60,7 +62,7 @@ class ProductResource extends JsonResource
                 'minSellingPrice' => $this->branchService->min_selling_price !== null ? (float) $this->branchService->min_selling_price : null,
                 'noteExamples' => $this->branchService->note_examples ?? [],
             ] : null),
-            'valuation' => round((float) $this->current_stock * (float) $this->cost_price, 2),
+            'valuation' => $seesCosts ? round((float) $this->current_stock * (float) $this->cost_price, 2) : null,
         ];
     }
 }

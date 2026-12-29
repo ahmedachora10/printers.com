@@ -2,14 +2,15 @@
 
 namespace App\Policies;
 
+use App\Enums\ProductPermissionEnum;
 use App\Enums\StockTransferStatusEnum;
 use App\Models\StockTransfer;
 use App\Models\User;
 
 /**
- * Each step is for the manager or accountant of the party that owns it: the receiver requests,
- * receives and cancels their request, and the sender approves and hands over or rejects. The super
- * admin sees everything.
+ * Each step is for the manager, the accountant or a permitted products manager of the party that
+ * owns it: the receiver requests, receives and cancels their request, and the sender approves and
+ * hands over or rejects. The super admin sees everything.
  */
 class StockTransferPolicy
 {
@@ -40,7 +41,9 @@ class StockTransferPolicy
 
     private function branchStaff(User $user): bool
     {
-        return $user->roleName->isBranchAdmin() || $user->roleName->isAccountant();
+        return $user->roleName->isBranchAdmin()
+            || $user->roleName->isAccountant()
+            || $user->managesProducts(ProductPermissionEnum::TRANSFER);
     }
 
     private function of(User $user, int $branchId): bool

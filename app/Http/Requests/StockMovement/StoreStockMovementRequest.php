@@ -27,25 +27,34 @@ class StoreStockMovementRequest extends FormRequest
                 StockMovementTypeEnum::ADJUSTMENT_IN,
                 StockMovementTypeEnum::ADJUSTMENT_OUT,
                 StockMovementTypeEnum::DAMAGE_OUT,
+                StockMovementTypeEnum::DAMAGE_RETURN,
             ])],
+            // Task 306: with damage_return — correct the damaged figure alone, the stock stays.
+            'keep_stock' => ['boolean'],
             // Decimal since Task 51: an opening balance or adjustment in square meters.
             'qty' => ['required', 'numeric', 'min:0.01'],
-            'unit_cost' => ['nullable', 'numeric', 'min:0'],
+            'unit_cost' => $this->user()->seesProductCosts() ? ['nullable', 'numeric', 'min:0'] : ['exclude'],
             'notes' => ['nullable', 'string', 'max:500'],
         ];
     }
 
     /**
-     * Guard against driving stock negative on an outbound adjustment.
+     * Guard against driving stock negative on an outbound adjustment, or the damaged figure
+     * negative on a reduction of it.
      */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            if (StockMovementTypeEnum::tryFrom((string) $this->input('type'))?->isInbound() !== false) {
-                return;
+            $type = StockMovementTypeEnum::tryFrom((string) $this->input('type'));
+            $product = Product::find($this->input('product_id'));
+
+            if ($type === StockMovementTypeEnum::DAMAGE_RETURN && $product && (float) $this->input('qty') > $product->damagedQty()) {
+                $validator->errors()->add('qty', "الكمية ({$this->input('qty')}) تتجاوز التالف المسجّل ({$product->damagedQty()}).");
             }
 
-            $product = Product::find($this->input('product_id'));
+            if ($type?->isInbound() !== false) {
+                return;
+            }
 
             if ($product && (float) $this->input('qty') > (float) $product->current_stock) {
                 $validator->errors()->add(

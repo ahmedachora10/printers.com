@@ -272,6 +272,24 @@ describe('Stock Movement Controller', function () {
         ])->assertForbidden();
     });
 
+    it('reduces the damaged figure back into the stock, or the figure alone (task 306)', function () {
+        $this->withoutVite();
+        $post = fn (array $data) => $this->post(route('inventory.stock-movements.store'), ['product_id' => $this->product->id, ...$data]);
+        $post(['type' => 'opening_stock', 'qty' => 100]);
+        $post(['type' => 'damage_out', 'qty' => 10]);
+        $state = fn () => [$this->product->fresh()->current_stock, $this->product->damagedQty()];
+        expect($state())->toBe([90.0, 10.0]);
+
+        $post(['type' => 'damage_return', 'qty' => 11])->assertSessionHasErrors('qty');
+        $post(['type' => 'damage_return', 'qty' => 4])->assertSessionHasNoErrors();
+        expect($state())->toBe([94.0, 6.0]);
+
+        $damagedRows = fn () => $this->get(route('inventory.products.index', ['stock' => 'damaged']))->inertiaProps('items.data');
+        expect($damagedRows())->toHaveCount(1);
+        $post(['type' => 'damage_return', 'qty' => 6, 'keep_stock' => true])->assertSessionHasNoErrors();
+        expect($state())->toBe([94.0, 0.0])->and($damagedRows())->toBeEmpty();
+    });
+
     it('shows each movement with the balance before and after it and its document, unaffected by the type filter (task 271)', function () {
         $this->withoutVite();
         $action = app(RecordStockMovementAction::class);

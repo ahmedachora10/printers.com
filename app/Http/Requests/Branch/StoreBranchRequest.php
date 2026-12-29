@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Branch;
 
+use App\Http\Requests\Concerns\ValidatesBranchLinks;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreBranchRequest extends FormRequest
 {
+    use ValidatesBranchLinks;
+
     /**
      * Task 228 — shared with UpdateBranchRequest. The route is for the super admin only
      * (role:super-admin); a branch manager edits their branch through UpdateBranchProfileRequest,
@@ -53,6 +56,7 @@ class StoreBranchRequest extends FormRequest
                 },
             ],
             ...self::SUBSCRIPTION_RULES,
+            ...$this->branchLinkRules(),
             'is_active' => ['boolean'],
             'logo' => ['nullable', 'image', 'max:2048'],
         ];

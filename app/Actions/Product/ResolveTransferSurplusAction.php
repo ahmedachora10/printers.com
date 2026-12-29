@@ -2,13 +2,14 @@
 
 namespace App\Actions\Product;
 
+use App\Models\Branch;
 use App\Models\Product;
 use Illuminate\Support\Collection;
 
 /**
  * Task 268: before buying — the surplus of the same card in other branches, to be requested as an
  * internal transfer. Surplus = balance − reorder level − reserved (Task 276), and only positive
- * ones show. A hint only.
+ * ones show, from the branches linked to the product's own (Task 309). A hint only.
  */
 class ResolveTransferSurplusAction
 {
@@ -39,9 +40,11 @@ class ResolveTransferSurplusAction
             ->sortByDesc('qty')
             ->groupBy('master');
 
+        $links = Branch::links();
+
         return $products
             ->mapWithKeys(fn (Product $p) => [$p->id => ($surplus[$p->product_master_id] ?? collect())
-                ->where('branchId', '!=', $p->branch_id)
+                ->whereIn('branchId', $links[$p->branch_id] ?? [])
                 ->values()
                 ->all()]);
     }

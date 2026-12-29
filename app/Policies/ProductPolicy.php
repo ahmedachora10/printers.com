@@ -14,25 +14,27 @@ class ProductPolicy
     {
         return $user->roleName->isSuperAdmin()
             || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant();
+            || $user->roleName->isAccountant()
+            || $user->managesProducts();
     }
 
     public function view(User $user, Product $product): bool
     {
         return ($user->roleName->isSuperAdmin()
             || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant())
+            || $user->roleName->isAccountant()
+            || $user->managesProducts())
             && ($user->roleName->isSuperAdmin() || $user->branch_id === $product->branch_id);
     }
 
     public function create(User $user): bool
     {
-        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin();
+        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts();
     }
 
     public function update(User $user, Product $product): bool
     {
-        return ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin())
+        return ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts())
             && ($user->roleName->isSuperAdmin() || $user->branch_id === $product->branch_id);
     }
 

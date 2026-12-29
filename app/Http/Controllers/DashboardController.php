@@ -43,6 +43,11 @@ class DashboardController extends Controller
             return redirect()->route('reports.sales');
         }
 
+        // Task 312: nor for the products manager.
+        if ($role === Roles::PRODUCTS_MANAGER) {
+            return redirect()->route('inventory.products.index');
+        }
+
         $isSuper = $role?->isSuperAdmin() ?? false;
         $isAdmin = $isSuper || $role === Roles::BRANCH_ADMIN;
         $isAccountant = $role === Roles::ACCOUNTANT;

@@ -15,12 +15,16 @@ use WeakMap;
  * Changing roles goes through `flushCache()`, which clears what was kept as well — so no old role
  * lingers after a change.
  *
- * Permissions (`hasPermission`) are outside this: only two places in the whole system.
+ * The user's own permissions are kept the same way: a products manager's screens ask for several of
+ * them in one request (Task 312).
  */
 class MemoizedUserChecker extends UserDefaultChecker
 {
     /** @var WeakMap<object, array<array-key, mixed>>|null */
     private static ?WeakMap $roles = null;
+
+    /** @var WeakMap<object, array<array-key, mixed>>|null */
+    private static ?WeakMap $permissions = null;
 
     protected function userCachedRoles(): array
     {
@@ -29,9 +33,17 @@ class MemoizedUserChecker extends UserDefaultChecker
         return self::$roles[$this->user] ??= parent::userCachedRoles();
     }
 
+    public function userCachedPermissions(): array
+    {
+        self::$permissions ??= new WeakMap;
+
+        return self::$permissions[$this->user] ??= parent::userCachedPermissions();
+    }
+
     public function currentUserFlushCache(): void
     {
         self::$roles?->offsetUnset($this->user);
+        self::$permissions?->offsetUnset($this->user);
 
         parent::currentUserFlushCache();
     }

@@ -67,7 +67,7 @@ class StoreProductRequest extends FormRequest
             // One purchase unit with a factor: how many stock units it holds (carton = 12 pieces).
             'purchase_unit_id' => ['nullable', 'integer', 'exists:product_units,id'],
             'purchase_unit_factor' => ['nullable', 'required_with:purchase_unit_id', 'numeric', 'gt:0', 'max:99999'],
-            'cost_price' => ['required', 'numeric', 'min:0'],
+            'cost_price' => $this->user()->seesProductCosts() ? ['required', 'numeric', 'min:0'] : ['exclude'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             // Task 241: price tiers by quantity.
             ...$this->priceTierRules(),

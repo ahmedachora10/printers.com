@@ -36,9 +36,11 @@ interface Props {
      * manager edits their branch's price, minimum and active state.
      */
     lockShared?: boolean;
+    /** Task 312: hidden from a products manager who may not see costs. */
+    showCost?: boolean;
 }
 
-export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches, lockShared = false }: Props) {
+export default function ProductFormModal({ open, onOpenChange, product, categories, units, branches, lockShared = false, showCost = true }: Props) {
     const isEdit = !!product;
     // Task 261: the branches of the edited product's card — loaded on opening (?master=).
     const { masterBranches } = usePage<{ masterBranches?: ProductMaster | null }>().props;
@@ -182,7 +184,7 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                     />
 
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1">
+                        {showCost ? (<div className="space-y-1">
                             <Label htmlFor="prod-cost">سعر التكلفة {data.pricing_type !== 'unit' ? `(ر.س / ${meterShort})` : '(ر.س)'}</Label>
                             <Input
                                 id="prod-cost"
@@ -195,7 +197,9 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                                 dir="ltr"
                             />
                             <InputError message={errors.cost_price} />
-                        </div>
+                        </div>) : (
+                            !isEdit && <p className="text-muted-foreground self-center text-xs">سعر التكلفة يُسجَّل صفراً، ويكمله مدير الفرع.</p>
+                        )}
 
                         <div className="space-y-1">
                             <Label htmlFor="prod-selling">سعر البيع {data.pricing_type !== 'unit' ? `(ر.س / ${meterShort})` : '(ر.س)'}</Label>

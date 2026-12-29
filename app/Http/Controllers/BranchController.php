@@ -25,15 +25,15 @@ class BranchController extends Controller
         Gate::authorize('viewAny', Branch::class);
 
         $branches = Branch::query()
-            ->with(['city', 'owner'])
-            ->when($request->input('search'), fn ($q) => $q->where('name', 'like', '%' . $request->input('search') . '%'))
+            ->with(['city', 'owner', 'linkedBranches:id'])
+            ->when($request->input('search'), fn ($q) => $q->where('name', 'like', '%'.$request->input('search').'%'))
             ->when($request->filled('status'), fn ($q) => $q->where('is_active', $request->input('status')))
             ->latest()
             ->paginate(12);
 
         return Inertia::render('branches/index', [
-            'branches'     => BranchResource::collection($branches),
-            'cities'       => CityResource::collection(
+            'branches' => BranchResource::collection($branches),
+            'cities' => CityResource::collection(
                 City::query()->where('is_active', true)->orderBy('name')->get()
             ),
             'branchAdmins' => User::query()
@@ -41,7 +41,9 @@ class BranchController extends Controller
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name']),
-            'filters'      => [
+            // Task 309: the choices of "linked branches" — every branch, not this page's alone.
+            'branchOptions' => Branch::query()->orderBy('name')->get(['id', 'name']),
+            'filters' => [
                 'search' => $request->input('search'),
                 'status' => $request->input('status'),
             ],
