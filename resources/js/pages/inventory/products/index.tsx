@@ -94,7 +94,7 @@ interface Props {
     canBulkEdit: boolean;
     /** Task 275: the table's columns as the user saved them */
     columnPrefs: ColumnPrefs | null;
-    unified: { rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
+    unified: { data: UnifiedRow[]; meta: Record<string, unknown> } | null;
     /**
      * Task 270: the cards at the top of the screen, on the branch filter's scope —
      * ProductController::stats()
@@ -482,7 +482,7 @@ export default function ProductsIndex({
         view: filters.view ?? '',
     });
     const searchTimeout = useRef<ReturnType<typeof setTimeout>>(null);
-    const pageMeta = (unified?.rows ?? items).meta;
+    const pageMeta = (unified ?? items).meta;
 
     const buildQuery = (values: Record<string, string>, term: string) => ({
         ...(term && { search: term }),
@@ -671,7 +671,7 @@ export default function ProductsIndex({
 
                 {unified ? (
                     <DataTable
-                        rowOffset={Number(unified.rows.meta.from ?? 1) - 1}
+                        rowOffset={Number(unified.meta.from ?? 1) - 1}
                         columns={[
                             { key: 'name', header: 'المنتج', cell: (row: UnifiedRow) => <span className="font-medium">{row.name}</span> },
                             { key: 'sku', header: 'SKU', cell: (row: UnifiedRow) => <span className="font-mono text-xs">{row.sku}</span> },
@@ -698,7 +698,7 @@ export default function ProductsIndex({
                                 cell: (row: UnifiedRow) => <span className="font-semibold">{formatQty(row.total)}</span>,
                             },
                         ]}
-                        data={unified.rows.data}
+                        data={unified.data}
                         keyExtractor={(row) => row.masterId}
                     />
                 ) : (

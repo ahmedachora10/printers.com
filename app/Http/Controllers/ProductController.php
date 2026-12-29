@@ -151,7 +151,7 @@ class ProductController extends Controller
      * The cards the scope sees (the manager's branch or the super admin's filter) under the same
      * filters, with their balance in all their branches.
      *
-     * @return array{rows: array{data: list<mixed>, meta: array<string, int|null>}}
+     * @return array{data: list<mixed>, meta: array<string, int|null>}
      */
     private function unifiedStock(Request $request, ?int $branchId): array
     {
@@ -172,21 +172,19 @@ class ProductController extends Controller
             ->get(['product_master_id', 'branch_id', 'current_stock', 'min_stock_level'])
             ->groupBy('product_master_id');
 
-        return [
-            'rows' => $this->pagedProp($page, fn (Product $row) => [
-                'masterId' => $row->product_master_id,
-                'name' => $row->name,
-                'sku' => $row->sku,
-                // Task 308: the linked branches alone, listed under each other.
-                'stocks' => $stocks[$row->product_master_id]->map(fn (Product $p) => [
-                    'branchId' => $p->branch_id,
-                    'branch' => $p->branch?->name,
-                    'stock' => (float) $p->current_stock,
-                    'min' => (float) $p->min_stock_level,
-                ])->values(),
-                'total' => (float) $stocks[$row->product_master_id]->sum('current_stock'),
-            ]),
-        ];
+        return $this->pagedProp($page, fn (Product $row) => [
+            'masterId' => $row->product_master_id,
+            'name' => $row->name,
+            'sku' => $row->sku,
+            // Task 308: the linked branches alone, listed under each other.
+            'stocks' => $stocks[$row->product_master_id]->map(fn (Product $p) => [
+                'branchId' => $p->branch_id,
+                'branch' => $p->branch?->name,
+                'stock' => (float) $p->current_stock,
+                'min' => (float) $p->min_stock_level,
+            ])->values(),
+            'total' => (float) $stocks[$row->product_master_id]->sum('current_stock'),
+        ]);
     }
 
     /**

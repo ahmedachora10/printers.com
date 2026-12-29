@@ -378,13 +378,7 @@ function CreateDialog({
                                             value={line.qty}
                                             onChange={(e) => setLine(i, { qty: e.target.value })}
                                         />
-                                        <InputError
-                                            message={
-                                                picked && Number(line.qty) > picked.available
-                                                    ? `المتوفر ${formatQty(picked.available)} فقط.`
-                                                    : errors[`lines.${i}.qty`]
-                                            }
-                                        />
+                                        <InputError message={errors[`lines.${i}.qty`]} />
                                     </div>
                                     <Button
                                         type="button"

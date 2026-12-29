@@ -367,18 +367,18 @@ it('shows one row per card with each branch stock and the total in the unified v
     $paper = ProductMaster::where('name', 'ورق تصوير')->value('id');
 
     $this->get(route('inventory.products.index', ['view' => 'unified']))
-        ->assertInertia(fn ($page) => $page->count('unified.rows.data', 2)
-            ->where('unified.rows.data.1.masterId', $paper)
+        ->assertInertia(fn ($page) => $page->count('unified.data', 2)
+            ->where('unified.data.1.masterId', $paper)
             // Task 308: the linked branches alone, as a list.
-            ->where('unified.rows.data.1.stocks.1', ['branchId' => $this->otherBranch->id, 'branch' => $this->otherBranch->name, 'stock' => 30, 'min' => 0])
-            ->count('unified.rows.data.0.stocks', 1)
-            ->count('unified.rows.data.1.stocks', 3)
-            ->where('unified.rows.data.1.total', 100));
+            ->where('unified.data.1.stocks.1', ['branchId' => $this->otherBranch->id, 'branch' => $this->otherBranch->name, 'stock' => 30, 'min' => 0])
+            ->count('unified.data.0.stocks', 1)
+            ->count('unified.data.1.stocks', 3)
+            ->where('unified.data.1.total', 100));
 
     // The branch manager: their branch's cards alone, with the balances of all its branches.
     $this->admin->update(['branch_id' => $this->branch->id]);
     $this->actingAs($this->admin)->get(route('inventory.products.index', ['view' => 'unified']))
-        ->assertInertia(fn ($page) => $page->count('unified.rows.data', 1)->where('unified.rows.data.0.total', 100));
+        ->assertInertia(fn ($page) => $page->count('unified.data', 1)->where('unified.data.0.total', 100));
     $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('unified', null));
 });
 
@@ -431,7 +431,7 @@ it('filters the products screen by stock state, on screen and in the export (tas
     $this->get(route('inventory.products.index', ['stock' => 'top', 'days' => 60, 'branch' => $this->branch->id]))
         ->assertInertia(fn ($page) => $page->where('items.data.0.soldQty', 30)->where('filters.days', '60'));
     $this->get(route('inventory.products.index', ['view' => 'unified', 'stock' => 'top']))
-        ->assertInertia(fn ($page) => $page->count('unified.rows.data', 1));
+        ->assertInertia(fn ($page) => $page->count('unified.data', 1));
     expect((new ProductsExport($this->branch->id, ['stock' => 'below_cost']))->collection())->toHaveCount(1);
 });
 
