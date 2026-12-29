@@ -115,7 +115,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $label = $name ?? $sku ?? '—';
 
         if ($sku === null) {
-            $this->report->skip($number, $label, 'الصف بلا SKU — وهو مفتاح مطابقة المنتج');
+            $this->skip($row, $number, $label, 'الصف بلا SKU — وهو مفتاح مطابقة المنتج');
 
             return;
         }
@@ -124,7 +124,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $existed = $product->exists;
 
         if (! $existed && $name === null) {
-            $this->report->skip($number, $sku, 'منتج جديد بلا اسم');
+            $this->skip($row, $number, $sku, 'منتج جديد بلا اسم');
 
             return;
         }
@@ -135,7 +135,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
         // Task 302: only the super admin links another branch's card to this one.
         if (! $existed && ! $this->canEditShared && $currentName !== null) {
             $deleted = Product::onlyTrashed()->where('sku', strtoupper($sku))->where('branch_id', $this->branchId)->exists();
-            $this->report->skip($number, $label, $deleted
+            $this->skip($row, $number, $label, $deleted
                 ? 'المنتج محذوف من هذا الفرع — اطلب من مدير النظام إعادة ربطه'
                 : "الرمز {$sku} مسجّل لمنتج غير مربوط بفرعك — اطلب من مدير النظام ربطه");
 
@@ -165,7 +165,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
                 };
 
                 if ($refusal !== null) {
-                    $this->report->skip($number, $label, $refusal);
+                    $this->skip($row, $number, $label, $refusal);
 
                     return;
                 }
@@ -178,7 +178,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
 
         // Product::creating refuses a branch whose row was deleted, which would abort the whole file.
         if (! $existed && Product::onlyTrashed()->whereIn('sku', [strtoupper($sku), $recoded?->sku])->where('branch_id', $this->branchId)->exists()) {
-            $this->report->skip($number, $label, 'المنتج محذوف من هذا الفرع — أعد ربطه من «البطاقات الرئيسية» أولاً');
+            $this->skip($row, $number, $label, 'المنتج محذوف من هذا الفرع — أعد ربطه من «البطاقات الرئيسية» أولاً');
 
             return;
         }
@@ -196,7 +196,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
             fn (string $value) => ProductCategory::query()->visibleToBranch($this->branchId)->where('name', $value)->value('id'));
 
         if ($categoryId === false) {
-            $this->report->skip($number, $label, 'فئة غير معروفة: '.$this->cell($row, self::CATEGORY));
+            $this->skip($row, $number, $label, 'فئة غير معروفة: '.$this->cell($row, self::CATEGORY));
 
             return;
         }
@@ -205,7 +205,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
             fn (string $value) => ProductUnit::query()->where('name', $value)->value('id'));
 
         if ($unitId === false) {
-            $this->report->skip($number, $label, 'وحدة غير معروفة: '.$this->cell($row, self::UNIT));
+            $this->skip($row, $number, $label, 'وحدة غير معروفة: '.$this->cell($row, self::UNIT));
 
             return;
         }
@@ -213,7 +213,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $pricingType = $this->pricingType($row);
 
         if ($pricingType === false) {
-            $this->report->skip($number, $label, 'طريقة بيع غير معروفة: '.$this->cell($row, self::PRICING_TYPE));
+            $this->skip($row, $number, $label, 'طريقة بيع غير معروفة: '.$this->cell($row, self::PRICING_TYPE));
 
             return;
         }
@@ -223,13 +223,13 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $factor = $this->money($row, self::PURCHASE_FACTOR);
 
         if ($purchaseUnitId === false || $factor === false || ($purchaseUnitId !== null && ! ($factor > 0))) {
-            $this->report->skip($number, $label, 'وحدة شراء غير معروفة أو معامل تحويل غير صالح');
+            $this->skip($row, $number, $label, 'وحدة شراء غير معروفة أو معامل تحويل غير صالح');
 
             return;
         }
 
         if (! $existed && ($categoryId === null || $unitId === null)) {
-            $this->report->skip($number, $label, 'منتج جديد بلا فئة أو وحدة');
+            $this->skip($row, $number, $label, 'منتج جديد بلا فئة أو وحدة');
 
             return;
         }
@@ -240,13 +240,13 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $stock = $this->money($row, self::STOCK);
 
         if ($cost === false || $price === false || $minStock === false || $stock === false) {
-            $this->report->skip($number, $label, 'قيمة رقمية غير صالحة (سعر أو حد أدنى أو مخزون)');
+            $this->skip($row, $number, $label, 'قيمة رقمية غير صالحة (سعر أو حد أدنى أو مخزون)');
 
             return;
         }
 
         if (! $existed && ($cost === null || $price === null)) {
-            $this->report->skip($number, $label, 'منتج جديد بلا سعر تكلفة أو سعر بيع');
+            $this->skip($row, $number, $label, 'منتج جديد بلا سعر تكلفة أو سعر بيع');
 
             return;
         }
@@ -292,6 +292,20 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $this->report->count($existed ? 'productsUpdated' : 'productsCreated');
         $notes = array_filter([$nameNote, $this->openStock($product, $stock)]);
         $this->report->row($number, $label, $existed ? 'update' : 'create', $notes === [] ? null : implode(' — ', $notes));
+    }
+
+    /**
+     * Refuse a whole row. Its quantity goes unread with it, so the reason names it: a branch manager's
+     * refused rows never reach openStock(), which is where the others are told about theirs.
+     *
+     * @param  Collection<string, mixed>  $row
+     */
+    private function skip(Collection $row, int $number, string $label, string $reason): void
+    {
+        $stock = $this->money($row, self::STOCK);
+
+        // Empty and zero lose nothing; an invalid number is already the reason.
+        $this->report->skip($number, $label, $stock ? "{$reason} — كمية الملف {$stock} لم تُستورد" : $reason);
     }
 
     /**

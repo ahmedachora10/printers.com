@@ -469,6 +469,20 @@ describe('products', function () {
         });
     });
 
+    it('names the quantity of a skipped row, unless it is empty or zero', function () {
+        Product::factory()->create(['name' => 'أقلام سبورة', 'sku' => '33']);
+        $row = fn (string $stock) => ['33', 'أقلام سبورة', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', $stock];
+
+        $response = $this->post(route('inventory.products.import'), [
+            'file' => exportedProductsSheet([$row('99'), $row('0.00'), $row('')]),
+        ])->assertOk();
+
+        expect($response->json('skipped.0.reason'))->toContain('غير مربوط بفرعك')->toContain('كمية الملف 99 لم تُستورد')
+            ->and($response->json('skipped.1.reason'))->not->toContain('كمية الملف')
+            ->and($response->json('skipped.2.reason'))->not->toContain('كمية الملف')
+            ->and(collect($response->json('summary'))->pluck('value', 'key')['stockIgnored'])->toBe(0);
+    });
+
     it('pins the import to the branch admin own branch', function () {
         $other = Branch::factory()->create();
 
