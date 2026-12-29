@@ -154,7 +154,7 @@ class CreateRefundAction
                 $duesBefore = $invoice instanceof ServiceInvoice ? $this->recalculateIncentive->duesInMonth($invoice, $date) : null;
             }
 
-            $refund = (new Refund)->fill([
+            $refund = Refund::forceCreate([
                 'branch_id' => $invoice->branch_id,
                 'user_id' => $actor->id,
                 'source_type' => $type,
@@ -165,8 +165,8 @@ class CreateRefundAction
                 'payment_method_id' => $data['payment_method_id'] ?? null,
                 'reason' => $data['reason'],
                 'stock_reversed' => $reverseStock,
-            ])->forceFill(['created_at' => $date]);
-            $refund->save();
+                'created_at' => $date,
+            ]);
 
             $refund->addReceipts($data['receipts'] ?? []);
 

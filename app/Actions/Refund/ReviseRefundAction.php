@@ -98,7 +98,12 @@ class ReviseRefundAction
             $ratioBefore = array_slice($invoice->collectionSteps(now()), -1)[0][1];
             $duesBefore = $invoice instanceof ServiceInvoice ? $this->recalculateIncentive->duesInMonth($invoice, $refund->created_at) : [];
 
-            // Task 300: a new day for the refund.
+            // This action writes a single log row with its reason; the model's automatic logging
+            // would duplicate it without one.
+            $refund->disableLogging();
+
+            // Task 300: a new day for the refund, moved before the amount changes so the rest of the
+            // revision runs on it.
             $oldDate = $refund->created_at;
             $newDate = filled($data['refund_date'] ?? null) ? Carbon::parse($data['refund_date'])->setTimeFrom($oldDate) : $oldDate;
             $moved = ! $newDate->isSameDay($oldDate);
@@ -107,14 +112,6 @@ class ReviseRefundAction
                 $this->createRefund->assertDateAllowed($invoice, $oldDate);
                 $this->createRefund->assertDateAllowed($invoice, $newDate);
                 $duesBefore += $invoice instanceof ServiceInvoice ? $this->recalculateIncentive->duesInMonth($invoice, $newDate) : [];
-            }
-
-            // This action writes a single log row with its reason; the model's automatic logging
-            // would duplicate it without one.
-            $refund->disableLogging();
-
-            // Before the amount changes, so the rest of the revision runs on the new day.
-            if ($moved) {
                 $this->moveDate($refund, $invoice, $newDate, $prior, $ratioBefore);
             }
 
@@ -185,7 +182,7 @@ class ReviseRefundAction
         $status = $invoice->status;
 
         $refund->update(['amount' => 0]);
-        $invoice->status = $status === InvoiceStatusEnum::RETURNED ? $prior : $status;
+        $invoice->status = $prior;
         $sync($refund->created_at);
 
         $refund->forceFill(['amount' => $amount, 'created_at' => $to])->save();
