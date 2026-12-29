@@ -192,7 +192,7 @@ class RefundController extends Controller
                     'id' => $invoice->id,
                     'number' => $invoice->invoice_number,
                     'type' => $type->value,
-                    'typeLabel' => $type->label(),
+                    'typeLabel' => $type->label($invoice instanceof ServiceInvoice ? $invoice->lineMix() : null),
                     'status' => $invoice->status->value,
                     'totalAmount' => $total,
                     'collectedAmount' => round($collected, 2),

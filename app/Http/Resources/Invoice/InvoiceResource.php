@@ -139,7 +139,7 @@ class InvoiceResource extends JsonResource
         return [
             'id' => $this->id,
             'type' => $type->value,
-            'typeLabel' => $type->label(),
+            'typeLabel' => $type->label($isServiceInvoice ? $this->lineMix() : null),
             'invoiceNumber' => $this->invoice_number,
             'createdAt' => $this->created_at?->toIso8601String(),
             'paidAt' => $this->paid_at?->toIso8601String(),
