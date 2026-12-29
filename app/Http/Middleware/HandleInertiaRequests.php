@@ -150,7 +150,8 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
-        if (! $user) {
+        // Without a role there is nothing to decide, and the policies below read the role.
+        if (! $user?->roleName) {
             return [];
         }
 

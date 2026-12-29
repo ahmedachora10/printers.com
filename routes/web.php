@@ -860,3 +860,8 @@ Route::middleware(['auth'])->group(function () {
 
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
+
+// An unknown address throws from the router itself, before the web middleware, so the 404 page
+// would arrive without session or shared props. From here it is thrown inside a normal web request,
+// and bootstrap/app.php renders it.
+Route::fallback(fn () => abort(404));

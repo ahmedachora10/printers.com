@@ -166,7 +166,8 @@ describe('Commission System', function () {
         $this->employee->setSalary(2000, $first);
         $this->employee->setSalary(2500, CarbonImmutable::now());
 
-        foreach ([$first, $first->addMonth(), CarbonImmutable::now()] as $month) {
+        // From the month's start: three days after the 29th would fall in the next month.
+        foreach ([$first, $first->addMonth(), $first->addMonths(2)] as $month) {
             CommissionLedger::factory()->create([
                 'user_id' => $this->employee->id,
                 'branch_id' => $this->branch->id,

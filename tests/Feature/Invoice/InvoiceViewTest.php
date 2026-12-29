@@ -118,7 +118,7 @@ describe('Invoice View (M13)', function () {
                 ->where('items.data.0.type', 'service'));
     });
 
-    it('limits an accountant to product invoices only', function () {
+    it('shows an accountant both invoice types, as they review the service ones', function () {
         $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
         $accountant->addRole(Roles::ACCOUNTANT->value);
         $this->actingAs($accountant);
@@ -128,8 +128,7 @@ describe('Invoice View (M13)', function () {
 
         $this->get(route('invoices.index'))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->has('items.data', 1)
-                ->where('items.data.0.type', 'product'));
+            ->assertInertia(fn ($page) => $page->has('items.data', 2));
     });
 
     it('limits an employee to service invoices only', function () {

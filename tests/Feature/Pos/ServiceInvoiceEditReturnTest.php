@@ -753,7 +753,8 @@ describe('Service invoice edit/return', function () {
             ->and($invoice->refresh()->customer_id)->toBe($customer->id);
     });
 
-    it('refuses to rewrite a corporate customer from the employee POS screen', function () {
+    // An employee may edit any customer of their branch (CustomerPolicy::update); the accountant only an individual.
+    it('refuses to let an accountant rewrite a corporate customer from the invoice', function () {
         $customer = Customer::factory()->create([
             'branch_id' => $this->branch->id,
             'customer_type' => CustomerTypeEnum::Corporate,
@@ -763,7 +764,10 @@ describe('Service invoice edit/return', function () {
         $invoice = makeOwnedDueInvoice();
         $invoice->update(['customer_id' => $customer->id]);
 
-        $this->patch(route('invoices.service.update-customer', $invoice), [
+        $accountant = User::factory()->create(['branch_id' => $this->branch->id]);
+        $accountant->addRole(Roles::ACCOUNTANT->value);
+
+        $this->actingAs($accountant)->patch(route('invoices.service.update-customer', $invoice), [
             'full_name' => 'اسم جديد',
             'phone' => $customer->phone,
             'tax_number' => '',

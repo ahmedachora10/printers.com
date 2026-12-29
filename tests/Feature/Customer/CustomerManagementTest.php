@@ -226,18 +226,19 @@ describe('Customer Management', function () {
         ]);
     });
 
-    it('prevents employee from updating customer', function () {
+    it('lets an employee update a customer of their branch, not of another', function () {
         $employee = User::factory()->create(['branch_id' => $this->branch->id]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
         $customer = Customer::factory()->create(['branch_id' => $this->branch->id]);
+        $foreign = Customer::factory()->create(['branch_id' => Branch::factory()->create()->id]);
+        $data = ['full_name' => 'اسم مصحّح', 'phone' => '0598765432', 'customer_type' => 'individual'];
 
-        $this->put(route('customers.update', $customer), [
-            'full_name' => 'هاكر',
-            'phone' => '0598765432',
-            'customer_type' => 'individual',
-        ])->assertForbidden();
+        $this->put(route('customers.update', $foreign), $data)->assertForbidden();
+        $this->put(route('customers.update', $customer), $data)->assertSessionHasNoErrors()->assertRedirect();
+
+        expect($customer->refresh()->full_name)->toBe('اسم مصحّح');
     });
 
     // ── TOGGLE STATUS ──────────────────────────────────────────────
