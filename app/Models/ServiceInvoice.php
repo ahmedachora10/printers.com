@@ -239,6 +239,21 @@ class ServiceInvoice extends Model implements HasMedia
         return $this->hasMany(ServiceInvoiceLine::class, 'invoice_id');
     }
 
+    /** What the invoice list reads as `line_mix`, for a single invoice ({@see InvoiceTypeEnum::label()}). */
+    public function lineMix(): ?string
+    {
+        $isProduct = $this->lines()
+            ->leftJoin('branch_services', 'branch_services.id', '=', 'service_invoice_lines.branch_service_id')
+            ->pluck('branch_services.product_id')
+            ->map(fn ($id) => $id !== null);
+
+        return match (true) {
+            ! $isProduct->contains(true) => null,
+            $isProduct->contains(false) => 'some',
+            default => 'all',
+        };
+    }
+
     /** @return HasMany<ServiceInvoiceHelper, $this> */
     public function helpers(): HasMany
     {

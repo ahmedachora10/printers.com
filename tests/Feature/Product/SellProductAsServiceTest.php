@@ -428,6 +428,15 @@ it('names the invoice in the list from its lines: products, mixed, services (tas
         ->and($labels[$mixed->id])->toBe('فاتورة خدمات ومنتجات')
         ->and($labels[$services->id])->toBe('فاتورة خدمات')
         ->and($items->pluck('type')->unique()->all())->toBe(['service']);
+
+    // The invoice page and the refund lookup name it the same.
+    foreach ([$products, $mixed, $services] as $invoice) {
+        $this->get(route('invoices.show', ['type' => 'service', 'id' => $invoice->id]))
+            ->assertInertia(fn ($page) => $page->where('invoice.typeLabel', $labels[$invoice->id]));
+    }
+    payProductInvoice($products, 23);
+    $this->actingAs($this->branchAdmin)->getJson(route('refunds.lookup', ['number' => $products->invoice_number]))
+        ->assertJsonPath('invoice.typeLabel', 'فاتورة منتجات');
 });
 
 it('sends the other linked branches\' quantities to the POS card, active rows only (task 282)', function () {

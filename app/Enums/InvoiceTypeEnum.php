@@ -27,11 +27,13 @@ enum InvoiceTypeEnum: string
         };
     }
 
-    public function label(): string
+    /** @param  string|null  $lineMix  products sold as services in a service invoice: 'all' its lines, 'some', or null (Task 280) */
+    public function label(?string $lineMix = null): string
     {
-        return match ($this) {
-            self::PRODUCT => 'فاتورة منتجات',
-            self::SERVICE => 'فاتورة خدمات',
+        return match (true) {
+            $this === self::PRODUCT, $lineMix === 'all' => 'فاتورة منتجات',
+            $lineMix === 'some' => 'فاتورة خدمات ومنتجات',
+            default => 'فاتورة خدمات',
         };
     }
 

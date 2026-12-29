@@ -668,7 +668,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                         <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                                             <div className="flex flex-wrap items-center gap-3">
                                                 <Badge variant="outline">{i === 0 ? 'عربون' : `دفعة ${i + 1}`}</Badge>
-                                                <span className="text-muted-foreground tabular-nums" dir="ltr">
+                                                <span className="text-muted-foreground tabular-nums">
                                                     {payment.paidAt ? formatDateTime(payment.paidAt) : '—'}
                                                 </span>
                                                 {/* Old payments may carry no payment method — they
@@ -742,7 +742,7 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                 {invoice.refunds.map((refund) => (
                                     <div key={refund.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                                         <div className="flex flex-wrap items-center gap-3">
-                                            <span className="text-muted-foreground tabular-nums" dir="ltr">
+                                            <span className="text-muted-foreground tabular-nums">
                                                 {refund.createdAt ? formatDateTime(refund.createdAt) : '—'}
                                             </span>
                                             <span>{refund.reason}</span>
