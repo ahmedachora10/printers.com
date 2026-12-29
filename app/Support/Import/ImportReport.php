@@ -77,7 +77,7 @@ class ImportReport implements Arrayable
             // The preview table stays readable: the head of the sheet, plus
             // every skipped row wherever it sits — those are what the user
             // has to act on.
-            'rows' => array_slice($this->rows, 0, 50),
+            'rows' => array_slice($this->rows, 0, 200),
             'skipped' => $this->skippedRows(),
             // Task 290: rows that landed with something in them left out.
             'warnings' => array_values(array_filter($this->rows, fn (array $row) => $row['action'] !== 'skip' && $row['reason'] !== null)),
