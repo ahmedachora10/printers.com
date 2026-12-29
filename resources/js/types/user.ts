@@ -10,6 +10,8 @@ export interface ManagedUser {
     roleLabel: string | null;
     /** Holds the agent role — alone (role === 'agent') or on top of a staff role. */
     isAgent: boolean;
+    /** Task 312: what the super admin granted a products manager */
+    permissions?: string[];
     salary: number;
     baseCommissionPct: number;
     referralCommissionPct: number;
@@ -23,6 +25,8 @@ export interface ManagedUser {
 export interface RoleOption {
     value: string;
     label: string;
+    /** What may be granted with this role — sent to the super admin alone, for a products manager (Task 312) */
+    permissions?: { value: string; label: string }[];
 }
 
 export interface BranchOption {

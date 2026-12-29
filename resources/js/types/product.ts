@@ -23,7 +23,8 @@ export interface Product {
     purchaseUnitId: number | null;
     purchaseUnitName: string | null;
     purchaseUnitFactor: number | null;
-    costPrice: number;
+    /** null when hidden from a products manager (Task 312), as is valuation */
+    costPrice: number | null;
     sellingPrice: number;
     /** Task 241: price tiers by quantity */
     priceTiers: PriceTier[];
@@ -55,7 +56,7 @@ export interface Product {
      */
     branchServiceId?: number | null;
     saleSettings?: ProductSaleSettings | null;
-    valuation: number;
+    valuation: number | null;
 }
 
 export interface PaginatedProduct {

@@ -12,6 +12,7 @@ use App\Models\StockTransfer;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -76,17 +77,26 @@ class StockMovementController extends Controller
 
         Gate::authorize('update', $product);
 
-        $action->handle(
-            $product,
-            StockMovementTypeEnum::from($request->input('type')),
-            // A decimal quantity since Task 51 — integer() used to swallow the fraction of a square
-            // meter.
-            $request->float('qty'),
-            [
-                'unit_cost' => $request->input('unit_cost'),
-                'notes' => $request->input('notes'),
-            ],
-        );
+        $type = StockMovementTypeEnum::from($request->input('type'));
+        // A decimal quantity since Task 51 — integer() used to swallow the fraction of a square
+        // meter.
+        $qty = $request->float('qty');
+        $attributes = $request->safe()->only(['unit_cost', 'notes']);
+
+        // Task 306: "the number only" — what came back leaves again as an adjustment, so the balance
+        // ends where it was. Silent: the stock never really dropped.
+        $numberOnly = $type === StockMovementTypeEnum::DAMAGE_RETURN && $request->boolean('keep_stock');
+        if ($numberOnly) {
+            $attributes['notes'] ??= 'تعديل رقم التالف فقط';
+        }
+
+        DB::transaction(function () use ($action, $product, $type, $qty, $attributes, $numberOnly) {
+            $action->handle($product, $type, $qty, $attributes);
+
+            if ($numberOnly) {
+                $action->handle($product, StockMovementTypeEnum::ADJUSTMENT_OUT, $qty, [...$attributes, 'silent' => true]);
+            }
+        });
 
         return back(fallback: route('inventory.products.index'))->with('success', 'تم تسجيل حركة المخزون بنجاح');
     }

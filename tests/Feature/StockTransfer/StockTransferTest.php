@@ -24,6 +24,7 @@ beforeEach(function () {
     $this->receiverAdmin = User::factory()->create();
     $this->receiverAdmin->addRole(Roles::BRANCH_ADMIN->value);
     $this->receiver->update(['owner_id' => $this->receiverAdmin->id]);
+    $this->receiver->syncLinks([$this->sender->id]);
 
     $this->source = Product::factory()->create(['branch_id' => $this->sender->id, 'cost_price' => 4, 'selling_price' => 9, 'current_stock' => 0]);
     app(RecordStockMovementAction::class)->handle($this->source, StockMovementTypeEnum::OPENING_STOCK, 20, ['created_by' => $this->senderAccountant->id]);
@@ -213,4 +214,38 @@ it('suggests a transfer from a branch with surplus before purchasing (task 268)'
     $this->get(route('inventory.purchase-orders.index'))
         ->assertInertia(fn ($page) => $page
             ->where('products', fn ($products) => collect($products)->firstWhere('id', $mine->id)['surplus'] == $expected));
+});
+
+describe('branch links (task 309)', function () {
+    it('links both ways from the branch form, and an empty choice makes the branch independent', function () {
+        $superAdmin = User::factory()->create();
+        $superAdmin->addRole(Roles::SUPER_ADMIN->value);
+        $third = Branch::factory()->create();
+        $payload = fn (string $ids) => [...$this->receiver->only(['name', 'city_id', 'vat_rate_override']), 'linked_branch_ids' => $ids];
+
+        $this->actingAs($superAdmin)->put(route('branches.update', $this->receiver), $payload("{$third->id}"))->assertSessionHasNoErrors();
+        expect(Branch::links()->all())->toEqual([$this->receiver->id => [$third->id], $third->id => [$this->receiver->id]]);
+
+        $this->put(route('branches.update', $this->receiver), $payload("{$this->receiver->id}"))->assertSessionHasErrors('linked_branch_ids.0');
+        $this->patch(route('branches.toggle-status', $this->receiver));
+        expect(Branch::links())->toHaveCount(2);
+
+        $this->put(route('branches.update', $third), [...$third->only(['name', 'city_id', 'vat_rate_override']), 'linked_branch_ids' => ''])->assertSessionHasNoErrors();
+        expect(Branch::links())->toBeEmpty();
+    });
+
+    it('offers and accepts the linked branches alone', function () {
+        Branch::factory()->create();
+        $index = fn () => $this->actingAs($this->receiverAdmin)->get(route('inventory.stock-transfers.index'));
+        $index()->assertInertia(fn ($page) => $page->count('branches', 1)->where('branches.0.id', $this->sender->id));
+
+        $this->receiver->syncLinks([]);
+        $index()->assertInertia(fn ($page) => $page->count('branches', 0));
+        $this->post(route('inventory.stock-transfers.store'), [
+            'from_branch_id' => $this->sender->id,
+            'lines' => [['product_id' => $this->source->id, 'qty' => 1]],
+        ])->assertSessionHasErrors('from_branch_id');
+        $this->get(route('purchase-requests.index'))
+            ->assertInertia(fn ($page) => $page->where('products', fn ($products) => collect($products)->every(fn ($p) => $p['surplus'] === [])));
+    });
 });

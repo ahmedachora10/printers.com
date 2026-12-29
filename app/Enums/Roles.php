@@ -8,6 +8,7 @@ enum Roles: string
     case BRANCH_ADMIN = 'branch-admin';
     case AUDITOR = 'auditor';
     case ACCOUNTANT = 'accountant';
+    case PRODUCTS_MANAGER = 'products-manager';
     case EMPLOYEE = 'employee';
     case AGENT = 'agent';
 
@@ -18,6 +19,7 @@ enum Roles: string
             self::BRANCH_ADMIN => 'مدير فرع',
             self::AUDITOR => 'مراجع الحسابات',
             self::ACCOUNTANT => 'محاسب',
+            self::PRODUCTS_MANAGER => 'مسؤول المنتجات',
             self::EMPLOYEE => 'موظف',
             self::AGENT => 'مندوب',
         };
@@ -47,6 +49,11 @@ enum Roles: string
     public function isAccountant(): bool
     {
         return $this === self::ACCOUNTANT;
+    }
+
+    public function isProductsManager(): bool
+    {
+        return $this === self::PRODUCTS_MANAGER;
     }
 
     public function isEmployee(): bool

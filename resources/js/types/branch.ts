@@ -14,6 +14,8 @@ export interface Branch {
     city?: City;
     ownerId: number | null;
     owner?: BranchAdmin | null;
+    /** Task 309: the branches it may transfer to and from — empty = independent. */
+    linkedBranchIds?: number[];
     phone: string | null;
     address: string | null;
     businessType: string | null;
@@ -41,6 +43,8 @@ export interface BranchFormData {
     commercial_reg_no: string;
     tax_number: string;
     owner_id: string;
+    /** "3,7" — empty = independent */
+    linked_branch_ids: string;
     vat_rate_override: number;
     subscription_starts_at: string;
     subscription_ends_at: string;

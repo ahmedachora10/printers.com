@@ -34,14 +34,17 @@ class StockMovementResource extends JsonResource
             // Task 271: the balance after the movement — a running total from
             // StockMovementController::index (before = after − quantity).
             'balanceAfter' => (float) $this->balance_after,
-            'document' => $this->document(),
+            // Task 312: the number alone for a products manager — most of these pages are closed to them.
+            'document' => ($document = $this->document()) && $request->user()->managesProducts()
+                ? [...$document, 'url' => null]
+                : $document,
             // Task 313: the other side of a transfer — where it came from, or where it went.
             'transferBranch' => match ($this->type) {
                 StockMovementTypeEnum::TRANSFER_IN => $this->reference?->fromBranch?->name,
                 StockMovementTypeEnum::TRANSFER_OUT => $this->reference?->toBranch?->name,
                 default => null,
             },
-            'unitCost' => $this->unit_cost !== null ? (float) $this->unit_cost : null,
+            'unitCost' => $this->unit_cost !== null && $request->user()->seesProductCosts() ? (float) $this->unit_cost : null,
             'notes' => $this->notes,
             'createdByName' => $this->creator?->name,
             'createdAt' => $this->created_at->format('d/m/Y H:i'),

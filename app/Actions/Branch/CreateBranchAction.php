@@ -16,7 +16,10 @@ class CreateBranchAction
             /** @var UploadedFile|null $logo */
             $logo = Arr::pull($data, 'logo');
 
+            $links = Arr::pull($data, 'linked_branch_ids');
+
             $branch = Branch::create($data);
+            $links !== null && $branch->syncLinks($links);
 
             if ($logo) {
                 $branch->addMedia($logo)->toMediaCollection('logo');

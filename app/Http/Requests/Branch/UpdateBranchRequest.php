@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Branch;
 
+use App\Http\Requests\Concerns\ValidatesBranchLinks;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateBranchRequest extends FormRequest
 {
+    use ValidatesBranchLinks;
+
     public function authorize(): bool
     {
         return true;
@@ -36,6 +39,7 @@ class UpdateBranchRequest extends FormRequest
                 },
             ],
             ...StoreBranchRequest::SUBSCRIPTION_RULES,
+            ...$this->branchLinkRules(),
             'is_active' => ['boolean'],
             'logo' => ['nullable', 'image', 'max:2048'],
         ];

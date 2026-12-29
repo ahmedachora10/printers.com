@@ -26,6 +26,7 @@ beforeEach(function () {
     $this->admin->addRole(Roles::BRANCH_ADMIN->value);
     $this->branch = Branch::factory()->create(['owner_id' => $this->admin->id]);
     $this->otherBranch = Branch::factory()->create();
+    $this->branch->syncLinks([$this->otherBranch->id]);
 
     $this->category = ProductCategory::factory()->create();
     $this->unit = ProductUnit::factory()->create();

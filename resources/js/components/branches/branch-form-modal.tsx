@@ -1,4 +1,5 @@
 import { store, update } from '@/actions/App/Http/Controllers/BranchController';
+import { FilterMultiSelect } from '@/components/reports/filter-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -41,9 +42,11 @@ interface Props {
     branch?: Branch;
     cities: City[];
     branchAdmins: BranchAdmin[];
+    /** Every branch, to link this one to (Task 309) */
+    branchOptions: { id: number; name: string }[];
 }
 
-export default function BranchFormModal({ open, onOpenChange, branch, cities, branchAdmins }: Props) {
+export default function BranchFormModal({ open, onOpenChange, branch, cities, branchAdmins, branchOptions }: Props) {
     const isEdit = !!branch;
 
     const { data, setData, post, processing, errors, reset, setError, clearErrors } = useForm<BranchFormData>({
@@ -55,6 +58,7 @@ export default function BranchFormModal({ open, onOpenChange, branch, cities, br
         commercial_reg_no: branch?.commercialRegNo ?? '',
         tax_number: branch?.taxNumber ?? '',
         owner_id: branch?.ownerId ? String(branch.ownerId) : '',
+        linked_branch_ids: branch?.linkedBranchIds?.join(',') ?? '',
         vat_rate_override: branch?.vatRateOverride ?? 15,
         subscription_starts_at: branch?.subscriptionStartsAt ?? '',
         subscription_ends_at: branch?.subscriptionEndsAt ?? '',
@@ -86,6 +90,7 @@ export default function BranchFormModal({ open, onOpenChange, branch, cities, br
                 commercial_reg_no: branch.commercialRegNo ?? '',
                 tax_number: branch.taxNumber ?? '',
                 owner_id: branch.ownerId ? String(branch.ownerId) : '',
+                linked_branch_ids: branch.linkedBranchIds?.join(',') ?? '',
                 vat_rate_override: branch.vatRateOverride ?? 15,
                 subscription_starts_at: branch.subscriptionStartsAt ?? '',
                 subscription_ends_at: branch.subscriptionEndsAt ?? '',
@@ -194,6 +199,22 @@ export default function BranchFormModal({ open, onOpenChange, branch, cities, br
                             autoFocus
                         />
                         <InputError message={errors.name} />
+                    </div>
+
+                    {/* Task 309: transfers are between linked branches alone. */}
+                    <div className="space-y-1">
+                        <FilterMultiSelect
+                            label="الفروع المرتبطة (للنقل بينها)"
+                            value={data.linked_branch_ids}
+                            onChange={(val) => setData('linked_branch_ids', val)}
+                            options={branchOptions.filter((b) => b.id !== branch?.id).map((b) => ({ value: String(b.id), label: b.name }))}
+                            allLabel="فرع مستقل"
+                            searchPlaceholder="ابحث عن فرع..."
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            الفروع المختارة وحدها تظهر في طلب النقل، والربط من الجهتين. والفرع المستقل لا يظهر لأي فرع.
+                        </p>
+                        <InputError message={errors.linked_branch_ids} />
                     </div>
 
                     {/* Phone + Business Type */}

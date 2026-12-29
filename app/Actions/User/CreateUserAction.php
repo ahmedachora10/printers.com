@@ -31,6 +31,7 @@ class CreateUserAction
             $role = Arr::pull($data, 'role');
             $isAgent = (bool) Arr::pull($data, 'is_agent', false);
             $salary = Arr::pull($data, 'salary');
+            $permissions = Arr::pull($data, 'permissions');
 
             // Password is hashed via the model's 'hashed' cast.
             $user = User::create($data);
@@ -44,6 +45,9 @@ class CreateUserAction
             if ($role) {
                 $user->addRoles(array_unique([$role, ...($isAgent ? [Roles::AGENT->value] : [])]));
             }
+
+            // Task 312: sent for a products manager alone, by the super admin alone.
+            $permissions !== null && $user->syncPermissions($permissions);
 
             $isAgent && $user->ensureAgentBranch();
 

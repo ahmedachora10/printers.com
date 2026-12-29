@@ -311,35 +311,6 @@ Route::middleware(['auth'])->group(function () {
             Route::get('product/{invoice}/print', [ProductInvoiceController::class, 'print'])->name('product.print');
         });
 
-        Route::get('inventory/stock-movements', [StockMovementController::class, 'index'])
-            ->name('inventory.stock-movements.index');
-
-        // Transfers between branches — each party's branch manager and accountant, and the super
-        // admin may view (StockTransferPolicy).
-        Route::controller(StockTransferController::class)->prefix('inventory/stock-transfers')->name('inventory.stock-transfers.')->group(function () {
-            Route::get('/', 'index')->name('index');
-            Route::post('/', 'store')->name('store');
-            Route::post('{stockTransfer}/ship', 'ship')->name('ship');
-            Route::post('{stockTransfer}/reject', 'reject')->name('reject');
-            Route::post('{stockTransfer}/receive', 'receive')->name('receive');
-            Route::post('{stockTransfer}/cancel', 'cancel')->name('cancel');
-        });
-
-        // Read-only procurement views are open to accountants for audit; all
-        // mutations live in the branch-admin/super-admin group below.
-        Route::get('inventory/suppliers', [SupplierController::class, 'index'])
-            ->name('inventory.suppliers.index');
-        Route::get('inventory/purchase-orders', [PurchaseOrderController::class, 'index'])
-            ->name('inventory.purchase-orders.index');
-        Route::get('inventory/purchase-orders/{purchase_order}', [PurchaseOrderController::class, 'show'])
-            ->whereNumber('purchase_order')
-            ->name('inventory.purchase-orders.show');
-        Route::get('inventory/stock-reconciliations', [StockReconciliationController::class, 'index'])
-            ->name('inventory.stock-reconciliations.index');
-        Route::get('inventory/stock-reconciliations/{stock_reconciliation}', [StockReconciliationController::class, 'show'])
-            ->whereNumber('stock_reconciliation')
-            ->name('inventory.stock-reconciliations.show');
-
         Route::get('refunds/lookup', [RefundController::class, 'lookup'])->name('refunds.lookup');
         Route::post('refunds', [RefundController::class, 'store'])->name('refunds.store');
         // Urgent — editing or undoing a refund (RefundPolicy::revise: the super admin and the
@@ -714,22 +685,6 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('branch-services', BranchServiceController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
-        // Task 72: Excel export/import — registered before the resource so
-        // `product-categories/{productCategory}` does not swallow its routes.
-        Route::controller(ProductCategoryController::class)->group(function () {
-            Route::get('product-categories/export', 'export')->name('product-categories.export');
-            Route::get('product-categories/import/template', 'importTemplate')->name('product-categories.import.template');
-            Route::post('product-categories/import/preview', 'importPreview')->name('product-categories.import.preview');
-            Route::post('product-categories/import', 'import')->name('product-categories.import');
-            Route::post('product-categories/merge', 'merge')->name('product-categories.merge');
-        });
-
-        Route::patch('product-categories/{productCategory}/toggle-status', [ProductCategoryController::class, 'toggleStatus'])
-            ->name('product-categories.toggle-status');
-        Route::resource('product-categories', ProductCategoryController::class)
-            ->parameters(['product-categories' => 'productCategory'])
-            ->only(['index', 'store', 'update', 'destroy']);
-
         Route::patch('expense-categories/{expenseCategory}/toggle-status', [ExpenseCategoryController::class, 'toggleStatus'])
             ->name('expense-categories.toggle-status');
         Route::resource('expense-categories', ExpenseCategoryController::class)
@@ -798,20 +753,16 @@ Route::middleware(['auth'])->group(function () {
                 Route::post('products/import/preview', 'importPreview')->name('products.import.preview');
                 Route::post('products/import', 'import')->name('products.import');
                 Route::post('products/bulk', 'bulk')->name('products.bulk');
-                Route::get('products/barcodes', 'barcodes')->name('products.barcodes');
                 Route::put('products/barcode-templates', 'saveBarcodeTemplates')->name('products.barcode-templates');
             });
 
-            Route::patch('products/{product}/toggle-status', [ProductController::class, 'toggleStatus'])
-                ->name('products.toggle-status');
             Route::post('products/{product}/suggest-transfer/{branch}', [ProductController::class, 'suggestTransfer'])
                 ->name('products.suggest-transfer');
             Route::post('products/{product}/sell-as-service', [ProductController::class, 'sellAsService'])
                 ->name('products.sell-as-service');
             Route::delete('products/{product}/sell-as-service', [ProductController::class, 'stopSellingAsService'])
                 ->name('products.stop-selling-as-service');
-            Route::resource('products', ProductController::class)
-                ->only(['index', 'store', 'update', 'destroy']);
+            Route::delete('products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
 
             // Master cards — created through products.store.
             Route::controller(ProductMasterController::class)->prefix('product-masters')->name('product-masters.')->group(function () {
@@ -824,6 +775,67 @@ Route::middleware(['auth'])->group(function () {
                 Route::post('{productMaster}/images', 'storeImages')->name('images.store');
                 Route::delete('{productMaster}/images/{media}', 'destroyImage')->name('images.destroy');
             });
+
+        });
+    });
+
+    // Task 312: the screens a products manager shares with the managers (and, for viewing, with the
+    // accountant). Which of them each one enters is decided by the policies, on the permissions the
+    // super admin granted. After the group above, so `products/{product}` swallows none of its routes.
+    Route::middleware('role:branch-admin|super-admin|accountant|products-manager')->group(function () {
+        Route::get('inventory/stock-movements', [StockMovementController::class, 'index'])
+            ->name('inventory.stock-movements.index');
+
+        // Transfers between branches — each party's branch manager and accountant, and the super
+        // admin may view (StockTransferPolicy).
+        Route::controller(StockTransferController::class)->prefix('inventory/stock-transfers')->name('inventory.stock-transfers.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::post('{stockTransfer}/ship', 'ship')->name('ship');
+            Route::post('{stockTransfer}/reject', 'reject')->name('reject');
+            Route::post('{stockTransfer}/receive', 'receive')->name('receive');
+            Route::post('{stockTransfer}/cancel', 'cancel')->name('cancel');
+        });
+
+        // Read-only procurement views are open to accountants for audit; all
+        // mutations live in the branch-admin/super-admin group below.
+        Route::get('inventory/suppliers', [SupplierController::class, 'index'])
+            ->name('inventory.suppliers.index');
+        Route::get('inventory/purchase-orders', [PurchaseOrderController::class, 'index'])
+            ->name('inventory.purchase-orders.index');
+        Route::get('inventory/purchase-orders/{purchase_order}', [PurchaseOrderController::class, 'show'])
+            ->whereNumber('purchase_order')
+            ->name('inventory.purchase-orders.show');
+        Route::get('inventory/stock-reconciliations', [StockReconciliationController::class, 'index'])
+            ->name('inventory.stock-reconciliations.index');
+        Route::get('inventory/stock-reconciliations/{stock_reconciliation}', [StockReconciliationController::class, 'show'])
+            ->whereNumber('stock_reconciliation')
+            ->name('inventory.stock-reconciliations.show');
+    });
+
+    Route::middleware('role:branch-admin|super-admin|products-manager')->group(function () {
+        // Task 72: Excel export/import — registered before the resource so
+        // `product-categories/{productCategory}` does not swallow its routes.
+        Route::controller(ProductCategoryController::class)->group(function () {
+            Route::get('product-categories/export', 'export')->name('product-categories.export');
+            Route::get('product-categories/import/template', 'importTemplate')->name('product-categories.import.template');
+            Route::post('product-categories/import/preview', 'importPreview')->name('product-categories.import.preview');
+            Route::post('product-categories/import', 'import')->name('product-categories.import');
+            Route::post('product-categories/merge', 'merge')->name('product-categories.merge');
+        });
+
+        Route::patch('product-categories/{productCategory}/toggle-status', [ProductCategoryController::class, 'toggleStatus'])
+            ->name('product-categories.toggle-status');
+        Route::resource('product-categories', ProductCategoryController::class)
+            ->parameters(['product-categories' => 'productCategory'])
+            ->only(['index', 'store', 'update', 'destroy']);
+
+        Route::prefix('inventory')->name('inventory.')->group(function () {
+            Route::get('products/barcodes', [ProductController::class, 'barcodes'])->name('products.barcodes');
+            Route::patch('products/{product}/toggle-status', [ProductController::class, 'toggleStatus'])
+                ->name('products.toggle-status');
+            Route::resource('products', ProductController::class)
+                ->only(['index', 'store', 'update']);
 
             Route::post('stock-movements', [StockMovementController::class, 'store'])
                 ->name('stock-movements.store');

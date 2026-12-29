@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\MediaLibrary\HasMedia;
@@ -159,6 +160,36 @@ class Branch extends Model implements HasMedia
             ->using(BranchService::class)
             ->withPivot(['id', 'base_commission_pct', 'max_discount_pct', 'max_selling_price', 'pricing_type', 'price_per_sqm', 'agent_commission_per_sqm', 'note_examples', 'has_materials', 'materials_cost', 'is_active'])
             ->withTimestamps();
+    }
+
+    /**
+     * Task 309: the branches this one may transfer to and from. Kept in both directions — written
+     * by syncLinks() alone.
+     *
+     * @return BelongsToMany<self, $this>
+     */
+    public function linkedBranches(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'branch_links', 'branch_id', 'linked_branch_id');
+    }
+
+    /** @param list<int> $ids */
+    public function syncLinks(array $ids): void
+    {
+        $this->linkedBranches()->sync($ids);
+        $this->belongsToMany(self::class, 'branch_links', 'linked_branch_id', 'branch_id')->sync($ids);
+    }
+
+    /**
+     * Every link at once, for screens listing products of several branches.
+     *
+     * @return \Illuminate\Support\Collection<int, list<int>> branchId ⇒ the ids linked to it
+     */
+    public static function links(): \Illuminate\Support\Collection
+    {
+        return DB::table('branch_links')->get()
+            ->groupBy('branch_id')
+            ->map(fn ($rows) => $rows->map(fn ($row) => (int) $row->linked_branch_id)->all());
     }
 
     /** @return Collection<int, PaymentMethod> */

@@ -328,6 +328,9 @@ function CreateDialog({
                     <DialogTitle>طلب نقل إلى فرعي</DialogTitle>
                 </DialogHeader>
                 <form id="transfer-form" onSubmit={submit} className="space-y-3">
+                    {branches.length === 0 && (
+                        <p className="text-muted-foreground text-sm">لا توجد فروع مرتبطة بفرعك. يربطها مدير النظام من صفحة الفروع.</p>
+                    )}
                     <div className="space-y-1">
                         <Label>من فرع</Label>
                         <Select value={form.data.from_branch_id} onValueChange={pickBranch}>

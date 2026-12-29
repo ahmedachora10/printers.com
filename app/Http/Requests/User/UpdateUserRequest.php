@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\User;
 
-use App\Enums\Roles;
 use App\Rules\SingleBranchManager;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -29,7 +28,8 @@ class UpdateUserRequest extends StoreUserRequest
             'password' => ['nullable', 'confirmed', Password::defaults()],
             'role' => ['required', Rule::in($this->assignableRoles())],
             'is_agent' => ['sometimes', 'boolean'],
-            'branch_id' => [Rule::requiredIf(fn () => $this->input('role') === Roles::AUDITOR->value && $this->user()->roleName->isSuperAdmin()), 'nullable', 'integer', 'exists:branches,id', new SingleBranchManager($this->input('role'), $userId)],
+            'branch_id' => [$this->branchRequired(), 'nullable', 'integer', 'exists:branches,id', new SingleBranchManager($this->input('role'), $userId)],
+            ...$this->permissionRules(),
             'salary' => ['nullable', 'numeric', 'min:0'],
             // Task 257: the month the new salary takes effect — this month or later, so no past
             // month is touched.

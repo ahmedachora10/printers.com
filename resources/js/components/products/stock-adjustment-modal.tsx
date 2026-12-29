@@ -11,6 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { formatQty } from '@/lib/utils';
 import { type Product } from '@/types/product';
 import { MANUAL_MOVEMENT_TYPES, type StockMovementType } from '@/types/stock-movement';
 import { useForm } from '@inertiajs/react';
@@ -18,16 +19,24 @@ import { useEffect } from 'react';
 import { toast } from 'sonner';
 import InputError from '../input-error';
 
+/** Task 306: two ways to reduce the damaged figure — one movement type, told apart by keep_stock. */
+const DAMAGE_REDUCTIONS = [
+    { value: 'damage_return', label: 'إنقاص التالف — يرجع إلى المخزون' },
+    { value: 'damage_number', label: 'إنقاص التالف — تعديل الرقم فقط' },
+];
+
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     product?: Product;
+    /** Task 312: hidden from a products manager who may not see costs. */
+    showCost?: boolean;
 }
 
-export default function StockAdjustmentModal({ open, onOpenChange, product }: Props) {
-    const { data, setData, post, processing, errors, reset } = useForm({
+export default function StockAdjustmentModal({ open, onOpenChange, product, showCost = true }: Props) {
+    const { data, setData, post, processing, errors, reset, transform } = useForm({
         product_id: product?.id ?? 0,
-        type: 'opening_stock' as StockMovementType,
+        type: 'opening_stock' as StockMovementType | 'damage_number',
         qty: '',
         unit_cost: '',
         notes: '',
@@ -36,12 +45,15 @@ export default function StockAdjustmentModal({ open, onOpenChange, product }: Pr
     useEffect(() => {
         setData({
             product_id: product?.id ?? 0,
-            type: 'opening_stock' as StockMovementType,
+            type: 'opening_stock',
             qty: '',
             unit_cost: '',
             notes: '',
         });
     }, [product, open]);
+
+    const damaged = product?.damaged ?? 0;
+    transform((d) => (d.type === 'damage_number' ? { ...d, type: 'damage_return' as const, keep_stock: true } : d));
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -63,19 +75,20 @@ export default function StockAdjustmentModal({ open, onOpenChange, product }: Pr
                 <DialogHeader>
                     <DialogTitle>تسوية المخزون</DialogTitle>
                     <DialogDescription>
-                        {product ? `${product.name} — المخزون الحالي: ${product.currentStock}` : ''}
+                        {product ? `${product.name} — المخزون الحالي: ${formatQty(product.currentStock)}` : ''}
+                        {damaged > 0 && ` — التالف: ${formatQty(damaged)}`}
                     </DialogDescription>
                 </DialogHeader>
 
                 <form id="stock-adjustment-form" onSubmit={handleSubmit} className="space-y-4 py-2">
                     <div className="space-y-1">
                         <Label htmlFor="sm-type">نوع الحركة</Label>
-                        <Select value={data.type} onValueChange={(val) => setData('type', val as StockMovementType)}>
+                        <Select value={data.type} onValueChange={(val) => setData('type', val as typeof data.type)}>
                             <SelectTrigger id="sm-type">
                                 <SelectValue placeholder="اختر النوع" />
                             </SelectTrigger>
                             <SelectContent>
-                                {MANUAL_MOVEMENT_TYPES.map((t) => (
+                                {[...MANUAL_MOVEMENT_TYPES, ...(damaged > 0 ? DAMAGE_REDUCTIONS : [])].map((t) => (
                                     <SelectItem key={t.value} value={t.value}>
                                         {t.label}
                                     </SelectItem>
@@ -101,7 +114,7 @@ export default function StockAdjustmentModal({ open, onOpenChange, product }: Pr
                         <InputError message={errors.qty} />
                     </div>
 
-                    <div className="space-y-1">
+                    {showCost && (<div className="space-y-1">
                         <Label htmlFor="sm-unit-cost">سعر التكلفة للوحدة (ر.س)</Label>
                         <Input
                             id="sm-unit-cost"
@@ -114,7 +127,7 @@ export default function StockAdjustmentModal({ open, onOpenChange, product }: Pr
                             dir="ltr"
                         />
                         <InputError message={errors.unit_cost} />
-                    </div>
+                    </div>)}
 
                     <div className="space-y-1">
                         <Label htmlFor="sm-notes">ملاحظات</Label>

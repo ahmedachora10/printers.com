@@ -28,6 +28,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
 use App\Models\Setting;
+use App\Models\StockMovement;
 use App\Models\StockTransfer;
 use App\Models\User;
 use App\Notifications\StockTransferNotification;
@@ -52,6 +53,12 @@ class ProductController extends Controller
     public function index(Request $request, BuildServiceCommissionEditorsAction $editors, ResolveReservedStockAction $reserveStock): Response
     {
         Gate::authorize('viewAny', Product::class);
+
+        $seesCosts = $request->user()->seesProductCosts();
+        // Task 312: "sold below cost" would tell the hidden cost.
+        if (! $seesCosts && $request->input('stock') === 'below_cost') {
+            $request->merge(['stock' => null]);
+        }
 
         $branchId = $this->viewScope($request);
 
@@ -83,8 +90,10 @@ class ProductController extends Controller
                 ->orderByDesc('qty')
                 ->get()
                 ->groupBy('product_master_id');
-            $items->getCollection()->each(function (Product $p) use ($consumers) {
-                $top = $consumers->get($p->product_master_id)?->first(fn ($c) => (int) $c->branchId !== $p->branch_id);
+            // Task 309: a transfer is suggested to a linked branch only.
+            $links = Branch::links();
+            $items->getCollection()->each(function (Product $p) use ($consumers, $links) {
+                $top = $consumers->get($p->product_master_id)?->first(fn ($c) => in_array((int) $c->branchId, $links[$p->branch_id] ?? [], true));
                 $p->setAttribute('top_consumer', $top ? ['branchId' => (int) $top->branchId, 'branch' => $top->branch, 'qty' => round((float) $top->qty, 2)] : null);
             });
         }
@@ -109,7 +118,13 @@ class ProductController extends Controller
         return Inertia::render('inventory/products/index', [
             'items' => ProductResource::collection($items),
             'commissionEditors' => $commissionEditors,
-            'stats' => $this->stats($branchId, $request->input('days')),
+            'stats' => [
+                ...$this->stats($branchId, $request->input('days')),
+                ...($seesCosts ? [] : ['costValue' => null, 'saleValue' => null, 'stagnantValue' => null]),
+            ],
+            'canSeeCosts' => $seesCosts,
+            'canAdjustStock' => Gate::allows('create', StockMovement::class),
+            'canViewTransfers' => Gate::allows('viewAny', StockTransfer::class),
             'categories' => $categories,
             'units' => $units,
             // Task 72: the export/import scope. Only the super admin picks the branch; a branch
@@ -131,7 +146,8 @@ class ProductController extends Controller
             // Task 267: "request a transfer to my branch" from the balance cell — for whoever may
             // request a transfer.
             'canRequestTransfer' => Gate::allows('create', StockTransfer::class),
-            // Task 273: selection and bulk edit for whoever edits products (ProductPolicy::update).
+            // Task 273: bulk edit, and with it whatever is the managers' alone: deleting, selling in the
+            // POS, export and import, and the master cards.
             // Task 275: the table columns as the user ordered and hid them.
             'columnPrefs' => $request->user()->table_columns['products'] ?? null,
             'canBulkEdit' => $request->user()->roleName->isSuperAdmin() || $request->user()->roleName->isBranchAdmin(),
@@ -230,7 +246,8 @@ class ProductController extends Controller
     {
         Gate::authorize('create', Product::class);
 
-        $action->handle($request->validated(), $request->branchIds());
+        // Task 312: whoever does not see costs creates it at zero, and the branch manager fills it in.
+        $action->handle($request->validated() + ['cost_price' => 0], $request->branchIds());
 
         return back(fallback: route('inventory.products.index'))->with('success', 'تم إضافة المنتج بنجاح');
     }
@@ -287,7 +304,7 @@ class ProductController extends Controller
     public function suggestTransfer(Product $product, Branch $branch): RedirectResponse
     {
         Gate::authorize('view', $product);
-        abort_if($product->product_master_id === null || $branch->id === $product->branch_id, 422);
+        abort_unless($product->product_master_id !== null && $product->branch->linkedBranches()->whereKey($branch->id)->exists(), 422);
 
         StockTransferNotification::toBranch(
             $branch->id,
@@ -325,6 +342,7 @@ class ProductController extends Controller
                 ->get(['id', 'name', 'sku', 'barcode', 'selling_price'])
                 ->map(fn (Product $p) => ['id' => $p->id, 'name' => $p->name, 'code' => $p->barcode ?: $p->sku, 'price' => (float) $p->selling_price]),
             'templates' => json_decode((string) Setting::get('barcode_templates'), true) ?? [],
+            'canSaveTemplates' => ! $request->user()->managesProducts(),
         ]);
     }
 

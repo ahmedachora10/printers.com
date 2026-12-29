@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\ProductPermissionEnum;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
@@ -16,7 +17,8 @@ class StockMovementPolicy
     {
         return $user->roleName->isSuperAdmin()
             || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant();
+            || $user->roleName->isAccountant()
+            || $user->managesProducts(ProductPermissionEnum::ADJUST_STOCK);
     }
 
     /**
@@ -24,6 +26,6 @@ class StockMovementPolicy
      */
     public function create(User $user): bool
     {
-        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin();
+        return $user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::ADJUST_STOCK);
     }
 }

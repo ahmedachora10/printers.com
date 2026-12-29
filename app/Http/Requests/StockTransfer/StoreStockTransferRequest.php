@@ -24,7 +24,9 @@ class StoreStockTransferRequest extends FormRequest
         $myBranch = (int) $this->user()->branchId;
 
         return [
-            'from_branch_id' => ['required', 'integer', Rule::exists('branches', 'id'), Rule::notIn([$myBranch])],
+            'from_branch_id' => ['required', 'integer', Rule::notIn([$myBranch]),
+                // Task 309: only a branch the super admin linked to this one.
+                Rule::exists('branch_links', 'linked_branch_id')->where('branch_id', $myBranch)],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1', 'max:200'],
             'lines.*.product_id' => ['required', 'integer', 'distinct', Rule::exists('products', 'id')
@@ -62,6 +64,7 @@ class StoreStockTransferRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'from_branch_id.exists' => 'هذا الفرع غير مرتبط بفرعك — يربطه مدير النظام من صفحة الفروع.',
             'from_branch_id.not_in' => 'لا يُنقل من الفرع إلى نفسه.',
             'lines.*.product_id.exists' => 'الصنف غير موجود في الفرع المرسل أو غير مربوط بفرعك.',
         ];

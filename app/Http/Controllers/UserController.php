@@ -7,6 +7,7 @@ use App\Actions\User\CreateUserAction;
 use App\Actions\User\DeleteUserAction;
 use App\Actions\User\UpdateUserAction;
 use App\Actions\UserService\SyncUserServiceCommissionsAction;
+use App\Enums\ProductPermissionEnum;
 use App\Enums\Roles;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserAgentCommissionsRequest;
@@ -41,7 +42,7 @@ class UserController extends Controller
         $isSuper = $actor->roleName->isSuperAdmin();
 
         $users = User::query()
-            ->with(['roles', 'branch', 'salaryChanges'])
+            ->with(['roles', 'permissions', 'branch', 'salaryChanges'])
             ->when(! $isSuper, fn ($q) => $q
                 ->where('branch_id', $actor->branchId)
                 ->whereHas('roles', fn ($r) => $r->whereNotIn('name', [
@@ -82,7 +83,7 @@ class UserController extends Controller
     {
         Gate::authorize('view', $user);
 
-        $user->load(['roles', 'branch', 'salaryChanges']);
+        $user->load(['roles', 'permissions', 'branch', 'salaryChanges']);
 
         $isSuper = Auth::user()->roleName->isSuperAdmin();
 
@@ -373,17 +374,22 @@ class UserController extends Controller
     }
 
     /**
-     * @return list<array{value: string, label: string}>
+     * @return list<array{value: string, label: string, permissions?: list<array{value: string, label: string}>}>
      */
     private function assignableRoles(bool $isSuper): array
     {
         $roles = $isSuper
             ? Roles::cases()
-            : [Roles::AUDITOR, Roles::ACCOUNTANT, Roles::EMPLOYEE, Roles::AGENT];
+            : [Roles::AUDITOR, Roles::ACCOUNTANT, Roles::PRODUCTS_MANAGER, Roles::EMPLOYEE, Roles::AGENT];
 
         return array_map(fn (Roles $role) => [
             'value' => $role->value,
             'label' => $role->label(),
+            // Task 312: the checkboxes the super admin grants from in the user form.
+            ...($isSuper && $role->isProductsManager() ? ['permissions' => array_map(
+                fn (ProductPermissionEnum $p) => ['value' => $p->value, 'label' => $p->label()],
+                ProductPermissionEnum::cases(),
+            )] : []),
         ], $roles);
     }
 }
