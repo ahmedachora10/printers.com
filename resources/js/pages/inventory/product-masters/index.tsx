@@ -36,7 +36,7 @@ interface Props {
 /**
  * Each product's master card — shared between branches (client answers, 10 December). The super
  * admin edits its data and links it to branches; a branch manager creates a card (linked to their
- * branch) or links an existing card to their branch instead of duplicating it.
+ * branch) and sees their branch's cards alone (Task 302).
  */
 export default function ProductMastersIndex({ masters, categories, units, branches, myBranchId, canEdit, filters }: Props) {
     const [creating, setCreating] = useState(false);

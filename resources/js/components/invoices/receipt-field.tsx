@@ -33,16 +33,24 @@ interface ReceiptFieldProps {
     onChange: (files: File[]) => void;
     error?: string;
     disabled?: boolean;
+    /** The chosen method does not require a receipt, but one may still be attached. */
+    optional?: boolean;
     /** Previously saved receipts, if any: uploading adds to them and does not replace them. */
     existing?: ReceiptFile[];
 }
 
-export function ReceiptField({ id, onChange, error, disabled, existing = [] }: ReceiptFieldProps) {
+export function ReceiptField({ id, onChange, error, disabled, optional = false, existing = [] }: ReceiptFieldProps) {
     return (
         <div className="space-y-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
             <Label htmlFor={id} className="flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400">
                 <Paperclip className="size-4" /> إيصال التحويل{' '}
-                {existing.length > 0 ? <span className="text-muted-foreground font-normal">(اختياري — يُضاف إلى المرفق الحالي)</span> : '(مطلوب)'}
+                {existing.length > 0 ? (
+                    <span className="text-muted-foreground font-normal">(اختياري — يُضاف إلى المرفق الحالي)</span>
+                ) : optional ? (
+                    <span className="text-muted-foreground font-normal">(اختياري)</span>
+                ) : (
+                    '(مطلوب)'
+                )}
             </Label>
             <ReceiptLinks receipts={existing} />
             <Input

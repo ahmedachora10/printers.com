@@ -7,6 +7,7 @@ use App\Enums\PurchaseRequestStatusEnum;
 use App\Enums\QuotationStatusEnum;
 use App\Enums\ReturnRequestStatusEnum;
 use App\Enums\Roles;
+use App\Enums\StockTransferStatusEnum;
 use App\Http\Controllers\InvoiceMessageController;
 use App\Models\Expense;
 use App\Models\InvoiceMessage;
@@ -14,6 +15,7 @@ use App\Models\InvoiceReturnRequest;
 use App\Models\PurchaseRequest;
 use App\Models\Quotation;
 use App\Models\ServiceInvoice;
+use App\Models\StockTransfer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
@@ -180,6 +182,15 @@ class HandleInertiaRequests extends Middleware
         // Purchase requests are decided by the manager alone (PurchaseRequestPolicy::decide).
         if ($isSuperAdmin || $user->roleName->isBranchAdmin()) {
             $counts['purchaseRequests'] = $inBranch(PurchaseRequest::query()->where('status', PurchaseRequestStatusEnum::PENDING))->count();
+        }
+
+        // Task 311: transfers waiting for this branch — requested from it, or on their way to it.
+        if (Gate::forUser($user)->allows('create', StockTransfer::class)) {
+            $counts['stockTransfers'] = StockTransfer::query()
+                ->where(fn (Builder $q) => $q
+                    ->where(fn ($q) => $q->where('status', StockTransferStatusEnum::REQUESTED)->where('from_branch_id', $user->branchId))
+                    ->orWhere(fn ($q) => $q->where('status', StockTransferStatusEnum::IN_TRANSIT)->where('to_branch_id', $user->branchId)))
+                ->count();
         }
 
         return $counts;
@@ -354,6 +365,7 @@ class HandleInertiaRequests extends Middleware
                 'url' => route('inventory.stock-transfers.index'),
                 'icon' => 'Shuffle',
                 'group' => 'inventory',
+                'pending' => ['key' => 'stockTransfers', 'url' => route('inventory.stock-transfers.index', ['status' => 'open'])],
                 'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT],
             ],
             [

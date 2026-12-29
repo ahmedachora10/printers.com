@@ -90,9 +90,18 @@ class StoreProductRequest extends FormRequest
                 ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))
                 ->first(['id', 'sku']);
 
-            if ($existing !== null) {
-                $fail("يوجد منتجٌ بهذا الاسم في البطاقات الرئيسية (رمزه {$existing->sku}) — اربطه بفرعك بدل إنشائه مرة أخرى.");
+            if ($existing === null) {
+                return;
             }
+
+            // Task 302: another branch's card is not shown to a branch manager, and only the super
+            // admin links it.
+            $user = auth()->user();
+            $fail(match (true) {
+                (bool) $user?->roleName?->isSuperAdmin() => "يوجد منتجٌ بهذا الاسم في البطاقات الرئيسية (رمزه {$existing->sku}) — اربطه بالفرع بدل إنشائه مرة أخرى.",
+                $existing->products()->where('branch_id', $user?->branchId)->exists() => "المنتج موجود في فرعك (رمزه {$existing->sku}).",
+                default => 'يوجد منتجٌ بهذا الاسم غير مربوط بفرعك — اطلب من مدير النظام ربطه.',
+            });
         };
     }
 

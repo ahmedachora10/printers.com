@@ -343,6 +343,7 @@ function CreateDialog({
                             </SelectContent>
                         </Select>
                         <InputError message={errors.from_branch_id} />
+                        <p className="text-muted-foreground text-xs">تظهر الأصناف المربوطة بفرعك فقط — لربط صنف جديد تواصل مع مدير النظام.</p>
                     </div>
 
                     {form.data.from_branch_id &&
@@ -370,13 +371,20 @@ function CreateDialog({
                                         <Input
                                             type="number"
                                             min="0"
+                                            max={picked?.available}
                                             step="0.01"
                                             dir="ltr"
                                             placeholder={picked ? formatQty(picked.available) : 'الكمية'}
                                             value={line.qty}
                                             onChange={(e) => setLine(i, { qty: e.target.value })}
                                         />
-                                        <InputError message={errors[`lines.${i}.qty`]} />
+                                        <InputError
+                                            message={
+                                                picked && Number(line.qty) > picked.available
+                                                    ? `المتوفر ${formatQty(picked.available)} فقط.`
+                                                    : errors[`lines.${i}.qty`]
+                                            }
+                                        />
                                     </div>
                                     <Button
                                         type="button"

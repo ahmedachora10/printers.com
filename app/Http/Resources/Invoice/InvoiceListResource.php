@@ -91,6 +91,8 @@ class InvoiceListResource extends JsonResource
         return [
             'id' => (int) $this->id,
             'type' => $type->value,
+            // Task 314: colours the badge like its label — a service invoice may hold products only.
+            'lineMix' => $this->line_mix,
             'typeLabel' => match ($this->line_mix) {
                 'all' => 'فاتورة منتجات',
                 'some' => 'فاتورة خدمات ومنتجات',

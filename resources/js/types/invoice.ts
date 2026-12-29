@@ -63,7 +63,9 @@ export interface InvoiceRefund {
     /** Editing or undoing it — the super admin and the branch manager */
     canRevise: boolean;
     paymentMethodId: number | null;
-    hasReceipt: boolean;
+    /** Task 301: the transfer proof and the reasons of past edits — for whoever may view refunds */
+    receipts: ReceiptFile[];
+    revisions: { reason: string | null; userName: string | null; createdAt: string | null }[];
 }
 
 /** A single payment on the invoice — a deposit or a later payment. */
@@ -323,6 +325,8 @@ export interface Invoice {
 export interface InvoiceListItem {
     id: number;
     type: InvoiceType;
+    /** Task 314: products in a service invoice — all its lines, some, or none (null) */
+    lineMix: 'all' | 'some' | null;
     typeLabel: string;
     serviceNames: string[];
     invoiceNumber: string;

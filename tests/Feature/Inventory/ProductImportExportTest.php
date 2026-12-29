@@ -441,6 +441,16 @@ describe('products', function () {
                 ->and($product->refresh()->sku)->toBe('33');
         });
 
+        it('does not link another branch card for a branch admin, by sku or by name (task 302)', function () {
+            Product::factory()->create(['name' => 'أقلام سبورة', 'sku' => '33']);
+            $this->actingAs($this->admin);
+
+            $response = ($this->importRows)(['33', 'أقلام سبورة'], ['PE-04', 'أقلام سبورة']);
+
+            expect($response->json('skipped.*.reason'))->toHaveCount(2)->each->toContain('غير مربوط بفرعك')
+                ->and(Product::count())->toBe(1);
+        });
+
         it('takes the first of two rows with the same name', function () {
             $response = ($this->importRows)(['A-1', 'أقلام سبورة'], ['A-2', 'أقلام سبورة']);
 

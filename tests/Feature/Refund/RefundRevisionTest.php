@@ -33,7 +33,9 @@ use App\Models\User;
 use App\Models\UserService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
@@ -201,6 +203,26 @@ it('edits the amount both ways and the method: the invoice, points and spend fol
     expect($this->invoice->fresh()->status)->toBe(InvoiceStatusEnum::RETURNED)
         ->and(account($this->customer)->points_balance)->toBe(0)
         ->and((float) account($this->customer)->cumulative_spend)->toBe(0.00);
+});
+
+it('shows the transfer proof and the reason of an edit on the invoice page (task 301)', function () {
+    Storage::fake('local');
+    $refund = ($this->makeRefund)($this->invoice, 57.50);
+
+    // The proof alone, on a method that does not require one.
+    $this->actingAs($this->admin)->patch(route('refunds.update', $refund), [
+        'amount' => 57.50,
+        'payment_method_id' => $this->cash,
+        'reason' => 'إرفاق إيصال التحويل',
+        'receipts' => [UploadedFile::fake()->image('transfer.jpg')],
+    ])->assertSessionHasNoErrors();
+
+    $this->get(route('invoices.show', ['type' => 'product', 'id' => $this->invoice->id]))
+        ->assertInertia(fn ($page) => $page
+            ->count('invoice.refunds.0.receipts', 1)
+            ->count('invoice.refunds.0.revisions', 1)
+            ->where('invoice.refunds.0.revisions.0.reason', 'إرفاق إيصال التحويل')
+            ->where('invoice.refunds.0.revisions.0.userName', $this->admin->name));
 });
 
 it('refuses an amount above what was collected', function () {

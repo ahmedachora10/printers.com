@@ -1976,6 +1976,7 @@ export default function ServicePos({
                                                         {joinMeta([s.sku, `عمولة ${commissionLabel(s)}`])}
                                                     </p>
                                                 </div>
+                                                <ProductStock service={s} />
                                             </button>
                                             <FavoriteStar
                                                 isFavorite={favoriteIds.includes(s.id)}
@@ -2103,6 +2104,7 @@ export default function ServicePos({
                                 )}
                                 renderLineMeta={(line) => {
                                     const parts: React.ReactNode[] = [`عمولة ${commissionLabel(line)}`];
+                                    const service = services.find((s) => s.id === line.branchServiceId);
 
                                     if (isMeasured(line.pricingType)) parts.push(pricingTypeLabel(line.pricingType));
 
@@ -2132,6 +2134,12 @@ export default function ServicePos({
                                     return (
                                         <>
                                             {joinMeta(parts)}
+                                            {/* Task 307: the balance, and the other branches' on hover. */}
+                                            {service?.productId && (
+                                                <span className="ms-2">
+                                                    <ProductStock service={service} />
+                                                </span>
+                                            )}
                                             {canChangeService && line.branchServiceId && (
                                                 <button
                                                     type="button"

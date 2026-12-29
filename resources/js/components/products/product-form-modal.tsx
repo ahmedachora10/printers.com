@@ -143,6 +143,14 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                     <DialogTitle>{isEdit ? 'تعديل منتج' : 'إضافة منتج'}</DialogTitle>
                 </DialogHeader>
 
+                {/* Task 303: first, as the branches come first when adding. It has its own forms, so it stays outside this one. */}
+                {master && branches && (
+                    <div className="space-y-3 border-b pb-4">
+                        <p className="text-sm font-medium">الفروع المرتبطة</p>
+                        <MasterBranchesPanel master={master} branches={branches} lockedProductId={product?.id} />
+                    </div>
+                )}
+
                 <form id="product-form" onSubmit={handleSubmit} className="space-y-4 py-2">
                     {sharedLocked && (
                         <p className="text-muted-foreground bg-muted/40 rounded-md border px-3 py-2 text-xs">
@@ -248,13 +256,6 @@ export default function ProductFormModal({ open, onOpenChange, product, categori
                         {processing ? 'جاري الحفظ...' : isEdit ? 'حفظ التعديلات' : 'إضافة'}
                     </Button>
                 </DialogFooter>
-
-                {master && branches && (
-                    <div className="space-y-3 border-t pt-4">
-                        <p className="text-sm font-medium">الفروع المرتبطة</p>
-                        <MasterBranchesPanel master={master} branches={branches} lockedProductId={product?.id} />
-                    </div>
-                )}
             </DialogContent>
         </Dialog>
     );

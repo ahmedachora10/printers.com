@@ -36,15 +36,18 @@ class ProductMasterController extends Controller
         $user = $request->user();
         $superAdmin = (bool) $user->roleName?->isSuperAdmin();
         // A branch manager does not see other branches' prices or balances.
+        // Task 302: nor the cards of other branches, until the super admin links them to theirs.
+        $inBranch = fn ($q) => $q->whereHas('products', fn ($q) => $q->where('branch_id', $user->branchId));
         $branchRows = fn ($q) => $q->with('branch:id,name,vat_rate_override')->when(! $superAdmin, fn ($q) => $q->where('branch_id', $user->branchId))->orderBy('branch_id');
 
         $masters = ProductMaster::query()
             ->whereNull('variant_of_id')
+            ->when(! $superAdmin, fn ($q) => $q->where(fn ($q) => $inBranch($q)->orWhereHas('variants', $inBranch)))
             ->filteredBy($request->only(['search', 'category_id']))
             ->with([
                 'category:id,name', 'unit:id,name', 'media',
                 'products' => $branchRows,
-                'variants' => fn ($q) => $q->orderBy('id')->with(['category:id,name', 'unit:id,name', 'products' => $branchRows]),
+                'variants' => fn ($q) => $q->when(! $superAdmin, $inBranch)->orderBy('id')->with(['category:id,name', 'unit:id,name', 'products' => $branchRows]),
             ])
             ->orderBy('name')
             ->paginate(15)
@@ -71,10 +74,10 @@ class ProductMasterController extends Controller
         return back()->with('success', 'تم تحديث البطاقة في كل الفروع');
     }
 
-    /** Link the card to one or more branches — a branch manager to theirs only. */
+    /** Link the card to one or more branches — the super admin alone (Task 302). */
     public function link(LinkProductMasterRequest $request, ProductMaster $productMaster, CreateProductAction $action): RedirectResponse
     {
-        Gate::authorize('viewAny', ProductMaster::class);
+        Gate::authorize('update', $productMaster);
 
         $action->handle(['product_master_id' => $productMaster->id, ...$request->safe()->except('branch_ids')], $request->branchIds());
 

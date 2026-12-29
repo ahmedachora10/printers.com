@@ -15,6 +15,7 @@ use App\Models\ServiceInvoice;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Full invoice detail for the unified viewer (M13). Works for both
@@ -329,7 +330,15 @@ class InvoiceResource extends JsonResource
                     // Urgent: editing or undoing it — super admin and branch manager.
                     'canRevise' => (bool) $user?->can('revise', $refund),
                     'paymentMethodId' => $refund->payment_method_id,
-                    'hasReceipt' => $refund->receipt() !== null,
+                    // Task 301: for whoever RefundPolicy lets open them (not the employee).
+                    'receipts' => $user?->can('view', $refund) ? $refund->receiptUrls() : [],
+                    'revisions' => $user?->can('view', $refund) && $refund->relationLoaded('revisions')
+                        ? $refund->getRelation('revisions')->map(fn (Activity $a) => [
+                            'reason' => $a->properties['reason'] ?? null,
+                            'userName' => $a->causer?->name,
+                            'createdAt' => $a->created_at?->toIso8601String(),
+                        ])->all()
+                        : [],
                 ])->values()->all()),
             'branch' => Branch::printIdentity($this->branch),
         ];

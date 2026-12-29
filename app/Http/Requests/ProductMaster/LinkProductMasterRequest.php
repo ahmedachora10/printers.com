@@ -7,8 +7,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Linking an existing card to branches: one row per branch with its price, cost, minimum and
- * activation. Branches work as when creating a product ({@see StoreProductRequest::branchIds()}):
- * the super admin picks, and a branch manager is pinned to theirs.
+ * activation. The super admin alone gets here (ProductMasterPolicy::update) and picks the branches.
  */
 class LinkProductMasterRequest extends StoreProductRequest
 {
