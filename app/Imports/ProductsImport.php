@@ -131,6 +131,17 @@ class ProductsImport implements ToCollection, WithHeadingRow
 
         // The name the SKU carries now: the branch row's, or its card's when not linked here yet.
         $currentName = $existed ? $product->name : ProductMaster::query()->where('sku', strtoupper($sku))->value('name');
+
+        // Task 302: only the super admin links another branch's card to this one.
+        if (! $existed && ! $this->canEditShared && $currentName !== null) {
+            $deleted = Product::onlyTrashed()->where('sku', strtoupper($sku))->where('branch_id', $this->branchId)->exists();
+            $this->report->skip($number, $label, $deleted
+                ? 'المنتج محذوف من هذا الفرع — اطلب من مدير النظام إعادة ربطه'
+                : "الرمز {$sku} مسجّل لمنتج غير مربوط بفرعك — اطلب من مدير النظام ربطه");
+
+            return;
+        }
+
         $nameDiffers = $name !== null && ArabicName::normalize($currentName) !== ArabicName::normalize($name);
 
         // A name that belongs to another card. Under a used SKU the row would overwrite a different
@@ -145,6 +156,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
             if ($twin !== null) {
                 $refusal = match (true) {
                     $currentName !== null => "الرمز {$sku} يخص «{$currentName}»، والاسم موجود برمز {$twin->sku} — صحّح الرمز",
+                    ! $this->canEditShared && ! $twin->products()->where('branch_id', $this->branchId)->exists() => 'الاسم مسجّل لمنتج غير مربوط بفرعك — اطلب من مدير النظام ربطه',
                     ! $this->canEditShared => "الاسم موجود في البطاقات الرئيسية برمز {$twin->sku} — استعمل رمزها، وتغيير الرمز لمدير النظام",
                     $twins->count() > 1 => 'الاسم مكرر في البطاقات الرئيسية ('.$twins->pluck('sku')->join('، ').') — غيّر الرمز من البطاقة نفسها',
                     isset($this->writtenCards[$twin->id]) => "الاسم مكرر في الملف (الصف {$this->writtenCards[$twin->id]})",

@@ -124,7 +124,7 @@ class ProductController extends Controller
             'masterBranches' => $this->isSuperAdmin($request) && $request->filled('master')
                 ? fn () => ProductMasterResource::make(ProductMaster::with('products.branch:id,name,vat_rate_override')->findOrFail($request->integer('master')))->resolve()
                 : null,
-            // Task 265: the "unified view" — a row per card and a column with each branch's
+            // Task 265: the "unified view" — a row per card listing each linked branch's
             // balance; quantities only, visible to employees of the linked branches (answers
             // 17/12). Task 266: the alert percentage (yellow) comes from the shared settings.
             'stockWarningPct' => (float) Setting::get('stock_warning_pct', null, 50),
@@ -151,7 +151,7 @@ class ProductController extends Controller
      * The cards the scope sees (the manager's branch or the super admin's filter) under the same
      * filters, with their balance in all their branches.
      *
-     * @return array{branches: mixed, rows: array{data: list<mixed>, meta: array<string, int|null>}}
+     * @return array{rows: array{data: list<mixed>, meta: array<string, int|null>}}
      */
     private function unifiedStock(Request $request, ?int $branchId): array
     {
@@ -167,16 +167,23 @@ class ProductController extends Controller
 
         $stocks = Product::query()
             ->whereIn('product_master_id', collect($page->items())->pluck('product_master_id'))
+            ->with('branch:id,name')
+            ->orderBy('branch_id')
             ->get(['product_master_id', 'branch_id', 'current_stock', 'min_stock_level'])
             ->groupBy('product_master_id');
 
         return [
-            'branches' => Branch::query()->active()->orderBy('name')->get(['id', 'name']),
             'rows' => $this->pagedProp($page, fn (Product $row) => [
                 'masterId' => $row->product_master_id,
                 'name' => $row->name,
                 'sku' => $row->sku,
-                'stocks' => $stocks[$row->product_master_id]->mapWithKeys(fn (Product $p) => [$p->branch_id => ['stock' => (float) $p->current_stock, 'min' => (float) $p->min_stock_level]]),
+                // Task 308: the linked branches alone, listed under each other.
+                'stocks' => $stocks[$row->product_master_id]->map(fn (Product $p) => [
+                    'branchId' => $p->branch_id,
+                    'branch' => $p->branch?->name,
+                    'stock' => (float) $p->current_stock,
+                    'min' => (float) $p->min_stock_level,
+                ])->values(),
                 'total' => (float) $stocks[$row->product_master_id]->sum('current_stock'),
             ]),
         ];

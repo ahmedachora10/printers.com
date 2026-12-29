@@ -8,6 +8,8 @@ use App\Http\Requests\StockMovement\StoreStockMovementRequest;
 use App\Http\Resources\StockMovement\StockMovementResource;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\StockTransfer;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -34,7 +36,7 @@ class StockMovementController extends Controller
 
         $items = StockMovement::query()
             ->fromSub($ledger, 'stock_movements')
-            ->with(['product:id,name,sku', 'creator:id,name', 'reference'])
+            ->with(['product:id,name,sku', 'creator:id,name', 'reference' => fn (MorphTo $q) => $q->morphWith([StockTransfer::class => ['fromBranch:id,name', 'toBranch:id,name']])])
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->input('type')))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->input('from')))
             ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->input('to')))

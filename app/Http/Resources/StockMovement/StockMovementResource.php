@@ -3,6 +3,7 @@
 namespace App\Http\Resources\StockMovement;
 
 use App\Enums\InvoiceTypeEnum;
+use App\Enums\StockMovementTypeEnum;
 use App\Models\ProductInvoice;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
@@ -34,6 +35,12 @@ class StockMovementResource extends JsonResource
             // StockMovementController::index (before = after − quantity).
             'balanceAfter' => (float) $this->balance_after,
             'document' => $this->document(),
+            // Task 313: the other side of a transfer — where it came from, or where it went.
+            'transferBranch' => match ($this->type) {
+                StockMovementTypeEnum::TRANSFER_IN => $this->reference?->fromBranch?->name,
+                StockMovementTypeEnum::TRANSFER_OUT => $this->reference?->toBranch?->name,
+                default => null,
+            },
             'unitCost' => $this->unit_cost !== null ? (float) $this->unit_cost : null,
             'notes' => $this->notes,
             'createdByName' => $this->creator?->name,

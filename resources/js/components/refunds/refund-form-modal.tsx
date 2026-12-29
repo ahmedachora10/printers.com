@@ -98,7 +98,7 @@ export default function RefundFormModal({ open, onOpenChange, presetNumber }: Pr
     }
 
     // Task 213: a refund method that requires an attachment (a transfer) ⇒ the transfer receipt is
-    // mandatory.
+    // mandatory; optional with any other (Task 301).
     const methodNeedsReceipt = invoice?.paymentMethods.find((m) => String(m.id) === data.payment_method_id)?.requiresAttachment === true;
 
     // A product invoice returns its goods, and a service invoice returns its materials — both once
@@ -216,14 +216,13 @@ export default function RefundFormModal({ open, onOpenChange, presetNumber }: Pr
                                 <InputError message={errors.payment_method_id} />
                             </div>
 
-                            {methodNeedsReceipt && (
-                                <ReceiptField
-                                    id="refund-receipt"
-                                    onChange={(files) => setData('receipts', files)}
-                                    error={receiptError(errors)}
-                                    disabled={processing}
-                                />
-                            )}
+                            <ReceiptField
+                                id="refund-receipt"
+                                optional={!methodNeedsReceipt}
+                                onChange={(files) => setData('receipts', files)}
+                                error={receiptError(errors)}
+                                disabled={processing}
+                            />
 
                             {canPickDate && (
                                 <div className="space-y-1">

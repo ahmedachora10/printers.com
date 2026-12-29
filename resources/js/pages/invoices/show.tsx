@@ -787,6 +787,18 @@ export default function InvoiceShow({ invoice, paymentMethodOptions, paymentMeth
                                                 </>
                                             )}
                                         </div>
+                                        {refund.receipts.length > 0 && (
+                                            <div className="w-full">
+                                                <ReceiptLinks receipts={refund.receipts} />
+                                            </div>
+                                        )}
+                                        {refund.revisions.map((revision, n) => (
+                                            <p key={n} className="text-muted-foreground w-full text-xs">
+                                                سبب التعديل: <span className="text-foreground">{revision.reason ?? '—'}</span> —{' '}
+                                                {revision.userName ?? '—'}
+                                                {revision.createdAt && `، ${formatDateTime(revision.createdAt)}`}
+                                            </p>
+                                        ))}
                                     </div>
                                 ))}
                             </div>

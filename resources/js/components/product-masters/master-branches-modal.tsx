@@ -18,8 +18,8 @@ import { useState } from 'react';
 interface PanelProps {
     master: ProductMaster;
     /**
-     * The super admin: the branches to choose from. null for a branch manager — only their own
-     * branch is linked.
+     * The super admin: the branches to choose from. null for a branch manager, who does not link
+     * cards (Task 302).
      */
     branches: { id: number; name: string }[] | null;
     onLinked?: () => void;
@@ -49,7 +49,6 @@ export default function MasterBranchesModal({ master, branches, onClose }: Pick<
  */
 export function MasterBranchesPanel({ master, branches, onLinked, lockedProductId }: PanelProps) {
     const unlinked = branches?.filter((b) => !master.branches.some((row) => row.branchId === b.id)) ?? [];
-    const canLink = branches ? unlinked.length > 0 : master.branches.length === 0;
 
     const form = useForm({
         branch_ids: '',
@@ -61,7 +60,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
     });
     form.transform((d) => ({
         ...d,
-        branch_ids: branches ? (d.branch_ids ? d.branch_ids.split(',') : []) : undefined,
+        branch_ids: d.branch_ids ? d.branch_ids.split(',') : [],
     }));
 
     const rowForm = useForm({ selling_price: '', cost_price: '', min_stock_level: '', is_active: true as boolean });
@@ -185,7 +184,7 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                                     <td>{row.isActive ? 'نشط' : 'موقوف'}</td>
                                     <td className="text-end whitespace-nowrap">
                                         {row.productId === lockedProductId ? (
-                                            <span className="text-muted-foreground text-xs">يُعدَّل أعلاه</span>
+                                            <span className="text-muted-foreground text-xs">يُعدَّل أدناه</span>
                                         ) : unlinkingId === row.productId ? (
                                             <>
                                                 <Button size="sm" variant="destructive" className="h-7" onClick={() => unlink(row)}>
@@ -237,10 +236,10 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                 شراء مفتوح.
             </p>
 
-            {canLink && (
+            {unlinked.length > 0 && (
                 <form onSubmit={submit} className="space-y-3 rounded-lg border p-3">
                     <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-medium">{branches ? 'ربط بفروع أخرى' : 'ربط بفرعي'}</p>
+                        <p className="text-sm font-medium">ربط بفروع أخرى</p>
                         {master.branches.length > 0 && (
                             <Select onValueChange={copyFrom}>
                                 <SelectTrigger className="h-8 w-56">
@@ -256,18 +255,16 @@ export function MasterBranchesPanel({ master, branches, onLinked, lockedProductI
                             </Select>
                         )}
                     </div>
-                    {branches && (
-                        <div className="space-y-1">
-                            <FilterMultiSelect
-                                label="الفروع"
-                                value={form.data.branch_ids}
-                                onChange={(v) => form.setData('branch_ids', v)}
-                                options={unlinked.map((b) => ({ value: String(b.id), label: b.name }))}
-                                allLabel="اختر فرعاً أو أكثر"
-                            />
-                            <InputError message={form.errors.branch_ids} />
-                        </div>
-                    )}
+                    <div className="space-y-1">
+                        <FilterMultiSelect
+                            label="الفروع"
+                            value={form.data.branch_ids}
+                            onChange={(v) => form.setData('branch_ids', v)}
+                            options={unlinked.map((b) => ({ value: String(b.id), label: b.name }))}
+                            allLabel="اختر فرعاً أو أكثر"
+                        />
+                        <InputError message={form.errors.branch_ids} />
+                    </div>
                     <div className="grid grid-cols-3 gap-3">
                         <div className="space-y-1">
                             <Label>سعر البيع</Label>

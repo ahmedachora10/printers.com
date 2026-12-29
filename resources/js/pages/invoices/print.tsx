@@ -82,10 +82,12 @@ function ThermalReceipt({ invoice, zatcaQr, images }: SheetProps) {
                         <span>{formatDateTime(invoice.createdAt)}</span>
                     </div>
                 )}
-                <div className="flex justify-between">
-                    <span>الحالة</span>
-                    <span>{invoice.statusLabel}</span>
-                </div>
+                {!isQuote(invoice) && (
+                    <div className="flex justify-between">
+                        <span>الحالة</span>
+                        <span>{invoice.statusLabel}</span>
+                    </div>
+                )}
                 {invoice.userName && (
                     <div className="flex justify-between">
                         <span>الموظف</span>
@@ -242,10 +244,12 @@ function A4Invoice({ invoice, zatcaQr, images }: SheetProps) {
                     )}
                 </div>
                 <div className="space-y-1">
-                    <div className="flex justify-between">
-                        <span className="text-neutral-500">الحالة</span>
-                        <span>{invoice.statusLabel}</span>
-                    </div>
+                    {!isQuote(invoice) && (
+                        <div className="flex justify-between">
+                            <span className="text-neutral-500">الحالة</span>
+                            <span>{invoice.statusLabel}</span>
+                        </div>
+                    )}
                     {invoice.userName && (
                         <div className="flex justify-between">
                             <span className="text-neutral-500">الموظف</span>

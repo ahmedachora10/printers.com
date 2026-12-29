@@ -23,6 +23,7 @@ use App\Models\InvoicePayment;
 use App\Models\PaymentMethod;
 use App\Models\ProductInvoice;
 use App\Models\ProductMaster;
+use App\Models\Refund;
 use App\Models\ServiceInvoice;
 use App\Models\ServiceInvoiceLine;
 use Illuminate\Database\Query\Builder;
@@ -320,6 +321,19 @@ class InvoiceController extends Controller
             // separately.
             'payments' => fn ($q) => $q->with(['recordedBy:id,name', 'media'])->oldest('paid_at'),
         ]);
+
+        // Task 301: why each refund was revised — kept in the activity log alone.
+        if ($invoice->refunds->isNotEmpty()) {
+            $revisions = Activity::query()
+                ->forSubject($invoice)
+                ->where('log_name', 'refunds')
+                ->where('description', 'refund updated')
+                ->with('causer:id,name')
+                ->latest('id')
+                ->get()
+                ->groupBy(fn (Activity $a) => $a->properties['notice_number'] ?? '');
+            $invoice->refunds->each(fn (Refund $r) => $r->setRelation('revisions', $revisions->get($r->notice_number, collect())));
+        }
 
         // The method of the invoice, its payments and its refunds is usually one and the same — a
         // single query for all of them.

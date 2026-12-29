@@ -43,6 +43,9 @@ const ACTION_BUTTON = 'size-11 p-0 md:size-8';
 const TYPE_COLORS: Record<string, string> = {
     product: 'border-blue-200 bg-blue-50 text-blue-700',
     service: 'border-purple-200 bg-purple-50 text-purple-700',
+    // A service invoice whose lines are all products, or some of them (Task 314).
+    all: 'border-blue-200 bg-blue-50 text-blue-700',
+    some: 'border-teal-200 bg-teal-50 text-teal-700',
 };
 
 // The delivery date concerns service invoices, so choosing either option excludes product invoices
@@ -380,7 +383,7 @@ export default function InvoicesIndex({ items, isSuperAdmin, availableTypes, bra
                 header: 'النوع',
                 cell: (item) => (
                     <div className="flex flex-col items-start gap-1.5">
-                        <Badge variant="outline" className={TYPE_COLORS[item.type]}>
+                        <Badge variant="outline" className={TYPE_COLORS[item.lineMix ?? item.type]}>
                             {item.typeLabel}
                         </Badge>
                         {item.serviceNames.length > 0 && (

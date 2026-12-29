@@ -27,6 +27,9 @@ beforeEach(function () {
 
     $this->source = Product::factory()->create(['branch_id' => $this->sender->id, 'cost_price' => 4, 'selling_price' => 9, 'current_stock' => 0]);
     app(RecordStockMovementAction::class)->handle($this->source, StockMovementTypeEnum::OPENING_STOCK, 20, ['created_by' => $this->senderAccountant->id]);
+
+    // Task 302: a branch requests only what is linked to it.
+    $this->mine = Product::create(['product_master_id' => $this->source->product_master_id, 'branch_id' => $this->receiver->id, 'cost_price' => 4, 'selling_price' => 9]);
 });
 
 function requestTransfer(float $qty = 10): StockTransfer
@@ -54,8 +57,6 @@ it('runs the full cycle: request, ship less, receive less with a reason', functi
     expect($this->source->fresh()->current_stock)->toBe(12.0)
         ->and($transfer->fresh()->status)->toBe(StockTransferStatusEnum::IN_TRANSIT);
 
-    // "In transit" appears for the receiver and does not enter their balance — and the row has not
-    // been created yet, so it is read from the card.
     $this->actingAs($this->receiverAdmin)->post(route('inventory.stock-transfers.receive', $transfer), [
         'lines' => [['id' => $line->id, 'received_qty' => 7]],
     ])->assertSessionHasErrors("lines.{$line->id}");
@@ -75,29 +76,66 @@ it('runs the full cycle: request, ship less, receive less with a reason', functi
 });
 
 it('shows the shipped quantity as in transit on the receiver row', function () {
-    $mine = Product::create(['product_master_id' => $this->source->product_master_id, 'branch_id' => $this->receiver->id, 'cost_price' => 4, 'selling_price' => 9]);
     $transfer = requestTransfer(5);
 
     $this->actingAs($this->senderAccountant)
         ->post(route('inventory.stock-transfers.ship', $transfer), ['lines' => [['id' => $transfer->lines()->value('id'), 'shipped_qty' => 5]]]);
 
-    $row = Product::query()->select('products.*')->withInTransit()->find($mine->id);
+    $row = Product::query()->select('products.*')->withInTransit()->find($this->mine->id);
     expect((float) $row->in_transit)->toBe(5.0)
         ->and($row->current_stock)->toBe(0.0);
 });
 
 it('refuses shipping more than requested or than in stock', function () {
-    $transfer = requestTransfer(25);
+    // The balance dropped after the request, which is capped at it (Task 310).
+    $transfer = requestTransfer(20);
+    app(RecordStockMovementAction::class)->handle($this->source, StockMovementTypeEnum::ADJUSTMENT_OUT, 5, ['created_by' => $this->senderAccountant->id]);
     $lineId = $transfer->lines()->value('id');
 
     $this->actingAs($this->senderAccountant)
         ->post(route('inventory.stock-transfers.ship', $transfer), ['lines' => [['id' => $lineId, 'shipped_qty' => 30]]])
         ->assertSessionHasErrors("lines.{$lineId}");
 
-    $this->post(route('inventory.stock-transfers.ship', $transfer), ['lines' => [['id' => $lineId, 'shipped_qty' => 21]]])
+    $this->post(route('inventory.stock-transfers.ship', $transfer), ['lines' => [['id' => $lineId, 'shipped_qty' => 16]]])
         ->assertSessionHasErrors("lines.{$lineId}");
 
-    expect($this->source->fresh()->current_stock)->toBe(20.0);
+    expect($this->source->fresh()->current_stock)->toBe(15.0);
+});
+
+it('refuses requesting more than the sender has, or a product not linked to the branch (tasks 302, 310)', function () {
+    $foreign = Product::factory()->create(['branch_id' => $this->sender->id]);
+    $request = fn (int $product, float $qty) => $this->actingAs($this->receiverAdmin)->post(route('inventory.stock-transfers.store'), [
+        'from_branch_id' => $this->sender->id, 'lines' => [['product_id' => $product, 'qty' => $qty]],
+    ]);
+
+    $request($this->source->id, 20.5)->assertSessionHasErrors(['lines.0.qty' => 'المتوفر 20 فقط.']);
+    $request($foreign->id, 1)->assertSessionHasErrors('lines.0.product_id');
+    expect(StockTransfer::count())->toBe(0);
+
+    $this->get(route('inventory.stock-transfers.index', ['from_branch' => $this->sender->id]))
+        ->assertInertia(fn ($page) => $page->reloadOnly('sourceProducts', fn ($reload) => $reload
+            ->where('sourceProducts', fn ($products) => collect($products)->pluck('id')->all() === [$this->source->id])));
+});
+
+it('counts the transfers waiting for the branch and names the other branch on the movement (tasks 311, 313)', function () {
+    $pending = fn (User $user, int $count) => $this->actingAs($user)->get(route('inventory.stock-transfers.index'))
+        ->assertInertia(fn ($page) => $page->where('pendingCounts.stockTransfers', $count));
+    $transfer = requestTransfer(5);
+    $lineId = $transfer->lines()->value('id');
+    $pending($this->senderAccountant, 1);
+    $pending($this->receiverAdmin, 0);
+
+    $this->actingAs($this->senderAccountant)->post(route('inventory.stock-transfers.ship', $transfer), ['lines' => [['id' => $lineId, 'shipped_qty' => 5]]]);
+    $pending($this->senderAccountant, 0);
+    $pending($this->receiverAdmin, 1);
+
+    $this->post(route('inventory.stock-transfers.receive', $transfer), ['lines' => [['id' => $lineId, 'received_qty' => 5]]])->assertSessionHasNoErrors();
+    $pending($this->receiverAdmin, 0);
+
+    foreach ([[$this->receiverAdmin, 'transfer_in', $this->sender], [$this->senderAccountant, 'transfer_out', $this->receiver]] as [$user, $type, $other]) {
+        $this->actingAs($user)->get(route('inventory.stock-movements.index', ['type' => $type]))
+            ->assertInertia(fn ($page) => $page->where('items.data.0.type', $type)->where('items.data.0.transferBranch', $other->name));
+    }
 });
 
 it('keeps each step to its own branch', function () {
@@ -133,8 +171,9 @@ it('filters transfers by product and «open», and preselects the product of a q
     $open = requestTransfer(5);
     $done = requestTransfer(3);
     $done->update(['status' => StockTransferStatusEnum::CANCELLED]);
-    $other = Product::factory()->create(['branch_id' => $this->sender->id]);
-    $this->post(route('inventory.stock-transfers.store'), ['from_branch_id' => $this->sender->id, 'lines' => [['product_id' => $other->id, 'qty' => 1]]]);
+    $other = Product::factory()->create(['branch_id' => $this->sender->id, 'current_stock' => 1]);
+    Product::factory()->create(['branch_id' => $this->receiver->id, 'product_master_id' => $other->product_master_id]);
+    $this->post(route('inventory.stock-transfers.store'), ['from_branch_id' => $this->sender->id, 'lines' => [['product_id' => $other->id, 'qty' => 1]]])->assertSessionHasNoErrors();
     $master = $this->source->product_master_id;
 
     $this->get(route('inventory.stock-transfers.index', ['master' => $master, 'status' => 'open']))
@@ -163,7 +202,7 @@ it('suggests a transfer from a branch with surplus before purchasing (task 268)'
     // for transfer.
     app(RecordStockMovementAction::class)->handle($this->source, StockMovementTypeEnum::ADJUSTMENT_IN, 80, ['created_by' => $this->senderAccountant->id]);
     $this->source->update(['min_stock_level' => 30]);
-    $mine = Product::factory()->create(['branch_id' => $this->receiver->id, 'product_master_id' => $this->source->product_master_id, 'current_stock' => 0]);
+    $mine = $this->mine;
     $expected = [['master' => $mine->product_master_id, 'branchId' => $this->sender->id, 'branch' => $this->sender->name, 'qty' => 70]];
 
     $this->actingAs($this->receiverAdmin)->get(route('purchase-requests.index'))

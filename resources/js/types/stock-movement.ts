@@ -29,6 +29,8 @@ export interface StockMovement {
     balanceAfter: number;
     /** The document that wrote it, with its link if it has a page */
     document: { label: string; url: string | null } | null;
+    /** Task 313: the other branch of a transfer, null for any other movement */
+    transferBranch: string | null;
     unitCost: number | null;
     notes: string | null;
     createdByName: string | null;

@@ -75,12 +75,12 @@ interface Branch {
     name: string;
 }
 
-/** Task 265: a "unified view" row — a card and its balance in each linked branch (by branch id). */
+/** Task 265: a "unified view" row — a card and its balance in each linked branch. */
 interface UnifiedRow {
     masterId: number;
     name: string;
     sku: string;
-    stocks: Record<number, { stock: number; min: number }>;
+    stocks: { branchId: number; branch: string | null; stock: number; min: number }[];
     total: number;
 }
 
@@ -94,7 +94,7 @@ interface Props {
     canBulkEdit: boolean;
     /** Task 275: the table's columns as the user saved them */
     columnPrefs: ColumnPrefs | null;
-    unified: { branches: Branch[]; rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
+    unified: { rows: { data: UnifiedRow[]; meta: Record<string, unknown> } } | null;
     /**
      * Task 270: the cards at the top of the screen, on the branch filter's scope —
      * ProductController::stats()
@@ -675,20 +675,23 @@ export default function ProductsIndex({
                         columns={[
                             { key: 'name', header: 'المنتج', cell: (row: UnifiedRow) => <span className="font-medium">{row.name}</span> },
                             { key: 'sku', header: 'SKU', cell: (row: UnifiedRow) => <span className="font-mono text-xs">{row.sku}</span> },
-                            ...unified.branches.map((b) => ({
-                                key: `b${b.id}`,
-                                header: b.name,
+                            {
+                                // Task 308: under each other, so more branches never widen the table.
+                                key: 'stocks',
+                                header: 'الكمية في الفروع',
                                 cell: (row: UnifiedRow) => (
-                                    <span
-                                        className={cn(
-                                            'font-semibold',
-                                            stockTone(row.stocks[b.id]?.stock ?? null, row.stocks[b.id]?.min ?? 0, stockWarningPct),
-                                        )}
-                                    >
-                                        {b.id in row.stocks ? formatQty(row.stocks[b.id].stock) : '—'}
-                                    </span>
+                                    <ul className="max-w-sm min-w-56 divide-y">
+                                        {row.stocks.map((s) => (
+                                            <li key={s.branchId} className="flex items-center justify-between gap-4 py-1">
+                                                <span className="text-muted-foreground text-sm">{s.branch ?? '—'}</span>
+                                                <span className={cn('font-semibold', stockTone(s.stock, s.min, stockWarningPct))}>
+                                                    {formatQty(s.stock)}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
                                 ),
-                            })),
+                            },
                             {
                                 key: 'total',
                                 header: 'الإجمالي',

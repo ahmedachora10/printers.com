@@ -100,16 +100,23 @@ export default function StockMovementsIndex({ items, products, types, filters }:
                 key: 'type',
                 header: 'النوع',
                 cell: (item) => (
-                    <Badge
-                        variant="outline"
-                        className={
-                            item.qty >= 0
-                                ? 'border-green-200 bg-green-50 text-green-700'
-                                : 'border-red-200 bg-red-50 text-red-700'
-                        }
-                    >
-                        {item.typeLabel}
-                    </Badge>
+                    <div className="flex flex-col items-start gap-1">
+                        <Badge
+                            variant="outline"
+                            className={
+                                item.qty >= 0
+                                    ? 'border-green-200 bg-green-50 text-green-700'
+                                    : 'border-red-200 bg-red-50 text-red-700'
+                            }
+                        >
+                            {item.typeLabel}
+                        </Badge>
+                        {item.transferBranch && (
+                            <span className="text-muted-foreground text-xs">
+                                {item.type === 'transfer_in' ? 'من' : 'إلى'}: {item.transferBranch}
+                            </span>
+                        )}
+                    </div>
                 ),
             },
             {

@@ -48,8 +48,8 @@ export default function RefundReviseDialog({
     const undo = revision.mode === 'undo';
     const value = Number(amount);
     const amountValid = value > 0 && value <= maxAmount;
-    const changed = value !== refund.amount || methodId !== String(refund.paymentMethodId ?? '') || date !== originalDate;
-    const needsReceipt = !refund.hasReceipt && paymentMethods.find((m) => String(m.id) === methodId)?.requiresAttachment === true;
+    const changed = value !== refund.amount || methodId !== String(refund.paymentMethodId ?? '') || date !== originalDate || receipts.length > 0;
+    const needsReceipt = refund.receipts.length === 0 && paymentMethods.find((m) => String(m.id) === methodId)?.requiresAttachment === true;
     const canSubmit =
         !processing &&
         reason.trim() !== '' &&
@@ -80,7 +80,7 @@ export default function RefundReviseDialog({
                     payment_method_id: methodId,
                     refund_date: date,
                     reason: reason.trim(),
-                    receipts: needsReceipt ? receipts : [],
+                    receipts,
                 },
                 options,
             );
@@ -150,7 +150,7 @@ export default function RefundReviseDialog({
                                 disabled={processing}
                             />
                         </div>
-                        {needsReceipt && <ReceiptField id="revise-receipt" onChange={setReceipts} disabled={processing} />}
+                        <ReceiptField id="revise-receipt" optional={!needsReceipt} onChange={setReceipts} disabled={processing} />
                     </>
                 )}
 

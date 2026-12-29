@@ -59,11 +59,12 @@ class StockTransferController extends Controller
             'statuses' => collect(StockTransferStatusEnum::cases())->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()])
                 ->prepend(['value' => 'open', 'label' => 'المعلّقة']),
             'masterName' => $request->filled('master') ? ProductMaster::query()->whereKey($request->integer('master'))->value('name') : null,
-            // The sending branch's items and availability — loaded when the requester picks it.
+            // The sending branch's items and availability — loaded when the requester picks it, and
+            // only those linked to the requester's branch (Task 302).
             'sourceProducts' => Inertia::optional(fn () => $fromBranch === null ? [] : Product::query()
                 ->where('branch_id', $fromBranch)
                 ->where('is_active', true)
-                ->whereNotNull('product_master_id')
+                ->whereIn('product_master_id', Product::query()->where('branch_id', $user->branchId)->select('product_master_id'))
                 ->orderBy('name')
                 ->get(['id', 'name', 'sku', 'current_stock', 'product_master_id'])
                 ->map(fn (Product $p) => ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'masterId' => $p->product_master_id, 'available' => (float) $p->current_stock])),

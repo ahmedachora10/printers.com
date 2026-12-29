@@ -106,23 +106,28 @@ it('lets a branch admin change only the branch price, not the shared data', func
     ])->assertForbidden();
 });
 
-it('lets a branch admin link an existing card to their branch only', function () {
+it('hides an unlinked card from the branch admin, who does not link it — the super admin does (task 302)', function () {
     $this->actingAs($this->superAdmin)
         ->post(route('inventory.products.store'), productPayload(['branch_ids' => [$this->otherBranch->id]]));
     $master = ProductMaster::sole();
+    $prices = ['cost_price' => 6, 'selling_price' => 18];
+    $seen = fn (int $count) => $this->actingAs($this->admin)->get(route('inventory.product-masters.index'))
+        ->assertInertia(fn ($page) => $page->count('masters.data', $count));
 
-    $this->actingAs($this->admin)
-        ->post(route('inventory.product-masters.link', $master), ['branch_ids' => [$this->otherBranch->id], 'cost_price' => 6, 'selling_price' => 18])
-        ->assertSessionHasNoErrors();
+    $seen(0);
+    $this->post(route('inventory.product-masters.link', $master), $prices)->assertForbidden();
+    $this->post(route('inventory.products.store'), productPayload())
+        ->assertSessionHasErrors(['name' => 'يوجد منتجٌ بهذا الاسم غير مربوط بفرعك — اطلب من مدير النظام ربطه.']);
 
+    $link = fn () => $this->actingAs($this->superAdmin)->post(route('inventory.product-masters.link', $master), ['branch_ids' => [$this->branch->id], ...$prices]);
+    $link()->assertSessionHasNoErrors();
     $row = Product::where('branch_id', $this->branch->id)->sole();
     expect($row->product_master_id)->toBe($master->id)
         ->and($row->sku)->toBe($master->sku)
         ->and((float) $row->selling_price)->toBe(18.0);
-
     // A second link for the same branch is refused.
-    $this->post(route('inventory.product-masters.link', $master), ['cost_price' => 6, 'selling_price' => 18])
-        ->assertSessionHasErrors('name');
+    $link()->assertSessionHasErrors('name');
+    $seen(1);
 });
 
 it('creates variants with their own SKU, linked where the parent is sold', function () {
@@ -364,7 +369,9 @@ it('shows one row per card with each branch stock and the total in the unified v
     $this->get(route('inventory.products.index', ['view' => 'unified']))
         ->assertInertia(fn ($page) => $page->count('unified.rows.data', 2)
             ->where('unified.rows.data.1.masterId', $paper)
-            ->where('unified.rows.data.1.stocks.'.$this->otherBranch->id, ['stock' => 30, 'min' => 0])
+            // Task 308: the linked branches alone, as a list.
+            ->where('unified.rows.data.1.stocks.1', ['branchId' => $this->otherBranch->id, 'branch' => $this->otherBranch->name, 'stock' => 30, 'min' => 0])
+            ->count('unified.rows.data.0.stocks', 1)
             ->count('unified.rows.data.1.stocks', 3)
             ->where('unified.rows.data.1.total', 100));
 
