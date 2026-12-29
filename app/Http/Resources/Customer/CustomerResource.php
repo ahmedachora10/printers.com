@@ -39,6 +39,8 @@ class CustomerResource extends JsonResource
                 'creditLimit' => $a->credit_limit,
                 'isActive' => $a->is_active,
             ])->values()),
+            // Only with the accounts loaded: the policy reads them, and would query per row otherwise.
+            'canEdit' => $summary !== null && $request->user()?->can('update', $this->resource) === true,
             'customerType' => [
                 'value' => $this->customer_type?->value,
                 'label' => $this->customer_type?->label(),

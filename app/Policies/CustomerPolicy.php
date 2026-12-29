@@ -63,6 +63,7 @@ class CustomerPolicy
         return $this->create($user) || $user->roleName->isAccountant();
     }
 
+    /** An employee edits individuals only: a corporate customer is the branch manager's (client decision, 29 December). */
     public function update(User $user, Customer $customer): bool
     {
         if ($user->roleName->isSuperAdmin()) {
@@ -70,7 +71,8 @@ class CustomerPolicy
         }
 
         return $this->inBranch($user, $customer)
-            && ($user->roleName->isBranchAdmin() || $user->roleName->isEmployee());
+            && ($user->roleName->isBranchAdmin()
+                || ($user->roleName->isEmployee() && $customer->customer_type !== CustomerTypeEnum::Corporate));
     }
 
     /**

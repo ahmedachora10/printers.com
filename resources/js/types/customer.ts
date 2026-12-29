@@ -32,6 +32,8 @@ export interface Customer {
     };
     notes: string | null;
     isActive: boolean;
+    /** An employee does not edit a corporate customer (CustomerPolicy::update) */
+    canEdit: boolean;
     createdAt: string;
     updatedAt: string;
 }

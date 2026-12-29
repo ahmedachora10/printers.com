@@ -504,7 +504,7 @@ class ServiceInvoiceController extends Controller
         // and a full error page in place of a field message is no help to them.
         if (! Gate::allows('updateFromInvoice', $customer)) {
             throw ValidationException::withMessages([
-                'full_name' => 'هذا العميل مرتبط بشركة أو مندوب — راجع المحاسب لتعديل بياناته.',
+                'full_name' => 'هذا العميل مرتبط بشركة أو مندوب — راجع مدير الفرع لتعديل بياناته.',
             ]);
         }
 

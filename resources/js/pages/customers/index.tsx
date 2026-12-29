@@ -240,10 +240,11 @@ export default function CustomersIndex({ items, stats, agents, branches, isSuper
                 header: 'الحالة',
                 cell: (item) => (
                     <button
+                        disabled={!item.canEdit}
                         onClick={() =>
                             router.patch(`/customers/${item.id}/toggle-status`, {}, { preserveScroll: true })
                         }
-                        className="cursor-pointer"
+                        className="enabled:cursor-pointer"
                     >
                         {item.isActive ? (
                             <Badge variant="outline" className="gap-1.5 border-green-200 bg-green-50 text-green-700">
@@ -270,9 +271,11 @@ export default function CustomersIndex({ items, stats, agents, branches, isSuper
                                 <Eye className="h-3.5 w-3.5" />
                             </Link>
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
-                            <Pencil className="h-3.5 w-3.5" />
-                        </Button>
+                        {item.canEdit && (
+                            <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
+                                <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                        )}
                         <Button
                             variant="outline"
                             size="sm"

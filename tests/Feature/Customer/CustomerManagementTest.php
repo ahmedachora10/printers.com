@@ -241,6 +241,30 @@ describe('Customer Management', function () {
         expect($customer->refresh()->full_name)->toBe('اسم مصحّح');
     });
 
+    it('keeps a corporate customer for the branch manager alone', function () {
+        $corporate = Customer::factory()->create([
+            'branch_id' => $this->branch->id, 'customer_type' => 'corporate', 'company_name' => 'شركة', 'full_name' => 'اسم قديم',
+        ]);
+        $data = ['full_name' => 'اسم جديد', 'phone' => $corporate->phone, 'customer_type' => 'corporate', 'company_name' => 'شركة'];
+        $canEdit = fn (bool $expected) => $this->get(route('customers.index', ['type' => 'corporate']))
+            ->assertInertia(fn ($page) => $page->has('items.data', 1)->where('items.data.0.canEdit', $expected));
+
+        $manager = auth()->user();
+        $employee = User::factory()->create(['branch_id' => $this->branch->id]);
+        $employee->addRole('employee');
+
+        $this->actingAs($employee);
+        $canEdit(false);
+        $this->put(route('customers.update', $corporate), $data)->assertForbidden();
+        $this->patch(route('customers.toggle-status', $corporate))->assertForbidden();
+        expect($corporate->refresh()->full_name)->toBe('اسم قديم');
+
+        $this->actingAs($manager);
+        $canEdit(true);
+        $this->put(route('customers.update', $corporate), $data)->assertRedirect();
+        expect($corporate->refresh()->full_name)->toBe('اسم جديد');
+    });
+
     // ── TOGGLE STATUS ──────────────────────────────────────────────
 
     it('toggles customer active status', function () {
