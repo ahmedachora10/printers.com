@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Enums\ProductPermissionEnum;
 use App\Enums\Roles;
 use App\Models\Permission;
 use App\Models\Role;
@@ -43,11 +42,6 @@ class RolesAndPermissionsSeeder extends Seeder
             ['name' => 'run-stock-reconciliation', 'display_name' => 'تسوية المخزون'],
             ['name' => 'manage-settings',          'display_name' => 'إدارة الإعدادات'],
         ];
-
-        // Task 312: what each products manager may be granted.
-        foreach (ProductPermissionEnum::cases() as $permission) {
-            $permissions[] = ['name' => $permission->value, 'display_name' => $permission->label()];
-        }
 
         foreach ($permissions as $data) {
             Permission::firstOrCreate(['name' => $data['name']], ['display_name' => $data['display_name']]);
@@ -131,13 +125,6 @@ class RolesAndPermissionsSeeder extends Seeder
                     'redeem-loyalty-points',
                     'manage-inventory',
                 ],
-            ],
-
-            // Task 312 — its permissions are granted to each user, not to the role.
-            Roles::PRODUCTS_MANAGER->value => [
-                'display_name' => 'مسؤول المنتجات',
-                'description' => 'منتجات الفرع، وما يمنحه مدير النظام من صلاحيات المخزون',
-                'permissions' => [],
             ],
 
             Roles::EMPLOYEE->value => [

@@ -15,10 +15,7 @@ class StockMovementPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts(ProductPermissionEnum::ADJUST_STOCK);
+        return $this->create($user) || $user->roleName->isAccountant();
     }
 
     /**
