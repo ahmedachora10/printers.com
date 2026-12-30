@@ -13,19 +13,12 @@ class PurchaseOrderPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts(ProductPermissionEnum::PURCHASING);
+        return $this->create($user) || $user->roleName->isAccountant();
     }
 
     public function view(User $user, PurchaseOrder $purchaseOrder): bool
     {
-        return ($user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts(ProductPermissionEnum::PURCHASING))
-            && ($user->roleName->isSuperAdmin() || $user->branch_id === $purchaseOrder->branch_id);
+        return $this->viewAny($user) && ($user->roleName->isSuperAdmin() || $user->branch_id === $purchaseOrder->branch_id);
     }
 
     public function create(User $user): bool
@@ -35,8 +28,7 @@ class PurchaseOrderPolicy
 
     public function update(User $user, PurchaseOrder $purchaseOrder): bool
     {
-        return ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::PURCHASING))
-            && ($user->roleName->isSuperAdmin() || $user->branch_id === $purchaseOrder->branch_id);
+        return $this->create($user) && ($user->roleName->isSuperAdmin() || $user->branch_id === $purchaseOrder->branch_id);
     }
 
     public function receive(User $user, PurchaseOrder $purchaseOrder): bool
@@ -46,7 +38,6 @@ class PurchaseOrderPolicy
 
     public function delete(User $user, PurchaseOrder $purchaseOrder): bool
     {
-        return ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::PURCHASING))
-            && ($user->roleName->isSuperAdmin() || $user->branch_id === $purchaseOrder->branch_id);
+        return $this->update($user, $purchaseOrder);
     }
 }

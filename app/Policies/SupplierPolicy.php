@@ -13,19 +13,12 @@ class SupplierPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts(ProductPermissionEnum::PURCHASING);
+        return $this->create($user) || $user->roleName->isAccountant();
     }
 
     public function view(User $user, Supplier $supplier): bool
     {
-        return ($user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts(ProductPermissionEnum::PURCHASING))
-            && ($user->roleName->isSuperAdmin() || $user->branch_id === $supplier->branch_id);
+        return $this->viewAny($user) && ($user->roleName->isSuperAdmin() || $user->branch_id === $supplier->branch_id);
     }
 
     public function create(User $user): bool
@@ -35,13 +28,11 @@ class SupplierPolicy
 
     public function update(User $user, Supplier $supplier): bool
     {
-        return ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::PURCHASING))
-            && ($user->roleName->isSuperAdmin() || $user->branch_id === $supplier->branch_id);
+        return $this->create($user) && ($user->roleName->isSuperAdmin() || $user->branch_id === $supplier->branch_id);
     }
 
     public function delete(User $user, Supplier $supplier): bool
     {
-        return ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::PURCHASING))
-            && ($user->roleName->isSuperAdmin() || $user->branch_id === $supplier->branch_id);
+        return $this->update($user, $supplier);
     }
 }

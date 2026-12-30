@@ -13,19 +13,12 @@ class StockReconciliationPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts(ProductPermissionEnum::RECONCILE);
+        return $this->create($user) || $user->roleName->isAccountant();
     }
 
     public function view(User $user, StockReconciliation $reconciliation): bool
     {
-        return ($user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts(ProductPermissionEnum::RECONCILE))
-            && ($user->roleName->isSuperAdmin() || $user->branchId === $reconciliation->branch_id);
+        return $this->viewAny($user) && ($user->roleName->isSuperAdmin() || $user->branchId === $reconciliation->branch_id);
     }
 
     public function create(User $user): bool
@@ -35,8 +28,7 @@ class StockReconciliationPolicy
 
     public function update(User $user, StockReconciliation $reconciliation): bool
     {
-        return ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts(ProductPermissionEnum::RECONCILE))
-            && ($user->roleName->isSuperAdmin() || $user->branchId === $reconciliation->branch_id);
+        return $this->create($user) && ($user->roleName->isSuperAdmin() || $user->branchId === $reconciliation->branch_id);
     }
 
     public function complete(User $user, StockReconciliation $reconciliation): bool

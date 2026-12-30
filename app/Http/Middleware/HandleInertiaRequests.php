@@ -351,10 +351,9 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'المنتجات',
                 'url' => route('inventory.products.index'),
-                'manager' => null,
                 'icon' => 'Package',
                 'group' => 'inventory',
-                'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN],
+                'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::PRODUCTS_MANAGER],
             ],
             [
                 // Answers 10 December: the product card shared between branches.
@@ -611,10 +610,9 @@ class HandleInertiaRequests extends Middleware
             [
                 'title' => 'الإشعارات',
                 'url' => route('notifications.index'),
-                'manager' => null,
                 'icon' => 'Bell',
                 'group' => 'admin',
-                'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT, Roles::EMPLOYEE, Roles::AGENT],
+                'role' => [Roles::SUPER_ADMIN, Roles::BRANCH_ADMIN, Roles::ACCOUNTANT, Roles::EMPLOYEE, Roles::AGENT, Roles::PRODUCTS_MANAGER],
             ],
             [
                 'title' => 'الاعدادات',
@@ -644,8 +642,8 @@ class HandleInertiaRequests extends Middleware
             fn ($item) => array_diff_key($item, ['role' => null, 'manager' => null, 'group' => null]) + ['group' => $item['group']],
             array_filter($items, fn ($item) => in_array($userRole, $item['role'])
                 || ($isAgent && in_array(Roles::AGENT, $item['role']))
-                // Task 312: `manager` = the permission a products manager needs for it, null = none.
-                || (array_key_exists('manager', $item) && $request->user()->managesProducts($item['manager'])))
+                // Task 312: `manager` = the permission a products manager needs for it.
+                || (isset($item['manager']) && $request->user()->managesProducts($item['manager'])))
         );
 
         // Bucket into the defined group order, dropping empty groups.

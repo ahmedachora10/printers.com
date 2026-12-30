@@ -12,19 +12,12 @@ class ProductPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts();
+        return $this->create($user) || $user->roleName->isAccountant();
     }
 
     public function view(User $user, Product $product): bool
     {
-        return ($user->roleName->isSuperAdmin()
-            || $user->roleName->isBranchAdmin()
-            || $user->roleName->isAccountant()
-            || $user->managesProducts())
-            && ($user->roleName->isSuperAdmin() || $user->branch_id === $product->branch_id);
+        return $this->viewAny($user) && ($user->roleName->isSuperAdmin() || $user->branch_id === $product->branch_id);
     }
 
     public function create(User $user): bool
@@ -34,8 +27,7 @@ class ProductPolicy
 
     public function update(User $user, Product $product): bool
     {
-        return ($user->roleName->isSuperAdmin() || $user->roleName->isBranchAdmin() || $user->managesProducts())
-            && ($user->roleName->isSuperAdmin() || $user->branch_id === $product->branch_id);
+        return $this->create($user) && ($user->roleName->isSuperAdmin() || $user->branch_id === $product->branch_id);
     }
 
     public function delete(User $user, Product $product): bool
