@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\User;
 use App\Notifications\DeployUnlockAttemptsNotification;
 use App\Support\DeployAccess;
@@ -41,7 +42,7 @@ it('يُخفي الشاشة ما لم تُرفع رايتها ولو كان ال
 });
 
 it('يعرض نموذج المفتاح لمن ليس سوبر أدمن', function () {
-    $employee = User::factory()->create();
+    $employee = User::factory()->create(['branch_id' => Branch::factory()]);
     $employee->addRole('employee');
 
     $this->actingAs($employee)
@@ -75,7 +76,7 @@ it('لا يفتح بمفتاحٍ فارغ حين لا مفتاح مضبوطاً 
 
     // Whoever is logged in with an account is told that the server has no key, as that is
     // diagnosis, not reconnaissance.
-    $employee = User::factory()->create();
+    $employee = User::factory()->create(['branch_id' => Branch::factory()]);
     $employee->addRole('employee');
 
     $this->actingAs($employee)

@@ -41,7 +41,7 @@ describe('BranchService Management', function () {
     });
 
     it('prevents employee from viewing branch services index', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -130,7 +130,7 @@ describe('BranchService Management', function () {
     });
 
     it('prevents employee from attaching a branch service', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 

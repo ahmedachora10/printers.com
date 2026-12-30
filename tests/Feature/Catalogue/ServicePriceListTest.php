@@ -32,6 +32,7 @@ describe('Service price list', function () {
     it('is open to accountants, branch admins and super admins too', function (string $role) {
         $user = User::factory()->create(['branch_id' => $this->branch->id]);
         $user->addRole($role);
+        $this->branch->update(['owner_id' => $user->id]);
 
         $this->actingAs($user)
             ->get(route('services.price-list'))

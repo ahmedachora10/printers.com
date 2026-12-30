@@ -29,7 +29,7 @@ describe('Branch Management', function () {
     });
 
     it('prevents non-super-admin from viewing branch list', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -134,6 +134,7 @@ describe('Branch Management', function () {
     it('prevents branch-admin from creating branches', function () {
         $branchAdmin = User::factory()->create();
         $branchAdmin->addRole('branch-admin');
+        Branch::factory()->create(['owner_id' => $branchAdmin->id]);
         $this->actingAs($branchAdmin);
 
         $this->post(route('branches.store'), [
@@ -192,7 +193,7 @@ describe('Branch Management', function () {
     });
 
     it('prevents accountant from updating branches', function () {
-        $accountant = User::factory()->create();
+        $accountant = User::factory()->create(['branch_id' => Branch::factory()]);
         $accountant->addRole('accountant');
         $this->actingAs($accountant);
 
@@ -203,7 +204,7 @@ describe('Branch Management', function () {
     });
 
     it('prevents employee from deleting branches', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 

@@ -42,7 +42,7 @@ describe('ProductCategory Management', function () {
     });
 
     it('prevents employee from viewing product category list', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -187,7 +187,7 @@ describe('ProductCategory Management', function () {
     // ── AUTHORIZATION ──────────────────────────────────────────────
 
     it('prevents accountant from creating product categories', function () {
-        $accountant = User::factory()->create();
+        $accountant = User::factory()->create(['branch_id' => Branch::factory()]);
         $accountant->addRole('accountant');
         $this->actingAs($accountant);
 

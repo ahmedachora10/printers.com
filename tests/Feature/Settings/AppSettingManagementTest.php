@@ -35,7 +35,7 @@ describe('AppSetting Management', function () {
     });
 
     it('prevents employee from viewing settings page', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 

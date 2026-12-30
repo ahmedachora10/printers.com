@@ -141,5 +141,6 @@ it('builds the queued ZIP and serves it to its owner only, through the bell link
 
     $otherAdmin = User::factory()->create(['branch_id' => $this->otherBranch->id]);
     $otherAdmin->addRole(Roles::BRANCH_ADMIN->value);
+    $this->otherBranch->update(['owner_id' => $otherAdmin->id]);
     $this->actingAs($otherAdmin)->get($url)->assertNotFound();
 });

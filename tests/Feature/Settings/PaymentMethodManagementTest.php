@@ -237,7 +237,7 @@ describe('PaymentMethod Management', function () {
     });
 
     it('prevents employee from creating payment methods', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 

@@ -143,7 +143,7 @@ describe('Daily Report', function () {
 
         $this->actingAs($unassigned)
             ->get(route('reports.daily'))
-            ->assertForbidden();
+            ->assertRedirect(route('login'));
     });
 
     it('forbids an employee from viewing the report', function () {

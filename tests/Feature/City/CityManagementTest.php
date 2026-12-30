@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\City;
 use App\Models\User;
 
@@ -26,7 +27,7 @@ describe('City Management', function () {
     });
 
     it('prevents non-super-admin from viewing city list', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -101,6 +102,7 @@ describe('City Management', function () {
         City::factory()->create(['name' => 'الرياض']);
         $branchAdmin = User::factory()->create();
         $branchAdmin->addRole('branch-admin');
+        Branch::factory()->create(['owner_id' => $branchAdmin->id]);
         $this->actingAs($branchAdmin);
 
         $this->post(route('cities.store'), ['name' => 'تبوك'])->assertSessionHasNoErrors()->assertRedirect();
@@ -115,7 +117,7 @@ describe('City Management', function () {
     });
 
     it('prevents accountant from updating cities', function () {
-        $accountant = User::factory()->create();
+        $accountant = User::factory()->create(['branch_id' => Branch::factory()]);
         $accountant->addRole('accountant');
         $this->actingAs($accountant);
 

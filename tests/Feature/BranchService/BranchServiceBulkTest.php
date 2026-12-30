@@ -100,6 +100,7 @@ it('detaches the selected branches in one go', function () {
 it('is closed to branch admins', function () {
     $admin = User::factory()->create();
     $admin->addRole('branch-admin');
+    Branch::factory()->create(['owner_id' => $admin->id]);
 
     $this->actingAs($admin)
         ->post(route('service-templates.branches.bulk-upsert', $this->template), bulkPayload())

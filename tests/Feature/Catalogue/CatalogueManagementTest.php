@@ -1,6 +1,7 @@
 <?php
 
 use App\Exports\CatalogueExport;
+use App\Models\Branch;
 use App\Models\CatalogCategory;
 use App\Models\CatalogPrice;
 use App\Models\CatalogSubcategory;
@@ -69,7 +70,7 @@ describe('Catalogue CRUD (M20)', function () {
     });
 
     it('prevents non-super-admin from viewing the categories index', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -168,7 +169,7 @@ describe('Full catalogue export/import (M20)', function () {
     });
 
     it('prevents non-super-admin from exporting', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 

@@ -32,7 +32,7 @@ describe('ServiceTemplate Management', function () {
     });
 
     it('prevents non-super-admin from viewing service templates', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -87,7 +87,7 @@ describe('ServiceTemplate Management', function () {
         $this->post(route('service-templates.store'), [
             'name' => 'تصميم',
             'is_active' => true,
-        ])->assertForbidden();
+        ])->assertRedirect(route('login'));
 
         $this->assertDatabaseMissing('service_templates', ['name' => 'تصميم']);
     });
@@ -133,7 +133,7 @@ describe('ServiceTemplate Management', function () {
 
     it('prevents employee from updating service templates', function () {
         $template = ServiceTemplate::factory()->create();
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -190,7 +190,7 @@ describe('ServiceTemplate Management', function () {
 
     it('prevents employee from deleting service templates', function () {
         $template = ServiceTemplate::factory()->create();
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 

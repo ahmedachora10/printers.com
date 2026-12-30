@@ -207,3 +207,28 @@ it('shares the subscription with branch users and not with the super-admin', fun
     $this->actingAs($this->superAdmin)->get(route('dashboard'))
         ->assertInertia(fn ($page) => $page->where('auth.branch', null));
 });
+
+// Lists read a null branch as "every branch", so staff without one are locked out entirely.
+it('locks out staff who have no branch', function (string $role) {
+    $user = User::factory()->create(['branch_id' => null]);
+    $user->addRole($role);
+
+    $this->post('/login', ['username' => $user->username, 'password' => 'password'])->assertSessionHasErrors('username');
+    $this->assertGuest();
+
+    $this->actingAs($user)->get(route('refunds.index'))->assertRedirect(route('login'));
+    $this->assertGuest();
+})->with(['branch-admin', 'accountant', 'employee', 'auditor', 'products-manager']);
+
+it('locks out a manager whose branch moved to another owner', function () {
+    $this->branch->update(['owner_id' => User::factory()->create()->id]);
+
+    $this->actingAs($this->branchAdmin->fresh())->get(route('refunds.index'))->assertRedirect(route('login'));
+});
+
+it('still admits a super admin and an agent without a branch', function (string $role) {
+    $user = User::factory()->create(['branch_id' => null]);
+    $user->addRole($role);
+
+    expect($user->accessDeniedReason())->toBeNull();
+})->with(['super-admin', 'agent']);

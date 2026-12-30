@@ -126,7 +126,7 @@ describe('Branch profile self-service', function () {
             'name' => 'محاولة',
             'city_id' => $this->branch->city_id,
             'vat_rate_override' => 15,
-        ])->assertForbidden();
+        ])->assertRedirect(route('login'));
 
         expect($this->branch->refresh()->name)->toBe('فرع الرياض');
     });

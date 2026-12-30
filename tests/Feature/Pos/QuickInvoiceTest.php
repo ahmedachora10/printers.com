@@ -109,6 +109,7 @@ describe('Quick invoice', function () {
     it('is the employee screen only', function () {
         $admin = User::factory()->create(['branch_id' => $this->branch->id]);
         $admin->addRole(Roles::BRANCH_ADMIN->value);
+        $this->branch->update(['owner_id' => $admin->id]);
 
         $this->actingAs($admin)->get(route('pos.service.quick'))->assertForbidden();
     });

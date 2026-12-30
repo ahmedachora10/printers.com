@@ -283,6 +283,7 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
      * login request and EnsureUserIsActive (task 15). Task 228 adds the branch:
      * a frozen branch (`branches.is_active` off) locks out all of its users.
      * Agents span several branches, so their home branch does not lock them.
+     * Staff with no branch at all are locked out until they are given one.
      */
     public function accessDeniedReason(): ?string
     {
@@ -292,6 +293,11 @@ class User extends Authenticatable implements HasMedia, LaratrustUser
 
         if (! $this->roleName?->isAgent() && $this->workBranch()?->is_active === false) {
             return 'هذا الفرع مجمَّد، راجع الإدارة';
+        }
+
+        // Lists read a null branch as "every branch", so staff without one must not get in.
+        if ($this->roleName !== null && ! $this->roleName->isSuperAdmin() && ! $this->roleName->isAgent() && $this->branchId === null) {
+            return 'حسابك غير مرتبط بفرع، راجع الإدارة';
         }
 
         return null;

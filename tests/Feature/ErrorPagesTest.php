@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,7 +14,7 @@ describe('Error Pages', function () {
     });
 
     it('renders the errors/403 Inertia page when authorization fails', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -23,7 +24,7 @@ describe('Error Pages', function () {
     });
 
     it('renders the errors/403 Inertia page when Laratrust role middleware aborts', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -35,7 +36,7 @@ describe('Error Pages', function () {
     });
 
     it('returns a 403 JSON payload for API requests', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
         $this->actingAs($employee);
 
@@ -56,6 +57,7 @@ describe('Error Pages', function () {
     it('shares the usual Inertia props on the 404 page of an unknown route', function () {
         $user = User::factory()->create();
         $user->addRole('branch-admin');
+        Branch::factory()->create(['owner_id' => $user->id]);
 
         $this->actingAs($user)
             ->get('/this-route-does-not-exist')

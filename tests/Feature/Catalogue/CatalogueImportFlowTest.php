@@ -184,7 +184,7 @@ describe('full catalogue import', function () {
     });
 
     it('keeps the import behind the create permission', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole('employee');
 
         $this->actingAs($employee)

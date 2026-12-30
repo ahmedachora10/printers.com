@@ -88,7 +88,7 @@ describe('Service template ordering', function () {
     });
 
     it('keeps employees away from reordering', function () {
-        $employee = User::factory()->create();
+        $employee = User::factory()->create(['branch_id' => Branch::factory()]);
         $employee->addRole(Roles::EMPLOYEE->value);
 
         $this->actingAs($employee)
