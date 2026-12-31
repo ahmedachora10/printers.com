@@ -11,7 +11,6 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
-use App\Models\UserService;
 use App\Support\ArabicName;
 use App\Support\Import\ImportReport;
 use Illuminate\Support\Collection;
@@ -72,9 +71,9 @@ class ProductsImport implements ToCollection, WithHeadingRow
 
     public const STOCK = ['المخزون الحالي', 'المخزون', 'current_stock'];
 
-    public const POS_SALE = ['تفعيل البيع في نقطة البيع', 'تفعيل البيع في نقط البيع', 'sell_in_pos'];
+    public const POS_SALE = ['تفعيل البيع في نقطة البيع', 'تفعيل البيع في نقط البيع'];
 
-    public const POS_COMMISSION = ['عمولة الموظفين %', 'عمولة الموظفين', 'عمولة الموظف', 'commission_pct'];
+    public const POS_COMMISSION = ['عمولة الموظفين %', 'عمولة الموظف'];
 
     public readonly ImportReport $report;
 
@@ -378,11 +377,11 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $onSale = $product->isSoldInPos();
         $enable = $this->hasColumn($row, self::POS_SALE) ? $this->bool($row, self::POS_SALE, false) : $onSale;
 
-        if (! $enable) {
-            if (! $onSale) {
-                return null;
-            }
+        if (! $enable && ! $onSale) {
+            return null;
+        }
 
+        if (! $enable) {
             $sell->stop($product);
             $this->report->count('posStopped');
 
@@ -393,12 +392,11 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $tooSmall = $commission > 0 && $commission < 1 ? "العمولة {$commission}% أقل من 1% — اكتب 15 وليس 15%" : null;
 
         if (! $onSale) {
-            $stopped = $product->branchService;
             $sell->handle($product, $commission);
 
             // handle() keeps the earlier rates when none is given; an empty cell asks for the base.
-            if ($stopped !== null && $commission === null && $this->hasColumn($row, self::POS_COMMISSION)) {
-                $sell->setCommission($stopped, null);
+            if ($commission === null && $this->hasColumn($row, self::POS_COMMISSION)) {
+                $sell->setCommission($product->branchService()->first(), null);
             }
             $this->report->count('posEnabled');
 
@@ -410,9 +408,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $changed = match (true) {
             ! $this->hasColumn($row, self::POS_COMMISSION) => false,
             $commission === null => $stored > 0,
-            // Stored zero also stands for "base commissions", so a typed zero looks at the rows.
-            $commission === 0.0 && $stored === 0.0 => UserService::where('branch_service_id', $service->id)
-                ->where(fn ($q) => $q->where('commission_override_pct', '>', 0)->orWhere('commission_amount', '>', 0))->exists(),
+            // Always written: a stored zero also stands for "base commissions".
+            $commission === 0.0 => true,
             default => round($commission, 2) !== $stored,
         };
 
