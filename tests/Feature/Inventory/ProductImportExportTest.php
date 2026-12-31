@@ -6,11 +6,13 @@ use App\Enums\StockMovementTypeEnum;
 use App\Exports\ProductCategoriesExport;
 use App\Exports\ProductsExport;
 use App\Models\Branch;
+use App\Models\BranchService;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductUnit;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Models\UserService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -466,6 +468,87 @@ describe('products', function () {
 
             expect($response->json('skipped.0.reason'))->toContain('محذوف')
                 ->and($product->refresh()->sku)->toBe('33');
+        });
+    });
+
+    describe('selling in the POS and its commission from the sheet', function () {
+        beforeEach(function () {
+            $this->employee = User::factory()->create(['branch_id' => $this->branch->id, 'base_commission_pct' => 30]);
+            $this->employee->addRole(Roles::EMPLOYEE->value);
+
+            $this->row = fn (mixed $sell, mixed $pct) => ['SKU-POS', 'ورق', 'قرطاسية', 'قطعة', '12.00', '18.00', '5', '', 'بالقطعة', '', '', 1, '', '', $sell, $pct];
+            $this->importRow = fn (mixed $sell, mixed $pct) => $this->post(route('inventory.products.import'), [
+                'file' => exportedProductsSheet([($this->row)($sell, $pct)]),
+            ])->assertOk();
+            $this->rate = fn () => (float) UserService::where('user_id', $this->employee->id)->value('commission_override_pct');
+            $this->onSale = fn () => Product::firstWhere('sku', 'SKU-POS')->isSoldInPos();
+        });
+
+        it('enables a new product with the typed rate, or the base one when empty', function (mixed $pct, float $expected) {
+            ($this->importRow)(1, $pct);
+
+            expect(($this->onSale)())->toBeTrue()->and(($this->rate)())->toBe($expected);
+        })->with([['10', 10.0], ['', 30.0]]);
+
+        it('leaves a new product off sale when the cell is empty', function () {
+            ($this->importRow)('', '10');
+
+            expect(BranchService::count())->toBe(0);
+        });
+
+        it('stops on an empty cell and comes back with the base commission', function () {
+            ($this->importRow)(1, '10');
+            $response = ($this->importRow)('', '10');
+
+            expect(($this->onSale)())->toBeFalse()
+                ->and($response->json('warnings.0.reason'))->toContain('يتوقف بيعه');
+
+            ($this->importRow)(1, '');
+
+            expect(($this->onSale)())->toBeTrue()
+                ->and(($this->rate)())->toBe(30.0)
+                ->and(BranchService::count())->toBe(1);
+        });
+
+        it('replaces custom rates only when the rate in the file changed', function () {
+            ($this->importRow)(1, '10');
+            UserService::query()->update(['commission_override_pct' => 22, 'commission_amount' => 3]);
+
+            ($this->importRow)(1, '10');
+            expect(($this->rate)())->toBe(22.0);
+
+            ($this->importRow)(1, '15');
+            expect(($this->rate)())->toBe(15.0)
+                ->and(UserService::sole()->commission_amount)->toBeNull();
+
+            ($this->importRow)(1, '');
+            expect(($this->rate)())->toBe(30.0);
+
+            ($this->importRow)(1, '0');
+            expect(($this->rate)())->toBe(0.0);
+        });
+
+        it('changes nothing when its own export is imported back, or an older file without the columns', function () {
+            ($this->importRow)(1, '10');
+            UserService::query()->update(['commission_override_pct' => 22]);
+            $row = (new ProductsExport($this->branch->id))->collection()->first();
+            expect(array_slice($row, -2))->toBe([1, 10.0]);
+
+            foreach ([exportedProductsSheet([$row]), importedSheet(array_slice((new ProductsExport)->headings(), 0, 14), [array_slice($row, 0, 14)], 'old.xlsx')] as $file) {
+                $response = $this->post(route('inventory.products.import'), ['file' => $file])->assertOk();
+
+                expect($response->json('warnings'))->toBe([])
+                    ->and(($this->onSale)())->toBeTrue()
+                    ->and(($this->rate)())->toBe(22.0);
+            }
+        });
+
+        it('refuses a rate that is not between 0 and 100, and previews without writing', function () {
+            expect(($this->importRow)(1, '120')->json('skipped.0.reason'))->toContain('عمولة الموظفين');
+
+            $this->post(route('inventory.products.import.preview'), ['file' => exportedProductsSheet([($this->row)(1, '10')])])->assertOk();
+
+            expect(Product::count())->toBe(0)->and(BranchService::count())->toBe(0);
         });
     });
 

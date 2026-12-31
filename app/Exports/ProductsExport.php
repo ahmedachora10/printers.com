@@ -45,6 +45,8 @@ class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
             'نشط',
             'الفرع',
             'المخزون الحالي',
+            'تفعيل البيع في نقطة البيع',
+            'عمولة الموظفين %',
         ];
     }
 
@@ -52,7 +54,7 @@ class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
     public function collection(): Collection
     {
         return Product::query()
-            ->with(['category:id,name', 'unit:id,name', 'purchaseUnit:id,name', 'branch:id,name'])
+            ->with(['category:id,name', 'unit:id,name', 'purchaseUnit:id,name', 'branch:id,name', 'branchService'])
             ->when($this->branchId, fn ($q) => $q->where('branch_id', $this->branchId))
             ->filteredBy($this->filters)
             ->orderBy('name')
@@ -72,6 +74,9 @@ class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
                 $product->is_active ? 1 : 0,
                 $product->branch?->name,
                 number_format((float) $product->current_stock, 2, '.', ''),
+                $product->isSoldInPos() ? 1 : 0,
+                // Empty = each employee's base commission, which is stored as zero.
+                (float) $product->branchService?->base_commission_pct ?: null,
             ]);
     }
 
