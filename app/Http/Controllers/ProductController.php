@@ -408,7 +408,7 @@ class ProductController extends Controller
 
         return Excel::download(
             new ImportTemplateExport((new ProductsExport)->headings(), [
-                ['P-000001', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '18.00', '10', '', 'بالقطعة', 'كرتون', '12', 1, '', '50'],
+                ['P-000001', 'ورق A4', 'قرطاسية', 'قطعة', '12.00', '18.00', '10', '', 'بالقطعة', 'كرتون', '12', 1, '', '50', 1, '10'],
             ]),
             'products-template.xlsx',
         );

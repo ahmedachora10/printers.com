@@ -49,7 +49,7 @@ class ProductResource extends JsonResource
             'barcode' => $this->barcode,
             'isActive' => $this->is_active,
             // Also sold from the employee screen as a service (SellProductAsServiceAction).
-            'soldAsService' => $this->whenLoaded('branchService', fn () => $this->branchService !== null && $this->branchService->product_sale_stopped_at === null, false),
+            'soldAsService' => $this->whenLoaded('branchService', fn () => $this->isSoldInPos(), false),
             // The previous commission rate fills the dialog when converting again after stopping
             // it.
             'serviceCommissionPct' => $this->whenLoaded('branchService', fn () => $this->branchService ? (float) $this->branchService->base_commission_pct : null),

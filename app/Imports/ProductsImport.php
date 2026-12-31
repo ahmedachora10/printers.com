@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Actions\Product\SellProductAsServiceAction;
 use App\Actions\StockMovement\RecordStockMovementAction;
 use App\Enums\ServicePricingTypeEnum;
 use App\Enums\StockMovementTypeEnum;
@@ -10,6 +11,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
+use App\Models\UserService;
 use App\Support\ArabicName;
 use App\Support\Import\ImportReport;
 use Illuminate\Support\Collection;
@@ -70,6 +72,10 @@ class ProductsImport implements ToCollection, WithHeadingRow
 
     public const STOCK = ['المخزون الحالي', 'المخزون', 'current_stock'];
 
+    public const POS_SALE = ['تفعيل البيع في نقطة البيع', 'تفعيل البيع في نقط البيع', 'sell_in_pos'];
+
+    public const POS_COMMISSION = ['عمولة الموظفين %', 'عمولة الموظفين', 'عمولة الموظف', 'commission_pct'];
+
     public readonly ImportReport $report;
 
     /** @var array<string, int|null> */
@@ -91,6 +97,9 @@ class ProductsImport implements ToCollection, WithHeadingRow
             ->declareCounter('productsUpdated', 'منتجات محدَّثة', 'info')
             ->declareCounter('skuChanged', 'رموز محدَّثة', 'info')
             ->declareCounter('stockOpened', 'أرصدة افتتاحية', 'success')
+            ->declareCounter('posEnabled', 'فُعّل بيعها في نقطة البيع', 'success')
+            ->declareCounter('posStopped', 'أُوقف بيعها في نقطة البيع', 'warning')
+            ->declareCounter('commissionChanged', 'عمولات محدَّثة', 'info')
             ->declareCounter('stockIgnored', 'كميات لم تُستورد', 'warning')
             ->declareCounter('skipped', 'صفوف متجاهَلة', 'warning');
     }
@@ -251,6 +260,14 @@ class ProductsImport implements ToCollection, WithHeadingRow
             return;
         }
 
+        $commission = $this->money($row, self::POS_COMMISSION);
+
+        if ($commission === false || $commission < 0 || $commission > 100) {
+            $this->skip($row, $number, $label, 'عمولة الموظفين يجب أن تكون رقماً بين 0 و100');
+
+            return;
+        }
+
         // Only after every check passed, so a skipped row leaves no changed SKU behind. The card
         // writes it on the row of every branch, and a branch without a row finds the card by it.
         if ($recoded !== null) {
@@ -290,7 +307,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $this->writtenCards[(int) $product->product_master_id] = $number;
 
         $this->report->count($existed ? 'productsUpdated' : 'productsCreated');
-        $notes = array_filter([$nameNote, $this->openStock($product, $stock)]);
+        $notes = array_filter([$nameNote, $this->openStock($product, $stock), $this->applyPosSale($product, $row, $commission)]);
         $this->report->row($number, $label, $existed ? 'update' : 'create', $notes === [] ? null : implode(' — ', $notes));
     }
 
@@ -345,6 +362,68 @@ class ProductsImport implements ToCollection, WithHeadingRow
         return $hasMovements
             ? "كمية الملف {$stock} لم تُؤخذ: للمنتج حركات سابقة ورصيده {$balance}، ويُعدَّل من جرد المخزون"
             : "كمية الملف سالبة ({$stock}) ولم تُؤخذ: أدخل الكمية الصحيحة من جرد المخزون";
+    }
+
+    /**
+     * Selling in the POS and its commission. An empty cell means "not on sale" and "each employee's
+     * base commission"; a file without the column (an older one) changes nothing. A rate equal to
+     * the stored one leaves the employees' custom rates alone, so an untouched export is harmless.
+     *
+     * @param  Collection<string, mixed>  $row
+     * @return string|null what the preview should point out
+     */
+    private function applyPosSale(Product $product, Collection $row, ?float $commission): ?string
+    {
+        $sell = app(SellProductAsServiceAction::class);
+        $onSale = $product->isSoldInPos();
+        $enable = $this->hasColumn($row, self::POS_SALE) ? $this->bool($row, self::POS_SALE, false) : $onSale;
+
+        if (! $enable) {
+            if (! $onSale) {
+                return null;
+            }
+
+            $sell->stop($product);
+            $this->report->count('posStopped');
+
+            return 'يتوقف بيعه في نقطة البيع';
+        }
+
+        // Excel turns a typed "15%" into 0.15.
+        $tooSmall = $commission > 0 && $commission < 1 ? "العمولة {$commission}% أقل من 1% — اكتب 15 وليس 15%" : null;
+
+        if (! $onSale) {
+            $stopped = $product->branchService;
+            $sell->handle($product, $commission);
+
+            // handle() keeps the earlier rates when none is given; an empty cell asks for the base.
+            if ($stopped !== null && $commission === null && $this->hasColumn($row, self::POS_COMMISSION)) {
+                $sell->setCommission($stopped, null);
+            }
+            $this->report->count('posEnabled');
+
+            return $tooSmall;
+        }
+
+        $service = $product->branchService;
+        $stored = (float) $service->base_commission_pct;
+        $changed = match (true) {
+            ! $this->hasColumn($row, self::POS_COMMISSION) => false,
+            $commission === null => $stored > 0,
+            // Stored zero also stands for "base commissions", so a typed zero looks at the rows.
+            $commission === 0.0 && $stored === 0.0 => UserService::where('branch_service_id', $service->id)
+                ->where(fn ($q) => $q->where('commission_override_pct', '>', 0)->orWhere('commission_amount', '>', 0))->exists(),
+            default => round($commission, 2) !== $stored,
+        };
+
+        if (! $changed) {
+            return null;
+        }
+
+        $sell->setCommission($service, $commission);
+        $this->report->count('commissionChanged');
+
+        return $tooSmall ?? 'تتغيّر عمولة كل الموظفين إلى '.($commission === null ? 'العمولة الأساسية' : "{$commission}%");
     }
 
     /**

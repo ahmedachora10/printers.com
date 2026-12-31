@@ -53,10 +53,9 @@ class SellProductAsServiceAction
                     'base_commission_pct' => $commissionPct ?? 0,
                     ...$this->mirrored($product),
                 ]);
-                if ($commissionPct !== null) {
-                    UserService::where('branch_service_id', $existing->id)->update(['commission_override_pct' => $commissionPct]);
-                }
-                $this->seedCommissions->handle($existing, $commissionPct);
+                $commissionPct !== null
+                    ? $this->setCommission($existing, $commissionPct)
+                    : $this->seedCommissions->handle($existing);
 
                 return $existing;
             }
@@ -84,6 +83,25 @@ class SellProductAsServiceAction
             ]);
 
             return $branchService;
+        });
+    }
+
+    /**
+     * One commission for every employee, replacing the custom ones (a fixed amount too, since it
+     * would win over the rate): the given rate, or each employee's base commission when null.
+     */
+    public function setCommission(BranchService $branchService, ?float $pct): void
+    {
+        DB::transaction(function () use ($branchService, $pct): void {
+            $branchService->update(['base_commission_pct' => $pct ?? 0]);
+
+            UserService::where('branch_service_id', $branchService->id)->with('user:id,base_commission_pct')->get()
+                ->each(fn (UserService $row) => $row->update([
+                    'commission_override_pct' => $pct ?? $row->user?->base_commission_pct ?? 0,
+                    'commission_amount' => null,
+                ]));
+
+            $this->seedCommissions->handle($branchService, $pct);
         });
     }
 

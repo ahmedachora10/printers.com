@@ -40,11 +40,10 @@ class BulkUpdateProductsAction
      */
     private function togglePosSale(Collection $products, bool $enable, int|float|string|null $commissionPct, bool $commit): array
     {
-        $onSale = fn (Product $p) => $p->branchService !== null && $p->branchService->product_sale_stopped_at === null;
         $pct = $commissionPct === null ? null : (float) $commissionPct;
 
         return $products->loadMissing('branchService')
-            ->reject(fn (Product $p) => $onSale($p) === $enable)
+            ->reject(fn (Product $p) => $p->isSoldInPos() === $enable)
             ->map(function (Product $p) use ($enable, $pct, $commit) {
                 $after = 'غير مفعّل';
                 if ($enable) {

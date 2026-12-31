@@ -192,6 +192,12 @@ class Product extends Model
         return $this->hasOne(BranchService::class);
     }
 
+    /** On sale in the employee POS: linked to a service that was not stopped. */
+    public function isSoldInPos(): bool
+    {
+        return $this->branchService !== null && $this->branchService->product_sale_stopped_at === null;
+    }
+
     /** @return HasMany<StockMovement, $this> */
     public function stockMovements(): HasMany
     {
