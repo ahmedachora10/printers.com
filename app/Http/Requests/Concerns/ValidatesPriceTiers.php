@@ -54,11 +54,7 @@ trait ValidatesPriceTiers
         }
 
         foreach ($tiers as $i => $tier) {
-            $low = $tier['min_price'] ?? ($min > 0 ? $min : null);
-            $high = $tier['max_price'] ?? ($max > 0 ? $max : null);
-            $price = (float) $tier['price'];
-
-            if (($low !== null && $price < $low) || ($high !== null && $price > $high)) {
+            if (! PriceTiers::withinLimits($tier, $min, $max)) {
                 $validator->errors()->add("price_tiers.{$i}.price", 'سعر الشريحة '.($i + 1).' خارج حدّيها (الأقل والأعلى).');
             }
         }

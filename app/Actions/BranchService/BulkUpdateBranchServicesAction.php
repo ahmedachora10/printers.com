@@ -3,6 +3,7 @@
 namespace App\Actions\BranchService;
 
 use App\Models\BranchService;
+use App\Support\PriceTiers;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -121,7 +122,7 @@ class BulkUpdateBranchServicesAction
         }
 
         foreach ($service->price_tiers ?? [] as $tier) {
-            if ($tier['price'] < ($tier['min_price'] ?? $min) || $tier['price'] > ($tier['max_price'] ?? $max)) {
+            if (! PriceTiers::withinLimits($tier, $min, $max)) {
                 $this->reject($service, 'amount', 'سعر إحدى شرائح الكميات سيصبح خارج حدّي السعر.');
             }
         }

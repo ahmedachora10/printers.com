@@ -38,6 +38,19 @@ final class PriceTiers
     }
 
     /**
+     * Is the tier's price within its limits — its own if set, otherwise the service's ($min/$max,
+     * where zero or null = open)? Outside them it could not be sold at its own price.
+     *
+     * @param  array{price: mixed, min_price?: ?float, max_price?: ?float}  $tier
+     */
+    public static function withinLimits(array $tier, ?float $min, ?float $max): bool
+    {
+        $price = (float) $tier['price'];
+
+        return $price >= ($tier['min_price'] ?? $min ?? 0) && $price <= ($tier['max_price'] ?? ($max ?: INF));
+    }
+
+    /**
      * What arrives from the form: empty rows are dropped, numbers are read as numbers, and the
      * order is by "to" (one without "to" last). It is stored this way so tierFor() reads it without
      * conversion.

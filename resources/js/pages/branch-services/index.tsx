@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
 import { isMeasured, unitSuffix } from '@/lib/service-pricing';
-import { formatCurrency } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
 import branchServicesRoute from '@/routes/branch-services';
 import { type BreadcrumbItem } from '@/types';
 import { type BranchProductOption, type BranchService } from '@/types/branch-service';
@@ -185,17 +185,16 @@ export default function BranchServicesIndex({
                             className="cursor-pointer"
                             onClick={() => router.patch(branchServiceRoutes.toggleStatus.url(s.id), {}, { preserveScroll: true })}
                         >
-                            {s.isActive ? (
-                                <Badge variant="outline" className="gap-1.5 border-green-200 bg-green-50 text-green-700">
-                                    <span className="inline-block size-1.5 rounded-full bg-green-500" />
-                                    نشطة
-                                </Badge>
-                            ) : (
-                                <Badge variant="outline" className="border-border bg-muted/60 text-muted-foreground gap-1.5">
-                                    <span className="bg-muted-foreground/50 inline-block size-1.5 rounded-full" />
-                                    غير نشطة
-                                </Badge>
-                            )}
+                            <Badge
+                                variant="outline"
+                                className={cn(
+                                    'gap-1.5',
+                                    s.isActive ? 'border-green-200 bg-green-50 text-green-700' : 'border-border bg-muted/60 text-muted-foreground',
+                                )}
+                            >
+                                <span className={cn('inline-block size-1.5 rounded-full', s.isActive ? 'bg-green-500' : 'bg-muted-foreground/50')} />
+                                {s.isActive ? 'نشطة' : 'غير نشطة'}
+                            </Badge>
                         </button>
                     ),
             },
