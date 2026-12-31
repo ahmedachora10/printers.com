@@ -6,6 +6,7 @@ import BranchServiceEmployeesModal, {
 } from '@/components/branch-services/branch-service-employees-modal';
 import BranchServiceFormModal from '@/components/branch-services/branch-service-form-modal';
 import BranchServiceMaterialsModal from '@/components/branch-services/branch-service-materials-modal';
+import BranchServicesBulkEditDialog from '@/components/branch-services/branch-services-bulk-edit-dialog';
 import ConvertToProductsDialog from '@/components/branch-services/convert-to-products-dialog';
 import { DataTable, TablePagination, type ColumnDef } from '@/components/data-table';
 import { FilterBar } from '@/components/filter-bar';
@@ -70,11 +71,15 @@ export default function BranchServicesIndex({
     productUnits,
     filters,
 }: Props) {
-    const [selected, setSelected] = useState<BranchService[]>([]);
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const selected = branchServices.data.filter((s) => selectedIds.includes(s.id));
     const [convertOpen, setConvertOpen] = useState(false);
-    // A new page, a search or a completed conversion: the table is rebuilt, so the selection is
-    // emptied.
-    useEffect(() => setSelected([]), [branchServices]);
+    const [bulkOpen, setBulkOpen] = useState(false);
+    const [tableKey, setTableKey] = useState(0);
+    // A new page, a search or a completed conversion: the rows change and the table is rebuilt, so
+    // the selection is emptied. A status toggle keeps the same rows, and so the selection.
+    const rowsKey = branchServices.data.map((s) => s.id).join();
+    useEffect(() => setSelectedIds([]), [rowsKey]);
 
     const [formOpen, setFormOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
@@ -173,16 +178,25 @@ export default function BranchServicesIndex({
                             <span className="inline-block size-1.5 rounded-full bg-amber-500" />
                             معطَّلة من الإدارة
                         </Badge>
-                    ) : s.isActive ? (
-                        <Badge variant="outline" className="gap-1.5 border-green-200 bg-green-50 text-green-700">
-                            <span className="inline-block size-1.5 rounded-full bg-green-500" />
-                            نشطة
-                        </Badge>
                     ) : (
-                        <Badge variant="outline" className="border-border bg-muted/60 text-muted-foreground gap-1.5">
-                            <span className="bg-muted-foreground/50 inline-block size-1.5 rounded-full" />
-                            غير نشطة
-                        </Badge>
+                        <button
+                            type="button"
+                            title={s.isActive ? 'اضغط للإيقاف' : 'اضغط للتفعيل'}
+                            className="cursor-pointer"
+                            onClick={() => router.patch(branchServiceRoutes.toggleStatus.url(s.id), {}, { preserveScroll: true })}
+                        >
+                            {s.isActive ? (
+                                <Badge variant="outline" className="gap-1.5 border-green-200 bg-green-50 text-green-700">
+                                    <span className="inline-block size-1.5 rounded-full bg-green-500" />
+                                    نشطة
+                                </Badge>
+                            ) : (
+                                <Badge variant="outline" className="border-border bg-muted/60 text-muted-foreground gap-1.5">
+                                    <span className="bg-muted-foreground/50 inline-block size-1.5 rounded-full" />
+                                    غير نشطة
+                                </Badge>
+                            )}
+                        </button>
                     ),
             },
             {
@@ -270,9 +284,14 @@ export default function BranchServicesIndex({
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         {selected.length > 0 && (
-                            <Button size="sm" variant="secondary" onClick={() => setConvertOpen(true)}>
-                                <Boxes className="size-4" /> تحويل إلى منتجات ({selected.length})
-                            </Button>
+                            <>
+                                <Button size="sm" onClick={() => setBulkOpen(true)}>
+                                    <Pencil className="size-4" /> تعديل جماعي ({selected.length})
+                                </Button>
+                                <Button size="sm" variant="secondary" onClick={() => setConvertOpen(true)}>
+                                    <Boxes className="size-4" /> تحويل إلى منتجات ({selected.length})
+                                </Button>
+                            </>
                         )}
                         <Button size="sm" variant="outline" asChild>
                             <a
@@ -315,13 +334,13 @@ export default function BranchServicesIndex({
                 </div>
 
                 <DataTable
-                    key={branchServices.data.map((s) => s.id).join()}
+                    key={`${rowsKey}-${tableKey}`}
                     rowOffset={Number(branchServices.meta.from ?? 1) - 1}
                     columns={columns}
                     data={branchServices.data}
                     keyExtractor={(s) => s.id}
                     selectable
-                    onSelectionChange={(_, rows) => setSelected(rows)}
+                    onSelectionChange={(keys) => setSelectedIds(keys as number[])}
                 />
 
                 <TablePagination
@@ -353,6 +372,18 @@ export default function BranchServicesIndex({
                 }}
                 onImported={() => router.reload()}
             />
+
+            {bulkOpen && (
+                <BranchServicesBulkEditDialog
+                    ids={selectedIds}
+                    onOpenChange={setBulkOpen}
+                    onDone={() => {
+                        setBulkOpen(false);
+                        setSelectedIds([]);
+                        setTableKey((k) => k + 1);
+                    }}
+                />
+            )}
 
             {convertOpen && (
                 <ConvertToProductsDialog

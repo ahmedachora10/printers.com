@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\AgentService\SyncAgentServiceCommissionsAction;
 use App\Actions\BranchService\AttachBranchServiceAction;
 use App\Actions\BranchService\BuildServiceCommissionEditorsAction;
+use App\Actions\BranchService\BulkUpdateBranchServicesAction;
 use App\Actions\BranchService\BulkUpsertBranchServicesAction;
 use App\Actions\BranchService\DetachBranchServiceAction;
 use App\Actions\BranchService\SyncBranchServiceMaterialsAction;
@@ -14,6 +15,7 @@ use App\Actions\UserService\SyncUserServiceCommissionsAction;
 use App\Exports\BranchServicesExport;
 use App\Exports\BranchServicesTemplateExport;
 use App\Http\Controllers\Concerns\RunsExcelImports;
+use App\Http\Requests\BranchService\BulkBranchServicesRequest;
 use App\Http\Requests\BranchService\BulkUpsertBranchServicesRequest;
 use App\Http\Requests\BranchService\ConvertServicesToProductsRequest;
 use App\Http\Requests\BranchService\StoreBranchServiceRequest;
@@ -116,6 +118,29 @@ class BranchServiceController extends Controller
         $action->handle($branchService);
 
         return back(fallback: route($this->redirectRoute()));
+    }
+
+    /** Bulk edit of the selected services: `preview` returns the changes without writing them. */
+    public function bulk(BulkBranchServicesRequest $request, BulkUpdateBranchServicesAction $action): JsonResponse|RedirectResponse
+    {
+        $services = BranchService::with('branch')->findMany($request->validated('ids'));
+        $services->each(fn (BranchService $service) => Gate::authorize('update', $service));
+
+        $rows = $action->handle($services, $request->validated(), ! $request->boolean('preview'));
+
+        return $request->boolean('preview')
+            ? response()->json(['rows' => $rows])
+            : back()->with('success', 'تم تطبيق التعديل على '.count($rows).' خدمة');
+    }
+
+    /** A click on the status badge — the bulk action on one row, so the disabled-template rule holds. */
+    public function toggleStatus(BranchService $branchService, BulkUpdateBranchServicesAction $action): RedirectResponse
+    {
+        Gate::authorize('update', $branchService);
+
+        $action->handle($branchService->newCollection([$branchService]), ['action' => $branchService->is_active ? 'deactivate' : 'activate'], true);
+
+        return back(fallback: route('branch-services.index'))->with('success', 'تم تحديث حالة الخدمة بنجاح');
     }
 
     /**
