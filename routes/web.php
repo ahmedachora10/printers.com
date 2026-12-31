@@ -674,6 +674,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('branch-services/import/template', 'importTemplate')->name('branch-services.import.template');
             Route::post('branch-services/import/preview', 'importPreview')->name('branch-services.import.preview');
             Route::post('branch-services/import', 'import')->name('branch-services.import');
+            Route::post('branch-services/bulk', 'bulk')->name('branch-services.bulk');
+            Route::patch('branch-services/{branchService}/toggle-status', 'toggleStatus')->name('branch-services.toggle-status');
             // "Convert to products" — a row per service, and the row itself becomes the linked
             // product.
             Route::post('branch-services/convert-to-products', 'convertToProducts')->name('branch-services.convert-to-products');
