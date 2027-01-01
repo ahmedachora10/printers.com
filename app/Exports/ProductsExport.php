@@ -47,6 +47,7 @@ class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
             'المخزون الحالي',
             'تفعيل البيع في نقطة البيع',
             'عمولة الموظفين %',
+            'خصم الخامات من العمولة',
         ];
     }
 
@@ -77,6 +78,8 @@ class ProductsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
                 $product->isSoldInPos() ? 1 : 0,
                 // Empty = each employee's base commission, which is stored as zero.
                 (float) $product->branchService?->base_commission_pct ?: null,
+                // Empty for a product never put on sale: the choice lives on its linked service.
+                $product->branchService !== null ? (int) $product->branchService->deduct_materials : null,
             ]);
     }
 

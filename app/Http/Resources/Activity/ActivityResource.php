@@ -194,6 +194,7 @@ class ActivityResource extends JsonResource
         'pricing_type' => 'طريقة البيع',
         'min_stock_level' => 'الحد الأدنى للمخزون',
         'description' => 'الوصف',
+        'deduct_materials' => 'خصم الخامات من العمولة',
         'product_sale_stopped_at' => 'إيقاف البيع في نقطة البيع',
         'rejection_reason' => 'سبب الرفض',
         'notice_number' => 'رقم إشعار المرتجع',

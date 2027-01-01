@@ -2,6 +2,7 @@ import { updateSaleSettings } from '@/actions/App/Http/Controllers/BranchService
 import NoteExamplesField from '@/components/branch-services/note-examples-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,7 +17,7 @@ interface Props {
 /**
  * The sale settings of a product sold from the employee screen (client answers — question 4): what
  * the sale does not take from the product itself — the employee's two selling price limits, the
- * maximum discount, and the note examples.
+ * maximum discount, the note examples, and whether the cost comes off the employee's commission.
  */
 export default function SaleSettingsModal({ product, onOpenChange }: Props) {
     const settings = product.saleSettings;
@@ -24,6 +25,7 @@ export default function SaleSettingsModal({ product, onOpenChange }: Props) {
         max_discount_pct: String(settings?.maxDiscountPct ?? 0),
         max_selling_price: settings?.maxSellingPrice?.toString() ?? '',
         min_selling_price: settings?.minSellingPrice?.toString() ?? '',
+        deduct_materials: settings?.deductMaterials ?? true,
         note_examples: settings?.noteExamples ?? [],
     });
 
@@ -87,6 +89,22 @@ export default function SaleSettingsModal({ product, onOpenChange }: Props) {
                         <InputError message={err.max_discount_pct} />
                     </div>
                 </div>
+
+                <label className="flex cursor-pointer items-start gap-2 rounded-md border p-2.5">
+                    <Checkbox
+                        checked={data.deduct_materials}
+                        onCheckedChange={(checked) => setData('deduct_materials', checked === true)}
+                        className="mt-0.5"
+                    />
+                    <span className="space-y-0.5">
+                        <span className="block text-sm font-medium">يتم خصم الخامات من العمولة</span>
+                        <span className="text-muted-foreground block text-xs">
+                            تُطرح تكلفة المنتج من قاعدة عمولة الموظف قبل تطبيق النسبة. عند إلغائه تُحسب العمولة على البيع كاملاً (صافياً من الضريبة)
+                            في الفواتير الجديدة. لا أثر له على العمولة بمبلغ ثابت.
+                        </span>
+                    </span>
+                </label>
+                <InputError message={err.deduct_materials} />
 
                 <NoteExamplesField value={data.note_examples} onChange={(next) => setData('note_examples', next)} error={noteError} />
 

@@ -496,6 +496,29 @@ describe('products', function () {
             expect(BranchService::count())->toBe(0);
         });
 
+        it('takes the materials deduction from its column, and leaves it alone on an empty cell', function () {
+            $import = fn (mixed $deduct, mixed $sell = 1) => $this->post(route('inventory.products.import'), [
+                'file' => exportedProductsSheet([[...($this->row)($sell, '10'), $deduct]]),
+            ])->assertOk();
+            $deducts = fn () => BranchService::sole()->deduct_materials;
+
+            expect($import(0, '')->json('warnings.0.reason'))->toContain('غير مفعّل في نقطة البيع')
+                ->and(BranchService::count())->toBe(0);
+
+            $import('');
+            expect($deducts())->toBeTrue();
+
+            expect($import(0)->json('warnings.0.reason'))->toContain('لا تُخصم الخامات')
+                ->and($deducts())->toBeFalse()
+                ->and(array_combine((new ProductsExport)->headings(), (new ProductsExport)->collection()->sole())['خصم الخامات من العمولة'])->toBe(0);
+
+            $import('');
+            expect($deducts())->toBeFalse();
+
+            $import(1);
+            expect($deducts())->toBeTrue();
+        });
+
         it('stops on an empty cell and comes back with the base commission', function () {
             ($this->importRow)(1, '10');
             $response = ($this->importRow)('', '10');
@@ -532,7 +555,7 @@ describe('products', function () {
             ($this->importRow)(1, '10');
             UserService::query()->update(['commission_override_pct' => 22]);
             $row = (new ProductsExport($this->branch->id))->collection()->first();
-            expect(array_slice($row, -2))->toBe([1, 10.0]);
+            expect(array_slice($row, -3))->toBe([1, 10.0, 1]);
 
             foreach ([exportedProductsSheet([$row]), importedSheet(array_slice((new ProductsExport)->headings(), 0, 14), [array_slice($row, 0, 14)], 'old.xlsx')] as $file) {
                 $response = $this->post(route('inventory.products.import'), ['file' => $file])->assertOk();

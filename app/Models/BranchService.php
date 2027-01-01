@@ -46,6 +46,7 @@ class BranchService extends Pivot
         'is_tahazir',
         'has_materials',
         'materials_cost',
+        'deduct_materials',
         'is_active',
     ];
 
@@ -63,6 +64,8 @@ class BranchService extends Pivot
         'is_tahazir' => 'boolean',
         'has_materials' => 'boolean',
         'materials_cost' => 'decimal:2',
+        // Off = the employee earns on the whole sale, without the product's cost coming off first.
+        'deduct_materials' => 'boolean',
         'is_active' => 'boolean',
     ];
 

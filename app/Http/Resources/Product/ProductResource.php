@@ -60,6 +60,7 @@ class ProductResource extends JsonResource
                 'maxDiscountPct' => (float) $this->branchService->max_discount_pct,
                 'maxSellingPrice' => $this->branchService->max_selling_price !== null ? (float) $this->branchService->max_selling_price : null,
                 'minSellingPrice' => $this->branchService->min_selling_price !== null ? (float) $this->branchService->min_selling_price : null,
+                'deductMaterials' => $this->branchService->deduct_materials,
                 'noteExamples' => $this->branchService->note_examples ?? [],
             ] : null),
             'valuation' => $seesCosts ? round((float) $this->current_stock * (float) $this->cost_price, 2) : null,

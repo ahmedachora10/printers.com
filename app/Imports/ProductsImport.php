@@ -75,6 +75,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
 
     public const POS_COMMISSION = ['عمولة الموظفين %', 'عمولة الموظف'];
 
+    public const DEDUCT_MATERIALS = ['خصم الخامات من العمولة', 'يتم خصم الخامات من العمولة'];
+
     public readonly ImportReport $report;
 
     /** @var array<string, int|null> */
@@ -306,7 +308,7 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $this->writtenCards[(int) $product->product_master_id] = $number;
 
         $this->report->count($existed ? 'productsUpdated' : 'productsCreated');
-        $notes = array_filter([$nameNote, $this->openStock($product, $stock), $this->applyPosSale($product, $row, $commission)]);
+        $notes = array_filter([$nameNote, $this->openStock($product, $stock), $this->applyPosSale($product, $row, $commission), $this->applyDeductMaterials($product, $row)]);
         $this->report->row($number, $label, $existed ? 'update' : 'create', $notes === [] ? null : implode(' — ', $notes));
     }
 
@@ -421,6 +423,36 @@ class ProductsImport implements ToCollection, WithHeadingRow
         $this->report->count('commissionChanged');
 
         return $tooSmall ?? 'تتغيّر عمولة كل الموظفين إلى '.($commission === null ? 'العمولة الأساسية' : "{$commission}%");
+    }
+
+    /**
+     * Whether the cost comes off the employees' commission. An empty cell, like a file without the
+     * column, leaves the choice as it is (client answer, 1 January 2027).
+     *
+     * @param  Collection<string, mixed>  $row
+     * @return string|null what the preview should point out
+     */
+    private function applyDeductMaterials(Product $product, Collection $row): ?string
+    {
+        if ($this->cell($row, self::DEDUCT_MATERIALS) === null) {
+            return null;
+        }
+
+        $deduct = $this->bool($row, self::DEDUCT_MATERIALS);
+        // Queried again: applyPosSale() may have just created it.
+        $service = $product->branchService()->first();
+
+        if ($service === null) {
+            return $deduct ? null : 'خيار خصم الخامات لم يُؤخذ: المنتج غير مفعّل في نقطة البيع';
+        }
+
+        if ($service->deduct_materials === $deduct) {
+            return null;
+        }
+
+        $service->update(['deduct_materials' => $deduct]);
+
+        return $deduct ? 'تُخصم الخامات من عمولة الموظفين' : 'لا تُخصم الخامات من عمولة الموظفين';
     }
 
     /**

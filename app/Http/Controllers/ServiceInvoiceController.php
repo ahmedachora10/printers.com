@@ -254,7 +254,7 @@ class ServiceInvoiceController extends Controller
                 'shareType' => $helper->share_type,
                 'shareValue' => (float) $helper->share_value,
             ])->values(),
-            'lines' => $invoice->lines->map(function ($line) use ($servicesById) {
+            'lines' => $invoice->lines->map(function ($line) use ($servicesById, $invoice) {
                 $service = $servicesById->get($line->branch_service_id);
 
                 return [
@@ -283,6 +283,8 @@ class ServiceInvoiceController extends Controller
                     // truth on edit, since the amount was adjusted at invoicing time.
                     'hasMaterials' => (float) $line->materials_cost > 0,
                     'materialsCost' => (float) $line->materials_cost,
+                    // A quotation becomes a new invoice, so it takes the product's choice of today.
+                    'deductMaterials' => $invoice->exists ? $line->deduct_materials : ($service['deductMaterials'] ?? true),
                     'materialsCostIsOpen' => (bool) ($service['materialsCostIsOpen'] ?? false),
                     'widthCm' => $line->width_cm !== null ? (float) $line->width_cm : null,
                     'heightCm' => $line->height_cm !== null ? (float) $line->height_cm : null,
@@ -873,6 +875,7 @@ class ServiceInvoiceController extends Controller
                 // The default materials cost — fills the line's field and stays editable.
                 'hasMaterials' => $service->has_materials,
                 'materialsCost' => (float) $service->materials_cost,
+                'deductMaterials' => $service->deduct_materials,
                 // Task 77: zero in the definition = "set at the sale", so the field opens for the
                 // employee on this line alone.
                 'materialsCostIsOpen' => CalculateServiceInvoiceAction::materialsCostIsOpen($service),

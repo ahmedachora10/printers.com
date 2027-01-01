@@ -5,6 +5,8 @@ export interface ProductSaleSettings {
     maxDiscountPct: number;
     maxSellingPrice: number | null;
     minSellingPrice: number | null;
+    /** The product's cost comes off the employee's commission base */
+    deductMaterials: boolean;
     noteExamples: string[];
 }
 
