@@ -53,12 +53,13 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
         }
     }, [open, branchServiceId, employees, current]);
 
-    // Only an empty one takes the base — what was typed by hand is not touched.
+    // Replaces what is there, zero and fixed amounts included: the selected employees, or everyone
+    // when none is selected. Nothing is stored before "save".
     const fillBase = () =>
         setRates((p) => ({
             ...p,
             ...Object.fromEntries(
-                employees.filter((e) => !p[e.id]?.value.trim() && e.baseCommissionPct).map((e) => [e.id, rateFrom(e.baseCommissionPct, null)]),
+                employees.filter((e) => !selected.length || selected.includes(e.id)).map((e) => [e.id, rateFrom(e.baseCommissionPct ?? 0, null)]),
             ),
         }));
 
@@ -96,7 +97,7 @@ export default function BranchServiceEmployeesModal({ open, onOpenChange, branch
                             تطبيق على المحدَّدين ({selected.length})
                         </Button>
                         <Button size="sm" variant="outline" className="ms-auto" onClick={fillBase}>
-                            جلب العمولات الأساسية
+                            جلب العمولات الأساسية ({selected.length || 'الكل'})
                         </Button>
                     </div>
                 )}

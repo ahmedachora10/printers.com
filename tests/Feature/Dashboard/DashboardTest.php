@@ -103,6 +103,9 @@ describe('Dashboard', function () {
     // ── KPIs ───────────────────────────────────────────────────────
 
     it('totals today and month sales from paid invoices', function () {
+        // Mid-month: on the 1st, the second invoice would be paid tomorrow.
+        $this->travelTo(now()->startOfMonth()->addDays(14)->setTime(12, 0));
+
         dashProductInvoice($this->branch, $this->branchAdmin, ['paid_at' => now(), 'total_amount' => 115]);
         dashServiceInvoice($this->branch, $this->branchAdmin, ['paid_at' => now()->startOfMonth()->addDay(), 'total_amount' => 230]);
 

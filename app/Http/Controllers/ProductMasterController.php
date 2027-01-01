@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Product\CreateProductAction;
+use App\Actions\ProductMaster\BulkLinkProductMastersAction;
 use App\Actions\ProductMaster\CreateProductVariantsAction;
 use App\Actions\ProductMaster\DeleteProductMasterAction;
+use App\Http\Requests\ProductMaster\BulkLinkProductMastersRequest;
 use App\Http\Requests\ProductMaster\LinkProductMasterRequest;
 use App\Http\Requests\ProductMaster\StoreProductMasterImagesRequest;
 use App\Http\Requests\ProductMaster\StoreProductVariantsRequest;
@@ -15,6 +17,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductMaster;
 use App\Models\ProductUnit;
 use App\Models\Setting;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +61,8 @@ class ProductMasterController extends Controller
             'categories' => ProductCategory::productFormOptionsFor($superAdmin ? null : $user->branchId),
             'units' => ProductUnit::query()->orderBy('name')->get(['id', 'name']),
             'branches' => $superAdmin ? Branch::query()->active()->orderBy('name')->get(['id', 'name']) : null,
+            // "Select all" takes every card matching the search on all pages, variants included.
+            'allIds' => $superAdmin ? $this->matchingIds($request) : [],
             'myBranchId' => $superAdmin ? null : $user->branchId,
             'canEdit' => $superAdmin,
             'stockWarningPct' => (float) Setting::get('stock_warning_pct', null, 50),
@@ -82,6 +87,30 @@ class ProductMasterController extends Controller
         $action->handle(['product_master_id' => $productMaster->id, ...$request->safe()->except('branch_ids')], $request->branchIds());
 
         return back()->with('success', 'تم ربط المنتج بالفرع');
+    }
+
+    /** Link the selected cards to the chosen branches — previewed first, then approved. */
+    public function bulkLink(BulkLinkProductMastersRequest $request, BulkLinkProductMastersAction $action): JsonResponse|RedirectResponse
+    {
+        $preview = $request->boolean('preview');
+        $rows = $action->handle(
+            $request->validated('ids'),
+            $request->validated('branch_ids'),
+            $request->filled('source_branch_id') ? $request->integer('source_branch_id') : null,
+            ! $preview,
+        );
+
+        return $preview
+            ? response()->json(['rows' => $rows])
+            : back()->with('success', 'تم الربط: '.count($rows).' صفّاً');
+    }
+
+    /** @return list<int> */
+    private function matchingIds(Request $request): array
+    {
+        $parents = ProductMaster::query()->whereNull('variant_of_id')->filteredBy($request->only(['search', 'category_id']))->select('id');
+
+        return ProductMaster::query()->whereIn('id', $parents)->orWhereIn('variant_of_id', $parents)->pluck('id')->all();
     }
 
     public function storeVariants(StoreProductVariantsRequest $request, ProductMaster $productMaster, CreateProductVariantsAction $action): RedirectResponse

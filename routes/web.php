@@ -769,6 +769,7 @@ Route::middleware(['auth'])->group(function () {
             // Master cards — created through products.store.
             Route::controller(ProductMasterController::class)->prefix('product-masters')->name('product-masters.')->group(function () {
                 Route::get('/', 'index')->name('index');
+                Route::post('bulk-link', 'bulkLink')->name('bulk-link');
                 Route::put('{productMaster}', 'update')->name('update');
                 Route::delete('{productMaster}', 'destroy')->name('destroy');
                 Route::patch('{productMaster}/deactivate', 'deactivate')->name('deactivate');

@@ -1,11 +1,13 @@
 import { TablePagination } from '@/components/data-table';
 import InputError from '@/components/input-error';
 import MasterBranchesModal from '@/components/product-masters/master-branches-modal';
+import MasterBulkLinkDialog from '@/components/product-masters/master-bulk-link-dialog';
 import MasterEditModal from '@/components/product-masters/master-edit-modal';
 import MasterVariantsModal from '@/components/product-masters/master-variants-modal';
 import ProductFormModal from '@/components/products/product-form-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -28,6 +30,8 @@ interface Props {
     units: Option[];
     /** The super admin alone — null for a branch manager. */
     branches: Option[] | null;
+    /** Every card matching the search on all pages, variants included — for "select all". */
+    allIds: number[];
     myBranchId: number | null;
     canEdit: boolean;
     filters: { search?: string; category_id?: string };
@@ -38,7 +42,7 @@ interface Props {
  * admin edits its data and links it to branches; a branch manager creates a card (linked to their
  * branch) and sees their branch's cards alone (Task 302).
  */
-export default function ProductMastersIndex({ masters, categories, units, branches, myBranchId, canEdit, filters }: Props) {
+export default function ProductMastersIndex({ masters, categories, units, branches, allIds, myBranchId, canEdit, filters }: Props) {
     const [creating, setCreating] = useState(false);
     const [editing, setEditing] = useState<ProductMaster | null>(null);
     // By id, not by object: editing a branch's row or unlinking it brings the card back from the
@@ -52,6 +56,12 @@ export default function ProductMastersIndex({ masters, categories, units, branch
     const [deleting, setDeleting] = useState<ProductMaster | null>(null);
     const deleteError = usePage().props.errors.productMaster;
     const closeDeleting = { onSuccess: () => setDeleting(null), preserveScroll: true };
+    // Bulk linking: the selection stays across pages and searches.
+    const [selected, setSelected] = useState<number[]>([]);
+    const [bulkLinking, setBulkLinking] = useState(false);
+    const allSelected = allIds.length > 0 && allIds.every((id) => selected.includes(id));
+    const toggle = (ids: number[], on: boolean) =>
+        setSelected((prev) => (on ? [...new Set([...prev, ...ids])] : prev.filter((id) => !ids.includes(id))));
     const timer = useRef<ReturnType<typeof setTimeout>>(null);
 
     function onSearch(value: string) {
@@ -76,6 +86,15 @@ export default function ProductMastersIndex({ masters, categories, units, branch
 
     const row = (master: ProductMaster, isVariant = false) => (
         <TableRow key={master.id} className={isVariant ? 'bg-muted/20' : undefined}>
+            {branches && (
+                <TableCell className="w-10">
+                    <Checkbox
+                        aria-label={`تحديد ${master.name}`}
+                        checked={selected.includes(master.id)}
+                        onCheckedChange={(c) => toggle([master.id], c === true)}
+                    />
+                </TableCell>
+            )}
             <TableCell>
                 <div className={`flex items-center gap-2 ${isVariant ? 'ps-8' : ''}`}>
                     {!isVariant &&
@@ -138,10 +157,32 @@ export default function ProductMastersIndex({ masters, categories, units, branch
                     onChange={(e) => onSearch(e.target.value)}
                 />
 
+                {branches && selected.length > 0 && (
+                    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
+                        <span className="font-medium">محدَّد {selected.length}</span>
+                        <Button size="sm" onClick={() => setBulkLinking(true)}>
+                            <Building2 className="size-4" /> ربط بفروع
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
+                            إلغاء التحديد
+                        </Button>
+                    </div>
+                )}
+
                 <div className="rounded-lg border">
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                {branches && (
+                                    <TableHead className="w-10">
+                                        <Checkbox
+                                            aria-label="تحديد كل البطاقات في كل الصفحات"
+                                            title="تحديد كل البطاقات في كل الصفحات"
+                                            checked={allSelected}
+                                            onCheckedChange={(c) => toggle(allIds, c === true)}
+                                        />
+                                    </TableHead>
+                                )}
                                 <TableHead>المنتج</TableHead>
                                 <TableHead>SKU</TableHead>
                                 <TableHead>الفئة</TableHead>
@@ -153,7 +194,7 @@ export default function ProductMastersIndex({ masters, categories, units, branch
                         <TableBody>
                             {masters.data.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-muted-foreground py-8 text-center">
+                                    <TableCell colSpan={branches ? 7 : 6} className="text-muted-foreground py-8 text-center">
                                         لا توجد بطاقات
                                     </TableCell>
                                 </TableRow>
@@ -176,6 +217,17 @@ export default function ProductMastersIndex({ masters, categories, units, branch
             <ProductFormModal open={creating} onOpenChange={setCreating} categories={categories} units={units} branches={branches} />
             {editing && <MasterEditModal master={editing} categories={categories} units={units} onClose={() => setEditing(null)} />}
             {linking && <MasterBranchesModal master={linking} branches={branches} onClose={() => setLinkingId(null)} />}
+            {bulkLinking && branches && (
+                <MasterBulkLinkDialog
+                    ids={selected}
+                    branches={branches}
+                    onOpenChange={setBulkLinking}
+                    onDone={() => {
+                        setBulkLinking(false);
+                        setSelected([]);
+                    }}
+                />
+            )}
             {variantsOf && <MasterVariantsModal master={variantsOf} onClose={() => setVariantsOf(null)} />}
 
             <Dialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
