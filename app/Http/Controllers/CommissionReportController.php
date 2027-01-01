@@ -423,8 +423,8 @@ class CommissionReportController extends Controller
                 // The agent's share of this same line — shown beside the employee's commission,
                 // never added to it.
                 'lineCommission' => (float) $row->agent_commission_amount,
-                // This line's materials cost — already subtracted from the commission amount next
-                // to it, and shown for clarity only.
+                // This line's materials cost — shown for clarity only: already subtracted from
+                // the commission amount next to it, unless the product has the deduction off.
                 'materials' => (float) $row->materials_total,
                 'amount' => (float) $row->amount,
                 'tierApplied' => $row->tier_applied !== null ? (int) $row->tier_applied : null,

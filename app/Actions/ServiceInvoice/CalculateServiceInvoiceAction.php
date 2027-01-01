@@ -51,9 +51,10 @@ class CalculateServiceInvoiceAction
      * @param  ServiceInvoice|null  $editing  The invoice being recalculated, if this is an edit:
      *                                        its reserved points are its own, so they do not count
      *                                        against it.
+     * @param  array<int, bool>  $savedDeductions  branch_service_id => the edited invoice's own `deduct_materials`
      * @return array{attributes: array<string, mixed>, lines: list<CalculatedLine>, agents: list<array<string, mixed>>, coupon: ?Coupon, pointsRedeemed: int}
      */
-    public function handle(array $data, User $user, int $branchId, float $vatPct, ?ServiceInvoice $editing = null): array
+    public function handle(array $data, User $user, int $branchId, float $vatPct, ?ServiceInvoice $editing = null, array $savedDeductions = []): array
     {
         $customerId = $this->resolveCustomerId($data, $branchId, $editing);
 
@@ -242,6 +243,8 @@ class CalculateServiceInvoiceAction
                 'commission_amount' => $commissionAmount,
                 'materials_cost' => $materialsCost,
                 'materials_total' => $materialsTotal,
+                // An edited invoice keeps the choice it was saved under.
+                'deduct_materials' => $savedDeductions[$branchService->id] ?? $branchService->deduct_materials,
                 // Task 77: a cost the employee typed themselves on an "open cost" service. A key
                 // for the log, not the table — `writeLines()` writes named keys.
                 'materials_cost_authored' => ! $mayEditMaterials && self::materialsCostIsOpen($branchService),
@@ -475,6 +478,9 @@ class CalculateServiceInvoiceAction
      * and the helper on 20 — and the share is taken off even if the helper's rate is zero (client
      * decision). Shares never exceed that base. Without helpers not a single figure changes.
      *
+     * A line with `deduct_materials` off keeps its whole net as the base — the product pays
+     * commission on the full sale.
+     *
      * Fixed commission (commission_fixed per unit): amount × quantity, with no materials deduction
      * and no effect from the invoice net, and it shrinks by the helpers' shares like the rest.
      *
@@ -491,7 +497,7 @@ class CalculateServiceInvoiceAction
 
         foreach ($lines as $i => $line) {
             $lineNet = round((float) $line['subtotal'] * $ratio, 2);
-            $materials = min((float) $line['materials_total'], $lineNet);
+            $materials = ($line['deduct_materials'] ?? true) ? min((float) $line['materials_total'], $lineNet) : 0.0;
             $bases[$i] = round($lineNet - $materials, 2);
             $rates[$i] = (float) $line['commission_pct'];
             $fixed[$i] = ($line['commission_fixed'] ?? null) !== null ? (float) $line['commission_fixed'] * (float) $line['qty'] : null;

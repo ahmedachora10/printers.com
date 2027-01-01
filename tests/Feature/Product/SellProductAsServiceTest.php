@@ -120,6 +120,46 @@ it('creates one linked service mirroring the product, with the product as its x1
     expect(BranchService::where('product_id', $this->product->id)->count())->toBe(1);
 });
 
+it('pays the employee on the whole sale when the cost is not deducted, on new invoices only', function () {
+    $service = sellAsService(10);
+    $settings = fn (bool $deduct) => $this->actingAs($this->branchAdmin)
+        ->patch(route('branch-services.sale-settings.update', $service), ['max_discount_pct' => 0, 'deduct_materials' => $deduct])
+        ->assertSessionHasNoErrors();
+
+    // 2 × 23 = 46, 40 net of VAT, less the cost of 30 = 10.
+    $before = productInvoice($service);
+    expect((float) $before->employee_commission)->toBe(1.0);
+
+    $settings(false);
+    $after = productInvoice($service);
+    $line = $after->lines()->sole();
+    expect((float) $after->employee_commission)->toBe(4.0)
+        // The cost itself stays on the line for the reports.
+        ->and((float) $line->materials_total)->toBe(30.0)
+        ->and($line->deduct_materials)->toBeFalse();
+
+    // Saving an earlier invoice again keeps the choice it was sold under, either way.
+    $resave = fn (ServiceInvoice $invoice) => $this->actingAs($this->employee)->put(route('pos.service.update', $invoice), [
+        'payment_method_id' => $this->cash->id,
+        'lines' => [['branch_service_id' => $service->id, 'qty' => 2, 'unit_price' => 23, 'discount_pct' => 0]],
+    ])->assertSessionHasNoErrors();
+
+    $resave($before);
+    expect((float) $before->refresh()->employee_commission)->toBe(1.0);
+
+    $settings(true);
+    $resave($after);
+    expect((float) $after->refresh()->employee_commission)->toBe(4.0);
+
+    // And so does a discount given at collection: 41.40 → 36 net → 3.60.
+    $this->actingAs($this->branchAdmin)->post(
+        route('invoices.payments.store', ['type' => 'service', 'id' => $after->id]),
+        ['amount' => 41.4, 'discount' => 4.6, 'payment_method_id' => $this->cash->id, 'confirm_materials_shortage' => 1],
+    )->assertSessionHasNoErrors();
+    expect((float) $after->refresh()->total_amount)->toBe(41.4)
+        ->and((float) $after->employee_commission)->toBe(3.6);
+});
+
 it('sends the product category to the POS so the products tab can group by it', function () {
     $service = sellAsService();
 

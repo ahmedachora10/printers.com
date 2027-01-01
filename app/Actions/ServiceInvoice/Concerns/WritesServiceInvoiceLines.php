@@ -54,6 +54,7 @@ trait WritesServiceInvoiceLines
                 'commission_amount' => $line['commission_amount'],
                 'materials_cost' => $line['materials_cost'] ?? 0,
                 'materials_total' => $line['materials_total'] ?? 0,
+                'deduct_materials' => $line['deduct_materials'] ?? true,
                 'is_tahazir' => $line['is_tahazir'],
             ]);
 

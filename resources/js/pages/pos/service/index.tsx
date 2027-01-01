@@ -448,6 +448,7 @@ export default function ServicePos({
                 commissionFixed: l.commissionFixed ?? null,
                 hasMaterials: l.hasMaterials ?? false,
                 materialsCost: l.materialsCost ?? 0,
+                deductMaterials: l.deductMaterials ?? true,
                 materialsCostIsOpen: l.materialsCostIsOpen ?? false,
                 // Stock materials are read from the service, not the line's snapshot: they were not
                 // saved on it, and the balance warning is about today, not the invoicing day.
@@ -710,7 +711,7 @@ export default function ServicePos({
         const ratio = servicesNet / subtotal;
         const bases = cart.map((l) => {
             const lineNet = round2(lineTotal(l) * ratio);
-            return round2(lineNet - Math.min(lineMaterialsTotal(l), lineNet));
+            return l.deductMaterials ? round2(lineNet - Math.min(lineMaterialsTotal(l), lineNet)) : lineNet;
         });
         const pool = round2(bases.reduce((sum, b) => sum + b, 0));
         // What the helpers' shares take comes out of the invoice owner's base.
@@ -785,6 +786,7 @@ export default function ServicePos({
                     commissionFixed: s.commissionFixed ?? null,
                     hasMaterials: s.hasMaterials,
                     materialsCost: s.materialsCost,
+                    deductMaterials: s.deductMaterials,
                     materialsCostIsOpen: s.materialsCostIsOpen,
                     materials: s.materials ?? [],
                     isManual: false,
@@ -878,6 +880,7 @@ export default function ServicePos({
                 baseCommissionPct: 0,
                 hasMaterials: false,
                 materialsCost: 0,
+                deductMaterials: true,
                 materialsCostIsOpen: false,
                 materials: [],
                 isManual: true,
@@ -934,6 +937,7 @@ export default function ServicePos({
             // materials changed.
             hasMaterials: s.hasMaterials,
             materialsCost: s.materialsCost,
+            deductMaterials: s.deductMaterials,
             materialsCostIsOpen: s.materialsCostIsOpen,
             materials: s.materials ?? [],
             discountPct: Math.min(cap, line.discountPct),
@@ -2511,7 +2515,7 @@ export default function ServicePos({
                                                 }
                                                 aside={
                                                     canToggleMaterials
-                                                        ? 'داخلية — تُخصم من عمولة الموظف ولا تظهر للعميل'
+                                                        ? `داخلية — ${line.deductMaterials ? 'تُخصم' : 'لا تُخصم'} من عمولة الموظف ولا تظهر للعميل`
                                                         : line.materialsCostIsOpen
                                                           ? 'تُحدَّد لكل فاتورة — اكتب التكلفة الفعلية، واتركها صفراً إن لم تُستهلك خامة'
                                                           : 'تُحدَّد من إدارة الخدمة — للاطّلاع فقط'

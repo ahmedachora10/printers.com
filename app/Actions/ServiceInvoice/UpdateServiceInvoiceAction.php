@@ -82,12 +82,13 @@ class UpdateServiceInvoiceAction
             // Before deleting the lines: return movements carry the number of the line they were
             // issued for.
             $this->consumeMaterials->restore($invoice, (int) auth()->id());
+            $savedDeductions = $invoice->lines()->get()->pluck('deduct_materials', 'branch_service_id')->all();
             $invoice->lines()->delete();
             $invoice->helpers()->delete();
 
             // The invoice itself is excluded from the reserved points calculation, so resubmitting
             // the same number does not collide with its own reservation.
-            $calc = $this->calculator->handle($data, $invoice->user, $branchId, $vatPct, $invoice);
+            $calc = $this->calculator->handle($data, $invoice->user, $branchId, $vatPct, $invoice, $savedDeductions);
 
             $previousTotal = (float) $invoice->total_amount;
             $invoice->update($calc['attributes']);

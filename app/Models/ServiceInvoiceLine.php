@@ -28,6 +28,7 @@ class ServiceInvoiceLine extends Model
         'commission_amount',
         'materials_cost',
         'materials_total',
+        'deduct_materials',
         'is_tahazir',
         'tier_applied',
     ];
@@ -45,6 +46,7 @@ class ServiceInvoiceLine extends Model
         'commission_amount' => 'decimal:2',
         'materials_cost' => 'decimal:2',
         'materials_total' => 'decimal:2',
+        'deduct_materials' => 'boolean',
         'is_tahazir' => 'boolean',
         'tier_applied' => 'integer',
     ];

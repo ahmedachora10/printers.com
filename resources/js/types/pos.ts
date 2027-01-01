@@ -80,6 +80,8 @@ export interface PosService {
     /** Whether the service has materials, and their default cost per unit */
     hasMaterials: boolean;
     materialsCost: number;
+    /** The cost comes off the employee's commission base — off for a product paid on the full sale */
+    deductMaterials: boolean;
     /**
      * A zero materials cost on a service that has materials = the employee types it for each
      * invoice (Task 77)
@@ -141,6 +143,8 @@ export interface ServiceCartLine {
     hasMaterials: boolean;
     /** The per-unit amount; multiplied by the quantity */
     materialsCost: number;
+    /** The cost comes off the employee's commission base — off for a product paid on the full sale */
+    deductMaterials: boolean;
     /**
      * A service whose cost is set at sale time, so the field is opened to the employee on this line
      * (Task 77)
@@ -292,6 +296,8 @@ export interface EditServiceInvoiceLine {
     /** The materials snapshot saved on the line — not the service's default value */
     hasMaterials: boolean;
     materialsCost: number;
+    /** The cost comes off the employee's commission base — off for a product paid on the full sale */
+    deductMaterials: boolean;
     /** The line's service has its cost set at sale time (Task 77) */
     materialsCostIsOpen: boolean;
     pricingType: ServicePricingType;

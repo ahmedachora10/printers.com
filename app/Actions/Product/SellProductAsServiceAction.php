@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  * cost and status.
  *
  * The cost is written as the "materials cost", so it comes off the commission base: commission is
- * on the profit. A product with zero cost becomes an open-cost service whose cost the employee
+ * on the profit, unless `deduct_materials` is turned off for it. A product with zero cost becomes an open-cost service whose cost the employee
  * types at the sale (Task 77).
  */
 class SellProductAsServiceAction
