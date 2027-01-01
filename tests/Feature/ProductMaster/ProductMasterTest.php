@@ -590,3 +590,59 @@ it('saves each user own column order and hidden columns for the products table (
     $this->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('columnPrefs', $prefs));
     $this->actingAs($this->superAdmin)->get(route('inventory.products.index'))->assertInertia(fn ($page) => $page->where('columnPrefs', null));
 });
+
+it('links many cards to many branches with the source branch prices', function () {
+    $third = Branch::factory()->create();
+    $target = Branch::factory()->create();
+    $link = fn (ProductMaster $m, Branch $b, array $row) => Product::factory()->create(['product_master_id' => $m->id, 'branch_id' => $b->id, ...$row]);
+    $card = fn (string $name) => ProductMaster::create(['name' => $name, 'category_id' => $this->category->id, 'unit_id' => $this->unit->id]);
+
+    $both = $card('أقلام');
+    $link($both, $this->branch, ['selling_price' => 10, 'cost_price' => 4]);
+    $link($both, $this->otherBranch, ['selling_price' => 12, 'cost_price' => 5, 'min_stock_level' => 3]);
+    $elsewhere = $card('دفاتر');
+    $link($elsewhere, $this->branch, ['selling_price' => 20, 'is_active' => false]);
+    $never = $card('اختام');
+    $unlinked = $card('ملصقات');
+    $link($unlinked, $target, ['selling_price' => 9, 'cost_price' => 2])->delete();
+
+    $payload = [
+        'ids' => [$both->id, $elsewhere->id, $never->id, $unlinked->id],
+        'branch_ids' => [$this->otherBranch->id, $target->id, $third->id],
+        'source_branch_id' => $this->otherBranch->id,
+    ];
+    $before = Product::count();
+
+    $rows = $this->actingAs($this->superAdmin)
+        ->postJson(route('inventory.product-masters.bulk-link'), [...$payload, 'preview' => true])
+        ->assertOk()->json('rows');
+    expect($rows)->toHaveCount(11)->and(Product::count())->toBe($before);
+
+    $this->post(route('inventory.product-masters.bulk-link'), $payload)->assertSessionHasNoErrors();
+
+    $in = fn (ProductMaster $m, Branch $b) => Product::where('product_master_id', $m->id)->where('branch_id', $b->id)->sole();
+    expect(Product::count())->toBe($before + 11)
+        ->and($in($both, $target))->selling_price->toEqual(12)->cost_price->toEqual(5)->min_stock_level->toEqual(3)->is_active->toBeTrue()
+        // Already linked: untouched.
+        ->and($in($both, $this->branch))->selling_price->toEqual(10)
+        // Not in the source branch: its first linked branch, stopped there and so stopped here.
+        ->and($in($elsewhere, $target))->selling_price->toEqual(20)->is_active->toBeFalse()
+        ->and($in($never, $target))->selling_price->toEqual(0)->is_active->toBeFalse()
+        // Linked before: the row comes back with the price it had.
+        ->and($in($unlinked, $target))->selling_price->toEqual(9)->cost_price->toEqual(2)->is_active->toBeFalse();
+
+    $this->postJson(route('inventory.product-masters.bulk-link'), [...$payload, 'preview' => true])->assertJsonCount(0, 'rows');
+});
+
+it('leaves bulk linking and its selection to the super admin', function () {
+    $parent = ProductMaster::create(['name' => 'تيشيرت', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id]);
+    $variant = ProductMaster::create(['variant_of_id' => $parent->id, 'color' => 'أحمر', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id]);
+    ProductMaster::create(['name' => 'كوب', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id]);
+
+    $this->actingAs($this->superAdmin)->get(route('inventory.product-masters.index', ['search' => 'تيشيرت']))
+        ->assertInertia(fn ($page) => $page->where('allIds', fn ($ids) => $ids->sort()->values()->all() === [$parent->id, $variant->id]));
+
+    $this->actingAs($this->admin)->get(route('inventory.product-masters.index'))->assertInertia(fn ($page) => $page->where('allIds', []));
+    $this->post(route('inventory.product-masters.bulk-link'), ['ids' => [$parent->id], 'branch_ids' => [$this->branch->id]])->assertForbidden();
+    expect(Product::count())->toBe(0);
+});
